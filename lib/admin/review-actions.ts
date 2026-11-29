@@ -1,0 +1,63 @@
+"use server";
+
+import { redirect, RedirectType } from "next/navigation";
+import { getAdminSession } from "@/lib/admin/auth";
+import {
+  type ArticleActionState,
+  validateArticleReviewToken,
+  validateArticleVersion,
+  validReviewDate,
+} from "@/lib/admin/validation";
+import { queryRows } from "@/lib/postgres";
+
+const filters = ["status", "q", "review", "owner", "sort", "dir"];
+
+export async function markArticleReviewed(
+  _previous: ArticleActionState,
+  form: FormData,
+): Promise<ArticleActionState> {
+  const session = await getAdminSession();
+  if (session?.role !== "admin" && session?.role !== "editor") {
+    return { error: "Sign in with an editorial account to review articles." };
+  }
+
+  const version = validateArticleVersion(form);
+  const reviewToken = validateArticleReviewToken(form);
+  if ("fieldErrors" in version || reviewToken === null) {
+    return { error: "Reload this page before marking the article reviewed." };
+  }
+
+  const dates = form.getAll("reviewDueOn");
+  const [dueOn] = dates;
+  if (dates.length !== 1 || typeof dueOn !== "string" || (dueOn !== "" && !validReviewDate(dueOn))) {
+    return { fieldErrors: { reviewDueOn: "Enter a valid review date." } };
+  }
+
+  const { slug, updatedToken } = version.data;
+  try {
+    const [updated] = await queryRows<{ slug: string }>(
+      `UPDATE articles a
+       SET review_due_on = $4::date,
+           last_reviewed_at = GREATEST(statement_timestamp(), a.last_reviewed_at + interval '1 microsecond'),
+           last_reviewer_id = reviewer.id
+       FROM admin_accounts reviewer
+       WHERE a.slug = $1 AND to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $2
+         AND a.review_version = $3::bigint AND reviewer.id = $5 AND reviewer.role = $6
+       RETURNING a.slug`,
+      [slug, updatedToken, reviewToken, dueOn || null, session.id, session.role],
+    );
+    if (!updated) return { error: "This article or its review schedule changed. Reload the page and try again." };
+  } catch (error) {
+    console.error("Recording the article review failed.", error);
+    return { error: "The review could not be recorded. Try again." };
+  }
+
+  const returnQuery = form.get("returnQuery");
+  const current = new URLSearchParams(typeof returnQuery === "string" ? returnQuery.slice(0, 2048) : "");
+  const next = new URLSearchParams({ reviewed: "1" });
+  for (const filter of filters) {
+    const value = current.get(filter);
+    if (value) next.set(filter, value);
+  }
+  redirect(`/admin?${next}`, RedirectType.replace);
+}

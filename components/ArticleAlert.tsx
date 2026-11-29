@@ -34,7 +34,10 @@ export default function ArticleAlert({
         statusColors[status],
       ].join(" ")}
     >
-      <Alert.Indicator aria-hidden="true" className="shrink-0 p-1 text-inherit" />
+      <Alert.Indicator
+        aria-hidden="true"
+        className={`shrink-0 p-1 ${status === "warning" ? "text-amber-700 dark:text-inherit" : "text-inherit"}`}
+      />
       <Alert.Content className="min-w-0 flex-1 gap-1.5">
         {title !== null && (
           <Alert.Title className="text-base leading-6 font-bold text-kb-heading wrap-anywhere">

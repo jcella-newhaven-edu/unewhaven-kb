@@ -183,7 +183,9 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -f db/migrations/002-article-topics-metadata.sql \
   -f db/migrations/003-article-images.sql \
   -f db/migrations/004-topic-icons.sql \
-  -f db/migrations/005-article-workflow.sql
+  -f db/migrations/005-article-workflow.sql \
+  -f db/migrations/006-search-insights.sql \
+  -f db/migrations/007-article-review.sql
 ```
 
 For an existing Compose deployment, rebuild the database image, run the migrations on its existing volume, and then rebuild the app. Use the environment file and project name of the running stack.
@@ -196,9 +198,13 @@ docker compose --env-file .env.dev -p unewhaven-kb-dev exec -T unewhaven-kb-db s
     -f /docker-entrypoint-initdb.d/04-article-topics-metadata.sql \
     -f /docker-entrypoint-initdb.d/05-article-images.sql \
     -f /docker-entrypoint-initdb.d/06-topic-icons.sql \
-    -f /docker-entrypoint-initdb.d/07-article-workflow.sql'
+    -f /docker-entrypoint-initdb.d/07-article-workflow.sql \
+    -f /docker-entrypoint-initdb.d/08-search-insights.sql \
+    -f /docker-entrypoint-initdb.d/09-article-review.sql'
 docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
 ```
+
+GitHub Actions builds the app and checks its public routes with both a fresh PostgreSQL database and an upgraded database with existing content. The deployment smoke tests run on pushes and pull requests to `dev` and `main`.
 
 ## Learn More
 

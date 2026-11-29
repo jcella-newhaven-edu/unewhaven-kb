@@ -27,6 +27,7 @@ export type { ArticleActionState } from "@/lib/admin/validation";
 type Change = { slug: string; notice: string; publicTopics?: string[]; aliases?: string[] } | { failure: ArticleActionState };
 
 const staleArticle = "This article changed or was removed. Reload the page before trying again.";
+const staleReview = "The review settings changed. Reload the page before trying again.";
 const slugConflict = { fieldErrors: { slug: "An article or its URL redirect already uses this slug." } };
 const signIn = { error: "Sign in with an editorial account to change articles." };
 const saveFailed = { error: "The article could not be saved. Try again." };
@@ -202,9 +203,9 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
 
   const { slug: originalSlug, updatedToken, draftToken } = version.data;
   const parsed = validateArticle(form, originalSlug);
-  if ("fieldErrors" in parsed) return parsed;
+  if ("fieldErrors" in parsed) return { ...parsed, error: parsed.fieldErrors.reviewToken };
 
-  const { slug, title, summary, topicSlug, topicSlugs, published, content, intent, ownerId, reviewDueOn } = parsed.data;
+  const { slug, title, summary, topicSlug, topicSlugs, published, content, intent, ownerId, reviewDueOn, reviewToken } = parsed.data;
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
@@ -215,6 +216,10 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, originalSlug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+      if (reviewToken !== null && prior.reviewToken !== reviewToken) return { failure: { error: staleReview } };
+      if (prior.published && intent === "apply" && !published) {
+        return { failure: { error: "Use Unpublish to remove this article from the public knowledge base." } };
+      }
       if (!await slugAvailable(client, slug, originalSlug)) return { failure: slugConflict };
       const ownershipFailure = await validateOwner(client, ownerId, session.id);
       if (ownershipFailure) return { failure: ownershipFailure };
@@ -238,12 +243,11 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       await applySnapshot(client, originalSlug, snapshot, published, session.id, ownerId, reviewDueOn);
       if (draft) await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
       await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id);
-      const notice = published ? "published" : prior.published ? "unpublished" : "1";
-      if (!prior.published && !published) return { slug, notice };
+      if (!published) return { slug, notice: "1" };
 
       return {
         slug,
-        notice,
+        notice: "published",
         aliases: [originalSlug, ...await articleAliases(client, slug)],
         publicTopics: await affectedTopicRoutes(client, [...prior.topicSlugs, ...topicSlugs]),
       };
@@ -252,6 +256,47 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
     if (isSlugConflict(error)) return slugConflict;
     console.error("Article update failed.", error);
     return saveFailed;
+  }
+  return finishChange(change);
+}
+
+export async function unpublishArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
+  const session = await getAdminSession();
+  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+
+  const version = validateArticleEditVersion(form);
+  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
+  const { slug, updatedToken, draftToken } = version.data;
+  let change: Change;
+  try {
+    change = await withTransaction(async (client) => {
+      // Take the same lock as bulk imports before locking the article row.
+      await client.query("SELECT lock_article_slug_namespace()");
+      const prior = await readLockedArticle(client, slug, updatedToken);
+      if (!prior) return { failure: { error: staleArticle } };
+      const draft = await readWorkingDraft(client, slug);
+      if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+      if (!prior.published) return { failure: { error: "This article is already a draft." } };
+
+      await recordBaseline(client, prior);
+      await client.query(
+        `UPDATE articles SET published = false, last_editor_id = $2,
+                             updated = GREATEST(statement_timestamp(), updated + interval '1 microsecond')
+         WHERE slug = $1`,
+        [slug, session.id],
+      );
+      await recordRevision(client, slug, prior, "draft", session.id);
+
+      return {
+        slug,
+        notice: "unpublished",
+        aliases: await articleAliases(client, slug),
+        publicTopics: await affectedTopicRoutes(client, prior.topicSlugs),
+      };
+    });
+  } catch (error) {
+    console.error("Article unpublish failed.", error);
+    return { error: "The article could not be unpublished. Try again." };
   }
   return finishChange(change);
 }
@@ -279,12 +324,13 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
 
       const restoredSlug = await slugAvailable(client, revision.slug, slug) ? revision.slug : slug;
       const snapshot = { ...revision, slug: restoredSlug };
-      if (prior.published) {
+      const restoreWorkingDraft = prior.published || draft !== null;
+      if (restoreWorkingDraft) {
         await saveWorkingDraft(client, slug, snapshot, session.id);
       } else {
         await applySnapshot(client, slug, snapshot, false, session.id);
       }
-      const canonicalSlug = prior.published ? slug : restoredSlug;
+      const canonicalSlug = restoreWorkingDraft ? slug : restoredSlug;
       await recordRevision(client, canonicalSlug, snapshot, "restored", session.id);
       return { slug: canonicalSlug, notice: "restored" };
     });

@@ -21,6 +21,7 @@ export type ArticleInput = {
   intent: "working-draft" | "apply" | undefined;
   ownerId: string | null | undefined;
   reviewDueOn: string | null | undefined;
+  reviewToken: string | null;
 };
 
 const NEW_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -104,12 +105,21 @@ export function validateArticleEditVersion(
   return { data: { ...version.data, draftToken: draftToken || null } };
 }
 
-export function validateArticleRevisionId(form: FormData) {
-  const id = formString(form, "revisionId") ?? "";
-  return /^[1-9]\d{0,18}$/.test(id) && (id.length < 19 || id <= POSTGRES_BIGINT_MAX) ? id : null;
+function nonnegativeBigint(value: string | null) {
+  return value !== null && /^(?:0|[1-9]\d{0,18})$/.test(value)
+    && (value.length < 19 || value <= POSTGRES_BIGINT_MAX) ? value : null;
 }
 
-function validReviewDate(value: string) {
+export function validateArticleRevisionId(form: FormData) {
+  const id = nonnegativeBigint(formString(form, "revisionId"));
+  return id === "0" ? null : id;
+}
+
+export function validateArticleReviewToken(form: FormData) {
+  return nonnegativeBigint(formString(form, "reviewToken"));
+}
+
+export function validReviewDate(value: string) {
   if (!REVIEW_DATE.test(value) || value.startsWith("0000-")) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
@@ -124,10 +134,12 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   const topicSlug = formString(form, "topicSlug") ?? "";
   const additional = form.getAll("additionalTopicSlug");
   const additionalTopics = additional.filter((value): value is string => typeof value === "string" && validTopicSlug(value));
-  const published = formString(form, "published");
   const intent = formString(form, "intent");
+  const published = form.has("published") ? formString(form, "published") : String(intent === "apply");
   const owner = formString(form, "ownerId");
   const review = formString(form, "reviewDueOn");
+  const changesReview = originalSlug !== undefined && (form.has("ownerId") || form.has("reviewDueOn"));
+  const reviewToken = changesReview ? validateArticleReviewToken(form) : null;
   const fieldErrors: Record<string, string> = {};
 
   if (rawSlug !== originalSlug) {
@@ -163,6 +175,9 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   if (form.has("reviewDueOn") && (review === null || (review !== "" && !validReviewDate(review)))) {
     fieldErrors.reviewDueOn = "Enter a valid review date.";
   }
+  if (changesReview && reviewToken === null) {
+    fieldErrors.reviewToken = "Reload this page before changing the review settings.";
+  }
 
   let content: ArticleBody | null = null;
   if (originalSlug === undefined || form.has("body")) {
@@ -178,10 +193,11 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   return {
     data: {
       slug, title, summary: summary ?? "", topicSlug, topicSlugs: [topicSlug, ...additionalTopics],
-      published: published === "true", content,
+      published: published === "true" && intent !== "working-draft", content,
       intent: intent === "working-draft" || intent === "apply" ? intent : undefined,
       ownerId: form.has("ownerId") ? owner || null : undefined,
       reviewDueOn: form.has("reviewDueOn") ? review || null : undefined,
+      reviewToken,
     },
   };
 }

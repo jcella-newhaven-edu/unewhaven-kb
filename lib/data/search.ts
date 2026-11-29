@@ -18,6 +18,27 @@ const fields = 'slug, title, summary, topic_slug AS "topicSlug"';
 type Hit = Pick<Article, "slug" | "title" | "summary" | "topicSlug">;
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const synonymGroups = [
+  { keywords: ["mfa", "2fa", "authenticator", "multifactor", "twofactor"], terms: 'mfa OR 2fa OR authenticator OR multifactor OR "multi factor authentication" OR "two factor authentication"' },
+  { keywords: ["wifi", "wireless"], terms: 'wifi OR wi-fi OR wireless OR "wi fi"' },
+];
+
+function synonymTerms(words: string[]) {
+  const keys = new Set(words.map((word) => word.normalize("NFKC").toLowerCase()
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/\p{Dash_Punctuation}/gu, "")));
+  return synonymGroups.filter(({ keywords }) => keywords.some((keyword) => keys.has(keyword)))
+    .map(({ terms }) => terms).join(" OR ");
+}
+
+function textSearch(query: string, limit: number, excludeSlugs: string[] = []) {
+  return queryRows<Hit>(
+    `WITH search_terms AS (SELECT websearch_to_tsquery('english', $1) AS terms)
+     SELECT ${fields} FROM articles CROSS JOIN search_terms
+     WHERE published AND search_document @@ terms AND slug <> ALL($3::text[])
+     ORDER BY ts_rank(search_document, terms) DESC, title, slug LIMIT $2`,
+    [query, limit, excludeSlugs],
+  );
+}
 
 /**
  * Published articles matching a search, best first. Two searches are combined:
@@ -30,28 +51,22 @@ export async function searchArticles(rawQuery: string, limit = 8): Promise<Searc
   cacheLife("hours");
   cacheTag("articles", "topics");
 
-  const query = rawQuery.replaceAll("\0", " ").trim().slice(0, MAX_QUERY_LENGTH);
+  const query = rawQuery.replaceAll("\0", " ").trim().slice(0, MAX_QUERY_LENGTH).replace(/[“”＂]/g, '"');
   if (!query) return [];
 
   const words = query.split(/\s+/);
   // Match any ordinary term, while keeping quoted phrases and exclusions intact.
-  const textQuery = /"|(^|\s)-/.test(query) ? query : words.join(" OR ");
-  const prefixes = words.map((word) => `(^|[^[:alnum:]])${escapeRegex(word)}`);
+  const advanced = /"|(^|\s)-/.test(query);
+  const textQuery = advanced ? query : words.join(" OR ");
 
   const [textHits, prefixHits, topics] = await Promise.all([
-    queryRows<Hit>(
-      `WITH search_terms AS (SELECT websearch_to_tsquery('english', $1) AS terms)
-       SELECT ${fields} FROM articles CROSS JOIN search_terms
-       WHERE published AND search_document @@ terms
-       ORDER BY ts_rank(search_document, terms) DESC, title, slug LIMIT $2`,
-      [textQuery, limit],
-    ),
-    queryRows<Hit>(
+    textSearch(textQuery, limit),
+    advanced ? [] : queryRows<Hit>(
       `SELECT ${fields} FROM articles WHERE published AND NOT EXISTS (
          SELECT 1 FROM unnest($1::text[]) AS prefixes(pattern)
          WHERE title !~* pattern AND summary !~* pattern
        ) ORDER BY title, slug LIMIT $2`,
-      [prefixes, limit],
+      [words.map((word) => `(^|[^[:alnum:]])${escapeRegex(word)}`), limit],
     ),
     getAllTopics(),
   ]);
@@ -59,6 +74,8 @@ export async function searchArticles(rawQuery: string, limit = 8): Promise<Searc
   // Whole-word matches first (they're ranked), then prefix matches not already included.
   const seen = new Set<string>();
   const merged = [...textHits, ...prefixHits].filter((a) => !seen.has(a.slug) && seen.add(a.slug)).slice(0, limit);
+  const synonyms = !advanced && merged.length < limit ? synonymTerms(words) : "";
+  if (synonyms) merged.push(...await textSearch(synonyms, limit - merged.length, [...seen]));
 
   const topicTitle = new Map(topics.map((t) => [t.slug, t.title]));
   return merged.map(({ slug, title, summary, topicSlug }) => ({

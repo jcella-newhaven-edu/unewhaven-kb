@@ -14,8 +14,12 @@ export type AdminArticle = Article & {
   updatedToken: string;
   ownerId: string | null;
   ownerName: string | null;
+  ownerAssigned: boolean;
   reviewDueOn: string | null;
   reviewDue: boolean;
+  reviewToken: string;
+  lastReviewedAt: Date | null;
+  lastReviewerName: string | null;
   workingDraftUpdated: Date | null;
   workingDraftToken: string | null;
   workingDraftEditorName: string | null;
@@ -42,9 +46,11 @@ const fields = `
   assigned.slugs AS "topicSlugs", assigned.topics, creator.display_name AS "authorName",
   editor.display_name AS "lastEditorName", a.published_at AS "publishedAt", a.published, a.updated,
   to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
-  owner.id AS "ownerId", owner.display_name AS "ownerName",
+  owner.id AS "ownerId", owner.display_name AS "ownerName", a.owner_id IS NOT NULL AS "ownerAssigned",
   to_char(a.review_due_on, 'YYYY-MM-DD') AS "reviewDueOn",
   COALESCE(a.review_due_on <= (now() AT TIME ZONE 'America/New_York')::date, false) AS "reviewDue",
+  a.review_version::text AS "reviewToken", a.last_reviewed_at AS "lastReviewedAt",
+  reviewer.display_name AS "lastReviewerName",
   draft.updated AS "workingDraftUpdated", ${draftToken} AS "workingDraftToken",
   draft_editor.display_name AS "workingDraftEditorName"
 `;
@@ -55,6 +61,8 @@ const from = `
   LEFT JOIN admin_accounts creator ON a.author_id = creator.id AND creator.tenant_id = viewer.tenant_id AND viewer.role = 'admin'
   LEFT JOIN admin_accounts editor ON a.last_editor_id = editor.id AND editor.tenant_id = viewer.tenant_id AND viewer.role = 'admin'
   LEFT JOIN admin_accounts owner ON a.owner_id = owner.id AND owner.tenant_id = viewer.tenant_id
+  LEFT JOIN admin_accounts reviewer
+    ON a.last_reviewer_id = reviewer.id AND reviewer.tenant_id = viewer.tenant_id AND viewer.role = 'admin'
   LEFT JOIN article_working_drafts draft ON draft.article_slug = a.slug
   LEFT JOIN admin_accounts draft_editor
     ON draft.last_editor_id = draft_editor.id AND draft_editor.tenant_id = viewer.tenant_id AND viewer.role = 'admin'

@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import { Button, Description, FieldError, Form, Input, InputGroup, Label, TextArea, TextField } from "@heroui/react";
+import { Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, TextArea, TextField } from "@heroui/react";
 import Link from "next/link";
 import { createArticle, updateArticle } from "@/lib/admin/actions";
 import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/articles";
@@ -22,16 +22,14 @@ import {
   EditorArticleTabs,
 } from "./editor-nodes";
 import FormattingToolbar from "./formatting-toolbar";
+import PublishReview from "./publish-review";
+import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "./unsaved-changes";
 
 type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "bodyText">;
-type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn">;
+type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken">;
 
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
-const publicationStatuses = [
-  { value: "false", label: "Draft" },
-  { value: "true", label: "Published" },
-];
 const saveMessages = new Map([
   ["1", "Article saved."],
   ["working-draft", "Working draft saved."],
@@ -39,6 +37,7 @@ const saveMessages = new Map([
   ["unpublished", "Article unpublished."],
   ["restored", "Revision restored as a working draft."],
 ]);
+const draftDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const fieldHint = "text-[.8125rem] leading-[1.5] text-kb-muted";
 const editorSurface = [
   "[&_.tiptap]:min-h-60 min-[58rem]:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-[1.65] [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
@@ -95,13 +94,13 @@ export default function AdminArticleForm({
   const bodyLabelId = `${formId}-body-label`;
   const settingsId = `${formId}-settings`;
   const reviewId = `${formId}-review`;
+  const publicationId = `${formId}-publication`;
   const editable = article?.workingDraft ?? article;
   const [title, setTitle] = useState(editable?.title ?? "");
   const [summary, setSummary] = useState(editable?.summary ?? "");
   const [topic, setTopic] = useState(editable?.topicSlug ?? "");
   const [initialExtraTopics] = useState(() => editable?.topicSlugs?.filter((slug) => slug !== editable.topicSlug) ?? []);
   const [extraTopics, setExtraTopics] = useState(initialExtraTopics);
-  const [published, setPublished] = useState(article?.published ? "true" : "false");
   const [ownerId, setOwnerId] = useState(article?.ownerId ?? "");
   const [reviewDueOn, setReviewDueOn] = useState(article?.reviewDueOn ?? "");
   const [slugOverride, setSlugOverride] = useState<string>();
@@ -140,15 +139,23 @@ export default function AdminArticleForm({
   const savedMessage = saved ? saveMessages.get(saved) : undefined;
   const topicsBySlug = new Map(topics.map((item) => [item.slug, item.title]));
   const slug = slugOverride ?? editable?.slug ?? slugFromTitle(title);
-  const live = article?.published === true;
-  const unpublishing = live && published === "false";
+  const live = article?.published ? article : undefined;
+  const liveDocument = useMemo(() => {
+    if (!editor || !live) return null;
+    try {
+      return editor.schema.nodeFromJSON(editorContent(live));
+    } catch {
+      return null;
+    }
+  }, [editor, live]);
+  const changesLiveBody = !!live && !!editor && !liveDocument?.eq(editor.state.doc);
+  const workingDraft = article?.workingDraft;
   const actionsDisabled = !editor || !topics.length || saving || uploading;
   const hasUnsavedChanges = bodyChanged
     || title !== (editable?.title ?? "")
     || summary !== (editable?.summary ?? "")
     || topic !== (editable?.topicSlug ?? "")
     || slug !== (editable?.slug ?? "")
-    || published !== (live ? "true" : "false")
     || ownerId !== (article?.ownerId ?? "")
     || reviewDueOn !== (article?.reviewDueOn ?? "")
     || extraTopics.length !== initialExtraTopics.length
@@ -159,8 +166,18 @@ export default function AdminArticleForm({
     return parent ? `${parent} / ${title}` : title;
   }
 
+  const topicOptions = topics.map((item) => ({ value: item.slug, label: topicLabel(item) }));
+  const publicationDetails = {
+    title: title.trim(),
+    summary: summary.trim(),
+    slug: slug === article?.slug ? slug : slug.trim(),
+    topicSlug: topic,
+    topicSlugs: [topic, ...extraTopics],
+  };
+
   return (
     <Form
+      id={formId}
       action={save}
       className="grid gap-5"
       aria-busy={saving}
@@ -171,7 +188,8 @@ export default function AdminArticleForm({
         <>
           <input type="hidden" name="originalSlug" value={article.slug} />
           <input type="hidden" name="updatedToken" value={article.updatedToken} />
-          <input type="hidden" name="draftToken" value={article.workingDraft?.updatedToken ?? ""} />
+          <input type="hidden" name="draftToken" value={workingDraft?.updatedToken ?? ""} />
+          <input type="hidden" name="reviewToken" value={article.reviewToken} />
         </>
       )}
       {body && <input type="hidden" name="body" value={JSON.stringify(body)} />}
@@ -200,20 +218,9 @@ export default function AdminArticleForm({
           <div className="grid min-w-0 gap-4 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5">
             <h2 id={settingsId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Article settings</h2>
             <AdminSelect
-              label="Publication status"
-              name="published"
-              options={publicationStatuses}
-              value={published}
-              onChange={setPublished}
-              description={live ? "Choose Draft to enable Unpublish." : undefined}
-              error={errors.published}
-              isDisabled={saving}
-            />
-
-            <AdminSelect
               label="Primary topic"
               name="topicSlug"
-              options={topics.map((item) => ({ value: item.slug, label: topicLabel(item) }))}
+              options={topicOptions}
               value={topic}
               onChange={(selected) => {
                 setTopic(selected);
@@ -274,14 +281,6 @@ export default function AdminArticleForm({
                 {live && " Publishing a new slug redirects the current public URL."}
               </Description>
               {errors.slug && <FieldError>{errors.slug}</FieldError>}
-              {article && (
-                <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-kb-heading [overflow-wrap:anywhere]">
-                  <span className="text-sm font-[650]">Current URL</span>
-                  {article.published
-                    ? <Link href={`/articles/${encodeURIComponent(article.slug)}`} className={`min-w-0 ${styles.backLink}`}>/articles/{article.slug}</Link>
-                    : <code className="text-sm text-kb-muted">/articles/{article.slug}</code>}
-                </div>
-              )}
             </TextField>
           </div>
           <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={reviewId}>
@@ -302,28 +301,52 @@ export default function AdminArticleForm({
             </TextField>
           </section>
           {history}
-          <div className="grid gap-3">
+          <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={publicationId}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
+              <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
+                <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
+              </Chip>
+            </div>
+            {live && (
+              <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
+                <span className="font-semibold text-kb-heading">Live version</span>
+                <span className="text-kb-muted">{live.title}</span>
+                <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
+              </div>
+            )}
+            {workingDraft ? (
+              <div className="grid min-w-0 gap-0.5 text-sm">
+                <span className="font-semibold text-kb-heading">Editing the working draft</span>
+                <span className={fieldHint}>Saved <time dateTime={workingDraft.updated.toISOString()}>{draftDate.format(workingDraft.updated)} UTC</time></span>
+              </div>
+            ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
             {saveError && <AdminFeedback status="danger">{saveError}</AdminFeedback>}
             {savedMessage && !hasUnsavedChanges && !saving && !saveError && (
               <AdminFeedback status="success">{savedMessage}</AdminFeedback>
             )}
-            {article?.workingDraft && <p className={fieldHint}>Editing a saved working draft.</p>}
             <div className={styles.formActions}>
               <Button
                 type="submit"
-                name={live ? "intent" : undefined}
-                value={live ? "working-draft" : undefined}
+                name="intent"
+                value="working-draft"
                 variant="primary"
                 isPending={saving}
                 isDisabled={actionsDisabled}
               >
-                {saving ? "Saving…" : live ? "Save working draft" : article ? "Save changes" : "Create article"}
+                {saving ? "Saving…" : live ? "Save working draft" : "Save draft"}
               </Button>
-              {live && (
-                <Button type="submit" name="intent" value="apply" variant={unpublishing ? "danger-soft" : "secondary"} isDisabled={actionsDisabled}>
-                  {unpublishing ? "Unpublish" : "Publish changes"}
-                </Button>
-              )}
+              <PublishReview
+                formId={formId}
+                current={publicationDetails}
+                body={body ?? initialBody}
+                live={live}
+                changesLiveBody={changesLiveBody}
+                topicOptions={topicOptions}
+                disabled={actionsDisabled}
+                saving={saving}
+                error={saveError}
+              />
               <DraftPreview
                 title={title}
                 summary={summary}
@@ -333,12 +356,19 @@ export default function AdminArticleForm({
               <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
             </div>
             {live && (
-              <p className={fieldHint}>
-                {unpublishing ? "Unpublish removes this article from the public knowledge base." : "Publish changes applies this version to the public article."}
-              </p>
+              <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
+                <UnpublishArticle
+                  slug={live.slug}
+                  title={live.title}
+                  updatedToken={live.updatedToken}
+                  draftToken={workingDraft?.updatedToken ?? ""}
+                  hasUnsavedChanges={hasUnsavedChanges}
+                  disabled={actionsDisabled}
+                />
+              </div>
             )}
-            {deletion}
-          </div>
+          </section>
+          {deletion}
         </aside>
       </fieldset>
       <UnsavedChangesWarning active={hasUnsavedChanges} />

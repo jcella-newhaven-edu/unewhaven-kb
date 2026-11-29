@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { createContext, startTransition, useContext, useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
+import { submitSearch } from "@/app/search/actions";
 import type { SearchResult } from "@/lib/data/search";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
 
@@ -140,6 +141,15 @@ function SearchDialog() {
     requestEditorNavigation(() => router.push(href));
   }
 
+  function seeAll(value: string) {
+    onOpenChange(false);
+    requestEditorNavigation(() => {
+      const form = new FormData();
+      form.set("q", value);
+      startTransition(() => submitSearch(form));
+    });
+  }
+
   const trimmed = query.trim();
   const isLoading = loadedQuery !== query;
   const heading = trimmed ? "Articles" : "Recently updated";
@@ -159,7 +169,7 @@ function SearchDialog() {
               <SearchField aria-label="Search articles" autoFocus>
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input placeholder="Search articles…" />
+                  <SearchField.Input placeholder="Search articles…" maxLength={100} />
                   <SearchField.ClearButton />
                 </SearchField.Group>
               </SearchField>
@@ -180,12 +190,12 @@ function SearchDialog() {
                 )}
               >
                 {(r) => (
-                  <ListBox.Item id={r.slug} textValue={r.title} className="flex-col items-start gap-0.5 rounded-lg px-3 py-2.5">
-                    <span className="flex w-full items-baseline justify-between gap-3">
-                      <span className="font-medium text-foreground">{highlight(r.title, trimmed)}</span>
-                      <span className="shrink-0 text-xs text-muted">{r.topicTitle}</span>
+                  <ListBox.Item id={r.slug} textValue={r.title} className="min-w-0 flex-col items-start gap-1 rounded-lg px-3 py-2.5">
+                    <span className="flex w-full min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                      <span className="min-w-0 font-medium text-foreground wrap-anywhere">{highlight(r.title, trimmed)}</span>
+                      <span className="min-w-0 text-xs text-muted wrap-anywhere sm:max-w-[38%] sm:shrink-0 sm:text-end">{r.topicTitle}</span>
                     </span>
-                    {r.summary && <span className="line-clamp-1 text-sm text-muted">{highlight(r.summary, trimmed)}</span>}
+                    {r.summary && <span className="line-clamp-1 w-full min-w-0 text-sm text-muted">{highlight(r.summary, trimmed)}</span>}
                   </ListBox.Item>
                 )}
               </ListBox>
@@ -212,7 +222,7 @@ function SearchDialog() {
             {trimmed && (
               <button
                 type="button"
-                onClick={() => go(`/search?q=${encodeURIComponent(trimmed)}`)}
+                onClick={() => seeAll(trimmed)}
                 className="rounded-sm font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 See all results
@@ -232,7 +242,7 @@ function highlight(text: string, query: string): ReactNode {
   const pattern = new RegExp(`(${words.join("|")})`, "gi");
   return text.split(pattern).map((part, i) =>
     i % 2 === 1 ? (
-      <mark key={i} className="rounded-sm bg-unh-secondary/40 text-inherit dark:bg-unh-secondary/30">
+      <mark key={i} className="rounded-sm bg-unh-secondary/40 text-kb-heading dark:bg-unh-secondary/30">
         {part}
       </mark>
     ) : (

@@ -9,3 +9,5 @@ COPY --chmod=0644 db/migrations/002-article-topics-metadata.sql /docker-entrypoi
 COPY --chmod=0644 db/migrations/003-article-images.sql /docker-entrypoint-initdb.d/05-article-images.sql
 COPY --chmod=0644 db/migrations/004-topic-icons.sql /docker-entrypoint-initdb.d/06-topic-icons.sql
 COPY --chmod=0644 db/migrations/005-article-workflow.sql /docker-entrypoint-initdb.d/07-article-workflow.sql
+COPY --chmod=0644 db/migrations/006-search-insights.sql /docker-entrypoint-initdb.d/08-search-insights.sql
+COPY --chmod=0644 db/migrations/007-article-review.sql /docker-entrypoint-initdb.d/09-article-review.sql

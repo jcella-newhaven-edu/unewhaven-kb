@@ -7,11 +7,11 @@ import { EyeIcon } from "@heroicons/react/24/outline";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, OutlineLinks } from "@/components/ArticlePresentation";
 
-type PreviewArticle = { title: string; summary: string; body: JSONContent };
+type PreviewArticle = { title: string; summary: string; body: JSONContent; bodyText?: string };
 
-function PreviewContent({ title, summary, body }: PreviewArticle) {
+export function DraftPreviewContent({ title, summary, body, bodyText = "" }: PreviewArticle) {
   const id = useId();
-  const { content, headings } = prepareArticleBody(body, "", `preview-${id}`);
+  const { content, headings } = prepareArticleBody(body, bodyText, `preview-${id}`);
 
   return (
     <article className="mx-auto min-w-0 max-w-[49rem] wrap-anywhere">
@@ -54,7 +54,7 @@ export default function DraftPreview({
               <Modal.CloseTrigger aria-label="Close draft preview" />
             </Modal.Header>
             <Modal.Body className="min-w-0">
-              <PreviewContent title={title} summary={summary} body={body} />
+              <DraftPreviewContent title={title} summary={summary} body={body} />
             </Modal.Body>
           </Modal.Dialog>
         </Modal.Container>

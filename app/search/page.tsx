@@ -5,6 +5,7 @@ import { Breadcrumbs, Button } from "@heroui/react";
 import { searchArticles } from "@/lib/data/search";
 import ArticleCardList from "../article-card-list";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
+import { submitSearch } from "./actions";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -37,10 +38,10 @@ async function QueryBox({ searchParams }: Pick<PageProps<"/search">, "searchPara
   return <SearchForm defaultValue={(Array.isArray(q) ? q[0] : q) ?? ""} />;
 }
 
-// A plain GET form, so search works without JavaScript and results pages can be shared.
+// Server Action submission redirects to a shareable GET results page.
 function SearchForm({ defaultValue }: { defaultValue: string }) {
   return (
-    <form action="/search" method="get" role="search" className="mt-5.5 flex max-w-[35rem] items-stretch gap-2.5">
+    <form action={submitSearch} role="search" className="mt-5.5 flex max-w-[35rem] items-stretch gap-2.5">
       <label htmlFor="search-q" className="sr-only">
         Search articles
       </label>
@@ -50,6 +51,7 @@ function SearchForm({ defaultValue }: { defaultValue: string }) {
           id="search-q"
           name="q"
           type="search"
+          maxLength={100}
           defaultValue={defaultValue}
           placeholder="Search articles…"
           autoComplete="off"

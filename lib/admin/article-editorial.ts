@@ -14,6 +14,7 @@ export type ArticleSnapshot = {
 
 export type LockedArticle = ArticleSnapshot & {
   updatedToken: string;
+  reviewToken: string;
   published: boolean;
   lastEditorId: string | null;
 };
@@ -26,7 +27,8 @@ const updatedVersion = `to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:M
 
 export async function readLockedArticle(client: PoolClient, slug: string, updatedToken: string) {
   const { rows: [article] } = await client.query<Omit<LockedArticle, "topicSlugs">>(
-    `SELECT ${snapshotFields}, ${updatedVersion} AS "updatedToken", published, last_editor_id AS "lastEditorId"
+    `SELECT ${snapshotFields}, ${updatedVersion} AS "updatedToken", review_version::text AS "reviewToken",
+            published, last_editor_id AS "lastEditorId"
      FROM articles WHERE slug = $1 AND ${updatedVersion} = $2 FOR UPDATE`,
     [slug, updatedToken],
   );
