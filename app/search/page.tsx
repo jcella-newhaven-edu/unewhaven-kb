@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs, Button } from "@heroui/react";
-import { searchArticles } from "@/lib/data/search";
+import { FULL_SEARCH_RESULT_LIMIT, searchArticles } from "@/lib/data/search";
 import ArticleCardList from "../article-card-list";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
 import { submitSearch } from "./actions";
@@ -18,16 +18,19 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
     return <p className={styles.status}>Type a word or two above to search every article.</p>;
   }
 
-  const results = await searchArticles(query, 50);
+  const results = await searchArticles(query, FULL_SEARCH_RESULT_LIMIT + 1);
+  const hasMore = results.length > FULL_SEARCH_RESULT_LIMIT;
 
   return (
     <>
       <p className={styles.status} role="status">
-        {results.length === 0
-          ? `No articles match “${query}”.`
-          : `${results.length} ${results.length === 1 ? "article matches" : "articles match"} “${query}”`}
+        {hasMore
+          ? `Showing the first ${FULL_SEARCH_RESULT_LIMIT} matches for “${query}”.`
+          : results.length === 0
+            ? `No articles match “${query}”.`
+            : `${results.length} ${results.length === 1 ? "article matches" : "articles match"} “${query}”`}
       </p>
-      {results.length > 0 && <ArticleCardList articles={results} className="mt-6" />}
+      {results.length > 0 && <ArticleCardList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} className="mt-6" />}
     </>
   );
 }

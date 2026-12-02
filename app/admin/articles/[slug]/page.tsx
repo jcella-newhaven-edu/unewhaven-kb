@@ -1,5 +1,14 @@
 import { notFound } from "next/navigation";
-import { getAdminArticle, listAdminTopics, listArticleOwners, listArticleRevisions, type AdminArticle, type AdminTopic, type ArticleRevision } from "@/lib/admin/articles";
+import {
+  getAdminArticle,
+  latestArticleEdit,
+  listAdminTopics,
+  listArticleOwners,
+  listArticleRevisions,
+  type AdminArticle,
+  type AdminTopic,
+  type ArticleRevision,
+} from "@/lib/admin/articles";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import AdminArticleForm from "../editor";
 import { DeleteArticle } from "../delete";
@@ -17,6 +26,7 @@ function ArticleHistory({ article, topics, revisions, showAttribution }: {
   showAttribution: boolean;
 }) {
   const { slug, title, summary, topicSlug, topicSlugs, bodyText } = article.workingDraft ?? article;
+  const { edited, editorName } = latestArticleEdit(article);
 
   return (
     <section className={styles.detailsPanel} aria-label="Article history">
@@ -38,12 +48,12 @@ function ArticleHistory({ article, topics, revisions, showAttribution }: {
         </div>
         <div>
           <dt>Last edited</dt>
-          <dd><time dateTime={article.updated.toISOString()}>{historyDate.format(article.updated)} UTC</time></dd>
+          <dd><time dateTime={edited.toISOString()}>{historyDate.format(edited)} UTC</time></dd>
         </div>
         {showAttribution && (
           <div>
             <dt>Last edited by</dt>
-            <dd>{article.lastEditorName ?? "Not recorded"}</dd>
+            <dd>{editorName ?? "Not recorded"}</dd>
           </div>
         )}
       </dl>

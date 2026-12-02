@@ -12,9 +12,8 @@ import { Card } from "@heroui/react";
 import Link from "next/link";
 import { SearchTrigger } from "@/components/SearchDialog";
 import TopicIcon from "@/components/TopicIcon";
-import { getArticleSlugs, getRecentArticles } from "@/lib/data/articles";
+import { getRecentArticles, resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { getAllTopics, getTopics } from "@/lib/data/topics";
-import { IT_SUPPORT_URL } from "@/lib/site-links";
 
 const commonTasks = [
   {
@@ -81,13 +80,13 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 });
 
 export default async function Home() {
-  const [topics, recent, publishedSlugs, allTopics] = await Promise.all([
+  const [topics, recent, resolvedGuides, allTopics] = await Promise.all([
     getTopics(),
     getRecentArticles(4),
-    getArticleSlugs(),
+    resolvePublishedArticleSlugs(commonTasks.flatMap((task) => task.guideSlugs)),
     getAllTopics(),
   ]);
-  const published = new Set(publishedSlugs.map(({ slug }) => slug));
+  const publishedGuides = new Map(resolvedGuides.map(({ requestedSlug, slug }) => [requestedSlug, slug]));
   const topicTitles = new Map(allTopics.map(({ slug, title }) => [slug, title]));
 
   return (
@@ -181,7 +180,7 @@ export default async function Home() {
             </h2>
             <ul className="max-[49.375rem]:grid max-[49.375rem]:grid-cols-2 max-[49.375rem]:gap-x-3.25">
               {commonTasks.map(({ title, icon: Icon, guideSlugs, fallback }) => {
-                const slug = guideSlugs.find((candidate) => published.has(candidate));
+                const slug = guideSlugs.map((candidate) => publishedGuides.get(candidate)).find(Boolean);
                 const label = (
                   <>
                     <Icon aria-hidden="true" className="size-5 flex-none text-link max-[33.125rem]:size-4" />

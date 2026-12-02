@@ -12,6 +12,7 @@ import { slugFromTitle } from "@/lib/admin/slug";
 import AdminFeedback from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
+import DiscardDraft from "./discard-draft";
 import DraftPreview from "./draft-preview";
 import {
   EditorArticleAccordion,
@@ -33,6 +34,7 @@ const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" 
 const saveMessages = new Map([
   ["1", "Article saved."],
   ["working-draft", "Working draft saved."],
+  ["discarded-draft", "Working draft discarded."],
   ["published", "Article published."],
   ["unpublished", "Article unpublished."],
   ["restored", "Revision restored as a working draft."],
@@ -355,16 +357,29 @@ export default function AdminArticleForm({
               />
               <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
             </div>
-            {live && (
+            {(live || workingDraft) && (
               <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
-                <UnpublishArticle
-                  slug={live.slug}
-                  title={live.title}
-                  updatedToken={live.updatedToken}
-                  draftToken={workingDraft?.updatedToken ?? ""}
-                  hasUnsavedChanges={hasUnsavedChanges}
-                  disabled={actionsDisabled}
-                />
+                {article && workingDraft && (
+                  <DiscardDraft
+                    slug={article.slug}
+                    title={article.title}
+                    published={article.published}
+                    updatedToken={article.updatedToken}
+                    draftToken={workingDraft.updatedToken}
+                    hasUnsavedChanges={hasUnsavedChanges}
+                    disabled={saving || uploading}
+                  />
+                )}
+                {live && (
+                  <UnpublishArticle
+                    slug={live.slug}
+                    title={live.title}
+                    updatedToken={live.updatedToken}
+                    draftToken={workingDraft?.updatedToken ?? ""}
+                    hasUnsavedChanges={hasUnsavedChanges}
+                    disabled={actionsDisabled}
+                  />
+                )}
               </div>
             )}
           </section>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Button, Chip, Dropdown, SearchField } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
-import { listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
+import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
 import AdminFeedback from "./admin-feedback";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
@@ -48,16 +48,12 @@ const columns: (SortColumn<ArticleSortKey> & { className?: string })[] = [
 
 const defaultSort: SortState<ArticleSortKey> = { key: "updated", direction: "desc" };
 
-function draftIsLatestEdit(article: AdminArticleSummary) {
-  return article.workingDraftToken !== null && article.workingDraftToken >= article.updatedToken;
-}
-
 const sortValues: Record<ArticleSortKey, (article: AdminArticleSummary) => string | number | null> = {
   title: (article) => article.title,
   status: (article) => Number(article.published),
   author: (article) => article.authorName,
   published: (article) => article.publishedAt?.getTime() ?? null,
-  updated: (article) => draftIsLatestEdit(article) ? article.workingDraftToken : article.updatedToken,
+  updated: (article) => latestArticleEdit(article).token,
 };
 
 const dateFormat = new Intl.DateTimeFormat("en-US", {
@@ -235,9 +231,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     <tbody className={adminTable.body}>
                       {entries.map((article) => {
                         const href = `/admin/articles/${encodeURIComponent(article.slug)}`;
-                        const draftLatest = draftIsLatestEdit(article);
-                        const edited = (draftLatest && article.workingDraftUpdated) || article.updated;
-                        const editorName = draftLatest ? article.workingDraftEditorName : article.lastEditorName;
+                        const { edited, editorName } = latestArticleEdit(article);
                         return (
                           <tr key={article.slug} className={adminTable.row}>
                             <th scope="row" className={adminTable.name}>

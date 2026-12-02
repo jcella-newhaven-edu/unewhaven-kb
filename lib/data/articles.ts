@@ -39,6 +39,22 @@ export async function getArticle(slug: string) {
   return article ?? null;
 }
 
+/** Resolve current and historical slugs to published article links. */
+export async function resolvePublishedArticleSlugs(slugs: string[]) {
+  "use cache";
+  cacheLife("days");
+  cacheTag("articles");
+
+  return queryRows<{ requestedSlug: string; slug: string }>(
+    `SELECT requested.slug AS "requestedSlug", a.slug
+     FROM unnest($1::text[]) AS requested(slug)
+     LEFT JOIN article_slug_redirects r ON r.old_slug = requested.slug
+     JOIN articles a ON a.slug = COALESCE(r.article_slug, requested.slug)
+     WHERE a.published`,
+    [slugs],
+  );
+}
+
 /** Published articles in any of several topics (e.g. a topic and its subtopics), A to Z. */
 export async function getArticlesByTopics(topicSlugs: string[]) {
   "use cache";

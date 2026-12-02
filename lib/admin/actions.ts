@@ -301,6 +301,34 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
   return finishChange(change);
 }
 
+export async function discardWorkingDraft(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
+  const session = await getAdminSession();
+  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+
+  const version = validateArticleEditVersion(form);
+  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
+  const { slug, updatedToken, draftToken } = version.data;
+  if (!draftToken) return { error: "Reload this page before changing the working draft." };
+
+  let change: Change;
+  try {
+    change = await withTransaction(async (client) => {
+      await client.query("SELECT lock_article_slug_namespace()");
+      const prior = await readLockedArticle(client, slug, updatedToken);
+      if (!prior) return { failure: { error: staleArticle } };
+      const draft = await readWorkingDraft(client, slug);
+      if (draft?.updatedToken !== draftToken) return { failure: { error: staleArticle } };
+
+      await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
+      return { slug, notice: "discarded-draft" };
+    });
+  } catch (error) {
+    console.error("Working draft discard failed.", error);
+    return { error: "The working draft could not be discarded. Try again." };
+  }
+  return finishChange(change);
+}
+
 export async function restoreArticleRevision(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await getAdminSession();
   if (session?.role !== "admin" && session?.role !== "editor") return signIn;
@@ -352,6 +380,8 @@ export async function deleteArticle(_previous: ArticleActionState, form: FormDat
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
+      // Bulk imports take the namespace lock before locking the article table.
+      await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);

@@ -12,6 +12,7 @@ export type SearchResult = {
   topicTitle: string;
 };
 
+export const FULL_SEARCH_RESULT_LIMIT = 50;
 const MAX_QUERY_LENGTH = 100;
 const fields = 'slug, title, summary, topic_slug AS "topicSlug"';
 

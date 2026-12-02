@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { searchArticles } from "@/lib/data/search";
+import { FULL_SEARCH_RESULT_LIMIT, searchArticles } from "@/lib/data/search";
 import { recordSearchMiss, searchMissLabel } from "@/lib/data/search-insights";
 
 export async function submitSearch(form: FormData) {
@@ -11,7 +11,7 @@ export async function submitSearch(form: FormData) {
 
   if (typeof raw === "string" && searchMissLabel(raw)) {
     try {
-      if ((await searchArticles(query, 50)).length === 0) await recordSearchMiss(raw);
+      if ((await searchArticles(query, FULL_SEARCH_RESULT_LIMIT + 1)).length === 0) await recordSearchMiss(raw);
     } catch {
       // Recording an insight is optional for completing a search.
     }

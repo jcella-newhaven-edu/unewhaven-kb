@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, startTransition, useContext, useEffect, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
@@ -19,6 +19,18 @@ const isTypingIn = (el: EventTarget | null) =>
 
 type SearchOpenState = [isOpen: boolean, setOpen: (open: boolean) => void];
 const SearchOpenContext = createContext<SearchOpenState | null>(null);
+
+type SearchRequest = { query: string; retry?: true };
+type SearchResponse = { request: SearchRequest; results: SearchResult[] | null };
+
+function isSearchResult(value: unknown): value is SearchResult {
+  return typeof value === "object" && value !== null
+    && "slug" in value && typeof value.slug === "string"
+    && "title" in value && typeof value.title === "string"
+    && "summary" in value && typeof value.summary === "string"
+    && "topicSlug" in value && typeof value.topicSlug === "string"
+    && "topicTitle" in value && typeof value.topicTitle === "string";
+}
 
 function useSearchOpen(): SearchOpenState {
   const state = useContext(SearchOpenContext);
@@ -81,59 +93,80 @@ export function NavbarSearchTrigger() {
 function SearchDialog() {
   const router = useRouter();
   const [isOpen, setOpen] = useSearchOpen();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [loadedQuery, setLoadedQuery] = useState<string | null>(null); // query the current results are for
+  const [request, setRequest] = useState<SearchRequest>({ query: "" });
+  const [response, setResponse] = useState<SearchResponse | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+
+  const onOpenChange = useCallback((open: boolean) => {
+    setOpen(open);
+    if (!open) setRequest({ query: "" });
+  }, [setOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
         e.preventDefault();
         e.stopPropagation();
-        setOpen(false);
-        setQuery("");
+        onOpenChange(false);
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         // Autocomplete forwards input keystrokes to its listbox. Handle this shortcut once.
         e.stopPropagation();
-        setOpen(!isOpen);
-        if (isOpen) setQuery("");
+        onOpenChange(!isOpen);
       } else if (e.key === "/" && !e.metaKey && !e.ctrlKey && !isTypingIn(e.target)) {
         e.preventDefault();
-        setOpen(true);
+        onOpenChange(true);
       }
     };
     // Close the modal before the search field handles Escape as a clear action.
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [isOpen, setOpen]);
+  }, [isOpen, onOpenChange]);
 
   // Search after a short pause in typing; an empty query loads suggestions straight away.
   useEffect(() => {
     if (!isOpen) return;
     const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     const timer = setTimeout(
       async () => {
+        timeout = setTimeout(() => {
+          controller.abort();
+          setResponse({ request, results: null });
+        }, 10000);
         try {
-          const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
-          const data: { results: SearchResult[] } = await res.json();
-          setResults(data.results);
-          setLoadedQuery(query);
+          const res = await fetch(`/api/search?q=${encodeURIComponent(request.query)}`, {
+            signal: controller.signal,
+          });
+          if (!res.ok) throw new Error("Search request failed");
+          const data: unknown = await res.json();
+          if (typeof data !== "object" || data === null || !("results" in data)
+            || !Array.isArray(data.results) || !data.results.every(isSearchResult)) {
+            throw new Error("Invalid search results");
+          }
+          if (!controller.signal.aborted) setResponse({ request, results: data.results });
         } catch {
-          // Aborted because the query changed, or the request failed: keep the previous results.
+          if (!controller.signal.aborted) setResponse({ request, results: null });
+        } finally {
+          clearTimeout(timeout);
         }
       },
-      query.trim() ? 150 : 0,
+      request.query.trim() && !request.retry ? 150 : 0,
     );
     return () => {
       clearTimeout(timer);
+      clearTimeout(timeout);
       controller.abort();
     };
-  }, [query, isOpen]);
+  }, [request, isOpen]);
 
-  function onOpenChange(open: boolean) {
-    setOpen(open);
-    if (!open) setQuery("");
+  function changeQuery(query: string) {
+    setRequest((current) => current.query === query ? current : { query });
+  }
+
+  function retrySearch() {
+    searchInput.current?.focus();
+    setRequest({ query: request.query, retry: true });
   }
 
   function go(href: string) {
@@ -150,8 +183,12 @@ function SearchDialog() {
     });
   }
 
-  const trimmed = query.trim();
-  const isLoading = loadedQuery !== query;
+  const trimmed = request.query.trim();
+  // Each query change and retry creates a fresh request, even when the text repeats.
+  const currentResponse = response?.request === request ? response : null;
+  const results = currentResponse?.results ?? [];
+  const isLoading = currentResponse === null;
+  const failed = currentResponse?.results === null;
   const heading = trimmed ? "Articles" : "Recently updated";
 
   return (
@@ -164,43 +201,43 @@ function SearchDialog() {
             </Modal.Heading>
             <Modal.CloseTrigger aria-label="Close search" />
           </Modal.Header>
-          <Autocomplete inputValue={query} onInputChange={setQuery}>
+          <Autocomplete inputValue={request.query} onInputChange={changeQuery}>
             <div className="border-b border-border p-3">
               <SearchField aria-label="Search articles" autoFocus>
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input placeholder="Search articles…" maxLength={100} />
+                  <SearchField.Input ref={searchInput} placeholder="Search articles…" maxLength={100} />
                   <SearchField.ClearButton />
                 </SearchField.Group>
               </SearchField>
             </div>
 
-            <div className="max-h-[min(60vh,28rem)] overflow-y-auto p-2" aria-busy={isLoading}>
-              {results.length > 0 && (
+            {results.length > 0 && (
+              <div className="max-h-[min(60vh,28rem)] overflow-y-auto p-2">
                 <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">{heading}</p>
-              )}
-              <ListBox
-                aria-label={heading}
-                items={results}
-                onAction={(slug) => go(`/articles/${encodeURIComponent(slug)}`)}
-                renderEmptyState={() => (
-                  <p className="px-3 py-8 text-center text-sm text-muted">
-                    {isLoading ? "Searching…" : trimmed ? <>No articles match “{trimmed}”.</> : "No articles yet."}
-                  </p>
-                )}
-              >
-                {(r) => (
-                  <ListBox.Item id={r.slug} textValue={r.title} className="min-w-0 flex-col items-start gap-1 rounded-lg px-3 py-2.5">
-                    <span className="flex w-full min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                      <span className="min-w-0 font-medium text-foreground wrap-anywhere">{highlight(r.title, trimmed)}</span>
-                      <span className="min-w-0 text-xs text-muted wrap-anywhere sm:max-w-[38%] sm:shrink-0 sm:text-end">{r.topicTitle}</span>
-                    </span>
-                    {r.summary && <span className="line-clamp-1 w-full min-w-0 text-sm text-muted">{highlight(r.summary, trimmed)}</span>}
-                  </ListBox.Item>
-                )}
-              </ListBox>
-            </div>
+                <ListBox aria-label={heading} items={results} onAction={(slug) => go(`/articles/${encodeURIComponent(slug)}`)}>
+                  {(r) => (
+                    <ListBox.Item id={r.slug} textValue={r.title} className="min-w-0 flex-col items-start gap-1 rounded-lg px-3 py-2.5">
+                      <span className="flex w-full min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
+                        <span className="min-w-0 font-medium text-foreground wrap-anywhere">{highlight(r.title, trimmed)}</span>
+                        <span className="min-w-0 text-xs text-muted wrap-anywhere sm:max-w-[38%] sm:shrink-0 sm:text-end">{r.topicTitle}</span>
+                      </span>
+                      {r.summary && <span className="line-clamp-1 w-full min-w-0 text-sm text-muted">{highlight(r.summary, trimmed)}</span>}
+                    </ListBox.Item>
+                  )}
+                </ListBox>
+              </div>
+            )}
           </Autocomplete>
+
+          {results.length === 0 && (
+            <div className="min-w-0 px-5 py-8 text-center text-sm text-muted">
+              <p role="status" className="wrap-anywhere">
+                {isLoading ? "Searching…" : failed ? "Could not load search results." : trimmed ? <>No articles match “{trimmed}”.</> : "No articles yet."}
+              </p>
+              {failed && <Button type="button" size="sm" variant="secondary" onPress={retrySearch} className="mt-3">Retry search</Button>}
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-muted">
             <span className="flex items-center gap-3">

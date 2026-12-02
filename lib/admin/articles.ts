@@ -29,6 +29,14 @@ type WorkingDraft = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "
   updatedToken: string;
 };
 export type AdminArticleSummary = Omit<AdminArticle, "body" | "bodyText" | "workingDraft">;
+
+export function latestArticleEdit(article: AdminArticleSummary) {
+  if (article.workingDraftUpdated && article.workingDraftToken && article.workingDraftToken >= article.updatedToken) {
+    return { edited: article.workingDraftUpdated, token: article.workingDraftToken, editorName: article.workingDraftEditorName };
+  }
+  return { edited: article.updated, token: article.updatedToken, editorName: article.lastEditorName };
+}
+
 export type AdminTopic = { slug: string; title: string; parentSlug: string | null };
 export type ArticleOwner = { id: string; name: string };
 export type ArticleRevision = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "bodyText" | "published"> & {
