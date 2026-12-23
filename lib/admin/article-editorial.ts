@@ -79,18 +79,49 @@ export async function saveWorkingDraft(client: PoolClient, slug: string, snapsho
   );
 }
 
+// Draft saves by the same editor this close together update one revision,
+// until an hour has passed since that revision's first save.
+const draftMergeWindow = "10 minutes";
+const draftMergeSpan = "1 hour";
+
+/**
+ * Records a revision. With `merge`, a draft save updates the latest revision in place when that
+ * revision is also a mergeable draft by the same editor from the last few minutes whose first
+ * save was within the last hour. Published, unpublish, restore and baseline revisions are always
+ * inserted and are never merged into.
+ */
 export async function recordRevision(
   client: PoolClient,
   articleSlug: string,
   snapshot: ArticleSnapshot,
   kind: "draft" | "published" | "restored",
   editorId: string,
+  { merge = false }: { merge?: boolean } = {},
 ) {
+  const mergeable = merge && kind === "draft";
+  if (mergeable) {
+    const { rowCount } = await client.query(
+      `WITH latest AS (
+         SELECT id, kind, mergeable, editor_id, created_at, merged_since FROM article_revisions
+         WHERE article_slug = $1 ORDER BY created_at DESC, id DESC LIMIT 1 FOR UPDATE
+       )
+       UPDATE article_revisions r
+       SET slug = $2, title = $3, summary = $4, topic_slug = $5, topic_slugs = $6,
+           body = $7::jsonb, body_text = $8, created_at = GREATEST(statement_timestamp(), latest.created_at)
+       FROM latest
+       WHERE r.id = latest.id AND latest.kind = 'draft' AND latest.mergeable AND latest.editor_id = $9
+         AND latest.created_at > statement_timestamp() - $10::interval
+         AND latest.merged_since > statement_timestamp() - $11::interval`,
+      [articleSlug, ...snapshotValues(snapshot), editorId, draftMergeWindow, draftMergeSpan],
+    );
+    if (rowCount === 1) return;
+  }
+
   await client.query(
     `INSERT INTO article_revisions
-       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, kind, published, editor_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)`,
-    [articleSlug, ...snapshotValues(snapshot), kind, kind === "published", editorId],
+       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, kind, published, editor_id, mergeable, merged_since)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, CASE WHEN $12 THEN statement_timestamp() END)`,
+    [articleSlug, ...snapshotValues(snapshot), kind, kind === "published", editorId, mergeable],
   );
 }
 
@@ -102,6 +133,24 @@ export async function recordBaseline(client: PoolClient, article: LockedArticle)
      SELECT $1, $2, $3, $4, $5, $6, $7::jsonb, $8, 'baseline', $9, $10, $11
      WHERE NOT EXISTS (SELECT 1 FROM article_revisions WHERE article_slug = $1)`,
     [article.slug, ...snapshotValues(article), article.published, article.lastEditorId, article.updatedToken],
+  );
+}
+
+/** Captures articles with no history yet, for example before an import overwrites them. */
+export async function recordBaselines(client: PoolClient, slugs: string[]) {
+  await client.query(
+    `INSERT INTO article_revisions
+       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, kind, published, editor_id, created_at)
+     SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug,
+            ARRAY(
+              SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
+              ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug
+            ),
+            a.body, a.body_text, 'baseline', a.published, a.last_editor_id, a.updated
+     FROM articles a
+     WHERE a.slug = ANY($1::text[])
+       AND NOT EXISTS (SELECT 1 FROM article_revisions r WHERE r.article_slug = a.slug)`,
+    [slugs],
   );
 }
 

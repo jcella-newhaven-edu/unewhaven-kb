@@ -39,13 +39,16 @@ export function latestArticleEdit(article: AdminArticleSummary) {
 
 export type AdminTopic = { slug: string; title: string; parentSlug: string | null };
 export type ArticleOwner = { id: string; name: string };
-export type ArticleRevision = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "bodyText" | "published"> & {
+// Body text is left out of the list; the history panel fetches it when a revision is opened.
+export type ArticleRevision = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "published"> & {
   id: string;
   kind: "baseline" | "draft" | "published" | "restored";
   createdAt: Date;
   editorName: string | null;
   bodyChanged: boolean;
+  bodyTextChanged: boolean;
 };
+export const articleRevisionListLimit = 50;
 
 const draftToken = `to_char(draft.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
@@ -131,22 +134,25 @@ export async function listArticleOwners(): Promise<ArticleOwner[]> {
   );
 }
 
-export async function listArticleRevisions(slug: string): Promise<ArticleRevision[]> {
+export async function listArticleRevisions(slug: string): Promise<{ revisions: ArticleRevision[]; hasOlder: boolean }> {
   const session = await requireEditorialAccess();
-  if (!isArticleSlug(slug)) return [];
-  return queryRows<ArticleRevision>(
+  if (!isArticleSlug(slug)) return { revisions: [], hasOlder: false };
+  // Read one extra row to tell whether older revisions exist.
+  const rows = await queryRows<ArticleRevision>(
     `SELECT r.id::text, r.slug, r.title, r.summary, r.topic_slug AS "topicSlug", r.topic_slugs AS "topicSlugs",
-            r.body_text AS "bodyText", r.published, r.kind, r.created_at AS "createdAt",
+            r.published, r.kind, r.created_at AS "createdAt",
             editor.display_name AS "editorName",
-            r.body IS DISTINCT FROM COALESCE(draft.body, a.body) AS "bodyChanged"
+            r.body IS DISTINCT FROM COALESCE(draft.body, a.body) AS "bodyChanged",
+            r.body_text IS DISTINCT FROM COALESCE(draft.body_text, a.body_text) AS "bodyTextChanged"
      FROM article_revisions r
      JOIN articles a ON a.slug = r.article_slug
      LEFT JOIN article_working_drafts draft ON draft.article_slug = a.slug
      LEFT JOIN admin_accounts viewer ON viewer.id = $1 AND viewer.role = 'admin'
      LEFT JOIN admin_accounts editor ON editor.id = r.editor_id AND editor.tenant_id = viewer.tenant_id
-     WHERE r.article_slug = $2 ORDER BY r.created_at DESC, r.id DESC`,
-    [session.role === "admin" ? session.id : null, slug],
+     WHERE r.article_slug = $2 ORDER BY r.created_at DESC, r.id DESC LIMIT $3`,
+    [session.role === "admin" ? session.id : null, slug, articleRevisionListLimit + 1],
   );
+  return { revisions: rows.slice(0, articleRevisionListLimit), hasOlder: rows.length > articleRevisionListLimit };
 }
 
 export async function listAdminTopics(): Promise<AdminTopic[]> {

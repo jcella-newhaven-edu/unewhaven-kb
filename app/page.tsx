@@ -10,6 +10,8 @@ import {
 } from "@heroicons/react/24/outline";
 import { Card } from "@heroui/react";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { SearchTrigger } from "@/components/SearchDialog";
 import TopicIcon from "@/components/TopicIcon";
 import { getRecentArticles, resolvePublishedArticleSlugs } from "@/lib/data/articles";
@@ -79,16 +81,122 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export default async function Home() {
-  const [topics, recent, resolvedGuides, allTopics] = await Promise.all([
-    getTopics(),
-    getRecentArticles(4),
-    resolvePublishedArticleSlugs(commonTasks.flatMap((task) => task.guideSlugs)),
-    getAllTopics(),
-  ]);
-  const publishedGuides = new Map(resolvedGuides.map(({ requestedSlug, slug }) => [requestedSlug, slug]));
+// The database sections render at request time inside <Suspense>, so the build needs no
+// database and the rest of the page stays in the static shell. Each section handles its own
+// lookup failure, so the hero, search and help links still show during a database outage.
+function logSectionError(section: string, error: unknown) {
+  console.error(`Could not load home page ${section}:`, error instanceof Error ? error.message : error);
+}
+
+async function TopicCards() {
+  await connection();
+  const topics = await getTopics().catch((error: unknown) => logSectionError("topics", error));
+  if (!topics) return <p className="mt-1 text-sm leading-[1.48] text-kb-muted">Topics can’t be shown right now.</p>;
+
+  return topics.length ? (
+    <ul className="grid grid-cols-2 gap-3.25 max-[33.125rem]:gap-2.25">
+      {topics.map((topic) => (
+        <li
+          key={topic.slug}
+          className="nth-[3n+2]:[--topic-icon-bg:light-dark(#fff4d6,#4c3e20)] nth-[3n+2]:[--topic-icon-color:light-dark(#725316,#ffe290)] nth-[3n]:[--topic-icon-bg:light-dark(#e7f5f2,#1d413e)] nth-[3n]:[--topic-icon-color:light-dark(#285b51,#b1e6d7)]"
+        >
+          <Link href={`/topics/${encodeURIComponent(topic.slug)}`} className={`group/topic block h-full rounded-2xl ${linkFocus}`}>
+            <Card className="grid h-full min-h-29.5 content-start gap-2.5 rounded-[inherit] border border-kb-line bg-background px-4.75 py-4.25 shadow-none wrap-anywhere group-hover/topic:border-[color:color-mix(in_srgb,var(--kb-line),var(--link)_35%)] group-hover/topic:bg-kb-hover max-[33.125rem]:min-h-33 max-[33.125rem]:p-3">
+              <div className="flex items-center justify-between">
+                <span className="grid size-8.75 place-items-center rounded-[0.625rem] [background-color:var(--topic-icon-bg,light-dark(#eaf1fd,#263d5f))] [color:var(--topic-icon-color,light-dark(#294d81,#a9c7f8))]">
+                  <TopicIcon icon={topic.icon} className="size-5" />
+                </span>
+                <ArrowRightIcon className="size-4 flex-none text-kb-muted" aria-hidden="true" />
+              </div>
+              <div>
+                <Card.Title className="text-[1.0625rem] leading-[1.18] font-bold tracking-[-0.04em] text-kb-heading max-[33.125rem]:text-[0.9375rem]">
+                  {topic.title}
+                </Card.Title>
+                {topic.description && (
+                  <Card.Description className="mt-1 text-sm leading-[1.48] text-kb-muted max-[33.125rem]:text-[0.8125rem]">
+                    {topic.description}
+                  </Card.Description>
+                )}
+              </div>
+            </Card>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p className="mt-1 text-sm leading-[1.48] text-kb-muted">No topics are available yet.</p>
+  );
+}
+
+async function PublishedCommonTasks() {
+  await connection();
+  const resolvedGuides = await resolvePublishedArticleSlugs(commonTasks.flatMap((task) => task.guideSlugs))
+    .catch((error: unknown) => {
+      logSectionError("common tasks", error);
+      return [];
+    });
+  return <CommonTasks publishedGuides={new Map(resolvedGuides.map(({ requestedSlug, slug }) => [requestedSlug, slug]))} />;
+}
+
+// Links to the published guide for each task, or to the support site when there isn't one.
+function CommonTasks({ publishedGuides }: { publishedGuides: Map<string, string> }) {
+  return (
+    <ul className="max-[49.375rem]:grid max-[49.375rem]:grid-cols-2 max-[49.375rem]:gap-x-3.25">
+      {commonTasks.map(({ title, icon: Icon, guideSlugs, fallback }) => {
+        const slug = guideSlugs.map((candidate) => publishedGuides.get(candidate)).find(Boolean);
+        const label = (
+          <>
+            <Icon aria-hidden="true" className="size-5 flex-none text-link max-[33.125rem]:size-4" />
+            <span className="underline-offset-4 group-hover:underline">{title}</span>
+            <ChevronRightIcon aria-hidden="true" className="ms-auto size-3.75 flex-none text-kb-muted" />
+          </>
+        );
+        return (
+          <li key={title} className="border-kb-line min-[49.375rem]:not-first:border-t max-[49.375rem]:nth-[n+3]:border-t">
+            {slug
+              ? <Link href={`/articles/${encodeURIComponent(slug)}`} className={quickTaskLink}>{label}</Link>
+              : <a href={fallback} className={quickTaskLink}>{label}</a>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+async function RecentArticles() {
+  await connection();
+  const loaded = await Promise.all([getRecentArticles(4), getAllTopics()])
+    .catch((error: unknown) => logSectionError("recent articles", error));
+  if (!loaded) return null;
+  const [recent, allTopics] = loaded;
+  if (recent.length === 0) return null;
   const topicTitles = new Map(allTopics.map(({ slug, title }) => [slug, title]));
 
+  return (
+    <section className="mt-8" aria-labelledby="recent-heading">
+      <h2 id="recent-heading" className={`mb-4.25 ${sectionHeading}`}>Recently updated</h2>
+      <ul className="divide-y divide-kb-line overflow-hidden rounded-2xl border border-kb-line">
+        {recent.map((article) => (
+          <li key={article.slug}>
+            <Link
+              href={`/articles/${encodeURIComponent(article.slug)}`}
+              className="group flex justify-between gap-x-4 gap-y-2.5 px-4.75 py-3.25 text-kb-heading hover:bg-kb-hover focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus max-[33.125rem]:flex-col max-[33.125rem]:gap-1"
+            >
+              <span className="text-[0.9375rem] font-[650] underline-offset-4 group-hover:underline">{article.title}</span>
+              <span className="text-[0.8125rem] text-kb-muted">
+                {topicTitles.get(article.topicSlug) ?? article.topicSlug}
+                <span aria-hidden="true"> · </span>
+                <time dateTime={article.updated.toISOString()}>{dateFormat.format(article.updated)}</time>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default function Home() {
   return (
     <main className="flex-1">
       <div className="kb-shell pt-8.5 pb-12 max-[33.125rem]:pt-5 max-[33.125rem]:pb-8">
@@ -136,39 +244,9 @@ export default async function Home() {
                 All guides <ArrowRightIcon aria-hidden="true" className="size-4 flex-none" />
               </Link>
             </div>
-            {topics.length ? (
-              <ul className="grid grid-cols-2 gap-3.25 max-[33.125rem]:gap-2.25">
-                {topics.map((topic) => (
-                  <li
-                    key={topic.slug}
-                    className="nth-[3n+2]:[--topic-icon-bg:light-dark(#fff4d6,#4c3e20)] nth-[3n+2]:[--topic-icon-color:light-dark(#725316,#ffe290)] nth-[3n]:[--topic-icon-bg:light-dark(#e7f5f2,#1d413e)] nth-[3n]:[--topic-icon-color:light-dark(#285b51,#b1e6d7)]"
-                  >
-                    <Link href={`/topics/${encodeURIComponent(topic.slug)}`} className={`group/topic block h-full rounded-2xl ${linkFocus}`}>
-                      <Card className="grid h-full min-h-29.5 content-start gap-2.5 rounded-[inherit] border border-kb-line bg-background px-4.75 py-4.25 shadow-none wrap-anywhere group-hover/topic:border-[color:color-mix(in_srgb,var(--kb-line),var(--link)_35%)] group-hover/topic:bg-kb-hover max-[33.125rem]:min-h-33 max-[33.125rem]:p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="grid size-8.75 place-items-center rounded-[0.625rem] [background-color:var(--topic-icon-bg,light-dark(#eaf1fd,#263d5f))] [color:var(--topic-icon-color,light-dark(#294d81,#a9c7f8))]">
-                            <TopicIcon icon={topic.icon} className="size-5" />
-                          </span>
-                          <ArrowRightIcon className="size-4 flex-none text-kb-muted" aria-hidden="true" />
-                        </div>
-                        <div>
-                          <Card.Title className="text-[1.0625rem] leading-[1.18] font-bold tracking-[-0.04em] text-kb-heading max-[33.125rem]:text-[0.9375rem]">
-                            {topic.title}
-                          </Card.Title>
-                          {topic.description && (
-                            <Card.Description className="mt-1 text-sm leading-[1.48] text-kb-muted max-[33.125rem]:text-[0.8125rem]">
-                              {topic.description}
-                            </Card.Description>
-                          )}
-                        </div>
-                      </Card>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1 text-sm leading-[1.48] text-kb-muted">No topics are available yet.</p>
-            )}
+            <Suspense fallback={<p className="mt-1 text-sm leading-[1.48] text-kb-muted">Loading topics…</p>}>
+              <TopicCards />
+            </Suspense>
           </section>
 
           <aside
@@ -178,25 +256,9 @@ export default async function Home() {
             <h2 id="quick-tasks-heading" className="mb-1.5 text-[1.3125rem] leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading">
               Common tasks
             </h2>
-            <ul className="max-[49.375rem]:grid max-[49.375rem]:grid-cols-2 max-[49.375rem]:gap-x-3.25">
-              {commonTasks.map(({ title, icon: Icon, guideSlugs, fallback }) => {
-                const slug = guideSlugs.map((candidate) => publishedGuides.get(candidate)).find(Boolean);
-                const label = (
-                  <>
-                    <Icon aria-hidden="true" className="size-5 flex-none text-link max-[33.125rem]:size-4" />
-                    <span className="underline-offset-4 group-hover:underline">{title}</span>
-                    <ChevronRightIcon aria-hidden="true" className="ms-auto size-3.75 flex-none text-kb-muted" />
-                  </>
-                );
-                return (
-                  <li key={title} className="border-kb-line min-[49.375rem]:not-first:border-t max-[49.375rem]:nth-[n+3]:border-t">
-                    {slug
-                      ? <Link href={`/articles/${encodeURIComponent(slug)}`} className={quickTaskLink}>{label}</Link>
-                      : <a href={fallback} className={quickTaskLink}>{label}</a>}
-                  </li>
-                );
-              })}
-            </ul>
+            <Suspense fallback={<CommonTasks publishedGuides={new Map()} />}>
+              <PublishedCommonTasks />
+            </Suspense>
           </aside>
         </div>
 
@@ -218,28 +280,9 @@ export default async function Home() {
           </a>
         </section>
 
-        {recent.length > 0 && (
-          <section className="mt-8" aria-labelledby="recent-heading">
-            <h2 id="recent-heading" className={`mb-4.25 ${sectionHeading}`}>Recently updated</h2>
-            <ul className="divide-y divide-kb-line overflow-hidden rounded-2xl border border-kb-line">
-              {recent.map((article) => (
-                <li key={article.slug}>
-                  <Link
-                    href={`/articles/${encodeURIComponent(article.slug)}`}
-                    className="group flex justify-between gap-x-4 gap-y-2.5 px-4.75 py-3.25 text-kb-heading hover:bg-kb-hover focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus max-[33.125rem]:flex-col max-[33.125rem]:gap-1"
-                  >
-                    <span className="text-[0.9375rem] font-[650] underline-offset-4 group-hover:underline">{article.title}</span>
-                    <span className="text-[0.8125rem] text-kb-muted">
-                      {topicTitles.get(article.topicSlug) ?? article.topicSlug}
-                      <span aria-hidden="true"> · </span>
-                      <time dateTime={article.updated.toISOString()}>{dateFormat.format(article.updated)}</time>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <Suspense>
+          <RecentArticles />
+        </Suspense>
       </div>
     </main>
   );

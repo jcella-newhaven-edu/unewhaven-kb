@@ -32,6 +32,17 @@ type TopicVersion = {
 const signIn = { error: "Sign in with an editorial account to change topics." };
 const staleTopic = { error: "This topic changed or was removed. Reload the page before trying again." };
 const missingParent = { fieldErrors: { parentSlug: "Choose an existing top-level topic." } };
+const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
+
+// A failed session lookup (e.g. the database is down) becomes a normal form error.
+async function readSession() {
+  try {
+    return await getAdminSession();
+  } catch (error) {
+    console.error("Admin session lookup failed.", error);
+    return undefined;
+  }
+}
 
 function field(form: FormData, name: string, optional = false) {
   const values = form.getAll(name);
@@ -138,7 +149,8 @@ function refreshTopics(...slugs: (string | null)[]) {
 }
 
 export async function createTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin" && session?.role !== "editor") return signIn;
 
   const parsed = topicFields(form, true);
@@ -166,7 +178,8 @@ export async function createTopic(_previous: TopicActionState, form: FormData): 
 }
 
 export async function updateTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin" && session?.role !== "editor") return signIn;
 
   const version = topicVersion(form);
@@ -205,7 +218,8 @@ export async function updateTopic(_previous: TopicActionState, form: FormData): 
 }
 
 export async function deleteTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin") return { error: "Only administrators can delete topics." };
 
   const version = topicVersion(form);

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import {
+  articleRevisionListLimit,
   getAdminArticle,
   latestArticleEdit,
   listAdminTopics,
@@ -19,10 +20,11 @@ const historyDate = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
 });
 
-function ArticleHistory({ article, topics, revisions, showAttribution }: {
+function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAttribution }: {
   article: AdminArticle;
   topics: AdminTopic[];
   revisions: ArticleRevision[];
+  hasOlderRevisions: boolean;
   showAttribution: boolean;
 }) {
   const { slug, title, summary, topicSlug, topicSlugs, bodyText } = article.workingDraft ?? article;
@@ -60,6 +62,8 @@ function ArticleHistory({ article, topics, revisions, showAttribution }: {
       <ArticleRevisions
         current={{ slug, title, summary, topicSlug, topicSlugs, bodyText, published: article.published && !article.workingDraft }}
         revisions={revisions}
+        hasOlder={hasOlderRevisions}
+        limit={articleRevisionListLimit}
         topics={topics}
         version={{ slug: article.slug, updatedToken: article.updatedToken, draftToken: article.workingDraft?.updatedToken ?? "" }}
         showAttribution={showAttribution}
@@ -79,7 +83,7 @@ export default function EditAdminArticle({
     <AdminPage>
       <AdminGate render={async (session) => {
         const { slug } = await params;
-        const [article, topics, owners, revisions, query] = await Promise.all([
+        const [article, topics, owners, { revisions, hasOlder }, query] = await Promise.all([
           getAdminArticle(slug), listAdminTopics(), listArticleOwners(), listArticleRevisions(slug), searchParams,
         ]);
         if (!article) notFound();
@@ -108,7 +112,15 @@ export default function EditAdminArticle({
               }}
               topics={topics}
               owners={owners}
-              history={<ArticleHistory article={article} topics={topics} revisions={revisions} showAttribution={session.role === "admin"} />}
+              history={
+                <ArticleHistory
+                  article={article}
+                  topics={topics}
+                  revisions={revisions}
+                  hasOlderRevisions={hasOlder}
+                  showAttribution={session.role === "admin"}
+                />
+              }
               saved={typeof query.saved === "string" ? query.saved : undefined}
               deletion={session.role === "admin" && (
                 <DeleteArticle slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />

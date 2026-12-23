@@ -4,8 +4,10 @@ import { useActionState } from "react";
 import { Button, Description, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import { CheckBadgeIcon } from "@heroicons/react/24/outline";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
+
+const markReviewed = keepFormOnFailure(markArticleReviewed);
 
 export default function MarkReviewed({
   slug,
@@ -20,7 +22,7 @@ export default function MarkReviewed({
   reviewToken: string;
   returnQuery: string;
 }) {
-  const [result, review, pending] = useActionState(markArticleReviewed, {});
+  const [result, review, pending] = useActionState(markReviewed, {});
   const dateError = result.fieldErrors?.reviewDueOn;
 
   return (

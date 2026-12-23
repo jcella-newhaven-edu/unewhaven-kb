@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, startTransition, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
@@ -179,17 +179,36 @@ function SearchDialog() {
     requestEditorNavigation(() => {
       const form = new FormData();
       form.set("q", value);
-      startTransition(() => submitSearch(form));
+      startTransition(async () => {
+        try {
+          await submitSearch(form);
+        } catch (error) {
+          unstable_rethrow(error);
+          // The action couldn't run; open the results page with a plain navigation instead.
+          router.push(`/search?${new URLSearchParams({ q: value })}`);
+        }
+      });
     });
   }
 
   const trimmed = request.query.trim();
   // Each query change and retry creates a fresh request, even when the text repeats.
   const currentResponse = response?.request === request ? response : null;
-  const results = currentResponse?.results ?? [];
-  const isLoading = currentResponse === null;
-  const failed = currentResponse?.results === null;
-  const heading = trimmed ? "Articles" : "Recently updated";
+  const isPending = currentResponse === null;
+  // While a new search is pending, keep the last successful results on screen so the list
+  // doesn't flash empty on every keystroke. Clearing the query starts over.
+  const shown = currentResponse ?? (trimmed && response?.results ? response : null);
+  const shownQuery = shown ? shown.request.query.trim() : trimmed;
+  const results = shown?.results ?? [];
+  const failed = shown?.results === null;
+  const heading = shownQuery ? "Articles" : "Recently updated";
+  const emptyMessage = !shown ? "Searching…"
+    : failed ? "Could not load search results."
+      : shownQuery ? `No articles match “${shownQuery}”.` : "No articles yet.";
+  // One polite live region; its text only changes when a response arrives.
+  const announcement = results.length
+    ? `${results.length} ${shownQuery ? "matching" : "recently updated"} ${results.length === 1 ? "article" : "articles"}.`
+    : emptyMessage;
 
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange} variant="blur">
@@ -213,16 +232,16 @@ function SearchDialog() {
             </div>
 
             {results.length > 0 && (
-              <div className="max-h-[min(60vh,28rem)] overflow-y-auto p-2">
+              <div className="max-h-[min(60vh,28rem)] overflow-y-auto p-2" aria-busy={isPending}>
                 <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">{heading}</p>
                 <ListBox aria-label={heading} items={results} onAction={(slug) => go(`/articles/${encodeURIComponent(slug)}`)}>
                   {(r) => (
                     <ListBox.Item id={r.slug} textValue={r.title} className="min-w-0 flex-col items-start gap-1 rounded-lg px-3 py-2.5">
                       <span className="flex w-full min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                        <span className="min-w-0 font-medium text-foreground wrap-anywhere">{highlight(r.title, trimmed)}</span>
+                        <span className="min-w-0 font-medium text-foreground wrap-anywhere">{highlight(r.title, shownQuery)}</span>
                         <span className="min-w-0 text-xs text-muted wrap-anywhere sm:max-w-[38%] sm:shrink-0 sm:text-end">{r.topicTitle}</span>
                       </span>
-                      {r.summary && <span className="line-clamp-1 w-full min-w-0 text-sm text-muted">{highlight(r.summary, trimmed)}</span>}
+                      {r.summary && <span className="line-clamp-1 w-full min-w-0 text-sm text-muted">{highlight(r.summary, shownQuery)}</span>}
                     </ListBox.Item>
                   )}
                 </ListBox>
@@ -230,11 +249,10 @@ function SearchDialog() {
             )}
           </Autocomplete>
 
+          <p role="status" className="sr-only">{announcement}</p>
           {results.length === 0 && (
             <div className="min-w-0 px-5 py-8 text-center text-sm text-muted">
-              <p role="status" className="wrap-anywhere">
-                {isLoading ? "Searching…" : failed ? "Could not load search results." : trimmed ? <>No articles match “{trimmed}”.</> : "No articles yet."}
-              </p>
+              <p className="wrap-anywhere">{emptyMessage}</p>
               {failed && <Button type="button" size="sm" variant="secondary" onPress={retrySearch} className="mt-3">Retry search</Button>}
             </div>
           )}

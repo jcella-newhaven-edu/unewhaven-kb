@@ -3,7 +3,9 @@
 import { AlertDialog, Button } from "@heroui/react";
 import { useActionState } from "react";
 import { unpublishArticle } from "@/lib/admin/actions";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
+
+const unpublishLive = keepFormOnFailure(unpublishArticle);
 
 export default function UnpublishArticle({ slug, title, updatedToken, draftToken, hasUnsavedChanges, disabled }: {
   slug: string;
@@ -13,7 +15,7 @@ export default function UnpublishArticle({ slug, title, updatedToken, draftToken
   hasUnsavedChanges: boolean;
   disabled: boolean;
 }) {
-  const [result, unpublish, pending] = useActionState(unpublishArticle, {});
+  const [result, unpublish, pending] = useActionState(unpublishLive, {});
 
   return (
     <AlertDialog>

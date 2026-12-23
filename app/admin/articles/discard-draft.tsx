@@ -3,7 +3,9 @@
 import { AlertDialog, Button } from "@heroui/react";
 import { useActionState } from "react";
 import { discardWorkingDraft } from "@/lib/admin/actions";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
+
+const discardDraft = keepFormOnFailure(discardWorkingDraft);
 
 export default function DiscardDraft({ slug, title, published, updatedToken, draftToken, hasUnsavedChanges, disabled }: {
   slug: string;
@@ -14,7 +16,7 @@ export default function DiscardDraft({ slug, title, published, updatedToken, dra
   hasUnsavedChanges: boolean;
   disabled: boolean;
 }) {
-  const [result, discard, pending] = useActionState(discardWorkingDraft, {});
+  const [result, discard, pending] = useActionState(discardDraft, {});
 
   return (
     <AlertDialog>

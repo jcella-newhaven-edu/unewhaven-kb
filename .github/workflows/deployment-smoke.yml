@@ -10,6 +10,22 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    name: Lint and typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+
   smoke:
     name: PostgreSQL ${{ matrix.database }}
     runs-on: ubuntu-latest
@@ -27,7 +43,21 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
-      - name: Build and smoke-test production
+      - name: Build without a database, then smoke-test production
         env:
           DATABASE_SCENARIO: ${{ matrix.database }}
         run: bash .github/scripts/deployment-smoke.sh "$DATABASE_SCENARIO"
+
+  compose:
+    name: Docker Compose stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+      - name: Build the images and smoke-test the stack
+        run: bash .github/scripts/compose-smoke.sh

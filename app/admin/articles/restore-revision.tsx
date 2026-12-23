@@ -3,7 +3,9 @@
 import { useActionState } from "react";
 import { AlertDialog, Button } from "@heroui/react";
 import { restoreArticleRevision } from "@/lib/admin/actions";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
+
+const restoreRevision = keepFormOnFailure(restoreArticleRevision);
 
 export default function RestoreArticleRevision({
   slug,
@@ -16,7 +18,7 @@ export default function RestoreArticleRevision({
   draftToken: string;
   revisionId: string;
 }) {
-  const [result, restore, pending] = useActionState(restoreArticleRevision, {});
+  const [result, restore, pending] = useActionState(restoreRevision, {});
 
   return (
     <AlertDialog>

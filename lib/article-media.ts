@@ -18,7 +18,8 @@ export function validArticleImageSrc(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 2048 || !value.isWellFormed()
     || /[\s\u0000-\u001f\u007f\\]/u.test(value)) return false;
 
-  if (/^\/(?!\/)/.test(value)) return true;
+  // Site-relative images must be uploaded ones, so content can't point at other app routes.
+  if (value.startsWith("/")) return localArticleImageId(value) !== null;
   if (!/^https:\/\//i.test(value)) return false;
 
   try {

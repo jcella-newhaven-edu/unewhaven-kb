@@ -13,8 +13,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
 
-# Prepare the application source and dependencies
-FROM base AS source
+# Build the app. Pages read PostgreSQL at request time, so the build needs no database.
+FROM base AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
@@ -23,17 +23,7 @@ COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node . .
 
 USER node
-
-# Local Compose builds after its PostgreSQL service has initialized.
-FROM source AS compose
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-EXPOSE 3000
-CMD ["sh", "-c", "npm run build && cp -a public .next/standalone/ && cp -a .next/static .next/standalone/.next/ && exec node .next/standalone/server.js"]
-
-# Production builds connect to a prepared PostgreSQL instance.
-FROM source AS builder
-RUN --mount=type=secret,id=database_url,env=DATABASE_URL,required=true npm run build
+RUN npm run build
 
 # Production image
 FROM base AS runner

@@ -12,22 +12,28 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for this stack}
     volumes:
       - postgres-19-data:/var/lib/postgresql
+    # Only this stack's private network, so other stacks on `proxy` cannot reach PostgreSQL.
     networks:
-      proxy:
+      default:
         aliases:
+          # The hostname that older .env files use.
           - ${COMPOSE_PROJECT_NAME}-db
     healthcheck:
       test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -w -c 'SELECT 1'"]
       interval: 2s
       timeout: 5s
       retries: 30
+      # A fresh volume runs the schema, migrations, and seed before PostgreSQL listens on TCP.
+      start_period: 300s
 
   nextjs:
     build:
       context: .
       dockerfile: Dockerfile
-      target: compose
+      target: runner
     restart: unless-stopped
+    # Forward stop signals to the Node.js server.
+    init: true
     depends_on:
       unewhaven-kb-db:
         condition: service_healthy
@@ -42,25 +48,29 @@ services:
       ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:-}
       ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:-}
     networks:
+      default:
       proxy:
         aliases:
           - ${COMPOSE_PROJECT_NAME}-app
 
     healthcheck:
+      # Reports unhealthy while the app cannot reach PostgreSQL.
       test:
         - CMD
         - node
         - -e
-        - "fetch('http://127.0.0.1:3000/api/search?q=password').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+        - "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
       interval: 30s
       timeout: 10s
       retries: 3
+      # No start_interval, which needs Docker Engine 25 or later; the first check runs after 30s.
       start_period: 60s
 
 volumes:
   postgres-19-data:
 
 networks:
+  default:
   proxy:
     name: proxy
     external: true

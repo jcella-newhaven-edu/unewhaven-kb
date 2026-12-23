@@ -1,24 +1,21 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 import { Breadcrumbs } from "@heroui/react";
-import { getArticle, getArticleSlugs, readingMinutes } from "@/lib/data/articles";
+import { getArticle, readingMinutes } from "@/lib/data/articles";
 import { getTopicTrail } from "@/lib/data/topics";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, OutlineLinks } from "@/components/ArticlePresentation";
 import TopicSidebar from "@/components/TopicSidebar";
 
-// Prerender every published article at build time. New ones are rendered on first visit.
-export async function generateStaticParams() {
-  const slugs = await getArticleSlugs();
-  // Cache Components requires a param even when all articles are drafts or deleted.
-  return slugs.length > 0 ? slugs : [{ slug: "__no-published-articles__" }];
-}
-
+// Articles render at request time, so the build needs no database and a restart can't
+// bring back a page that was unpublished. proxy.ts handles old slugs and unknown articles first.
 export async function generateMetadata({ params }: PageProps<"/articles/[slug]">): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const article = await getArticle(slug);
-  if (article && article.slug !== slug) redirect(`/articles/${encodeURIComponent(article.slug)}`);
+  if (article && article.slug !== slug) permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
   return article ? { title: article.title, description: article.summary } : {};
 }
 
@@ -26,12 +23,14 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
 });
 
-// Read params inside Suspense to keep the instant shell for new articles.
+// Inside Suspense so the page shell stays static. These checks are a fallback for proxy.ts:
+// once streaming starts they give a client-side redirect or a not-found page with noindex.
 async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "params">) {
+  await connection();
   const { slug } = await params;
   const article = await getArticle(slug);
   if (!article) notFound();
-  if (article.slug !== slug) redirect(`/articles/${encodeURIComponent(article.slug)}`);
+  if (article.slug !== slug) permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
 
   const trail = await getTopicTrail(article.topicSlug);
   const { content, headings } = prepareArticleBody(article.body, article.bodyText);

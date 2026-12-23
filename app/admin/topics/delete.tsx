@@ -4,7 +4,10 @@ import { useActionState } from "react";
 import { Alert, AlertDialog, Button } from "@heroui/react";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import { deleteTopic } from "@/lib/admin/topic-actions";
+import { keepFormOnFailure } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
+
+const removeTopic = keepFormOnFailure(deleteTopic);
 
 export function DeleteTopic({
   slug,
@@ -19,7 +22,7 @@ export function DeleteTopic({
   compact?: boolean;
   blockedReason?: string;
 }) {
-  const [result, remove, pending] = useActionState(deleteTopic, {});
+  const [result, remove, pending] = useActionState(removeTopic, {});
   const trigger = (
     <Button
       type="button"

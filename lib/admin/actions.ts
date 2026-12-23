@@ -31,6 +31,17 @@ const staleReview = "The review settings changed. Reload the page before trying 
 const slugConflict = { fieldErrors: { slug: "An article or its URL redirect already uses this slug." } };
 const signIn = { error: "Sign in with an editorial account to change articles." };
 const saveFailed = { error: "The article could not be saved. Try again." };
+const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
+
+// A failed session lookup (e.g. the database is down) becomes a normal form error.
+async function readSession() {
+  try {
+    return await getAdminSession();
+  } catch (error) {
+    console.error("Admin session lookup failed.", error);
+    return undefined;
+  }
+}
 
 async function lockSelectedTopics(client: PoolClient, topicSlugs: string[]): Promise<ArticleActionState | null> {
   // Topic deletion takes a conflicting lock before checking for article references.
@@ -153,7 +164,8 @@ function finishChange(change: Change) {
 }
 
 export async function createArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin" && session?.role !== "editor") return signIn;
 
   const parsed = validateArticle(form);
@@ -195,7 +207,8 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
 }
 
 export async function updateArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin" && session?.role !== "editor") return signIn;
 
   const version = validateArticleEditVersion(form);
@@ -236,13 +249,13 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
            WHERE slug = $1`,
           [originalSlug, ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null],
         );
-        await recordRevision(client, originalSlug, snapshot, "draft", session.id);
+        await recordRevision(client, originalSlug, snapshot, "draft", session.id, { merge: true });
         return { slug: originalSlug, notice: "working-draft" };
       }
 
       await applySnapshot(client, originalSlug, snapshot, published, session.id, ownerId, reviewDueOn);
       if (draft) await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
-      await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id);
+      await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id, { merge: true });
       if (!published) return { slug, notice: "1" };
 
       return {
@@ -261,7 +274,8 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
 }
 
 export async function unpublishArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin" && session?.role !== "editor") return signIn;
 
   const version = validateArticleEditVersion(form);
@@ -302,7 +316,8 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
 }
 
 export async function discardWorkingDraft(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin" && session?.role !== "editor") return signIn;
 
   const version = validateArticleEditVersion(form);
@@ -330,7 +345,8 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
 }
 
 export async function restoreArticleRevision(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin" && session?.role !== "editor") return signIn;
   const version = validateArticleEditVersion(form);
   if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
@@ -370,7 +386,8 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
 }
 
 export async function deleteArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin") return { error: "Only administrators can delete articles." };
 
   const version = validateArticleEditVersion(form, "slug");

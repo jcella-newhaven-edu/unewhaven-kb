@@ -93,15 +93,6 @@ export async function getRecentArticles(limit = 5) {
   );
 }
 
-/** Slugs of every published article, for generateStaticParams. */
-export async function getArticleSlugs() {
-  "use cache";
-  cacheLife("days");
-  cacheTag("articles");
-
-  return queryRows<{ slug: string }>("SELECT slug FROM articles WHERE published ORDER BY slug");
-}
-
 export function readingMinutes(text:string, wordsPerMinute = 200) {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / wordsPerMinute));

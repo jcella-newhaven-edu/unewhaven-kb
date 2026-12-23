@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import * as oidc from "openid-client";
@@ -23,13 +23,16 @@ type AdminAuthSettings = {
 };
 
 type SignInTransaction = {
+  state: string;
   nonce: string;
   codeVerifier: string;
+  expiresAt: number;
 };
 
 const idPattern = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const transactionLifetime = 10 * 60;
+const transactionContext = Buffer.from("kb-admin-sign-in");
 const sessionLifetime = 60 * 60;
 const responseHeaders = {
   "Cache-Control": "no-store",
@@ -88,6 +91,37 @@ function digest(token: string): Buffer {
 
 function validCookie(token: string | undefined): token is string {
   return token !== undefined && tokenPattern.test(token);
+}
+
+// Sign-in transactions live in an encrypted cookie, so starting a sign-in stores nothing on the
+// server and a flood of requests can neither grow a table nor lock administrators out.
+function transactionKey(settings: AdminAuthSettings): Buffer {
+  return Buffer.from(hkdfSync("sha256", settings.clientSecret, settings.clientId, transactionContext, 32));
+}
+
+function sealTransaction(settings: AdminAuthSettings, transaction: SignInTransaction): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", transactionKey(settings), iv).setAAD(transactionContext);
+  const sealed = Buffer.concat([cipher.update(JSON.stringify(transaction), "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString("base64url");
+}
+
+function openTransaction(settings: AdminAuthSettings, value: string | undefined): SignInTransaction | null {
+  if (!value || value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
+  const sealed = Buffer.from(value, "base64url");
+  if (sealed.length <= 28) return null;
+  try {
+    const decipher = createDecipheriv("aes-256-gcm", transactionKey(settings), sealed.subarray(0, 12))
+      .setAAD(transactionContext)
+      .setAuthTag(sealed.subarray(12, 28));
+    const text = Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString("utf8");
+    const { state, nonce, codeVerifier, expiresAt } = JSON.parse(text) as Partial<SignInTransaction>;
+    if (!validCookie(state) || typeof nonce !== "string" || typeof codeVerifier !== "string") return null;
+    if (typeof expiresAt !== "number" || expiresAt <= Date.now()) return null;
+    return { state, nonce, codeVerifier, expiresAt };
+  } catch {
+    return null;
+  }
 }
 
 export async function getAdminSession(): Promise<AdminSession | null> {
@@ -166,15 +200,9 @@ export async function startAdminSignIn(): Promise<NextResponse> {
       state,
     });
 
-    await queryRows(
-      `WITH expired AS (DELETE FROM admin_oidc_transactions WHERE expires_at <= NOW())
-       INSERT INTO admin_oidc_transactions (state_hash, nonce, code_verifier, expires_at)
-       VALUES ($1, $2, $3, NOW() + $4 * INTERVAL '1 second')`,
-      [digest(state), nonce, codeVerifier, transactionLifetime],
-    );
-
+    const transaction = { state, nonce, codeVerifier, expiresAt: Date.now() + transactionLifetime * 1000 };
     const response = redirect(destination.href);
-    response.cookies.set(cookieName(settings, "sign-in"), state, {
+    response.cookies.set(cookieName(settings, "sign-in"), sealTransaction(settings, transaction), {
       ...cookieOptions(settings),
       maxAge: transactionLifetime,
     });
@@ -212,20 +240,13 @@ export async function finishAdminSignIn(request: NextRequest): Promise<NextRespo
   // Use the registered callback URI even when the app is behind a reverse proxy.
   const callback = new URL(settings.callbackUrl);
   callback.search = request.nextUrl.search;
-  const state = request.cookies.get(cookieName(settings, "sign-in"))?.value;
-  if (!validCookie(state) || callback.searchParams.get("state") !== state) return signInRedirect("sign-in");
+  const transaction = openTransaction(settings, request.cookies.get(cookieName(settings, "sign-in"))?.value);
+  if (!transaction || callback.searchParams.get("state") !== transaction.state) return signInRedirect("sign-in");
 
+  // Entra accepts each authorization code once, and the cookie is cleared either way.
   let response: NextResponse;
   try {
-    const [transaction] = await queryRows<SignInTransaction>(
-      `DELETE FROM admin_oidc_transactions
-        WHERE state_hash = $1 AND expires_at > NOW()
-        RETURNING nonce, code_verifier AS "codeVerifier"`,
-      [digest(state)],
-    );
-    response = transaction
-      ? await grantAdminSession(request, settings, callback, state, transaction)
-      : signInRedirect("sign-in");
+    response = await grantAdminSession(request, settings, callback, transaction);
   } catch {
     console.warn("Could not finish admin sign-in.");
     response = signInRedirect("sign-in");
@@ -238,14 +259,13 @@ async function grantAdminSession(
   request: NextRequest,
   settings: AdminAuthSettings,
   callback: URL,
-  state: string,
   transaction: SignInTransaction,
 ): Promise<NextResponse> {
   const provider = await getProvider(settings);
   const tokens = await oidc.authorizationCodeGrant(provider, callback, {
     pkceCodeVerifier: transaction.codeVerifier,
     expectedNonce: transaction.nonce,
-    expectedState: state,
+    expectedState: transaction.state,
     idTokenExpected: true,
   });
   const claims = tokens.claims();

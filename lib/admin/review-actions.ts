@@ -11,12 +11,24 @@ import {
 import { queryRows } from "@/lib/postgres";
 
 const filters = ["status", "q", "review", "owner", "sort", "dir"];
+const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
+
+// A failed session lookup (e.g. the database is down) becomes a normal form error.
+async function readSession() {
+  try {
+    return await getAdminSession();
+  } catch (error) {
+    console.error("Admin session lookup failed.", error);
+    return undefined;
+  }
+}
 
 export async function markArticleReviewed(
   _previous: ArticleActionState,
   form: FormData,
 ): Promise<ArticleActionState> {
-  const session = await getAdminSession();
+  const session = await readSession();
+  if (session === undefined) return sessionUnavailable;
   if (session?.role !== "admin" && session?.role !== "editor") {
     return { error: "Sign in with an editorial account to review articles." };
   }

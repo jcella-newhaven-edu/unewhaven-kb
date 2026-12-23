@@ -3,9 +3,14 @@
 import { Disclosure } from "@heroui/react";
 import { useState } from "react";
 import type { AdminTopic, ArticleRevision } from "@/lib/admin/articles";
+import { readArticleRevisionText } from "@/lib/admin/revision-actions";
+import AdminFeedback from "../admin-feedback";
 import RestoreArticleRevision from "./restore-revision";
 
-type ComparisonVersion = Pick<ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "bodyText" | "published">;
+type ComparisonVersion = Pick<ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "published"> & {
+  bodyText: string;
+};
+type RevisionText = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; bodyText: string };
 
 const revisionDate = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium", timeStyle: "medium", timeZone: "UTC",
@@ -22,7 +27,7 @@ const comparisonValue = "rounded-md border border-kb-line bg-kb-panel px-2 py-1.
 
 function RevisionComparison({ current, revision, topicsBySlug }: {
   current: ComparisonVersion;
-  revision: ArticleRevision;
+  revision: ComparisonVersion & Pick<ArticleRevision, "bodyChanged" | "bodyTextChanged">;
   topicsBySlug: Map<string, string>;
 }) {
   function topicName(slug: string) {
@@ -35,7 +40,7 @@ function RevisionComparison({ current, revision, topicsBySlug }: {
 
   const currentTopics = otherTopics(current);
   const revisionTopics = otherTopics(revision);
-  const richTextDiffers = revision.bodyChanged && current.bodyText === revision.bodyText;
+  const richTextDiffers = revision.bodyChanged && !revision.bodyTextChanged;
   const changes = [
     { label: "Title", before: current.title, after: revision.title },
     { label: "Summary", before: current.summary, after: revision.summary },
@@ -80,16 +85,70 @@ function RevisionComparison({ current, revision, topicsBySlug }: {
   );
 }
 
-export default function ArticleRevisions({ current, revisions, topics, version, showAttribution }: {
+function RevisionDetails({ current, revision, text, topicsBySlug, onRetry }: {
+  current: ComparisonVersion;
+  revision: ArticleRevision;
+  text: RevisionText | undefined;
+  topicsBySlug: Map<string, string>;
+  onRetry: () => void;
+}) {
+  if (!revision.bodyTextChanged) {
+    return <RevisionComparison current={current} revision={{ ...revision, bodyText: current.bodyText }} topicsBySlug={topicsBySlug} />;
+  }
+  if (text?.status === "ready") {
+    return <RevisionComparison current={current} revision={{ ...revision, bodyText: text.bodyText }} topicsBySlug={topicsBySlug} />;
+  }
+  if (text?.status === "error") {
+    return (
+      <div className="grid gap-2">
+        <AdminFeedback status="danger">{text.message}</AdminFeedback>
+        <button type="button" onClick={onRetry} className="justify-self-start rounded-md px-1.5 py-1 text-xs font-semibold text-kb-heading underline hover:bg-kb-hover">
+          Try again
+        </button>
+      </div>
+    );
+  }
+  return <p className="text-xs text-kb-muted" role="status">Loading this revision…</p>;
+}
+
+export default function ArticleRevisions({ current, revisions, hasOlder, limit, topics, version, showAttribution }: {
   current: ComparisonVersion;
   revisions: ArticleRevision[];
+  hasOlder: boolean;
+  limit: number;
   topics: AdminTopic[];
   version: { slug: string; updatedToken: string; draftToken: string };
   showAttribution: boolean;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [texts, setTexts] = useState<Record<string, RevisionText>>({});
   const topicsBySlug = new Map(topics.map(({ slug, title }) => [slug, title]));
+
+  // Merging a draft save rewrites a revision under the same id and moves its time forward.
+  function textKey(revision: ArticleRevision) {
+    return `${revision.id}@${revision.createdAt.toISOString()}`;
+  }
+
+  async function loadText(revision: ArticleRevision) {
+    const { id } = revision;
+    const key = textKey(revision);
+    setTexts((loaded) => ({ ...loaded, [key]: { status: "loading" } }));
+    let next: RevisionText;
+    try {
+      const result = await readArticleRevisionText(version.slug, id);
+      next = "bodyText" in result ? { status: "ready", bodyText: result.bodyText } : { status: "error", message: result.error };
+    } catch {
+      next = { status: "error", message: "Couldn’t reach the server. Try again." };
+    }
+    setTexts((loaded) => ({ ...loaded, [key]: next }));
+  }
+
+  function openRevision(revision: ArticleRevision) {
+    setExpanded(revision.id);
+    const text = texts[textKey(revision)];
+    if (revision.bodyTextChanged && (!text || text.status === "error")) void loadText(revision);
+  }
 
   if (!revisions.length) {
     return <p className="mt-4 border-t border-kb-line pt-3 text-xs text-kb-muted">No saved revisions yet.</p>;
@@ -117,7 +176,10 @@ export default function ArticleRevisions({ current, revisions, topics, version, 
               <Disclosure
                 key={revision.id}
                 isExpanded={expanded === revision.id}
-                onExpandedChange={(open) => setExpanded(open ? revision.id : null)}
+                onExpandedChange={(open) => {
+                  if (open) openRevision(revision);
+                  else setExpanded(null);
+                }}
                 className="min-w-0 rounded-lg border border-kb-line bg-background"
               >
                 <Disclosure.Heading level={4}>
@@ -132,13 +194,24 @@ export default function ArticleRevisions({ current, revisions, topics, version, 
                   {expanded === revision.id && (
                     <Disclosure.Body className="grid gap-3">
                       {showAttribution && <p className="text-xs text-kb-muted">{revision.editorName ? `Edited by ${revision.editorName}` : "Editor not recorded"}</p>}
-                      <RevisionComparison current={current} revision={revision} topicsBySlug={topicsBySlug} />
+                      <RevisionDetails
+                        current={current}
+                        revision={revision}
+                        text={texts[textKey(revision)]}
+                        topicsBySlug={topicsBySlug}
+                        onRetry={() => void loadText(revision)}
+                      />
                       <RestoreArticleRevision {...version} revisionId={revision.id} />
                     </Disclosure.Body>
                   )}
                 </Disclosure.Content>
               </Disclosure>
             ))}
+            {hasOlder && (
+              <p className="px-1.5 text-xs text-kb-muted">
+                Showing the {limit} most recent revisions. Older revisions are kept but not listed here.
+              </p>
+            )}
           </div>
         )}
       </Disclosure.Content>

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { DatabaseError, type PoolClient } from "pg";
 import { articleImageIds } from "@/lib/article-media-server";
 import { withTransaction } from "@/lib/postgres";
+import { recordBaselines } from "./article-editorial";
 import type { ValidatedTransfer } from "./content-transfer-format";
 import type { TransferMode, TransferResponse, TransferSummary } from "./content-transfer-types";
 
@@ -185,6 +186,8 @@ async function applyPlan(client: PoolClient, plan: TransferPlan, actorId: string
 
   if (!plan.articles.length) return;
 
+  // Keep the pre-import content of articles that have no history yet.
+  await recordBaselines(client, plan.articles.map(({ slug }) => slug));
   await client.query(
     `INSERT INTO articles AS current_article (
        slug, title, summary, topic_slug, body, body_text, published, updated, author_id, last_editor_id, published_at

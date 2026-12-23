@@ -41,6 +41,12 @@ function textSearch(query: string, limit: number, excludeSlugs: string[] = []) {
   );
 }
 
+/** The search text as it is searched and cached: no NULs, single spaces, at most 100 characters. */
+export function normalizeSearchQuery(rawQuery: string): string {
+  return rawQuery.replaceAll("\0", " ").replace(/\s+/g, " ").trim()
+    .slice(0, MAX_QUERY_LENGTH).trimEnd().toWellFormed();
+}
+
 /**
  * Published articles matching a search, best first. Two searches are combined:
  *  1. Full-text search across the title, summary and body, with title matches weighted highest.
@@ -48,12 +54,18 @@ function textSearch(query: string, limit: number, excludeSlugs: string[] = []) {
  *     "reset pass" finds "Reset your password".
  */
 export async function searchArticles(rawQuery: string, limit = 8): Promise<SearchResult[]> {
+  // Normalize before the cached call so spacing and length variants share one cache entry.
+  const query = normalizeSearchQuery(rawQuery);
+  if (!query) return [];
+  return searchPublishedArticles(query, limit);
+}
+
+async function searchPublishedArticles(normalizedQuery: string, limit: number): Promise<SearchResult[]> {
   "use cache";
   cacheLife("hours");
   cacheTag("articles", "topics");
 
-  const query = rawQuery.replaceAll("\0", " ").trim().slice(0, MAX_QUERY_LENGTH).replace(/[“”＂]/g, '"');
-  if (!query) return [];
+  const query = normalizedQuery.replace(/[“”＂]/g, '"');
 
   const words = query.split(/\s+/);
   // Match any ordinary term, while keeping quoted phrases and exclusions intact.

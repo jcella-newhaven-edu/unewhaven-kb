@@ -294,7 +294,7 @@ export function parseArticleBody(raw: string | null): ArticleBody {
     if (type === "image") {
       const src = typeof attrs.src === "string" ? attrs.src.trim() : null;
       const alt = attrs.alt ?? "";
-      if (!validArticleImageSrc(src)) throw new Error("Use an HTTPS or site-relative image URL.");
+      if (!validArticleImageSrc(src)) throw new Error("Use an HTTPS image URL or an uploaded image.");
       if (typeof alt !== "string" || alt.length > articleImageAltMaxLength || !alt.isWellFormed() || hasControlCharacter(alt)) {
         throw new Error(`Use up to ${articleImageAltMaxLength} characters for image descriptions.`);
       }

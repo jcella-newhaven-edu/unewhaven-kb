@@ -21,7 +21,7 @@ export default function AdminSearchInsights() {
         return (
           <>
             <AdminHeader title="Search insights" session={session} section="search-insights" />
-            <p className="mb-4 text-sm text-kb-muted">Most frequent submitted searches with no results in the last 30 days. Counts are grouped by search term.</p>
+            <p className="mb-4 text-sm text-kb-muted">Most frequent submitted searches with no results in the last 30 days. Counts are grouped by search term, and each visitor counts once per term per day.</p>
             <div className={adminStyles.directory}>
               {misses.length ? (
                 <table className={adminTable.table} aria-label="Searches with no results">

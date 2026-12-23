@@ -31,9 +31,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
+export NEXT_TELEMETRY_DISABLED=1
+
+# Pages read PostgreSQL only at request time, so build before any database exists.
+env -u DATABASE_URL npm run build
+cp -a public .next/standalone/
+cp -a .next/static .next/standalone/.next/
+
 if [[ "$scenario" == fresh ]]; then
   docker build --file db/Dockerfile --iidfile "$scratch/db-image" .
   db_image="$(cat "$scratch/db-image")"
+
+  # A fresh volume runs the schema, every migration in order, and then the seed.
+  expected_init="$(printf '%s\n' 000-schema.sql; (cd db/migrations && printf '%s\n' *.sql); printf '%s\n' 999-content.sql)"
+  actual_init="$(docker run --rm --entrypoint bash "$db_image" -c 'cd /docker-entrypoint-initdb.d && printf "%s\n" *')"
+  if [[ "$actual_init" != "$expected_init" ]]; then
+    printf 'Unexpected database init order:\n%s\n' "$actual_init" >&2
+    exit 1
+  fi
 else
   db_image="$(awk '$1 == "FROM" { print $2; exit }' db/Dockerfile)"
 fi
@@ -43,7 +58,6 @@ db_container="$(docker run --detach --publish 127.0.0.1::5432 --tmpfs /var/lib/p
   "$db_image")"
 db_port="$(docker inspect --format '{{(index (index .NetworkSettings.Ports "5432/tcp") 0).HostPort}}' "$db_container")"
 export DATABASE_URL="postgresql://kb_deployment_test:test-only@127.0.0.1:$db_port/kb_deployment_test"
-export NEXT_TELEMETRY_DISABLED=1
 
 db_ready=false
 for attempt in {1..60}; do
@@ -69,7 +83,7 @@ SELECT jsonb_build_object(
                                  a.updated, a.published_at, a.owner_id, a.review_due_on),
     'topics', (SELECT jsonb_agg(m.topic_slug ORDER BY m.topic_slug)
                FROM article_topic_memberships m WHERE m.article_slug = a.slug),
-    'revisions', (SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id) FROM article_revisions r WHERE r.article_slug = a.slug)
+    'revisions', (SELECT jsonb_agg(to_jsonb(r) - 'mergeable' - 'merged_since' ORDER BY r.id) FROM article_revisions r WHERE r.article_slug = a.slug)
 )
 FROM articles a
 WHERE a.slug = 'cloud-dev-reset-password';
@@ -110,11 +124,10 @@ fi
 psql_fixture >/dev/null <<'SQL'
 SELECT query_date, query, hits FROM search_no_result_daily LIMIT 0;
 SELECT last_reviewed_at, last_reviewer_id, review_version FROM articles LIMIT 0;
+SELECT mergeable, merged_since FROM article_revisions LIMIT 0;
+SELECT query_date, client_hash, query FROM search_no_result_clients LIMIT 0;
 SQL
-
-npm run build
-cp -a public .next/standalone/
-cp -a .next/static .next/standalone/.next/
+psql_fixture < .github/scripts/smoke-fixture.sql
 
 app_port="${DEPLOYMENT_SMOKE_PORT:-4387}"
 HOSTNAME=127.0.0.1 PORT="$app_port" node .next/standalone/server.js > "$scratch/app.log" 2>&1 &

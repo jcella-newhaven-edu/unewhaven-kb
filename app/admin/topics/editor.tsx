@@ -8,8 +8,12 @@ import type { ManagedTopic } from "@/lib/admin/topics";
 import { createTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-icons";
+import { keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
+
+const saveNewTopic = keepFormOnFailure(createTopic);
+const saveExistingTopic = keepFormOnFailure(updateTopic);
 
 export default function TopicForm({
   topic,
@@ -18,7 +22,7 @@ export default function TopicForm({
   topic?: ManagedTopic;
   parentTopics: Pick<ManagedTopic, "slug" | "title">[];
 }) {
-  const [result, save, saving] = useActionState(topic ? updateTopic : createTopic, {});
+  const [result, save, saving] = useActionState(topic ? saveExistingTopic : saveNewTopic, {});
   const [title, setTitle] = useState(topic?.title ?? "");
   const [slugOverride, setSlugOverride] = useState<string>();
   const [description, setDescription] = useState(topic?.description ?? "");

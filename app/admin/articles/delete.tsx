@@ -4,8 +4,10 @@ import { useActionState } from "react";
 import { AlertDialog, Button } from "@heroui/react";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import { deleteArticle } from "@/lib/admin/actions";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
+
+const removeArticle = keepFormOnFailure(deleteArticle);
 
 export function DeleteArticle({
   slug,
@@ -20,7 +22,7 @@ export function DeleteArticle({
   draftToken?: string;
   compact?: boolean;
 }) {
-  const [result, remove, pending] = useActionState(deleteArticle, {});
+  const [result, remove, pending] = useActionState(removeArticle, {});
 
   return (
     <div className={compact ? undefined : styles.deleteArea}>

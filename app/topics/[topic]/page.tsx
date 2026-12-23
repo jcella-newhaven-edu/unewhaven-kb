@@ -2,29 +2,27 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs } from "@heroui/react";
 import TopicIcon from "@/components/TopicIcon";
 import { getArticlesByTopics } from "@/lib/data/articles";
-import { getAllTopics, getSubtopics, getTopicTrail } from "@/lib/data/topics";
+import { getSubtopics, getTopicTrail } from "@/lib/data/topics";
 import ArticleCardList from "../../article-card-list";
 import { browseFocus, browseStyles as styles } from "../../browse-styles";
 
-// Prerender every topic and subtopic at build time. New ones are rendered on first visit.
-export async function generateStaticParams() {
-  const topics = await getAllTopics();
-  return topics.length > 0 ? topics.map(({ slug }) => ({ topic: slug })) : [{ topic: "__no-topics__" }];
-}
-
+// Topics render at request time, so the build needs no database. proxy.ts sends a 404 for unknown topics.
 export async function generateMetadata({ params }: PageProps<"/topics/[topic]">): Promise<Metadata> {
+  await connection();
   const { topic: slug } = await params;
   const trail = await getTopicTrail(slug);
   const topic = trail.at(-1);
   return topic ? { title: topic.title, description: topic.description || undefined } : {};
 }
 
-// params is read inside <Suspense> so topics that weren't prerendered still get an instant shell.
+// Inside <Suspense> so the page shell stays static while the topic loads.
 async function TopicContent({ params }: Pick<PageProps<"/topics/[topic]">, "params">) {
+  await connection();
   const { topic: slug } = await params;
   const trail = await getTopicTrail(slug); // [topic] or [parent, subtopic]
   const topic = trail.at(-1);

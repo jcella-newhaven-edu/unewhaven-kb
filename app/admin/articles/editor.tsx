@@ -9,7 +9,7 @@ import Link from "next/link";
 import { createArticle, updateArticle } from "@/lib/admin/actions";
 import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/articles";
 import { slugFromTitle } from "@/lib/admin/slug";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
 import DiscardDraft from "./discard-draft";
@@ -39,6 +39,8 @@ const saveMessages = new Map([
   ["unpublished", "Article unpublished."],
   ["restored", "Revision restored as a working draft."],
 ]);
+const saveNewArticle = keepFormOnFailure(createArticle);
+const saveExistingArticle = keepFormOnFailure(updateArticle);
 const draftDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const fieldHint = "text-[.8125rem] leading-[1.5] text-kb-muted";
 const editorSurface = [
@@ -90,7 +92,7 @@ export default function AdminArticleForm({
   deletion?: ReactNode;
   saved?: string;
 }) {
-  const [result, save, saving] = useActionState(article ? updateArticle : createArticle, {});
+  const [result, save, saving] = useActionState(article ? saveExistingArticle : saveNewArticle, {});
   const formId = useId();
   const extraTopicsId = `${formId}-extra-topics`;
   const bodyLabelId = `${formId}-body-label`;

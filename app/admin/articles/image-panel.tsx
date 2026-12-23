@@ -73,7 +73,7 @@ export default function ImagePanel({
     if (mode === "url") {
       const imageSrc = src.trim();
       if (!validArticleImageSrc(imageSrc)) {
-        setError({ field: "source", message: "Enter an HTTPS image URL or a site path starting with /." });
+        setError({ field: "source", message: "Enter an HTTPS image URL, or upload the image instead." });
         return;
       }
       insertImage(imageSrc);
