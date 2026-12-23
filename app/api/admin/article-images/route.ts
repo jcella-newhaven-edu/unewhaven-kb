@@ -2,41 +2,16 @@ import { after } from "next/server";
 import { getAdminSession, isAdminOrigin } from "@/lib/admin/auth";
 import { articleImageMaxBytes } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
-import { queryRows, withTransaction } from "@/lib/postgres";
+import { removeOrphanedImages } from "@/lib/admin/image-cleanup";
+import { queryRows } from "@/lib/postgres";
 import { readBoundedBody } from "@/lib/request-body";
 
 const requestLimit = articleImageMaxBytes + 16 * 1024;
 
-// Matches the image-source indexes in db/migrations/008, so each lookup is an index probe.
-function referencedBy(table: string) {
-  return `EXISTS (
-    SELECT 1 FROM ${table} source
-    WHERE jsonb_path_query_array(source.body, '$.** ? (@.type == "image").attrs.src')
-          @> jsonb_build_array('/api/article-images/' || i.id::text)
-  )`;
-}
-
-/** Removes a bounded batch of day-old uploads that no article, working draft, or revision uses. */
-async function removeOrphanedImages() {
+async function cleanUpImages() {
   try {
-    await withTransaction(async (client) => {
-      // Give way to content imports, which lock the image table.
-      await client.query("SET LOCAL lock_timeout = '2s'");
-      await client.query("SET LOCAL statement_timeout = '15s'");
-      const { rowCount } = await client.query(
-        `DELETE FROM article_images WHERE id IN (
-           SELECT i.id FROM article_images i
-           WHERE i.created_at < now() - interval '24 hours'
-             AND NOT ${referencedBy("articles")}
-             AND NOT ${referencedBy("article_working_drafts")}
-             AND NOT ${referencedBy("article_revisions")}
-           ORDER BY i.created_at
-           LIMIT 100
-           FOR UPDATE SKIP LOCKED
-         )`,
-      );
-      if (rowCount) console.info(`Removed ${rowCount} unused article images.`);
-    });
+    const removed = await removeOrphanedImages();
+    if (removed) console.info(`Removed ${removed} unused article images.`);
   } catch (error) {
     console.error("Unused article image cleanup failed.", error);
   }
@@ -85,6 +60,6 @@ export async function POST(request: Request) {
   }
 
   // Clean up after the response so a cleanup problem never affects the upload.
-  after(removeOrphanedImages);
+  after(cleanUpImages);
   return Response.json({ src: `/api/article-images/${saved.id}` }, { status: 201 });
 }

@@ -1,39 +1,9 @@
-import { readFileSync } from "node:fs";
 import type { JSONContent } from "@tiptap/core";
+import { Client } from "pg";
 import { beforeEach, describe, expect, it } from "vitest";
+import { orphanedImagesQuery, removeOrphanedImages } from "@/lib/admin/image-cleanup";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { createArticle, createEditor, createTopic } from "./fixtures";
-
-// removeOrphanedImages() lives in a route file, which may export only route handlers and segment
-// config, so the test can't import it. Instead it runs the route's own SQL, read from its source:
-// a change to the query is tested as written, and a change to its shape fails here loudly.
-const routeFile = new URL("../app/api/admin/article-images/route.ts", import.meta.url);
-const routeSource = readFileSync(routeFile, "utf8");
-const referencedByTemplate = /function referencedBy\(table: string\) \{\s*return `([^`]*)`;/.exec(routeSource)?.[1];
-const cleanupTemplate = /async function removeOrphanedImages\(\)[\s\S]*?client\.query\(\s*`(DELETE FROM article_images[^`]*)`/
-  .exec(routeSource)?.[1];
-const cleanupSettings = [...routeSource.matchAll(/client\.query\("(SET LOCAL [^"]*)"\)/g)].map(([, statement]) => statement);
-
-function cleanupSql() {
-  if (!referencedByTemplate || !cleanupTemplate) {
-    throw new Error("Could not find the image cleanup query in app/api/admin/article-images/route.ts. Update this test.");
-  }
-  const sql = cleanupTemplate.replace(
-    /\$\{referencedBy\("(\w+)"\)\}/g,
-    (_, table: string) => referencedByTemplate.replaceAll("${table}", table),
-  );
-  if (sql.includes("${")) throw new Error(`Unexpected interpolation left in the image cleanup query:\n${sql}`);
-  return sql;
-}
-
-/** One run of the route's cleanup transaction. Returns how many images it removed. */
-async function removeOrphanedImages() {
-  return withTransaction(async (client) => {
-    for (const statement of cleanupSettings) await client.query(statement);
-    const { rowCount } = await client.query(cleanupSql());
-    return rowCount ?? 0;
-  });
-}
 
 async function createImage(age = "25 hours") {
   const [{ id }] = await queryRows<{ id: string }>(
@@ -72,10 +42,23 @@ beforeEach(async () => {
 });
 
 describe("unused image cleanup", () => {
-  it("reads the route's query and its own time limits", () => {
-    expect(cleanupSql()).toMatch(/created_at < now\(\) - interval '24 hours'/);
-    expect(cleanupSettings).toEqual(["SET LOCAL lock_timeout = '2s'", "SET LOCAL statement_timeout = '15s'"]);
-  });
+  it("gives way to an import's table lock after about 2 seconds", async () => {
+    // A content import locks article_images. Cleanup should fail fast, not wait the pool's 10s.
+    const importer = new Client({ connectionString: process.env.DATABASE_URL });
+    await importer.connect();
+    try {
+      await importer.query("BEGIN");
+      await importer.query("LOCK TABLE article_images IN SHARE ROW EXCLUSIVE MODE");
+      const started = performance.now();
+      await expect(removeOrphanedImages()).rejects.toMatchObject({ code: "55P03" });
+      const waited = performance.now() - started;
+      expect(waited).toBeGreaterThan(1_500);
+      expect(waited).toBeLessThan(8_000);
+    } finally {
+      await importer.query("ROLLBACK").catch(() => {});
+      await importer.end();
+    }
+  }, 15_000);
 
   it("removes day-old images that nothing references", async () => {
     const orphan = await createImage("25 hours");
@@ -154,7 +137,7 @@ describe("unused image cleanup", () => {
     const plan = await withTransaction(async (client) => {
       // With so few rows the planner would scan; take that option away to see whether the indexes apply.
       await client.query("SET LOCAL enable_seqscan = off");
-      const { rows } = await client.query<{ "QUERY PLAN": string }>(`EXPLAIN ${cleanupSql()}`);
+      const { rows } = await client.query<{ "QUERY PLAN": string }>(`EXPLAIN ${orphanedImagesQuery}`);
       return rows.map((row) => row["QUERY PLAN"]).join("\n");
     });
     for (const index of ["articles_image_sources", "article_working_drafts_image_sources", "article_revisions_image_sources"]) {

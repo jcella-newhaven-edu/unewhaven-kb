@@ -43,6 +43,15 @@ describe("themeScript", () => {
     });
     expect(runThemeScript).not.toThrow();
   });
+
+  it.each([true, false])("follows the system setting (dark: %s) when storage can't be read", (dark) => {
+    prefersDark(dark);
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Blocked", "SecurityError");
+    });
+    runThemeScript();
+    expect(root.classList.contains("dark")).toBe(dark);
+  });
 });
 
 describe("ThemeToggle", () => {
