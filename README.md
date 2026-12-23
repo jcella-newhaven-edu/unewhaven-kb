@@ -31,11 +31,16 @@ Before pushing, run the same checks as CI:
 npm run lint
 npm run typecheck
 npm test
+TEST_DATABASE_URL='postgresql://<user>:<password>@localhost:5432/postgres' npm run test:db
 ```
 
 `npm run typecheck` generates the route types and runs `tsc6`, the TypeScript 6 compiler that `next build` also uses. The `typescript` dependency is the TypeScript 6 package because the ESLint TypeScript rules need its compiler API. Use the script rather than `npx tsc`.
 
-`npm test` runs the unit tests with Vitest. They are in `tests/` and cover validation, slugs, the import and export format, image rules, search normalization, and the sign-in cookie. They do not need a database. CI runs them with lint and typecheck on every push and pull request.
+`npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, and the sign-in cookie. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, the unsaved-changes warning, revision history, the theme toggle, table sorting, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
+
+`npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, every migration and `db/dev-seed.sql`, and drop the database when they finish. They cover migrations, revision merging, slug redirects, image cleanup, search insights, content import and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
+
+The test databases are named `kb_test_` followed by random letters and digits. A run that is stopped partway, for example with Ctrl-C, can leave some behind. To list them, connect with the same role and run `SELECT datname FROM pg_database WHERE datname LIKE 'kb\_test\_%';`. Drop each one with `DROP DATABASE "<name>" WITH (FORCE);` once no test run is using it.
 
 ## Database and builds
 

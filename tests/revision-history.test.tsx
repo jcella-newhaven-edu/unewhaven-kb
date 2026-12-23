@@ -1,0 +1,212 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { act, type ComponentProps } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import ArticleRevisions from "@/app/admin/articles/revision-history";
+import type { ArticleRevision } from "@/lib/admin/articles";
+import type { RevisionTextResult } from "@/lib/admin/revision-actions";
+
+const readArticleRevisionText = vi.hoisted(() => vi.fn<(slug: unknown, id: unknown) => Promise<RevisionTextResult>>());
+
+vi.mock("@/lib/admin/revision-actions", () => ({ readArticleRevisionText }));
+// The restore button inside each revision imports the article actions.
+vi.mock("@/lib/admin/actions", () => ({ restoreArticleRevision: vi.fn() }));
+
+const current = {
+  title: "Connect to the VPN",
+  summary: "Use GlobalProtect off campus.",
+  slug: "vpn",
+  topicSlug: "it",
+  topicSlugs: ["it", "remote"],
+  published: true,
+  bodyText: "Open GlobalProtect and sign in.",
+};
+
+function revision(overrides: Partial<ArticleRevision> = {}): ArticleRevision {
+  return {
+    id: "7",
+    kind: "draft",
+    createdAt: new Date("2026-12-01T15:30:00Z"),
+    editorName: "Pat Editor",
+    slug: current.slug,
+    title: current.title,
+    summary: current.summary,
+    topicSlug: current.topicSlug,
+    topicSlugs: current.topicSlugs,
+    published: current.published,
+    bodyChanged: true,
+    bodyTextChanged: true,
+    ...overrides,
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((onResolve, onReject) => { resolve = onResolve; reject = onReject; });
+  return { promise, resolve, reject };
+}
+
+function props(overrides: Partial<ComponentProps<typeof ArticleRevisions>> = {}): ComponentProps<typeof ArticleRevisions> {
+  return {
+    current,
+    revisions: [revision()],
+    hasOlder: false,
+    limit: 50,
+    topics: [
+      { slug: "it", title: "IT Services", parentSlug: null },
+      { slug: "remote", title: "Remote Work", parentSlug: null },
+      { slug: "network", title: "Network", parentSlug: "it" },
+    ],
+    version: { slug: "vpn", updatedToken: "u1", draftToken: "" },
+    showAttribution: true,
+    ...overrides,
+  };
+}
+
+const draftLabel = /Draft saved · Dec 1, 2026, 3:30:00 PM UTC/;
+
+async function openHistory(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Revision history" }));
+}
+
+function bodyComparison() {
+  const heading = screen.queryByRole("heading", { name: "Body text", level: 5 });
+  return heading ? [...heading.parentElement!.querySelectorAll("dd")].map((dd) => dd.textContent) : null;
+}
+
+beforeEach(() => {
+  readArticleRevisionText.mockReset();
+});
+
+describe("ArticleRevisions", () => {
+  it("says when there are no revisions", () => {
+    render(<ArticleRevisions {...props({ revisions: [] })} />);
+    expect(screen.getByText("No saved revisions yet.")).toBeTruthy();
+  });
+
+  it("lists revisions without loading any body text", async () => {
+    const user = userEvent.setup();
+    render(<ArticleRevisions {...props({
+      revisions: [revision(), revision({ id: "6", kind: "published", createdAt: new Date("2026-11-30T09:05:00Z") }), revision({ id: "5", kind: "baseline" })],
+      hasOlder: true,
+    })} />);
+    await openHistory(user);
+
+    const triggers = screen.getAllByRole("button", { expanded: false }).map((button) => button.textContent);
+    expect(triggers).toEqual([
+      expect.stringMatching(draftLabel),
+      expect.stringMatching(/^Published · Nov 30, 2026, 9:05:00 AM UTC/),
+      expect.stringMatching(/^Starting version · /),
+    ]);
+    expect(screen.getByText("Showing the 50 most recent revisions. Older revisions are kept but not listed here.")).toBeTruthy();
+    expect(screen.queryByText(current.bodyText)).toBeNull();
+    expect(readArticleRevisionText).not.toHaveBeenCalled();
+  });
+
+  it("loads an opened revision's text once and compares it", async () => {
+    const user = userEvent.setup();
+    const text = deferred<RevisionTextResult>();
+    readArticleRevisionText.mockReturnValueOnce(text.promise);
+    render(<ArticleRevisions {...props()} />);
+    await openHistory(user);
+
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    expect(readArticleRevisionText).toHaveBeenCalledExactlyOnceWith("vpn", "7");
+    expect(screen.getByRole("status").textContent).toBe("Loading this revision…");
+    expect(screen.getByText("Edited by Pat Editor")).toBeTruthy();
+
+    await act(async () => text.resolve({ bodyText: "Install Cisco AnyConnect." }));
+    expect(screen.queryByText("Loading this revision…")).toBeNull();
+    expect(bodyComparison()).toEqual(["Open GlobalProtect and sign in.", "Install Cisco AnyConnect."]);
+
+    // Closing and reopening uses the text already loaded.
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    expect(bodyComparison()).toEqual(["Open GlobalProtect and sign in.", "Install Cisco AnyConnect."]);
+    expect(readArticleRevisionText).toHaveBeenCalledOnce();
+  });
+
+  it("shows the server's error and loads again on retry", async () => {
+    const user = userEvent.setup();
+    readArticleRevisionText
+      .mockResolvedValueOnce({ error: "This revision is no longer available. Reload the page." })
+      .mockResolvedValueOnce({ bodyText: "Install Cisco AnyConnect." });
+    render(<ArticleRevisions {...props()} />);
+    await openHistory(user);
+
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    expect((await screen.findByRole("alert")).textContent).toContain("This revision is no longer available. Reload the page.");
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Body text" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(readArticleRevisionText).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a connection error when the action can't be reached, and retries on reopen", async () => {
+    const user = userEvent.setup();
+    readArticleRevisionText
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ bodyText: "Install Cisco AnyConnect." });
+    render(<ArticleRevisions {...props()} />);
+    await openHistory(user);
+
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn’t reach the server. Try again.");
+
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    expect(await screen.findByRole("heading", { name: "Body text" })).toBeTruthy();
+    expect(readArticleRevisionText).toHaveBeenCalledTimes(2);
+  });
+
+  it("compares settings without fetching when the body text is unchanged", async () => {
+    const user = userEvent.setup();
+    render(<ArticleRevisions {...props({
+      revisions: [revision({ bodyTextChanged: false, title: "VPN access", topicSlugs: ["it", "network"], editorName: null })],
+    })} />);
+    await openHistory(user);
+
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+
+    expect(readArticleRevisionText).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("heading", { level: 5 }).map((heading) => heading.textContent)).toEqual(["Title", "Additional topics"]);
+    const additional = screen.getByRole("heading", { name: "Additional topics" }).parentElement!;
+    expect([...within(additional).getAllByRole("definition")].map((dd) => dd.textContent)).toEqual(["Remote Work", "Network"]);
+    expect(screen.getByText("Formatting, links, or media differ from the current saved version.")).toBeTruthy();
+    expect(screen.getByText("Editor not recorded")).toBeTruthy();
+  });
+
+  it("refetches the text when a merged save moves the revision's time", async () => {
+    const user = userEvent.setup();
+    readArticleRevisionText
+      .mockResolvedValueOnce({ bodyText: "First draft." })
+      .mockResolvedValueOnce({ bodyText: "Merged draft." });
+    const { rerender } = render(<ArticleRevisions {...props()} />);
+    await openHistory(user);
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    expect(await screen.findByText("First draft.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+
+    // Same revision id, rewritten by a later draft save.
+    rerender(<ArticleRevisions {...props({ revisions: [revision({ createdAt: new Date("2026-12-01T15:45:00Z") })] })} />);
+    await user.click(screen.getByRole("button", { name: /Draft saved · Dec 1, 2026, 3:45:00 PM UTC/ }));
+
+    expect(await screen.findByText("Merged draft.")).toBeTruthy();
+    expect(screen.queryByText("First draft.")).toBeNull();
+    expect(readArticleRevisionText).toHaveBeenCalledTimes(2);
+    expect(readArticleRevisionText).toHaveBeenLastCalledWith("vpn", "7");
+  });
+
+  it("hides attribution when it isn't shown to this editor", async () => {
+    const user = userEvent.setup();
+    readArticleRevisionText.mockResolvedValue({ bodyText: current.bodyText });
+    render(<ArticleRevisions {...props({ showAttribution: false })} />);
+    await openHistory(user);
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+
+    expect(await screen.findByText("The text and article settings match the current saved version.")).toBeTruthy();
+    expect(screen.queryByText(/Edited by|Editor not recorded/)).toBeNull();
+  });
+});

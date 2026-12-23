@@ -1,0 +1,249 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SearchProvider, SearchTrigger } from "@/components/SearchDialog";
+import type { SearchResult } from "@/lib/data/search";
+
+const router = vi.hoisted(() => ({
+  push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),
+}));
+const submitSearch = vi.hoisted(() => vi.fn<(form: FormData) => Promise<void>>());
+
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/navigation")>(),
+  useRouter: () => router,
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/app/search/actions", () => ({ submitSearch }));
+
+type FetchCall = { query: string; signal: AbortSignal; resolve: (response: Response) => void };
+let calls: FetchCall[];
+
+function article(slug: string, title: string): SearchResult {
+  return { slug, title, summary: `About ${title}`, topicSlug: "it", topicTitle: "IT Services" } as SearchResult;
+}
+
+function callsFor(query: string) {
+  return calls.filter((call) => call.query === query);
+}
+
+/** Answers one /api/search request and lets the component handle the response. */
+async function respond(call: FetchCall | undefined, body: unknown, status = 200) {
+  if (!call) throw new Error("No search request to answer.");
+  await act(async () => {
+    call.resolve(Response.json(body, { status }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
+}
+
+async function advance(ms: number) {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+async function openSearch() {
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  render(<SearchProvider><SearchTrigger>Open search</SearchTrigger></SearchProvider>);
+  await user.click(screen.getByRole("button", { name: "Open search" }));
+  const dialog = screen.getByRole("dialog");
+  const input = within(dialog).getByRole("searchbox", { name: "Search articles" });
+  return { user, dialog, input };
+}
+
+/** Opens the dialog and answers its suggestions request with no articles. */
+async function openWithSuggestions(suggestions: SearchResult[] = []) {
+  const opened = await openSearch();
+  await advance(0);
+  await respond(callsFor("")[0], { results: suggestions });
+  return opened;
+}
+
+/** Types a query, waits out the debounce, and answers it. */
+async function search(user: ReturnType<typeof userEvent.setup>, input: HTMLElement, text: string, results: SearchResult[]) {
+  await user.type(input, text);
+  await advance(150);
+  const query = (input as HTMLInputElement).value;
+  await respond(callsFor(query).at(-1), { results });
+}
+
+// Skips the screen-reader-only live region, which repeats the visible message.
+const visibleOnly = "script, style, [role=status]";
+
+function optionNames() {
+  return screen.queryAllByRole("option").map((option) => option.textContent);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  calls = [];
+  vi.stubGlobal("fetch", vi.fn((input: string, init?: RequestInit) => new Promise<Response>((resolve) => {
+    const url = new URL(input, "http://localhost");
+    calls.push({ query: url.searchParams.get("q") ?? "", signal: init!.signal!, resolve });
+  })));
+  router.push.mockReset();
+  submitSearch.mockReset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("SearchDialog", () => {
+  it("loads suggestions straight away and debounces typed queries", async () => {
+    const { user, input } = await openSearch();
+    await advance(0);
+    expect(calls.map(({ query }) => query)).toEqual([""]);
+    await respond(calls[0], { results: [article("wifi", "Campus Wi-Fi")] });
+    expect(screen.getByRole("listbox", { name: "Recently updated" })).toBeTruthy();
+
+    await user.type(input, "vpn");
+    await advance(149);
+    expect(calls.map(({ query }) => query)).toEqual([""]);
+    await advance(1);
+    // Only the settled query is requested, not each keystroke.
+    expect(calls.map(({ query }) => query)).toEqual(["", "vpn"]);
+    await respond(calls[1], { results: [article("vpn", "Connect to the VPN")] });
+
+    expect(screen.getByRole("listbox", { name: "Articles" })).toBeTruthy();
+    expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
+    expect(screen.getByRole("status").textContent).toBe("1 matching article.");
+    // The typed word is highlighted in the result.
+    const marks = screen.getByRole("option").querySelectorAll("mark");
+    expect([...marks].map((mark) => mark.textContent)).toEqual(["VPN", "VPN"]);
+  });
+
+  it("keeps the previous results on screen while a new query is pending", async () => {
+    const { user, input } = await openWithSuggestions();
+    await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);
+
+    await user.type(input, " mac");
+    await advance(150);
+    expect(callsFor("vpn mac")).toHaveLength(1);
+    // Still waiting on the server: the old list stays, marked busy.
+    expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
+    expect(screen.getByRole("listbox").closest("[aria-busy]")?.getAttribute("aria-busy")).toBe("true");
+
+    await respond(callsFor("vpn mac")[0], { results: [article("vpn-mac", "VPN on macOS")] });
+    expect(optionNames()).toEqual([expect.stringContaining("VPN on macOS")]);
+    expect(screen.getByRole("listbox").closest("[aria-busy]")?.getAttribute("aria-busy")).toBe("false");
+  });
+
+  it("ignores a response that arrives after a newer query's response", async () => {
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "print");
+    await advance(150);
+    await user.type(input, "er");
+    await advance(150);
+    const [older] = callsFor("print");
+    const [newer] = callsFor("printer");
+    expect(older.signal.aborted).toBe(true);
+
+    await respond(newer, { results: [article("printer", "Add a printer")] });
+    await respond(older, { results: [article("print-quota", "Print quota")] });
+
+    expect(optionNames()).toEqual([expect.stringContaining("Add a printer")]);
+  });
+
+  it("shows an error with a retry button when the search fails", async () => {
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "vpn");
+    await advance(150);
+    await respond(callsFor("vpn")[0], { error: "Search is busy." }, 503);
+
+    expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Could not load search results.");
+    expect(screen.queryByRole("listbox")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Retry search" }));
+    // A retry runs without the typing delay.
+    await advance(0);
+    expect(callsFor("vpn")).toHaveLength(2);
+    await respond(callsFor("vpn")[1], { results: [article("vpn", "Connect to the VPN")] });
+
+    expect(screen.queryByText("Could not load search results.", { ignore: visibleOnly })).toBeNull();
+    expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
+  });
+
+  it("treats a malformed response as a failure", async () => {
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "vpn");
+    await advance(150);
+    await respond(callsFor("vpn")[0], { results: [{ slug: "vpn" }] });
+
+    expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
+  });
+
+  it("drops the typed query's results when the query is cleared", async () => {
+    const { user, input } = await openWithSuggestions([article("wifi", "Campus Wi-Fi")]);
+    await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);
+    expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
+
+    await user.clear(input);
+    // Results for the old query disappear right away; suggestions load without a delay.
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByText("Searching…", { ignore: visibleOnly })).toBeTruthy();
+    await advance(0);
+    const suggestions = callsFor("");
+    expect(suggestions).toHaveLength(2);
+    await respond(suggestions[1], { results: [article("wifi", "Campus Wi-Fi")] });
+
+    expect(screen.getByRole("listbox", { name: "Recently updated" })).toBeTruthy();
+    expect(optionNames()).toEqual([expect.stringContaining("Campus Wi-Fi")]);
+  });
+
+  it("opens the selected result with the arrow keys and Enter", async () => {
+    const { user, input } = await openWithSuggestions();
+    await search(user, input, "vpn", [
+      article("vpn", "Connect to the VPN"),
+      article("vpn-mac", "VPN on macOS"),
+    ]);
+
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+
+    expect(router.push).toHaveBeenCalledExactlyOnceWith("/articles/vpn-mac");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("runs the search action from 'See all results'", async () => {
+    submitSearch.mockResolvedValue(undefined);
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "  vpn ");
+
+    await user.click(screen.getByRole("button", { name: "See all results" }));
+    await advance(0);
+
+    expect(submitSearch).toHaveBeenCalledOnce();
+    expect(submitSearch.mock.calls[0][0].get("q")).toBe("vpn");
+    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("falls back to a router navigation when the search action can't run", async () => {
+    submitSearch.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "wi fi");
+
+    await user.click(screen.getByRole("button", { name: "See all results" }));
+    await advance(0);
+
+    expect(submitSearch).toHaveBeenCalledOnce();
+    expect(router.push).toHaveBeenCalledExactlyOnceWith("/search?q=wi+fi");
+  });
+
+  it("opens with Ctrl+K or / and closes with Escape", async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    render(<SearchProvider><input aria-label="Other field" /></SearchProvider>);
+
+    await user.keyboard("{Control>}k{/Control}");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    // "/" is left alone while typing in a field.
+    await user.type(screen.getByRole("textbox", { name: "Other field" }), "/");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(document.body);
+    await user.keyboard("/");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+});

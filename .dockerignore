@@ -20,5 +20,7 @@ README.md
 coverage
 deploy
 tests
+tests-db
 vitest.config.mts
+vitest.db.config.mts
 *.tsbuildinfo
