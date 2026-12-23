@@ -28,7 +28,7 @@ const labelsPerDay = 500;
 
 // Uses the last X-Forwarded-For entry, which the reverse proxy appends, or the socket address
 // Next.js adds when there is no proxy. IPv6 clients are grouped by /64 prefix.
-function clientAddress(forwardedFor: string | null) {
+export function clientAddress(forwardedFor: string | null) {
   const address = forwardedFor?.split(",").at(-1)?.trim().toLowerCase() ?? "";
   const ipv4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/.exec(address);
   if (ipv4) return ipv4[1];

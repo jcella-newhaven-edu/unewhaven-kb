@@ -30,9 +30,12 @@ Before pushing, run the same checks as CI:
 ```bash
 npm run lint
 npm run typecheck
+npm test
 ```
 
 `npm run typecheck` generates the route types and runs `tsc6`, the TypeScript 6 compiler that `next build` also uses. The `typescript` dependency is the TypeScript 6 package because the ESLint TypeScript rules need its compiler API. Use the script rather than `npx tsc`.
+
+`npm test` runs the unit tests with Vitest. They are in `tests/` and cover validation, slugs, the import and export format, image rules, search normalization, and the sign-in cookie. They do not need a database. CI runs them with lint and typecheck on every push and pull request.
 
 ## Database and builds
 
@@ -144,6 +147,48 @@ docker exec "$NPM_CONTAINER" curl --fail --verbose --max-time 5 http://unewhaven
 
 If the app reports `Ready` and the hostname fails to resolve from the proxy, inspect the `proxy` network to confirm both containers are attached.
 
+#### Rate limits
+
+The app does not rate-limit requests itself. `deploy/nginx-proxy-manager` has per-client limits for Nginx Proxy Manager. A client is one IP address as Nginx Proxy Manager sees it.
+
+| Requests | Limit per client | Protects |
+| --- | --- | --- |
+| `/api/admin/auth/login` | 10 a minute, burst of 5 | Starting Microsoft sign-in |
+| `/api/search` | 10 a second, burst of 50 | Search-as-you-type queries against PostgreSQL |
+| Every request other than `GET` and `HEAD` | 5 a second, burst of 20 | Server actions, such as the search form and admin saves, plus sign-out, image uploads, and imports |
+
+Server actions post to whichever page is open, so the last limit matches the request method on every path rather than one location. A search form submitted before JavaScript loads has no `Next-Action` header, so the header alone would miss it. Other `GET` requests, such as reading articles, are not limited.
+
+`http_top.conf` defines the limits and is shared by every proxy host. `advanced.conf` turns them on for one proxy host. Set them up in this order. If the Advanced settings refer to zones that do not exist yet, the configuration check fails and Nginx Proxy Manager takes the proxy host offline.
+
+1. Copy `http_top.conf` to `/data/nginx/custom/http_top.conf` in the Nginx Proxy Manager container. On the host, that is `nginx/custom/http_top.conf` under the folder or volume mounted at `/data`, often `./data` next to Nginx Proxy Manager's compose file. If that file already exists, add these lines to it. From a checkout on the same Docker host:
+
+   ```bash
+   docker exec "$NPM_CONTAINER" mkdir -p /data/nginx/custom
+   docker cp deploy/nginx-proxy-manager/http_top.conf "$NPM_CONTAINER":/data/nginx/custom/http_top.conf
+   ```
+
+2. Check the configuration and reload Nginx Proxy Manager. Restarting its container also works.
+
+   ```bash
+   docker exec "$NPM_CONTAINER" nginx -t
+   docker exec "$NPM_CONTAINER" nginx -s reload
+   ```
+
+3. As an Nginx Proxy Manager administrator, open the proxy host's **Edit → Advanced** tab, paste `advanced.conf` into **Custom Nginx Configuration**, and save. Saving reloads the proxy. Do this for each stack's proxy host. The dev and prod hosts share the zones, so a client's requests to both count together.
+
+To test, send more requests than the burst allows. The command below sends 120 searches, 20 at a time, so they arrive faster than the limit. Sent one after another over HTTPS, they would be too slow to reach it. Roughly 50 to 70 return `200` and the rest `429`. Nginx Proxy Manager logs each rejected request as `limiting requests` in `/data/logs/proxy-host-<id>_error.log`. The test briefly blocks searches from everyone who shares your address, so run it from somewhere other than a busy campus network.
+
+```bash
+seq 120 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "https://kb.example.edu/api/search?q=test" | sort | uniq -c
+```
+
+Many readers on campus can share a few NAT addresses, and each address counts as one client. The search limit is set well above what one person types for that reason. If readers on campus get `429` responses or the error log shows rejections from a campus address, raise `rate` in `http_top.conf` and `burst` in `advanced.conf`, then repeat steps 1 to 3. There is no limit on page views, since one would block shared addresses first.
+
+The limits use the address that connects to Nginx Proxy Manager. Check the `[Client …]` addresses in `/data/logs/proxy-host-<id>_access.log`. If they show a load balancer, a CDN, or a Docker gateway such as `172.17.0.1` instead of visitors, every visitor shares one limit. If a load balancer or CDN sits in front of Nginx Proxy Manager, configure `set_real_ip_from` and `real_ip_header` for it. [nginx real IP module](https://nginx.org/en/docs/http/ngx_http_realip_module.html)
+
+By default, Nginx Proxy Manager accepts an `X-Real-IP` header from any private address as the client address. A client on a private campus network could then choose its own address for each request. The `set_real_ip_from 127.0.0.1;` line in `advanced.conf` replaces that list for this proxy host, so Nginx Proxy Manager uses the connecting address. Replace it with your load balancer's or CDN's addresses if you have one. The app's search insights read the same address, so this also keeps one client from appearing as many.
+
 ### Standalone image
 
 To build and run the production image without Compose, export `DATABASE_URL` for an initialized database. The build does not need it. The address must be reachable from inside the container, so use a hostname or IP other than `localhost`. Export `ADMIN_ORIGIN` and the `ENTRA_*` variables to enable admin sign-in.
@@ -218,11 +263,11 @@ For example, the redirect URI for `https://kb.example.edu` is `https://kb.exampl
 
 If the reverse proxy enforces an upload limit, allow at least 6 MiB for requests to `/api/admin/article-images` to accommodate image uploads and multipart headers.
 
-The app does not rate-limit requests. Set per-client rate limits in the reverse proxy for `/api/admin/auth/login`, `/api/search`, and every `POST` request that carries a `Next-Action` header. Server actions such as the search form post to whichever page is open, so a limit on one path does not cover them.
+The app does not rate-limit requests. Set per-client limits in the reverse proxy for `/api/admin/auth/login`, `/api/search`, and server actions as described in [Rate limits](#rate-limits). Server actions such as the search form post to whichever page is open, so a limit on one path does not cover them.
 
 Admin sign-in keeps its in-progress state in an encrypted cookie, so sign-in requests store nothing on the server. Changing `ENTRA_CLIENT_SECRET` cancels sign-ins that are in progress; users only need to sign in again.
 
-Search insights count each client once per term per day, and each client can add at most 10 terms a day. The client is the last `X-Forwarded-For` address, which the reverse proxy appends. Keep the app reachable only through the reverse proxy, since a client that reaches it directly can set that header itself. Compose publishes `APP_PORT` on `127.0.0.1` for this reason; if you change `APP_BIND`, firewall the port as described in [Nginx Proxy Manager](#nginx-proxy-manager). Search terms can include personal names, and are kept for 30 days.
+Search insights count each client once per term per day, and each client can add at most 10 terms a day. The client is the last `X-Forwarded-For` address, which the reverse proxy appends. Keep the app reachable only through the reverse proxy, since a client that reaches it directly can set that header itself. Compose publishes `APP_PORT` on `127.0.0.1` for this reason; if you change `APP_BIND`, firewall the port as described in [Nginx Proxy Manager](#nginx-proxy-manager). With Nginx Proxy Manager, also add the `set_real_ip_from` line from [Rate limits](#rate-limits), or a client on a private network can choose the address the proxy appends. Search terms can include personal names, and are kept for 30 days.
 
 Apply the migrations to an existing database before starting a new version of the app. They can be run again safely, in name order. The app fails to save revisions until `008-revision-merging-and-image-cleanup.sql` has been applied, and records no search insights until `009-search-insight-clients.sql` has been applied. `010-drop-oidc-transactions.sql` drops a table that sign-in no longer uses. App versions from before sign-in moved to an encrypted cookie still write to that table and cannot sign anyone in once it is gone, so apply 010 as part of the usual migrate-then-redeploy steps. The article workflow migration adds a baseline revision for each existing article using its saved content, topic assignments, and publication status.
 

@@ -1,0 +1,175 @@
+import { randomBytes } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isAdminAuthConfigured, isAdminOrigin, openTransaction, sealTransaction } from "@/lib/admin/auth";
+
+type Settings = Parameters<typeof sealTransaction>[0];
+type Transaction = Parameters<typeof sealTransaction>[1];
+
+const tenantId = "0b5f2a7c-1d2e-4f30-9a8b-112233445566";
+const clientId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+
+const settings: Settings = {
+  tenantId,
+  clientId,
+  clientSecret: "test-secret",
+  issuer: new URL(`https://login.microsoftonline.com/${tenantId}/v2.0`),
+  origin: "https://kb.example.edu",
+  callbackUrl: "https://kb.example.edu/api/admin/auth/callback",
+  secure: true,
+};
+
+function transaction(fields: Partial<Transaction> = {}): Transaction {
+  return {
+    state: randomBytes(32).toString("base64url"),
+    nonce: randomBytes(32).toString("base64url"),
+    codeVerifier: randomBytes(32).toString("base64url"),
+    expiresAt: Date.now() + 10 * 60 * 1000,
+    ...fields,
+  };
+}
+
+describe("sign-in transaction cookie", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("opens what it sealed", () => {
+    const value = transaction();
+    const sealed = sealTransaction(settings, value);
+    expect(sealed).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(sealed.length).toBeLessThanOrEqual(1024);
+    expect(openTransaction(settings, sealed)).toEqual(value);
+  });
+
+  it("uses a new IV each time", () => {
+    const value = transaction();
+    const first = sealTransaction(settings, value);
+    const second = sealTransaction(settings, value);
+    expect(first).not.toBe(second);
+    expect(openTransaction(settings, second)).toEqual(value);
+  });
+
+  it("does not reveal the transaction", () => {
+    const value = transaction();
+    const decoded = Buffer.from(sealTransaction(settings, value), "base64url").toString("latin1");
+    expect(decoded).not.toContain(value.state);
+    expect(decoded).not.toContain(value.codeVerifier);
+  });
+
+  it("rejects a transaction at its expiresAt time", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-22T12:00:00Z") });
+    const sealed = sealTransaction(settings, transaction());
+    vi.advanceTimersByTime(10 * 60 * 1000 - 1);
+    expect(openTransaction(settings, sealed)).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(openTransaction(settings, sealed)).toBeNull();
+  });
+
+  it("rejects a changed cookie", () => {
+    const sealed = Buffer.from(sealTransaction(settings, transaction()), "base64url");
+    for (const index of [0, 12, 28, sealed.length - 1]) {
+      const tampered = Buffer.from(sealed);
+      tampered[index] ^= 1;
+      expect(openTransaction(settings, tampered.toString("base64url")), `byte ${index}`).toBeNull();
+    }
+    expect(openTransaction(settings, sealed.subarray(0, -1).toString("base64url"))).toBeNull();
+  });
+
+  it("rejects a cookie sealed with other app credentials", () => {
+    const sealed = sealTransaction(settings, transaction());
+    expect(openTransaction({ ...settings, clientSecret: "other-secret" }, sealed)).toBeNull();
+    expect(openTransaction({ ...settings, clientId: "ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee" }, sealed)).toBeNull();
+    // The tenant and origin are not part of the key.
+    expect(openTransaction({ ...settings, origin: "https://other.example.edu" }, sealed)).not.toBeNull();
+  });
+
+  it("rejects malformed values", () => {
+    for (const value of [undefined, "", "abc.def", "abc=", "a".repeat(1025), Buffer.alloc(28).toString("base64url")]) {
+      expect(openTransaction(settings, value), String(value).slice(0, 20)).toBeNull();
+    }
+  });
+
+  it("rejects values over 1,024 characters before opening them", () => {
+    // 768 bytes make 1,024 characters. One more byte makes 1,026.
+    const value = transaction({ nonce: "" });
+    const padding = 768 - 28 - JSON.stringify(value).length;
+    const largest = sealTransaction(settings, { ...value, nonce: "n".repeat(padding) });
+    expect(largest).toHaveLength(1024);
+    expect(openTransaction(settings, largest)).not.toBeNull();
+    const tooLong = sealTransaction(settings, { ...value, nonce: "n".repeat(padding + 1) });
+    expect(tooLong).toHaveLength(1026);
+    expect(openTransaction(settings, tooLong)).toBeNull();
+  });
+
+  it("rejects sealed contents with the wrong shape", () => {
+    expect(openTransaction(settings, sealTransaction(settings, transaction({ state: "short" })))).toBeNull();
+    expect(openTransaction(settings, sealTransaction(settings, transaction({ nonce: 1 as unknown as string })))).toBeNull();
+    expect(openTransaction(settings, sealTransaction(settings, transaction({ expiresAt: "9999999999999" as unknown as number })))).toBeNull();
+  });
+});
+
+describe("admin sign-in settings", () => {
+  function configure(fields: Partial<Record<"tenant" | "client" | "secret" | "origin", string>> = {}) {
+    vi.stubEnv("ENTRA_TENANT_ID", fields.tenant ?? tenantId);
+    vi.stubEnv("ENTRA_CLIENT_ID", fields.client ?? clientId);
+    vi.stubEnv("ENTRA_CLIENT_SECRET", fields.secret ?? "test-secret");
+    vi.stubEnv("ADMIN_ORIGIN", fields.origin ?? "https://kb.example.edu");
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("needs every setting", () => {
+    configure();
+    expect(isAdminAuthConfigured()).toBe(true);
+    for (const field of ["tenant", "client", "secret", "origin"] as const) {
+      configure({ [field]: "" });
+      expect(isAdminAuthConfigured(), field).toBe(false);
+    }
+    configure({ secret: "   " });
+    expect(isAdminAuthConfigured()).toBe(false);
+  });
+
+  it("needs GUIDs for the tenant and client IDs", () => {
+    configure({ tenant: "contoso.onmicrosoft.com" });
+    expect(isAdminAuthConfigured()).toBe(false);
+    configure({ client: "not-a-guid" });
+    expect(isAdminAuthConfigured()).toBe(false);
+    configure({ tenant: ` ${tenantId.toUpperCase()} ` });
+    expect(isAdminAuthConfigured()).toBe(true);
+  });
+
+  it("needs a bare HTTPS origin, or HTTP on a loopback address", () => {
+    for (const origin of ["https://kb.example.edu", "https://kb.example.edu/", "http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"]) {
+      configure({ origin });
+      expect(isAdminAuthConfigured(), origin).toBe(true);
+    }
+    for (const origin of [
+      "http://kb.example.edu",
+      "https://kb.example.edu/kb",
+      "https://kb.example.edu/?a=1",
+      "https://kb.example.edu/#a",
+      "https://user:pass@kb.example.edu",
+      "ftp://kb.example.edu",
+      "kb.example.edu",
+    ]) {
+      configure({ origin });
+      expect(isAdminAuthConfigured(), origin).toBe(false);
+    }
+  });
+
+  it("matches the Origin header against the configured origin", () => {
+    configure({ origin: "https://KB.example.edu/" });
+    const request = (origin?: string) =>
+      new Request("https://kb.example.edu/api/admin/auth/logout", { method: "POST", headers: origin ? { origin } : {} });
+    expect(isAdminOrigin(request("https://kb.example.edu"))).toBe(true);
+    expect(isAdminOrigin(request("https://kb.example.edu.evil.example"))).toBe(false);
+    expect(isAdminOrigin(request("http://kb.example.edu"))).toBe(false);
+    expect(isAdminOrigin(request("null"))).toBe(false);
+    expect(isAdminOrigin(request())).toBe(false);
+
+    configure({ origin: "" });
+    expect(isAdminOrigin(request("https://kb.example.edu"))).toBe(false);
+  });
+});

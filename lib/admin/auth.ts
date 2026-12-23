@@ -99,14 +99,14 @@ function transactionKey(settings: AdminAuthSettings): Buffer {
   return Buffer.from(hkdfSync("sha256", settings.clientSecret, settings.clientId, transactionContext, 32));
 }
 
-function sealTransaction(settings: AdminAuthSettings, transaction: SignInTransaction): string {
+export function sealTransaction(settings: AdminAuthSettings, transaction: SignInTransaction): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", transactionKey(settings), iv).setAAD(transactionContext);
   const sealed = Buffer.concat([cipher.update(JSON.stringify(transaction), "utf8"), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), sealed]).toString("base64url");
 }
 
-function openTransaction(settings: AdminAuthSettings, value: string | undefined): SignInTransaction | null {
+export function openTransaction(settings: AdminAuthSettings, value: string | undefined): SignInTransaction | null {
   if (!value || value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
   const sealed = Buffer.from(value, "base64url");
   if (sealed.length <= 28) return null;

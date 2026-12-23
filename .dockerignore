@@ -18,4 +18,7 @@ npm-debug.log*
 
 README.md
 coverage
+deploy
+tests
+vitest.config.mts
 *.tsbuildinfo

@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   checks:
-    name: Lint and typecheck
+    name: Lint, typecheck and test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm test
 
   smoke:
     name: PostgreSQL ${{ matrix.database }}

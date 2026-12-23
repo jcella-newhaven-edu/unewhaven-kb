@@ -1,0 +1,446 @@
+import { describe, expect, it } from "vitest";
+import {
+  isArticleSlug,
+  parseArticleBody,
+  validateArticle,
+  validateArticleEditVersion,
+  validateArticleReviewToken,
+  validateArticleRevisionId,
+  validateArticleVersion,
+  validHref,
+  validReviewDate,
+} from "@/lib/admin/validation";
+
+type Node = { type: string; [key: string]: unknown };
+
+const text = (value: string, marks?: unknown[]): Node => ({ type: "text", text: value, ...(marks && { marks }) });
+const paragraph = (...content: Node[]): Node => content.length ? { type: "paragraph", content } : { type: "paragraph" };
+const doc = (...content: unknown[]) => JSON.stringify({ type: "doc", content });
+const body = (...content: unknown[]) => parseArticleBody(doc(...content));
+
+function form(fields: Record<string, string | string[]>) {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(fields)) {
+    for (const item of Array.isArray(value) ? value : [value]) data.append(name, item);
+  }
+  return data;
+}
+
+const newArticle = {
+  slug: "reset-password",
+  title: "Reset your password",
+  summary: "How to reset it.",
+  topicSlug: "accounts",
+  body: doc(paragraph(text("Go to the portal."))),
+};
+
+function without(name: keyof typeof newArticle) {
+  const fields: Partial<typeof newArticle> = { ...newArticle };
+  delete fields[name];
+  return fields as Record<string, string>;
+}
+
+const accountId = "0b5f2a7c-1d2e-4f30-9a8b-112233445566";
+const version = "2026-12-22T15:04:05.123456Z";
+
+function fieldErrors(result: ReturnType<typeof validateArticle>) {
+  return "fieldErrors" in result ? result.fieldErrors : {};
+}
+
+describe("validateArticle", () => {
+  it("accepts a new article and fills in defaults", () => {
+    const result = validateArticle(form({ ...newArticle, title: "  Reset your password  " }));
+    expect(result).toEqual({
+      data: {
+        slug: "reset-password",
+        title: "Reset your password",
+        summary: "How to reset it.",
+        topicSlug: "accounts",
+        topicSlugs: ["accounts"],
+        published: false,
+        content: {
+          body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Go to the portal." }] }] },
+          bodyText: "Go to the portal.",
+        },
+        intent: undefined,
+        ownerId: undefined,
+        reviewDueOn: undefined,
+        reviewToken: null,
+      },
+    });
+  });
+
+  it("checks new slugs", () => {
+    expect(fieldErrors(validateArticle(form({ ...newArticle, slug: "Reset Password" }))).slug)
+      .toBe("Use up to 96 lowercase letters, numbers, or hyphen-separated words.");
+    expect(fieldErrors(validateArticle(form({ ...newArticle, slug: "a--b" }))).slug).toBeDefined();
+    expect(fieldErrors(validateArticle(form({ ...newArticle, slug: "-a" }))).slug).toBeDefined();
+    expect(fieldErrors(validateArticle(form({ ...newArticle, slug: "a".repeat(97) }))).slug).toBeDefined();
+    expect(fieldErrors(validateArticle(form({ ...newArticle, slug: "new" }))).slug)
+      .toBe("The slug “new” is reserved. Choose another URL.");
+
+    const trimmed = validateArticle(form({ ...newArticle, slug: "  reset-password  " }));
+    expect("data" in trimmed && trimmed.data.slug).toBe("reset-password");
+  });
+
+  it("keeps an existing slug that predates the naming rule when it is unchanged", () => {
+    const fields = { ...newArticle, slug: "Old_Slug " };
+    const result = validateArticle(form(fields), "Old_Slug ");
+    expect("data" in result && result.data.slug).toBe("Old_Slug ");
+    expect(fieldErrors(validateArticle(form(fields), "Other")).slug).toBeDefined();
+  });
+
+  it("checks the title and summary", () => {
+    for (const title of ["", "   ", "a".repeat(161), "Tab\there", "Bell\u0007"]) {
+      expect(fieldErrors(validateArticle(form({ ...newArticle, title }))).title, JSON.stringify(title))
+        .toBe("Enter a title between 1 and 160 characters.");
+    }
+    expect(fieldErrors(validateArticle(form({ ...newArticle, title: "a".repeat(160) }))).title).toBeUndefined();
+    // FormData stores lone surrogates as U+FFFD, so form text always arrives well-formed.
+    const replaced = validateArticle(form({ ...newArticle, title: "A\uD800" }));
+    expect("data" in replaced && replaced.data.title).toBe("A\uFFFD");
+
+    expect(fieldErrors(validateArticle(form(without("summary")))).summary).toBe("Use 500 characters or fewer for the summary.");
+    expect(fieldErrors(validateArticle(form({ ...newArticle, summary: "a".repeat(501) }))).summary).toBeDefined();
+    expect(fieldErrors(validateArticle(form({ ...newArticle, summary: "a\0b" }))).summary).toBeDefined();
+    // Line breaks are allowed in summaries.
+    expect(fieldErrors(validateArticle(form({ ...newArticle, summary: "One\nTwo" }))).summary).toBeUndefined();
+  });
+
+  it("treats a repeated field as invalid", () => {
+    expect(fieldErrors(validateArticle(form({ ...newArticle, title: ["One", "Two"] }))).title).toBeDefined();
+  });
+
+  it("checks topics", () => {
+    expect(fieldErrors(validateArticle(form({ ...newArticle, topicSlug: "" }))).topicSlug).toBe("Choose an existing topic.");
+
+    const result = validateArticle(form({ ...newArticle, additionalTopicSlug: ["email", "wifi"] }));
+    expect("data" in result && result.data.topicSlugs).toEqual(["accounts", "email", "wifi"]);
+
+    expect(fieldErrors(validateArticle(form({ ...newArticle, additionalTopicSlug: ["email", "email"] }))).additionalTopicSlug)
+      .toBe("Choose each topic only once.");
+    expect(fieldErrors(validateArticle(form({ ...newArticle, additionalTopicSlug: "accounts" }))).additionalTopicSlug)
+      .toBe("Choose each topic only once.");
+    expect(fieldErrors(validateArticle(form({ ...newArticle, additionalTopicSlug: "" }))).additionalTopicSlug)
+      .toBe("Choose up to 99 existing additional topics.");
+    const many = Array.from({ length: 100 }, (_, index) => `topic-${index}`);
+    expect(fieldErrors(validateArticle(form({ ...newArticle, additionalTopicSlug: many }))).additionalTopicSlug)
+      .toBe("Choose up to 99 existing additional topics.");
+  });
+
+  it("works out whether the article is published", () => {
+    const published = (fields: Record<string, string>) => {
+      const result = validateArticle(form({ ...newArticle, ...fields }));
+      return "data" in result ? result.data.published : fieldErrors(result);
+    };
+    expect(published({})).toBe(false);
+    expect(published({ published: "true" })).toBe(true);
+    expect(published({ intent: "apply" })).toBe(true);
+    expect(published({ intent: "apply", published: "false" })).toBe(false);
+    // A working draft never publishes, whatever the published field says.
+    expect(published({ intent: "working-draft", published: "true" })).toBe(false);
+    expect(published({ published: "yes" })).toEqual({ published: "Choose Draft or Published." });
+    expect(published({ intent: "publish" })).toEqual({ intent: "Choose how to save the article." });
+  });
+
+  it("checks the owner and review date", () => {
+    const existing = { ...newArticle, reviewToken: "7" };
+    const ok = validateArticle(form({ ...existing, ownerId: accountId, reviewDueOn: "2027-01-31" }), "reset-password");
+    expect("data" in ok && [ok.data.ownerId, ok.data.reviewDueOn, ok.data.reviewToken]).toEqual([accountId, "2027-01-31", "7"]);
+
+    const cleared = validateArticle(form({ ...existing, ownerId: "", reviewDueOn: "" }), "reset-password");
+    expect("data" in cleared && [cleared.data.ownerId, cleared.data.reviewDueOn]).toEqual([null, null]);
+
+    expect(fieldErrors(validateArticle(form({ ...existing, ownerId: "admin" }), "reset-password")).ownerId)
+      .toBe("Choose a valid editorial account.");
+    expect(fieldErrors(validateArticle(form({ ...existing, reviewDueOn: "2027-02-30" }), "reset-password")).reviewDueOn)
+      .toBe("Enter a valid review date.");
+  });
+
+  it("requires a review token to change review settings on an existing article", () => {
+    const fields = { ...newArticle, ownerId: "" };
+    expect(fieldErrors(validateArticle(form(fields), "reset-password")).reviewToken)
+      .toBe("Reload this page before changing the review settings.");
+    expect(fieldErrors(validateArticle(form({ ...fields, reviewToken: "x" }), "reset-password")).reviewToken).toBeDefined();
+    // New articles have no review token yet.
+    expect(fieldErrors(validateArticle(form(fields))).reviewToken).toBeUndefined();
+  });
+
+  it("only reads the body of an existing article when it is sent", () => {
+    const result = validateArticle(form(without("body")), "reset-password");
+    expect("data" in result && result.data.content).toBeNull();
+    expect(fieldErrors(validateArticle(form(without("body")))).body)
+      .toBe("Enter an article body smaller than 200,000 characters.");
+    expect(fieldErrors(validateArticle(form({ ...newArticle, body: "{" }))).body).toBe("The article body could not be read.");
+  });
+
+  it("reports every invalid field at once", () => {
+    expect(Object.keys(fieldErrors(validateArticle(form({ slug: "new", title: "", topicSlug: "" }))))).toEqual(
+      ["slug", "title", "summary", "topicSlug", "body"],
+    );
+  });
+});
+
+describe("article versions and tokens", () => {
+  it("validates the slug and update token", () => {
+    expect(validateArticleVersion(form({ slug: "a", updatedToken: version }))).toEqual({ data: { slug: "a", updatedToken: version } });
+    expect(validateArticleVersion(form({ originalSlug: "a", updatedToken: version }), "originalSlug"))
+      .toEqual({ data: { slug: "a", updatedToken: version } });
+    expect(validateArticleVersion(form({ slug: "a/b", updatedToken: version })))
+      .toEqual({ fieldErrors: { slug: "This article has an invalid URL." } });
+    for (const token of ["", "2026-12-22T15:04:05.123Z", "2026-12-22 15:04:05.123456Z"]) {
+      expect(validateArticleVersion(form({ slug: "a", updatedToken: token })))
+        .toEqual({ fieldErrors: { updatedToken: "Reload this page before changing the article." } });
+    }
+  });
+
+  it("validates the working-draft token", () => {
+    const base = { originalSlug: "a", updatedToken: version };
+    expect(validateArticleEditVersion(form(base))).toEqual({ data: { slug: "a", updatedToken: version, draftToken: null } });
+    expect(validateArticleEditVersion(form({ ...base, draftToken: "" }))).toEqual({ data: { slug: "a", updatedToken: version, draftToken: null } });
+    expect(validateArticleEditVersion(form({ ...base, draftToken: version })))
+      .toEqual({ data: { slug: "a", updatedToken: version, draftToken: version } });
+    expect(validateArticleEditVersion(form({ ...base, draftToken: "stale" })))
+      .toEqual({ fieldErrors: { draftToken: "Reload this page before changing the working draft." } });
+    expect(validateArticleEditVersion(form({ ...base, draftToken: [version, version] })))
+      .toEqual({ fieldErrors: { draftToken: "Reload this page before changing the working draft." } });
+  });
+
+  it("accepts revision IDs and review tokens in the PostgreSQL bigint range", () => {
+    const revision = (value: string) => validateArticleRevisionId(form({ revisionId: value }));
+    expect(revision("12")).toBe("12");
+    expect(revision("9223372036854775807")).toBe("9223372036854775807");
+    expect(revision("0")).toBeNull();
+    for (const value of ["9223372036854775808", "99999999999999999999", "01", "-1", "1.5", " 1", ""]) {
+      expect(revision(value), value).toBeNull();
+    }
+    expect(validateArticleRevisionId(new FormData())).toBeNull();
+
+    expect(validateArticleReviewToken(form({ reviewToken: "0" }))).toBe("0");
+    expect(validateArticleReviewToken(form({ reviewToken: "9223372036854775808" }))).toBeNull();
+  });
+});
+
+describe("validReviewDate", () => {
+  it("accepts real calendar dates only", () => {
+    expect(validReviewDate("2027-01-31")).toBe(true);
+    expect(validReviewDate("2028-02-29")).toBe(true);
+    for (const value of ["2027-02-29", "2027-13-01", "2027-04-31", "2027-1-01", "0000-01-01", "2027-01-01T00:00", ""]) {
+      expect(validReviewDate(value), value).toBe(false);
+    }
+  });
+});
+
+describe("isArticleSlug", () => {
+  it("allows older slugs but not path tricks or control characters", () => {
+    expect(isArticleSlug("reset-password")).toBe(true);
+    expect(isArticleSlug("Old_Slug v2")).toBe(true);
+    expect(isArticleSlug("a".repeat(200))).toBe(true);
+    for (const value of ["", ".", "..", "a/b", "a\\b", "a\u0000b", "a\u007fb", "\uD800", "a".repeat(201)]) {
+      expect(isArticleSlug(value), JSON.stringify(value)).toBe(false);
+    }
+  });
+});
+
+describe("validHref", () => {
+  it("allows web, mail, site-relative and fragment links", () => {
+    for (const href of [
+      "https://example.com",
+      "http://example.com/a?b=c#d",
+      "HTTPS://EXAMPLE.COM",
+      "mailto:help@newhaven.edu",
+      "/kb/articles/reset-password",
+      "#section",
+    ]) {
+      expect(validHref(href), href).toBe(true);
+    }
+  });
+
+  it("rejects other schemes and unsafe forms", () => {
+    for (const href of [
+      "javascript:alert(1)",
+      "JavaScript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "vbscript:msgbox",
+      "ftp://example.com",
+      "tel:+12035551234",
+      "//evil.example",
+      "example.com",
+      "https://",
+      "mailto:",
+      "https://user:pass@example.com",
+      "https://example.com/a b",
+      "https://example.com/\t",
+      "/\\evil.example",
+      "https:\\\\evil.example",
+      "\uD800",
+      `https://example.com/${"a".repeat(2048)}`,
+    ]) {
+      expect(validHref(href), JSON.stringify(href)).toBe(false);
+    }
+    expect(validHref(null)).toBe(false);
+    expect(validHref(1)).toBe(false);
+  });
+});
+
+describe("parseArticleBody", () => {
+  it("rejects missing, oversized and unreadable bodies", () => {
+    expect(() => parseArticleBody(null)).toThrow("Enter an article body smaller than 200,000 characters.");
+    expect(() => parseArticleBody(" ".repeat(200_001))).toThrow("Enter an article body smaller than 200,000 characters.");
+    expect(() => parseArticleBody("not json")).toThrow("The article body could not be read.");
+  });
+
+  it("accepts an empty document", () => {
+    expect(parseArticleBody('{"type":"doc"}')).toEqual({ body: { type: "doc" }, bodyText: "" });
+    expect(body(paragraph())).toEqual({ body: { type: "doc", content: [{ type: "paragraph" }] }, bodyText: "" });
+  });
+
+  it("only allows known elements in their usual places", () => {
+    const unsupported = "The article body contains an unsupported element.";
+    expect(() => parseArticleBody(JSON.stringify(paragraph(text("a"))))).toThrow(unsupported);
+    expect(() => parseArticleBody("[]")).toThrow(unsupported);
+    expect(() => body({ type: "script" })).toThrow(unsupported);
+    expect(() => body(text("loose text"))).toThrow(unsupported);
+    expect(() => body({ type: "paragraph", content: [paragraph()] })).toThrow(unsupported);
+    expect(() => body({ type: "horizontalRule", content: [] })).toThrow("The article body contains invalid nested content.");
+    expect(() => body({ type: "paragraph", content: "text" })).toThrow("The article body contains invalid nested content.");
+  });
+
+  it("drops unknown attributes and properties", () => {
+    const result = body({
+      type: "paragraph",
+      attrs: { style: "color: red" },
+      onclick: "alert(1)",
+      content: [text("Hi", [{ type: "bold", attrs: { class: "x" } }])],
+    });
+    expect(result.body).toEqual({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi", marks: [{ type: "bold" }] }] }] });
+  });
+
+  it("limits nesting depth and element count", () => {
+    const quoted = (count: number) => {
+      let nested: Node = paragraph(text("deep"));
+      for (let index = 0; index < count; index += 1) nested = { type: "blockquote", content: [nested] };
+      return nested;
+    };
+    // The document, 22 blockquotes, the paragraph and the text make 25 levels, which is the limit.
+    expect(() => body(quoted(22))).not.toThrow();
+    expect(() => body(quoted(23))).toThrow("The article body contains too many nested elements.");
+
+    // The document itself counts, so 4,999 paragraphs fit and 5,000 do not.
+    expect(() => body(...Array.from({ length: 4999 }, () => paragraph()))).not.toThrow();
+    expect(() => body(...Array.from({ length: 5000 }, () => paragraph()))).toThrow("too many nested elements");
+  });
+
+  it("checks text", () => {
+    expect(() => body(paragraph(text("")))).toThrow("The article body contains invalid text.");
+    expect(() => body(paragraph(text("a\0b")))).toThrow("The article body contains invalid text.");
+    expect(() => body(paragraph(text("\uD800")))).toThrow("The article body contains invalid text.");
+    expect(() => body(paragraph({ type: "text", text: 1 }))).toThrow("The article body contains invalid text.");
+  });
+
+  it("checks marks and links", () => {
+    const formatting = "The article contains unsupported text formatting.";
+    expect(() => body(paragraph(text("a", [{ type: "superscript" }])))).toThrow(formatting);
+    expect(() => body({ type: "paragraph", marks: [{ type: "bold" }] })).toThrow(formatting);
+    expect(() => body(paragraph(text("a", Array.from({ length: 7 }, () => ({ type: "bold" })))))).toThrow(formatting);
+
+    const linkError = "Use links starting with https://, http://, mailto:, /, or #.";
+    expect(() => body(paragraph(text("a", [{ type: "link", attrs: { href: "javascript:alert(1)" } }])))).toThrow(linkError);
+    expect(() => body(paragraph(text("a", [{ type: "link" }])))).toThrow(linkError);
+
+    const link = body(paragraph(text("a", [{ type: "link", attrs: { href: " https://example.com ", target: "_blank", rel: "opener" } }])));
+    expect(link.body.content?.[0].content?.[0].marks).toEqual([{ type: "link", attrs: { href: "https://example.com" } }]);
+  });
+
+  it("checks headings, numbered lists and code blocks", () => {
+    expect(() => body({ type: "heading", attrs: { level: 1 }, content: [text("a")] })).toThrow("Use level 2 or 3 for article headings.");
+    expect(() => body({ type: "heading", content: [text("a")] })).toThrow("Use level 2 or 3 for article headings.");
+    expect(body({ type: "heading", attrs: { level: 3, id: "x" }, content: [text("a")] }).body.content?.[0].attrs).toEqual({ level: 3 });
+
+    const list = (start: unknown) => ({ type: "orderedList", attrs: { start }, content: [{ type: "listItem", content: [paragraph(text("a"))] }] });
+    for (const start of [0, 10_001, 1.5, "2"]) {
+      expect(() => body(list(start)), String(start)).toThrow("Start numbered lists at a number between 1 and 10,000.");
+    }
+    expect(body(list(3)).body.content?.[0].attrs).toEqual({ start: 3 });
+    expect(body(list(null)).body.content?.[0].attrs).toBeUndefined();
+
+    const code = (language: unknown) => body({ type: "codeBlock", attrs: { language }, content: [text("x")] }).body.content?.[0].attrs;
+    expect(code("c++")).toEqual({ language: "c++" });
+    expect(code("bad language")).toBeUndefined();
+    expect(code("a".repeat(41))).toBeUndefined();
+  });
+
+  it("checks lists and quotes", () => {
+    expect(() => body({ type: "bulletList", content: [] })).toThrow("The article body contains an empty list or quote.");
+    expect(() => body({ type: "blockquote" })).toThrow("The article body contains an empty list or quote.");
+    expect(() => body({ type: "bulletList", content: [{ type: "listItem", content: [{ type: "horizontalRule" }] }] }))
+      .toThrow("The article body contains an invalid list item.");
+    expect(() => body({ type: "bulletList", content: [{ type: "listItem" }] })).toThrow("The article body contains an invalid list item.");
+  });
+
+  it("checks images", () => {
+    const image = (attrs: Record<string, unknown>) => body({ type: "image", attrs });
+    expect(() => image({ src: "http://example.com/a.png" })).toThrow("Use an HTTPS image URL or an uploaded image.");
+    expect(() => image({ src: "/admin" })).toThrow("Use an HTTPS image URL or an uploaded image.");
+    expect(() => image({})).toThrow("Use an HTTPS image URL or an uploaded image.");
+    expect(() => image({ src: "https://example.com/a.png", alt: "a".repeat(251) })).toThrow("Use up to 250 characters for image descriptions.");
+    expect(() => image({ src: "https://example.com/a.png", alt: 5 })).toThrow("Use up to 250 characters for image descriptions.");
+    expect(image({ src: " https://example.com/a.png ", alt: " Router ", title: "x" }).body.content?.[0].attrs)
+      .toEqual({ src: "https://example.com/a.png", alt: "Router" });
+    expect(image({ src: "https://example.com/a.png", alt: null }).body.content?.[0].attrs?.alt).toBe("");
+  });
+
+  it("checks tabs and accordions", () => {
+    const tab = (label: unknown, content: Node[] = [paragraph(text("a"))]) => ({ type: "articleTab", attrs: { label }, content });
+    const tabs = (...content: unknown[]) => ({ type: "articleTabs", content });
+    expect(() => body(tabs(tab("One")))).toThrow("Use between two and eight tabs in each tab group.");
+    expect(() => body(tabs(...Array.from({ length: 9 }, (_, index) => tab(`Tab ${index}`))))).toThrow("Use between two and eight tabs in each tab group.");
+    expect(() => body(tabs(tab("One"), tab(" ")))).toThrow("Enter a tab label between 1 and 80 characters.");
+    expect(() => body(tabs(tab("One"), tab("a".repeat(81))))).toThrow("Enter a tab label between 1 and 80 characters.");
+    expect(() => body(tabs(tab("One"), tab("Two", [])))).toThrow("Include a paragraph or another block in each tab.");
+    expect(body(tabs(tab(" One "), tab("Two"))).body.content?.[0].content?.[0].attrs).toEqual({ label: "One" });
+
+    const section = (title: unknown) => ({ type: "articleAccordionItem", attrs: { title }, content: [paragraph(text("a"))] });
+    expect(() => body({ type: "articleAccordion", content: [] })).toThrow("Use between one and eight sections in each accordion.");
+    expect(() => body({ type: "articleAccordion" })).toThrow("Use between one and eight sections in each accordion.");
+    expect(() => body({ type: "articleAccordion", content: Array.from({ length: 9 }, () => section("S")) }))
+      .toThrow("Use between one and eight sections in each accordion.");
+    expect(() => body({ type: "articleAccordion", content: [section("")] })).toThrow("Enter an accordion section title between 1 and 80 characters.");
+    expect(() => body({ type: "articleAccordion", content: [{ type: "articleAccordionItem", attrs: { title: "S" } }] }))
+      .toThrow("Include a paragraph or another block in each accordion section.");
+  });
+
+  it("checks alerts", () => {
+    const alert = (attrs: Record<string, unknown>, content: Node[] = [paragraph(text("a"))]) => body({ type: "articleAlert", attrs, content });
+    expect(alert({}).body.content?.[0].attrs).toEqual({ status: "accent", title: "" });
+    expect(alert({ status: "warning", title: " Heads up " }).body.content?.[0].attrs).toEqual({ status: "warning", title: "Heads up" });
+    expect(() => alert({ status: "purple" })).toThrow("Choose a supported alert status.");
+    expect(() => alert({ status: "toString" })).toThrow("Choose a supported alert status.");
+    expect(() => alert({ title: "a".repeat(81) })).toThrow("Use up to 80 characters for the alert title.");
+    expect(() => alert({ title: 5 })).toThrow("Use up to 80 characters for the alert title.");
+    expect(() => alert({}, [])).toThrow("Include a paragraph or another block in each alert.");
+  });
+
+  it("extracts searchable text", () => {
+    const result = body(
+      { type: "heading", attrs: { level: 2 }, content: [text("Intro")] },
+      paragraph(text("Line "), text("one", [{ type: "bold" }]), { type: "hardBreak" }, text("Line two")),
+      { type: "image", attrs: { src: "https://example.com/a.png", alt: "Diagram" } },
+      { type: "bulletList", content: [{ type: "listItem", content: [paragraph(text("Item"))] }] },
+      {
+        type: "articleTabs",
+        content: [
+          { type: "articleTab", attrs: { label: "Windows" }, content: [paragraph(text("Win steps"))] },
+          { type: "articleTab", attrs: { label: "Mac" }, content: [paragraph(text("Mac steps"))] },
+        ],
+      },
+      { type: "articleAccordion", content: [{ type: "articleAccordionItem", attrs: { title: "FAQ" }, content: [paragraph(text("Answer"))] }] },
+      { type: "articleAlert", attrs: { title: "Heads up" }, content: [paragraph(text("Be careful"))] },
+      { type: "horizontalRule" },
+    );
+    expect(result.bodyText).toBe([
+      "Intro", "Line one", "Line two", "Diagram", "Item",
+      "Windows", "Win steps", "Mac", "Mac steps", "FAQ", "Answer", "Heads up", "Be careful",
+    ].join("\n"));
+  });
+});
