@@ -141,6 +141,19 @@ export async function getAdminSession(): Promise<AdminSession | null> {
   return session ?? null;
 }
 
+/**
+ * For server actions: a failed session lookup (e.g. the database is down) returns undefined,
+ * so the action can show a normal form error. It never grants access.
+ */
+export async function readAdminSession(): Promise<AdminSession | null | undefined> {
+  try {
+    return await getAdminSession();
+  } catch (error) {
+    console.error("Admin session lookup failed.", error);
+    return undefined;
+  }
+}
+
 let providerPromise: Promise<oidc.Configuration> | undefined;
 
 function getProvider(settings: AdminAuthSettings): Promise<oidc.Configuration> {

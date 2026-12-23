@@ -52,6 +52,13 @@ if [[ "$db_networks" != "${project}_default " ]]; then
   exit 1
 fi
 
+# By default the app's host port listens only on loopback.
+app_binding="$(compose port nextjs 3000)"
+if [[ "$app_binding" != "127.0.0.1:$app_port" ]]; then
+  echo "The app port should be published only on 127.0.0.1, not: $app_binding" >&2
+  exit 1
+fi
+
 compose exec -T unewhaven-kb-db sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   < .github/scripts/smoke-fixture.sql
 node .github/scripts/smoke-public.mjs "http://127.0.0.1:$app_port" fresh

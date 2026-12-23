@@ -38,8 +38,9 @@ services:
       unewhaven-kb-db:
         condition: service_healthy
 
+    # Loopback only by default; Nginx Proxy Manager reaches the app over the proxy network.
     ports:
-      - "${APP_PORT:-3080}:3000"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3080}:3000"
 
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL for this stack}

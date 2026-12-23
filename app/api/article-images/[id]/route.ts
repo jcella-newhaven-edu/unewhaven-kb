@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
 import { isArticleImageId } from "@/lib/article-media";
 import { queryRows } from "@/lib/postgres";
@@ -24,6 +25,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!isArticleImageId(id)) return new Response(null, { status: 404, headers: privateHeaders });
 
+  try {
+    return await serveImage(request, id);
+  } catch (error) {
+    unstable_rethrow(error);
+    // A database outage is temporary, so it is not cached as a missing image.
+    console.error("Article image lookup failed.", error);
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+}
+
+async function serveImage(request: Request, id: string) {
   const etag = `"${id}"`;
   const notModified = matchesETag(request, etag);
   const imagePath = `/api/article-images/${id}`;

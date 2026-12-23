@@ -44,6 +44,10 @@ Requests for article and topic pages check the slug first. A previous URL of a p
 
 `GET /api/health` runs `SELECT 1` against PostgreSQL on every request. It returns `200` when the database answers and `503` when it does not. The Compose health check uses it.
 
+While PostgreSQL is unavailable, `/api/search` and article images also return `503`, which is not cached.
+
+The app limits each PostgreSQL statement to 30 seconds, each lock wait to 10 seconds, and an idle open transaction to 60 seconds. If an article save waits more than 10 seconds behind a content import, the editor shows an error and can try again. Imports and exports allow each statement up to 5 minutes.
+
 The app sends `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` on every response, so other sites, including other subdomains, cannot show it in a frame.
 
 To move content from another knowledge base, convert it to the JSON format in [Bulk import and export](#bulk-import-and-export) and import it from the admin area.
@@ -60,6 +64,7 @@ To move content from another knowledge base, convert it to the JSON format in [B
 | `PORT`, `HOSTNAME` | Standalone server | Listening port and address. The image sets `3000` and `0.0.0.0`. |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Compose database | Database name, user, and password for a new volume |
 | `APP_PORT` | Compose | Host port for the app. Defaults to `3080`. |
+| `APP_BIND` | Compose | Host address for `APP_PORT`. Defaults to `127.0.0.1`, so only the Docker host can reach it. |
 | `POSTGRES_SEED_FILE` | Compose database build | Seed SQL for a new volume. Defaults to `./db/dev-seed.sql`. |
 
 Admin sign-in stays off until `ADMIN_ORIGIN` and all three `ENTRA_*` variables are set. The public site works without them.
@@ -114,7 +119,7 @@ docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
 docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait
 ```
 
-`--build` builds the app image once, without a database, using the `runner` target of `Dockerfile`. The container then runs only `node server.js`, so restarts do not rebuild. Run the same command again to deploy new code. The app uses host port `APP_PORT`, which defaults to 3080.
+`--build` builds the app image once, without a database, using the `runner` target of `Dockerfile`. The container then runs only `node server.js`, so restarts do not rebuild. Run the same command again to deploy new code. The app also listens on host port `APP_PORT`, which defaults to 3080, on `127.0.0.1` only. Set `APP_BIND` to publish it on another address.
 
 ### Nginx Proxy Manager
 
@@ -126,7 +131,9 @@ Attach Nginx Proxy Manager to the same external `proxy` Docker network as the ap
 | Forward Hostname / IP | `unewhaven-kb-dev-app` |
 | Forward Port | `3000` |
 
-Use `<project>-app` for other project names. Configure public HTTPS in the Proxy Host's SSL tab. If Nginx Proxy Manager runs on a separate Docker host, use the app host's reachable IP and the stack's published `APP_PORT` instead.
+Use `<project>-app` for other project names. Configure public HTTPS in the Proxy Host's SSL tab. If Nginx Proxy Manager runs on a separate Docker host, set `APP_BIND` to an address on the app host that only the proxy host can reach, such as a private interface, and allow only the proxy host to that port in the firewall. Then use that address and the stack's `APP_PORT` instead. Docker's published ports bypass some host firewalls such as `ufw`, so filter in the `DOCKER-USER` chain or a network firewall. [Docker packet filtering](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
+
+Earlier versions published `APP_PORT` on every host address. Before redeploying an existing stack, check that each proxy host forwards to `<project>-app` port `3000`. If one forwards to the app host's IP and `APP_PORT`, set `APP_BIND` first, or the proxy gets connection refused and returns 502. Anyone who opens `http://<host>:3080` directly also loses access.
 
 The app starts in a few seconds once PostgreSQL is healthy. The `--wait` option waits for the Compose health checks to pass. The app's health check fails while it cannot reach PostgreSQL. If 502 persists, check the application logs and confirm the proxy can reach the upstream. Set `NPM_CONTAINER` to the name of your Nginx Proxy Manager container.
 
@@ -143,7 +150,7 @@ To build and run the production image without Compose, export `DATABASE_URL` for
 
 ```bash
 docker build -t unewhaven-kb .
-docker run --rm --init -p 3080:3000 \
+docker run --rm --init -p 127.0.0.1:3080:3000 \
   --env DATABASE_URL \
   --env ADMIN_ORIGIN --env ENTRA_TENANT_ID --env ENTRA_CLIENT_ID --env ENTRA_CLIENT_SECRET \
   unewhaven-kb
@@ -199,7 +206,7 @@ A JSON file may contain just topics or just articles. Use an empty array for the
 }
 ```
 
-Files can be up to 32 MiB and can contain up to 10,000 topics, articles, or images per array. If a reverse proxy enforces a lower request limit, raise it to 32 MiB for `/api/admin/content-transfer`.
+Files can be up to 32 MiB and can contain up to 10,000 topics, articles, or images per array. If a reverse proxy enforces a lower request limit, raise it to 32 MiB for `/api/admin/content-transfer`. Nginx Proxy Manager waits 60 seconds for a response by default, so a very large import or export can time out at the proxy. Raise `proxy_read_timeout` for that path if it does.
 
 ### Microsoft sign-in and database setup
 
@@ -215,9 +222,9 @@ The app does not rate-limit requests. Set per-client rate limits in the reverse 
 
 Admin sign-in keeps its in-progress state in an encrypted cookie, so sign-in requests store nothing on the server. Changing `ENTRA_CLIENT_SECRET` cancels sign-ins that are in progress; users only need to sign in again.
 
-Search insights count each client once per term per day, and each client can add at most 10 terms a day. The client is the last `X-Forwarded-For` address, which the reverse proxy appends. Make `APP_PORT` reachable only from the reverse proxy, since a client that reaches the app directly can set that header itself. Search terms can include personal names, and are kept for 30 days.
+Search insights count each client once per term per day, and each client can add at most 10 terms a day. The client is the last `X-Forwarded-For` address, which the reverse proxy appends. Keep the app reachable only through the reverse proxy, since a client that reaches it directly can set that header itself. Compose publishes `APP_PORT` on `127.0.0.1` for this reason; if you change `APP_BIND`, firewall the port as described in [Nginx Proxy Manager](#nginx-proxy-manager). Search terms can include personal names, and are kept for 30 days.
 
-Apply the migrations to an existing database before starting a new version of the app. They can be run again safely, in name order. The app fails to save revisions until `008-revision-merging-and-image-cleanup.sql` has been applied, and records no search insights until `009-search-insight-clients.sql` has been applied. The article workflow migration adds a baseline revision for each existing article using its saved content, topic assignments, and publication status.
+Apply the migrations to an existing database before starting a new version of the app. They can be run again safely, in name order. The app fails to save revisions until `008-revision-merging-and-image-cleanup.sql` has been applied, and records no search insights until `009-search-insight-clients.sql` has been applied. `010-drop-oidc-transactions.sql` drops a table that sign-in no longer uses. App versions from before sign-in moved to an encrypted cookie still write to that table and cannot sign anyone in once it is gone, so apply 010 as part of the usual migrate-then-redeploy steps. The article workflow migration adds a baseline revision for each existing article using its saved content, topic assignments, and publication status.
 
 ```bash
 (

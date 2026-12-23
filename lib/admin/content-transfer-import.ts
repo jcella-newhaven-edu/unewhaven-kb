@@ -261,6 +261,8 @@ export async function planContentTransfer(
           await client.query("LOCK TABLE articles, article_working_drafts, article_images IN SHARE ROW EXCLUSIVE MODE");
         }
       }
+      // Large files can take longer than the pool's 30-second statement limit.
+      await client.query("SET LOCAL statement_timeout = '5min'");
 
       const plan = await readPlan(client, data, mode);
       const token = createHash("sha256")

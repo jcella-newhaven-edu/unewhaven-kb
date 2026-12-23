@@ -14,6 +14,11 @@ function getPool(): Pool {
     connectionString,
     application_name: "unewhaven-kb",
     connectionTimeoutMillis: 5000,
+    // Server-side limits so a request cannot wait forever, e.g. behind a content import's locks.
+    // Imports, exports and image cleanup set their own limits with SET LOCAL.
+    statement_timeout: 30_000,
+    lock_timeout: 10_000,
+    idle_in_transaction_session_timeout: 60_000,
     allowExitOnIdle: true,
   });
   pool.on("error", (error) => console.error("PostgreSQL idle connection error:", error.message));

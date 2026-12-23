@@ -115,6 +115,8 @@ export async function exportContentTransfer(
 ): Promise<{ json: string } | ExportFailure> {
   return withTransaction(async (client) => {
     await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    // Large exports can take longer than the pool's 30-second statement limit.
+    await client.query("SET LOCAL statement_timeout = '5min'");
 
     let topicSlugs: string[] = [];
     if (scope === "topic") {

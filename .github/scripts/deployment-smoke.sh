@@ -126,6 +126,13 @@ SELECT query_date, query, hits FROM search_no_result_daily LIMIT 0;
 SELECT last_reviewed_at, last_reviewer_id, review_version FROM articles LIMIT 0;
 SELECT mergeable, merged_since FROM article_revisions LIMIT 0;
 SELECT query_date, client_hash, query FROM search_no_result_clients LIMIT 0;
+DO $$
+BEGIN
+    IF to_regclass('admin_oidc_transactions') IS NOT NULL THEN
+        RAISE EXCEPTION 'admin_oidc_transactions should have been dropped';
+    END IF;
+END
+$$;
 SQL
 psql_fixture < .github/scripts/smoke-fixture.sql
 
