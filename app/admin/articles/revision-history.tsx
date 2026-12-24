@@ -4,13 +4,16 @@ import { Disclosure } from "@heroui/react";
 import { useState } from "react";
 import type { AdminTopic, ArticleRevision } from "@/lib/admin/articles";
 import { readArticleRevisionText } from "@/lib/admin/revision-actions";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import RestoreArticleRevision from "./restore-revision";
 
 type ComparisonVersion = Pick<ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "published"> & {
   bodyText: string;
 };
-type RevisionText = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; bodyText: string };
+type RevisionText =
+  | { status: "loading" }
+  | { status: "error"; message: string; signInRequired?: boolean }
+  | { status: "ready"; bodyText: string };
 
 const revisionDate = new Intl.DateTimeFormat("en-US", {
   dateStyle: "medium", timeStyle: "medium", timeZone: "UTC",
@@ -101,7 +104,10 @@ function RevisionDetails({ current, revision, text, topicsBySlug, onRetry }: {
   if (text?.status === "error") {
     return (
       <div className="grid gap-2">
-        <AdminFeedback status="danger">{text.message}</AdminFeedback>
+        <AdminFeedback status="danger">
+          {text.message}
+          <SignInAgain state={text} retry="try again" keepsChanges={false} />
+        </AdminFeedback>
         <button type="button" onClick={onRetry} className="justify-self-start rounded-md px-1.5 py-1 text-xs font-semibold text-kb-heading underline hover:bg-kb-hover">
           Try again
         </button>
@@ -117,7 +123,7 @@ export default function ArticleRevisions({ current, revisions, hasOlder, limit, 
   hasOlder: boolean;
   limit: number;
   topics: AdminTopic[];
-  version: { slug: string; updatedToken: string; draftToken: string };
+  version: { slug: string; updatedToken: string; draftToken: string; published: boolean };
   showAttribution: boolean;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -137,7 +143,9 @@ export default function ArticleRevisions({ current, revisions, hasOlder, limit, 
     let next: RevisionText;
     try {
       const result = await readArticleRevisionText(version.slug, id);
-      next = "bodyText" in result ? { status: "ready", bodyText: result.bodyText } : { status: "error", message: result.error };
+      next = "bodyText" in result
+        ? { status: "ready", bodyText: result.bodyText }
+        : { status: "error", message: result.error, signInRequired: result.signInRequired };
     } catch {
       next = { status: "error", message: "Couldn’t reach the server. Try again." };
     }

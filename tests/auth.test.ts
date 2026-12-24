@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isAdminAuthConfigured, isAdminOrigin, openTransaction, sealTransaction } from "@/lib/admin/auth";
+import { isAdminAuthConfigured, isAdminOrigin, openTransaction, sealTransaction, signOutAdmin } from "@/lib/admin/auth";
+import { queryRows } from "@/lib/postgres";
+
+vi.mock("@/lib/postgres", () => ({ queryRows: vi.fn(), withTransaction: vi.fn() }));
 
 type Settings = Parameters<typeof sealTransaction>[0];
 type Transaction = Parameters<typeof sealTransaction>[1];
@@ -171,5 +175,52 @@ describe("admin sign-in settings", () => {
 
     configure({ origin: "" });
     expect(isAdminOrigin(request("https://kb.example.edu"))).toBe(false);
+  });
+});
+
+describe("sign-out", () => {
+  const token = randomBytes(32).toString("base64url");
+
+  function signOutRequest() {
+    return new NextRequest("https://kb.example.edu/api/admin/auth/logout", {
+      method: "POST",
+      headers: { origin: "https://kb.example.edu", cookie: `__Host-kb-admin-session=${token}` },
+    });
+  }
+
+  function expectSignedOut(response: Response) {
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/admin");
+    const cookie = response.headers.get("set-cookie") ?? "";
+    expect(cookie).toMatch(/^__Host-kb-admin-session=;/);
+    expect(cookie).toMatch(/Max-Age=0/i);
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.mocked(queryRows).mockReset();
+    vi.restoreAllMocks();
+  });
+
+  function configure() {
+    vi.stubEnv("ENTRA_TENANT_ID", tenantId);
+    vi.stubEnv("ENTRA_CLIENT_ID", clientId);
+    vi.stubEnv("ENTRA_CLIENT_SECRET", "test-secret");
+    vi.stubEnv("ADMIN_ORIGIN", "https://kb.example.edu");
+  }
+
+  it("deletes the session and clears the cookie", async () => {
+    configure();
+    vi.mocked(queryRows).mockResolvedValue([]);
+    expectSignedOut(await signOutAdmin(signOutRequest()));
+    expect(queryRows).toHaveBeenCalledWith("DELETE FROM admin_sessions WHERE token_hash = $1", [expect.any(Buffer)]);
+  });
+
+  it("still clears the cookie when the database is unavailable", async () => {
+    configure();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(queryRows).mockRejectedValue(new Error("connect ECONNREFUSED"));
+    expectSignedOut(await signOutAdmin(signOutRequest()));
+    expect(logged).toHaveBeenCalledWith("Admin session revocation failed.", expect.any(Error));
   });
 });

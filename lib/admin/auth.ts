@@ -353,7 +353,12 @@ export async function signOutAdmin(request: NextRequest): Promise<NextResponse> 
 
   const token = request.cookies.get(cookieName(settings, "session"))?.value;
   if (validCookie(token)) {
-    await queryRows("DELETE FROM admin_sessions WHERE token_hash = $1", [digest(token)]);
+    // Clear the cookie even when the database is down, so a shared browser is signed out.
+    try {
+      await queryRows("DELETE FROM admin_sessions WHERE token_hash = $1", [digest(token)]);
+    } catch (error) {
+      console.error("Admin session revocation failed.", error);
+    }
   }
 
   const response = signInRedirect();

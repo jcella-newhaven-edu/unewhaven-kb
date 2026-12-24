@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { JSONContent } from "@tiptap/core";
 import { Client } from "pg";
 import { beforeEach, describe, expect, it } from "vitest";
-import { orphanedImagesQuery, removeOrphanedImages } from "@/lib/admin/image-cleanup";
+import { deleteOrphansQuery, orphanCandidatesQuery, removeOrphanedImages } from "@/lib/admin/image-cleanup";
+import { lockArticleImages } from "@/lib/admin/image-references";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { createArticle, createEditor, createTopic } from "./fixtures";
 
@@ -137,11 +139,102 @@ describe("unused image cleanup", () => {
     const plan = await withTransaction(async (client) => {
       // With so few rows the planner would scan; take that option away to see whether the indexes apply.
       await client.query("SET LOCAL enable_seqscan = off");
-      const { rows } = await client.query<{ "QUERY PLAN": string }>(`EXPLAIN ${orphanedImagesQuery}`);
-      return rows.map((row) => row["QUERY PLAN"]).join("\n");
+      const plans = [];
+      for (const [query, values] of [[orphanCandidatesQuery, []], [deleteOrphansQuery, [[randomUUID()]]]] as const) {
+        const { rows } = await client.query<{ "QUERY PLAN": string }>(`EXPLAIN ${query}`, [...values]);
+        plans.push(rows.map((row) => row["QUERY PLAN"]).join("\n"));
+      }
+      return plans;
     });
     for (const index of ["articles_image_sources", "article_working_drafts_image_sources", "article_revisions_image_sources"]) {
-      expect(plan).toContain(index);
+      expect(plan[0]).toContain(index);
+      expect(plan[1]).toContain(index);
+    }
+  });
+});
+
+describe("image references in a save", () => {
+  it("reports the uploads a body uses that no longer exist", async () => {
+    const kept = await createImage("1 hour");
+    const removed = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const body: JSONContent = {
+      type: "doc",
+      content: [
+        ...bodyWithImage(kept).content ?? [],
+        ...bodyWithImage(removed).content ?? [],
+        { type: "image", attrs: { src: "https://example.com/a.png", alt: "External" } },
+      ],
+    };
+    expect(await withTransaction((client) => lockArticleImages(client, body))).toEqual([removed]);
+    expect(await withTransaction((client) => lockArticleImages(client, [kept, kept, "not-an-id"]))).toEqual(["not-an-id"]);
+    expect(await withTransaction((client) => lockArticleImages(client, { type: "doc", content: [] }))).toEqual([]);
+  });
+
+  it("keeps an image that a save in progress has locked, even though no committed row uses it yet", async () => {
+    // A day-old upload, saved for the first time from an editor tab that stayed open.
+    const image = await createImage("25 hours");
+    const { slug } = await createArticle({ published: false });
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let locked!: () => void;
+    const isLocked = new Promise<void>((resolve) => { locked = resolve; });
+
+    const save = withTransaction(async (client) => {
+      const missing = await lockArticleImages(client, bodyWithImage(image));
+      await client.query("UPDATE articles SET body = $2::jsonb WHERE slug = $1", [slug, JSON.stringify(bodyWithImage(image))]);
+      locked();
+      await released;
+      return missing;
+    });
+    await isLocked;
+    try {
+      // Cleanup can't see the uncommitted body, but it skips the locked image instead of deleting it.
+      expect(await removeOrphanedImages()).toBe(0);
+    } finally {
+      release();
+    }
+    expect(await save).toEqual([]);
+    expect(await remainingImages()).toContain(image);
+    expect(await removeOrphanedImages()).toBe(0);
+  });
+
+  it("keeps an image that a save committed after cleanup chose it but before cleanup locked it", async () => {
+    const image = await createImage("25 hours");
+    const { slug } = await createArticle({ published: false });
+    const cleanup = new Client({ connectionString: process.env.DATABASE_URL });
+    await cleanup.connect();
+    try {
+      await cleanup.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+      const { rows } = await cleanup.query<{ id: string }>(orphanCandidatesQuery);
+      expect(rows).toEqual([{ id: image }]);
+      // A save that read the image before cleanup locked it commits now: the old single statement
+      // still worked from a snapshot without this body and deleted the image.
+      await queryRows("UPDATE articles SET body = $2::jsonb WHERE slug = $1", [slug, JSON.stringify(bodyWithImage(image))]);
+      expect((await cleanup.query(deleteOrphansQuery, [[image]])).rowCount).toBe(0);
+      await cleanup.query("COMMIT");
+    } finally {
+      await cleanup.query("ROLLBACK").catch(() => {});
+      await cleanup.end();
+    }
+    expect(await remainingImages()).toContain(image);
+  });
+
+  it("reports an image that cleanup deletes while the save waits for it", async () => {
+    const image = await createImage("25 hours");
+    const cleanup = new Client({ connectionString: process.env.DATABASE_URL });
+    await cleanup.connect();
+    try {
+      await cleanup.query("BEGIN");
+      const { rows } = await cleanup.query<{ id: string }>(orphanCandidatesQuery);
+      expect((await cleanup.query(deleteOrphansQuery, [rows.map(({ id }) => id)])).rowCount).toBe(1);
+      // The save blocks on cleanup's row lock, then finds the image gone.
+      const save = withTransaction((client) => lockArticleImages(client, [image]));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await cleanup.query("COMMIT");
+      expect(await save).toEqual([image]);
+    } finally {
+      await cleanup.query("ROLLBACK").catch(() => {});
+      await cleanup.end();
     }
   });
 });

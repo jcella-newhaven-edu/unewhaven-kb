@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isArticleSlug,
   parseArticleBody,
@@ -160,7 +160,7 @@ describe("validateArticle", () => {
   it("requires a review token to change review settings on an existing article", () => {
     const fields = { ...newArticle, ownerId: "" };
     expect(fieldErrors(validateArticle(form(fields), "reset-password")).reviewToken)
-      .toBe("Reload this page before changing the review settings.");
+      .toBe("Undo your review changes, then save again.");
     expect(fieldErrors(validateArticle(form({ ...fields, reviewToken: "x" }), "reset-password")).reviewToken).toBeDefined();
     // New articles have no review token yet.
     expect(fieldErrors(validateArticle(form(fields))).reviewToken).toBeUndefined();
@@ -348,6 +348,14 @@ describe("parseArticleBody", () => {
     expect(() => body(paragraph(text("a", [{ type: "link", attrs: { href: "javascript:alert(1)" } }])))).toThrow(linkError);
     expect(() => body(paragraph(text("a", [{ type: "link" }])))).toThrow(linkError);
 
+    // The error quotes the link to change, shortened and with control characters shown.
+    const linked = (href: string) => () => body(paragraph(text("a"), text("call", [{ type: "link", attrs: { href } }])));
+    expect(linked("tel:+12039327000")).toThrow(`${linkError} Change the link to “tel:+12039327000”.`);
+    expect(linked(`ftp://files.example.edu/${"a".repeat(100)}`))
+      .toThrow(`${linkError} Change the link to “ftp://files.example.edu/${"a".repeat(35)}…”.`);
+    expect(linked("https://exa\u0007mple.com")).toThrow(`${linkError} Change the link to “https://exa\uFFFDmple.com”.`);
+    expect(() => body(paragraph(text("a", [{ type: "link", attrs: { href: " " } }])))).toThrow(new Error(linkError));
+
     const link = body(paragraph(text("a", [{ type: "link", attrs: { href: " https://example.com ", target: "_blank", rel: "opener" } }])));
     expect(link.body.content?.[0].content?.[0].marks).toEqual([{ type: "link", attrs: { href: "https://example.com" } }]);
   });
@@ -387,7 +395,51 @@ describe("parseArticleBody", () => {
     expect(() => image({ src: "https://example.com/a.png", alt: 5 })).toThrow("Use up to 250 characters for image descriptions.");
     expect(image({ src: " https://example.com/a.png ", alt: " Router ", title: "x" }).body.content?.[0].attrs)
       .toEqual({ src: "https://example.com/a.png", alt: "Router" });
-    expect(image({ src: "https://example.com/a.png", alt: null }).body.content?.[0].attrs?.alt).toBe("");
+  });
+
+  it("requires alt text on every image and says which image lacks it", () => {
+    const image = (alt: unknown) => ({ type: "image", attrs: { src: "https://example.com/a.png", alt } });
+    for (const alt of [undefined, null, "", "   "]) {
+      expect(() => body(image(alt)), String(alt)).toThrow("Enter alt text that describes image 1.");
+    }
+    expect(() => body(image("Router"), paragraph(text("a")), { type: "bulletList", content: [{
+      type: "listItem", content: [paragraph(text("b")), image("")],
+    }] })).toThrow("Enter alt text that describes image 2.");
+  });
+
+  describe("full addresses on this site", () => {
+    const id = "0b5f2a7c-1d2e-4f30-9a8b-112233445566";
+    const image = (src: string) => ({ type: "image", attrs: { src, alt: "Screenshot" } });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("stores an uploaded image's full address as its path, which cleanup and export look for", () => {
+      const result = parseArticleBody(doc(image(`https://kb.example.edu/api/article-images/${id}`)), "https://kb.example.edu");
+      expect(result.body.content?.[0].attrs).toEqual({ src: `/api/article-images/${id}`, alt: "Screenshot" });
+    });
+
+    it("refuses images that point at other addresses on this site", () => {
+      expect(() => parseArticleBody(doc(
+        image("https://example.com/a.png"),
+        image("https://kb.example.edu/api/admin/content-transfer?scope=all"),
+      ), "https://kb.example.edu")).toThrow(
+        "Image 2 points at “https://kb.example.edu/api/admin/content-transfer?scope=all” on this site. Upload the image instead.",
+      );
+    });
+
+    it("reads this site's origin from ADMIN_ORIGIN", () => {
+      vi.stubEnv("ADMIN_ORIGIN", " https://kb.example.edu ");
+      expect(body(image(`https://kb.example.edu/api/article-images/${id}`)).body.content?.[0].attrs?.src)
+        .toBe(`/api/article-images/${id}`);
+      expect(() => body(image("https://kb.example.edu/admin"))).toThrow("on this site. Upload the image instead.");
+      expect(validateArticle(form({ ...newArticle, body: doc(image("https://kb.example.edu/admin")) })))
+        .toEqual({ fieldErrors: { body: "Image 1 points at “https://kb.example.edu/admin” on this site. Upload the image instead." } });
+
+      // Without a usable ADMIN_ORIGIN no address counts as this site's, and the usual rules apply.
+      for (const origin of ["", "not a url", "ftp://kb.example.edu"]) {
+        vi.stubEnv("ADMIN_ORIGIN", origin);
+        expect(body(image("https://kb.example.edu/admin")).body.content?.[0].attrs?.src).toBe("https://kb.example.edu/admin");
+      }
+    });
   });
 
   it("checks tabs and accordions", () => {

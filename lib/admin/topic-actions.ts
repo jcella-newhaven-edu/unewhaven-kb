@@ -11,6 +11,8 @@ import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
 export type TopicActionState = {
   error?: string;
   fieldErrors?: Record<string, string>;
+  /** The session expired or is missing: the editor can sign in again in another tab and retry. */
+  signInRequired?: boolean;
 };
 
 type TopicFields = {
@@ -29,7 +31,7 @@ type TopicVersion = {
   hasArticles: boolean;
 };
 
-const signIn = { error: "Sign in with an editorial account to change topics." };
+const signIn = { error: "Sign in with an editorial account to change topics.", signInRequired: true };
 const staleTopic = { error: "This topic changed or was removed. Reload the page before trying again." };
 const missingParent = { fieldErrors: { parentSlug: "Choose an existing top-level topic." } };
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
@@ -210,7 +212,8 @@ export async function updateTopic(_previous: TopicActionState, form: FormData): 
 export async function deleteTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin") return { error: "Only administrators can delete topics." };
+  if (session === null) return signIn;
+  if (session.role !== "admin") return { error: "Only administrators can delete topics." };
 
   const version = topicVersion(form);
   if (!version) return staleTopic;

@@ -11,4 +11,10 @@ afterAll(async () => {
     delete (globalThis as typeof globalThis & { knowledgeBasePool?: Pool }).knowledgeBasePool;
     await pool.end();
   }
+  // The proxy's slug lookups have their own pool.
+  const lookup = (globalThis as typeof globalThis & { knowledgeBaseLookupPool?: Pool }).knowledgeBaseLookupPool;
+  if (lookup) {
+    delete (globalThis as typeof globalThis & { knowledgeBaseLookupPool?: Pool }).knowledgeBaseLookupPool;
+    await lookup.end();
+  }
 });

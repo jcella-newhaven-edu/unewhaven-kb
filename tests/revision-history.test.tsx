@@ -3,14 +3,17 @@ import userEvent from "@testing-library/user-event";
 import { act, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ArticleRevisions from "@/app/admin/articles/revision-history";
+import type { ArticleActionState } from "@/lib/admin/actions";
 import type { ArticleRevision } from "@/lib/admin/articles";
 import type { RevisionTextResult } from "@/lib/admin/revision-actions";
 
+type ArticleAction = (previous: ArticleActionState, form: FormData) => Promise<ArticleActionState>;
 const readArticleRevisionText = vi.hoisted(() => vi.fn<(slug: unknown, id: unknown) => Promise<RevisionTextResult>>());
+const restoreArticleRevision = vi.hoisted(() => vi.fn<ArticleAction>());
 
 vi.mock("@/lib/admin/revision-actions", () => ({ readArticleRevisionText }));
 // The restore button inside each revision imports the article actions.
-vi.mock("@/lib/admin/actions", () => ({ restoreArticleRevision: vi.fn() }));
+vi.mock("@/lib/admin/actions", () => ({ restoreArticleRevision }));
 
 const current = {
   title: "Connect to the VPN",
@@ -58,7 +61,7 @@ function props(overrides: Partial<ComponentProps<typeof ArticleRevisions>> = {})
       { slug: "remote", title: "Remote Work", parentSlug: null },
       { slug: "network", title: "Network", parentSlug: "it" },
     ],
-    version: { slug: "vpn", updatedToken: "u1", draftToken: "" },
+    version: { slug: "vpn", updatedToken: "u1", draftToken: "", published: true },
     showAttribution: true,
     ...overrides,
   };
@@ -77,7 +80,17 @@ function bodyComparison() {
 
 beforeEach(() => {
   readArticleRevisionText.mockReset();
+  restoreArticleRevision.mockReset();
 });
+
+async function openRestoreDialog(user: ReturnType<typeof userEvent.setup>, version: ComponentProps<typeof ArticleRevisions>["version"]) {
+  readArticleRevisionText.mockResolvedValue({ bodyText: current.bodyText });
+  render(<ArticleRevisions {...props({ version })} />);
+  await openHistory(user);
+  await user.click(screen.getByRole("button", { name: draftLabel }));
+  await user.click(await screen.findByRole("button", { name: /^Restore/ }));
+  return screen.findByRole("alertdialog");
+}
 
 describe("ArticleRevisions", () => {
   it("says when there are no revisions", () => {
@@ -142,6 +155,36 @@ describe("ArticleRevisions", () => {
     expect(await screen.findByRole("heading", { name: "Body text" })).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(readArticleRevisionText).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers a new-tab sign-in when loading a revision finds the session expired", async () => {
+    const user = userEvent.setup();
+    readArticleRevisionText
+      .mockResolvedValueOnce({ error: "Sign in with an editorial account to view revisions.", signInRequired: true })
+      .mockResolvedValueOnce({ bodyText: "Install Cisco AnyConnect." });
+    render(<ArticleRevisions {...props()} />);
+    await openHistory(user);
+
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    const alert = await screen.findByRole("alert");
+    const link = within(alert).getByRole<HTMLAnchorElement>("link", { name: "Sign in again" });
+    expect(link.getAttribute("href")).toBe("/api/admin/auth/login");
+    expect(link.target).toBe("_blank");
+    expect(alert.textContent).toContain("in a new tab, then try again.");
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Body text" })).toBeTruthy();
+  });
+
+  it("doesn't offer sign-in for other revision errors", async () => {
+    const user = userEvent.setup();
+    readArticleRevisionText.mockResolvedValueOnce({ error: "This revision is no longer available. Reload the page." });
+    render(<ArticleRevisions {...props()} />);
+    await openHistory(user);
+
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).queryByRole("link")).toBeNull();
   });
 
   it("shows a connection error when the action can't be reached, and retries on reopen", async () => {
@@ -209,4 +252,44 @@ describe("ArticleRevisions", () => {
     expect(await screen.findByText("The text and article settings match the current saved version.")).toBeTruthy();
     expect(screen.queryByText(/Edited by|Editor not recorded/)).toBeNull();
   });
+
+  it.each([
+    ["a live article", { published: true, draftToken: "" }],
+    ["a private article with a working draft", { published: false, draftToken: "2026-12-01T15:30:00.000000Z" }],
+  ])("restores into a working draft for %s", async (_name, state) => {
+    const user = userEvent.setup();
+    const dialog = await openRestoreDialog(user, { slug: "vpn", updatedToken: "u1", ...state });
+
+    // The open dialog hides the rest of the page from the accessibility tree.
+    expect(screen.getByRole("button", { name: "Restore as working draft", hidden: true })).toBeTruthy();
+    expect(dialog.textContent).toContain("The revision opens as a private working draft.");
+  });
+
+  it("says a private article without a working draft is replaced directly", async () => {
+    const user = userEvent.setup();
+    const dialog = await openRestoreDialog(user, { slug: "vpn", updatedToken: "u1", draftToken: "", published: false });
+
+    expect(screen.queryByRole("button", { name: "Restore as working draft", hidden: true })).toBeNull();
+    expect(dialog.textContent).toContain("The revision replaces this private draft");
+    expect(dialog.textContent).not.toContain("working draft");
+  });
+
+  it("offers a new-tab sign-in when the session expired", async () => {
+    const expired = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
+    restoreArticleRevision.mockResolvedValue(expired);
+    const user = userEvent.setup();
+    const dialog = await openRestoreDialog(user, { slug: "vpn", updatedToken: "u1", draftToken: "", published: true });
+
+    await user.click(within(dialog).getByRole("button", { name: "Restore revision" }));
+
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toContain("Sign in with an editorial account to change articles.");
+    const link = within(alert).getByRole<HTMLAnchorElement>("link", { name: "Sign in again" });
+    expect(link.getAttribute("href")).toBe("/api/admin/auth/login");
+    expect(link.target).toBe("_blank");
+    expect(link.rel).toBe("noopener");
+    expect(alert.textContent).toContain("in a new tab, then restore again.");
+    expect(restoreArticleRevision.mock.calls[0][1].get("revisionId")).toBe("7");
+  });
 });
+

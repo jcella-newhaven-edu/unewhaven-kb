@@ -1,6 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
 import { isArticleImageId } from "@/lib/article-media";
+import { articleImageLookupQuery } from "@/lib/article-media-server";
 import { queryRows } from "@/lib/postgres";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -38,18 +39,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 async function serveImage(request: Request, id: string) {
   const etag = `"${id}"`;
   const notModified = matchesETag(request, etag);
-  const imagePath = `/api/article-images/${id}`;
-  const imageNode = `$.** ? (@.type == "image" && @.attrs.src == ${JSON.stringify(imagePath)})`;
   // Only published images skip the session lookup, and their bytes are skipped when the browser has them.
   const [image] = await queryRows<{ contentType: string; published: boolean; content: Buffer | null }>(
-    `SELECT i.content_type AS "contentType", p.published,
-            CASE WHEN p.published AND NOT $3 THEN i.content END AS content
-       FROM article_images i
-       CROSS JOIN LATERAL (
-         SELECT EXISTS (SELECT 1 FROM articles a WHERE a.published AND a.body @? $2::jsonpath) AS published
-       ) p
-      WHERE i.id = $1`,
-    [id, imageNode, notModified],
+    articleImageLookupQuery,
+    [id, notModified],
   );
   if (!image) return new Response(null, { status: 404, headers: privateHeaders });
 

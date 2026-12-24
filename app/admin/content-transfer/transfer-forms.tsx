@@ -12,13 +12,14 @@ import {
   type TransferResponse,
   type TransferSummary,
 } from "@/lib/admin/content-transfer-types";
+import { SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 
 const transferEndpoint = "/api/admin/content-transfer";
 const maxFileSize = transferMaxBytes / (1024 * 1024);
 const panel = "grid min-w-0 gap-4 rounded-xl border border-kb-line bg-background p-4 sm:p-5";
 
-type Problem = { error: string; issues?: string[] };
+type Problem = { error: string; issues?: string[]; signInRequired?: boolean };
 type ImportPhase = "preview" | "apply";
 type ImportState =
   | { stage: "idle" }
@@ -49,6 +50,11 @@ function TransferError({ problem }: { problem: Problem }) {
       <Alert.Indicator />
       <Alert.Content className="min-w-0 wrap-anywhere">
         <Alert.Title>{problem.error}</Alert.Title>
+        {problem.signInRequired && (
+          <Alert.Description>
+            <SignInAgain state={problem} retry="try again" keepsChanges={false} />
+          </Alert.Description>
+        )}
         {!!problem.issues?.length && (
           <Alert.Description>
             <ul className="mt-1.5 list-disc space-y-1 ps-5">
@@ -78,7 +84,7 @@ function ImportSummary({ summary, applied }: { summary: TransferSummary; applied
           </tr>
         </thead>
         <tbody className="divide-y divide-kb-line text-kb-heading">
-          {([["Topics", summary.topics], ["Articles", summary.articles]] as const).map(([label, count]) => (
+          {([["Topics", summary.topics], ["Articles", summary.articles], ["Redirects", summary.redirects]] as const).map(([label, count]) => (
             <tr key={label}>
               <th scope="row" className="py-2 text-start font-semibold">{label}</th>
               <td className="py-2 text-end tabular-nums">{count.created}</td>

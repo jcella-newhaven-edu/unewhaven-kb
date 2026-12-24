@@ -10,18 +10,22 @@ import type { TransferMode, TransferResponse, TransferSummary } from "./content-
 type Topic = ValidatedTransfer["topics"][number];
 type Article = ValidatedTransfer["articles"][number];
 type Image = ValidatedTransfer["images"][number];
+type Redirect = ValidatedTransfer["redirects"][number];
 type StoredTopic = { slug: string; parentSlug: string | null; revision: string };
 type StoredArticle = { slug: string; revision: string; draftRevision: string | null };
 type StoredRedirect = { oldSlug: string; articleSlug: string };
 type StoredImage = { id: string; revision: string; contentType: string; digest: string | null };
 
+type OldSlugUse = { slug: string; articleSlug: string | null; revision: string | null };
+
 type TransferPlan = {
   topics: Topic[];
   articles: Article[];
   images: Image[];
+  redirects: Redirect[];
   summary: TransferSummary;
   issues: string[];
-  revisions: [StoredTopic[], StoredArticle[], StoredRedirect[], StoredImage[]];
+  revisions: [StoredTopic[], StoredArticle[], StoredRedirect[], StoredImage[], OldSlugUse[]];
 };
 
 function selectChanges<Entry extends { slug: string }>(
@@ -82,20 +86,64 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
   }
   validateReferences(storedTopics, topics.changes, articles.changes, issues);
   const imagePlan = await resolveImages(client, articles.changes, data.images, issues);
+  const redirectPlan = await resolveRedirects(client, data.redirects, mode, issues);
 
   return {
     topics: topics.changes,
     articles: articles.changes,
     images: imagePlan.created,
+    redirects: redirectPlan.changes,
     summary: {
       topics: topics.counts,
       articles: articles.counts,
       images: { created: imagePlan.created.length, reused: imagePlan.reused },
+      redirects: redirectPlan.counts,
       publishedArticles: articles.changes.filter(({ published }) => published).length,
     },
     issues,
-    revisions: [storedTopics, storedArticles, redirects, imagePlan.stored],
+    revisions: [storedTopics, storedArticles, redirects, imagePlan.stored, redirectPlan.stored],
   };
+}
+
+/**
+ * Old slugs from the file. One that is still an article here means the article was renamed at the
+ * source: that is reported instead of renaming or replacing it, so the admin decides what happens.
+ */
+async function resolveRedirects(client: PoolClient, redirects: Redirect[], mode: TransferMode, issues: string[]) {
+  const { rows: stored } = await client.query<OldSlugUse>(
+    `SELECT old.slug, r.article_slug AS "articleSlug", a.xmin::text AS revision
+     FROM unnest($1::text[]) AS old(slug)
+     LEFT JOIN article_slug_redirects r ON r.old_slug = old.slug
+     LEFT JOIN articles a ON a.slug = old.slug
+     WHERE r.old_slug IS NOT NULL OR a.slug IS NOT NULL
+     ORDER BY old.slug`,
+    [redirects.map(({ oldSlug }) => oldSlug)],
+  );
+  const existing = new Map(stored.map((use) => [use.slug, use]));
+  const changes: Redirect[] = [];
+  const counts = { created: 0, updated: 0, skipped: 0 };
+
+  for (const redirect of redirects) {
+    const { oldSlug, articleSlug } = redirect;
+    const use = existing.get(oldSlug);
+    if (use?.revision) {
+      if (issues.length < 20) {
+        issues.push(
+          `The file redirects “${oldSlug}” to “${articleSlug}”, but an article here still uses “${oldSlug}”. `
+          + `Rename that article to “${articleSlug}” or delete it, then import again.`,
+        );
+      }
+    } else if (!use) {
+      changes.push(redirect);
+      counts.created += 1;
+    } else if (use.articleSlug !== articleSlug && mode === "update") {
+      changes.push(redirect);
+      counts.updated += 1;
+    } else {
+      counts.skipped += 1;
+    }
+  }
+  return { changes, counts, stored };
 }
 
 function validateReferences(stored: StoredTopic[], changes: Topic[], articles: Article[], issues: string[]) {
@@ -184,10 +232,22 @@ async function applyPlan(client: PoolClient, plan: TransferPlan, actorId: string
     );
   }
 
-  if (!plan.articles.length) return;
+  if (plan.articles.length) await saveArticles(client, plan.articles, actorId);
 
+  // After the articles, so each redirect's article exists.
+  if (plan.redirects.length) {
+    await client.query(
+      `INSERT INTO article_slug_redirects (old_slug, article_slug)
+       SELECT "oldSlug", "articleSlug" FROM jsonb_to_recordset($1::jsonb) AS incoming("oldSlug" text, "articleSlug" text)
+       ON CONFLICT (old_slug) DO UPDATE SET article_slug = excluded.article_slug`,
+      [JSON.stringify(plan.redirects)],
+    );
+  }
+}
+
+async function saveArticles(client: PoolClient, articles: Article[], actorId: string) {
   // Keep the pre-import content of articles that have no history yet.
-  await recordBaselines(client, plan.articles.map(({ slug }) => slug));
+  await recordBaselines(client, articles.map(({ slug }) => slug));
   await client.query(
     `INSERT INTO articles AS current_article (
        slug, title, summary, topic_slug, body, body_text, published, updated, author_id, last_editor_id, published_at
@@ -209,10 +269,10 @@ async function applyPlan(client: PoolClient, plan: TransferPlan, actorId: string
        published_at = CASE WHEN excluded.published AND NOT current_article.published
                            THEN COALESCE(current_article.published_at, excluded.published_at)
                            ELSE current_article.published_at END`,
-    [JSON.stringify(plan.articles), actorId],
+    [JSON.stringify(articles), actorId],
   );
 
-  const memberships = plan.articles.map(({ slug, topicSlug, additionalTopicSlugs }) => ({
+  const memberships = articles.map(({ slug, topicSlug, additionalTopicSlugs }) => ({
     slug,
     topicSlugs: [topicSlug, ...additionalTopicSlugs],
   }));

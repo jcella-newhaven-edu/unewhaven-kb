@@ -14,6 +14,33 @@ export function localArticleImageId(src: unknown) {
   return isArticleImageId(id) ? id : null;
 }
 
+function siteHost(url: URL) {
+  return url.hostname.replace(/\.$/, "");
+}
+
+/**
+ * Returns the src to store for an image. An uploaded image linked by its full address on this site
+ * becomes its path, which is what cleanup, export and the public image route look for. Any other
+ * address on this site returns null, so content can't point images at other app routes. Cookies
+ * ignore the port, so every address on this site's host counts.
+ */
+export function siteArticleImageSrc(src: string, siteOrigin: string | null | undefined): string | null {
+  if (!siteOrigin || !/^https?:\/\//i.test(src)) return src;
+  let url: URL;
+  let site: URL;
+  try {
+    url = new URL(src);
+    site = new URL(siteOrigin);
+  } catch {
+    return src;
+  }
+  if (!url.hostname || siteHost(url) !== siteHost(site)) return src;
+
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  const scheme = url.protocol === "https:" || url.protocol === site.protocol;
+  return scheme && !url.username && !url.password && localArticleImageId(path) !== null ? path : null;
+}
+
 export function validArticleImageSrc(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 2048 || !value.isWellFormed()
     || /[\s\u0000-\u001f\u007f\\]/u.test(value)) return false;

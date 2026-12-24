@@ -20,15 +20,26 @@ export type TopicTree = TopicWithCount & { subtopics: TopicWithCount[] };
 
 const topicFields = `slug, title, icon, description, sort_order AS "order", NULLIF(parent_slug, '') AS "parentSlug"`;
 
+// An entry that expires at once is not stored, so it adds nothing to the in-memory cache.
+const notCached = { revalidate: 0, expire: 0 };
+
 /** One topic or subtopic, or null if it doesn't exist. */
 export async function getTopic(slug: string) {
   "use cache";
-  cacheLife("days");
-  if (slug.includes("\0")) return null;
-  cacheTag("topics", `topic:${slug}`);
+  // Only found topics are cached, so made-up slugs from URLs can't push real pages out of the cache.
+  if (slug.includes("\0")) {
+    cacheLife(notCached);
+    return null;
+  }
 
   const [topic] = await queryRows<Topic>(`SELECT ${topicFields} FROM topics WHERE slug = $1`, [slug]);
-  return topic ?? null;
+  if (!topic) {
+    cacheLife(notCached);
+    return null;
+  }
+  cacheLife("days");
+  cacheTag("topics", `topic:${slug}`);
+  return topic;
 }
 
 /** Every topic and subtopic in one flat list, in display order. */

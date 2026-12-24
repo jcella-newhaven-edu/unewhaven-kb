@@ -1,10 +1,13 @@
 import { NextRequest } from "next/server";
 import { DatabaseError } from "pg";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { recordRevision } from "@/lib/admin/article-editorial";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { proxy } from "@/proxy";
+import { closeLookupPool, whilePagePoolIsBusy } from "./busy-pool";
 import { createArticle, createEditor, createTopic, snapshot, uniqueSlug } from "./fixtures";
+
+afterAll(closeLookupPool);
 
 function rename(from: string, to: string) {
   return queryRows("UPDATE articles SET slug = $2 WHERE slug = $1", [from, to]);
@@ -148,5 +151,14 @@ describe("proxy slug lookup", () => {
     const topic = await createTopic();
     expect((await visit(`/topics/${topic}`)).headers.get("x-middleware-next")).toBe("1");
     expect((await visit(`/topics/${uniqueSlug("missing")}`)).headers.get("x-middleware-rewrite")).toMatch(/\/_kb-not-found$/);
+  });
+
+  it("does not wait behind page queries when the app's pool is busy", async () => {
+    const { slug } = await createArticle({ published: true });
+    const renamed = uniqueSlug("renamed");
+    await rename(slug, renamed);
+    const response = await whilePagePoolIsBusy(() => visit(`/articles/${slug}`));
+    expect(response.status).toBe(308);
+    expect(new URL(response.headers.get("location")!).pathname).toBe(`/articles/${renamed}`);
   });
 });

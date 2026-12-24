@@ -1,0 +1,78 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import TransferForms from "@/app/admin/content-transfer/transfer-forms";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("import preview", () => {
+  it("counts the file's redirects alongside topics and articles", async () => {
+    const none = { created: 0, updated: 0, skipped: 0 };
+    const summary = {
+      topics: none,
+      articles: { created: 1, updated: 0, skipped: 0 },
+      images: { created: 0, reused: 0 },
+      redirects: { created: 2, updated: 1, skipped: 3 },
+      publishedArticles: 1,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ summary, token: "0".repeat(64) })));
+    const user = userEvent.setup();
+    render(<TransferForms topics={[]} />);
+
+    await user.upload(screen.getByLabelText("Import file"), new File(["{}"], "export.json", { type: "application/json" }));
+    await user.click(screen.getByRole("button", { name: "Preview import" }));
+
+    const row = (await screen.findByRole("rowheader", { name: "Redirects" })).closest("tr")!;
+    expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["2", "1", "3"]);
+  });
+});
+
+describe("an expired session", () => {
+  const expired = (error: string) => Response.json({ error, signInRequired: true }, { status: 403 });
+
+  function expectSignInLink(alert: HTMLElement) {
+    const link = within(alert).getByRole<HTMLAnchorElement>("link", { name: "Sign in again" });
+    expect(link.getAttribute("href")).toBe("/api/admin/auth/login");
+    expect(link.target).toBe("_blank");
+    expect(alert.textContent).toContain("in a new tab, then try again.");
+    expect(alert.textContent).not.toContain("Your changes are still here.");
+  }
+
+  it("offers a new-tab sign-in when an export fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(expired("Sign in with an editorial account to export content.")));
+    const user = userEvent.setup();
+    render(<TransferForms topics={[]} />);
+
+    await user.click(screen.getByRole("button", { name: "Export JSON" }));
+
+    const alert = (await screen.findByText("Sign in with an editorial account to export content.")).closest<HTMLElement>("[role=alert]")!;
+    expectSignInLink(alert);
+  });
+
+  it("offers a new-tab sign-in when an import preview fails", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(expired("Sign in with an editorial account to import content.")));
+    const user = userEvent.setup();
+    render(<TransferForms topics={[]} />);
+
+    await user.upload(screen.getByLabelText("Import file"), new File(["{}"], "export.json", { type: "application/json" }));
+    await user.click(screen.getByRole("button", { name: "Preview import" }));
+
+    const alert = (await screen.findByText("Sign in with an editorial account to import content.")).closest<HTMLElement>("[role=alert]")!;
+    expectSignInLink(alert);
+  });
+
+  it("doesn't offer sign-in for other errors", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "Choose an export scope." }, { status: 400 })));
+    const user = userEvent.setup();
+    render(<TransferForms topics={[]} />);
+
+    await user.click(screen.getByRole("button", { name: "Export JSON" }));
+
+    expect(await screen.findByText("Choose an export scope.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Sign in again" })).toBeNull();
+  });
+});

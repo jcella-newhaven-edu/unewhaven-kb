@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer, type ValidatedTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
 import type { TransferMode } from "@/lib/admin/content-transfer-types";
 import { queryRows } from "@/lib/postgres";
 import { createArticle, createEditor, createTopic, revisions, uniqueSlug } from "./fixtures";
 
-function transfer(articles: Record<string, unknown>[], topics: Record<string, unknown>[] = []): ValidatedTransfer {
-  const parsed = parseContentTransfer(JSON.stringify({ format: "unewhaven-kb", version: 1, topics, articles }));
+function transfer(
+  articles: Record<string, unknown>[],
+  topics: Record<string, unknown>[] = [],
+  redirects?: Record<string, unknown>[],
+): ValidatedTransfer {
+  const parsed = parseContentTransfer(JSON.stringify({ format: "unewhaven-kb", version: 1, topics, articles, redirects }));
   if ("issues" in parsed) throw new Error(parsed.issues.join("\n"));
   return parsed.data;
 }
@@ -114,5 +119,140 @@ describe("content import", () => {
     expect(await revisions(slug)).toEqual([]);
     const [article] = await queryRows<{ bodyText: string }>('SELECT body_text AS "bodyText" FROM articles WHERE slug = $1', [slug]);
     expect(article.bodyText).toBe("Keep me");
+  });
+
+  describe("redirects", () => {
+    function redirectsTo(articleSlug: string) {
+      return queryRows<{ oldSlug: string }>(
+        'SELECT old_slug AS "oldSlug" FROM article_slug_redirects WHERE article_slug = $1 ORDER BY old_slug', [articleSlug],
+      ).then((rows) => rows.map(({ oldSlug }) => oldSlug));
+    }
+
+    it("adds the file's redirects to new and existing articles", async () => {
+      const actor = await createEditor("Importer", "admin");
+      const { slug: existing, topicSlug } = await createArticle({ bodyText: "Kept" });
+      const created = uniqueSlug("created");
+      const [oldExisting, oldCreated] = [uniqueSlug("old"), uniqueSlug("old")];
+
+      const result = await importContent(transfer(
+        [
+          { slug: existing, title: "Existing", topicSlug, bodyText: "Ignored" },
+          { slug: created, title: "Created", topicSlug, bodyText: "New", published: true },
+        ],
+        [],
+        [{ oldSlug: oldExisting, articleSlug: existing }, { oldSlug: oldCreated, articleSlug: created }],
+      ), actor, "skip");
+
+      expect(result).toMatchObject({
+        summary: { articles: { created: 1, skipped: 1 }, redirects: { created: 2, updated: 0, skipped: 0 } },
+      });
+      expect(await redirectsTo(existing)).toEqual([oldExisting]);
+      expect(await redirectsTo(created)).toEqual([oldCreated]);
+    });
+
+    it("exports the old URLs of exported articles, so an import elsewhere recreates them", async () => {
+      const actor = await createEditor("Importer", "admin");
+      const { slug: original, topicSlug } = await createArticle({ bodyText: "Renamed body" });
+      const renamed = uniqueSlug("renamed");
+      // Renaming records the old slug as a redirect.
+      await queryRows("UPDATE articles SET slug = $2 WHERE slug = $1", [original, renamed]);
+      // A legacy redirect that import couldn't route is left out instead of failing the file.
+      const unroutable = `${uniqueSlug("old")}%20`;
+      await queryRows("INSERT INTO article_slug_redirects (old_slug, article_slug) VALUES ($1, $2)", [unroutable, renamed]);
+      const { slug: elsewhere } = await createArticle();
+      const elsewhereOld = uniqueSlug("old");
+      await queryRows("INSERT INTO article_slug_redirects (old_slug, article_slug) VALUES ($1, $2)", [elsewhereOld, elsewhere]);
+
+      const exported = await exportContentTransfer("topic", topicSlug);
+      if (!("json" in exported)) throw new Error(exported.error);
+      const file = JSON.parse(exported.json);
+      expect(file.redirects).toEqual([{ oldSlug: original, articleSlug: renamed }]);
+
+      // The same file on a stack where the article is gone imports it with its old URL.
+      await queryRows("DELETE FROM articles WHERE slug = $1", [renamed]);
+      const parsed = parseContentTransfer(exported.json);
+      if ("issues" in parsed) throw new Error(parsed.issues.join("\n"));
+      expect(await importContent(parsed.data, actor)).toMatchObject({
+        summary: { articles: { created: 1 }, redirects: { created: 1, updated: 0, skipped: 0 } },
+      });
+      expect(await redirectsTo(renamed)).toEqual([original]);
+    });
+
+    it("imports files without redirects as before", async () => {
+      const actor = await createEditor("Importer", "admin");
+      const { slug, topicSlug } = await createArticle();
+      const result = await importContent(transfer([{ slug, title: "Updated", topicSlug, bodyText: "Body" }]), actor);
+      expect(result).toMatchObject({ summary: { redirects: { created: 0, updated: 0, skipped: 0 } } });
+      expect(await redirectsTo(slug)).toEqual([]);
+    });
+
+    it("reports an article that the file says was renamed, instead of keeping a duplicate", async () => {
+      const actor = await createEditor("Importer", "admin");
+      // The source renamed vpn-setup to vpn-setup-windows; here it still has the old slug.
+      const { slug: oldSlug, topicSlug } = await createArticle({ bodyText: "Old copy", published: true });
+      const renamed = uniqueSlug("renamed");
+      const data = transfer(
+        [{ slug: renamed, title: "Renamed", topicSlug, bodyText: "New copy", published: true }],
+        [],
+        [{ oldSlug, articleSlug: renamed }],
+      );
+
+      const preview = await planContentTransfer(data, "update", actor, "0".repeat(64));
+      expect(preview).toEqual({
+        error: "The file has references that cannot be imported.",
+        issues: [
+          `The file redirects “${oldSlug}” to “${renamed}”, but an article here still uses “${oldSlug}”. `
+          + `Rename that article to “${renamed}” or delete it, then import again.`,
+        ],
+      });
+
+      // Renaming it here, as the issue suggests, makes the same file import as an update.
+      await queryRows("UPDATE articles SET slug = $2 WHERE slug = $1", [oldSlug, renamed]);
+      const result = await importContent(data, actor);
+      expect(result).toMatchObject({
+        summary: { articles: { created: 0, updated: 1 }, redirects: { created: 0, updated: 0, skipped: 1 } },
+      });
+      expect(await redirectsTo(renamed)).toEqual([oldSlug]);
+      const articles = await queryRows<{ bodyText: string }>(
+        'SELECT body_text AS "bodyText" FROM articles WHERE slug = ANY($1::text[])', [[oldSlug, renamed]],
+      );
+      expect(articles).toEqual([{ bodyText: "New copy" }]);
+    });
+
+    it("moves an existing redirect only in update mode", async () => {
+      const actor = await createEditor("Importer", "admin");
+      const { slug: first, topicSlug } = await createArticle();
+      const { slug: second } = await createArticle({ topicSlug });
+      const oldSlug = uniqueSlug("old");
+      await queryRows("INSERT INTO article_slug_redirects (old_slug, article_slug) VALUES ($1, $2)", [oldSlug, first]);
+      const data = transfer(
+        [{ slug: second, title: "Second", topicSlug, bodyText: "Second" }], [], [{ oldSlug, articleSlug: second }],
+      );
+
+      expect(await importContent(data, actor, "skip"))
+        .toMatchObject({ summary: { redirects: { created: 0, updated: 0, skipped: 1 } } });
+      expect(await redirectsTo(first)).toEqual([oldSlug]);
+
+      expect(await importContent(data, actor, "update"))
+        .toMatchObject({ summary: { redirects: { created: 0, updated: 1, skipped: 0 } } });
+      expect(await redirectsTo(first)).toEqual([]);
+      expect(await redirectsTo(second)).toEqual([oldSlug]);
+    });
+
+    it("refuses to apply when an old slug became an article after the preview", async () => {
+      const actor = await createEditor("Importer", "admin");
+      const { slug, topicSlug } = await createArticle();
+      const oldSlug = uniqueSlug("old");
+      const data = transfer([{ slug, title: "Imported", topicSlug, bodyText: "Body" }], [], [{ oldSlug, articleSlug: slug }]);
+      const digest = "0".repeat(64);
+
+      const preview = await planContentTransfer(data, "update", actor, digest);
+      if (!("token" in preview) || !preview.token) throw new Error("Preview failed");
+      await createArticle({ slug: oldSlug, topicSlug });
+
+      const result = await planContentTransfer(data, "update", actor, digest, preview.token);
+      expect(result).toMatchObject({ error: expect.stringContaining("changed") });
+      expect(await redirectsTo(slug)).toEqual([]);
+    });
   });
 });

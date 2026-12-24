@@ -3,7 +3,7 @@
 import { Button, Disclosure, Modal } from "@heroui/react";
 import type { JSONContent } from "@tiptap/core";
 import { useState } from "react";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { DraftPreviewContent } from "./draft-preview";
 
 type ArticleDetails = {
@@ -88,7 +88,7 @@ function LiveArticlePreview({ article }: { article: ArticleDetails & { body: JSO
   );
 }
 
-export default function PublishReview({ formId, current, body, live, changesLiveBody, topicOptions, disabled, saving, error }: {
+export default function PublishReview({ formId, current, body, live, changesLiveBody, topicOptions, disabled, saving, error, signInRequired = false }: {
   formId: string;
   current: ArticleDetails;
   body: JSONContent;
@@ -98,6 +98,7 @@ export default function PublishReview({ formId, current, body, live, changesLive
   disabled: boolean;
   saving: boolean;
   error?: string;
+  signInRequired?: boolean;
 }) {
   return (
     <Modal>
@@ -119,7 +120,12 @@ export default function PublishReview({ formId, current, body, live, changesLive
               </section>
             </Modal.Body>
             <Modal.Footer className="flex-wrap border-t border-kb-line">
-              {error && <AdminFeedback status="danger" className="basis-full">{error}</AdminFeedback>}
+              {error && (
+                <AdminFeedback status="danger" className="basis-full">
+                  {error}
+                  <SignInAgain state={{ signInRequired }} retry="publish again" />
+                </AdminFeedback>
+              )}
               <Button type="button" variant="secondary" slot="close" isDisabled={saving}>Cancel</Button>
               <Button type="submit" form={formId} name="intent" value="apply" variant="primary" isPending={saving} isDisabled={disabled}>
                 {saving ? "Publishing…" : live ? "Publish changes" : "Publish article"}

@@ -13,6 +13,25 @@ export function detectArticleImageType(bytes: Buffer) {
   return null;
 }
 
+/**
+ * Finds an uploaded image ($1) and whether a published article shows it. $2 is true when the browser
+ * already has the bytes. The published check matches the articles_image_sources index from
+ * db/migrations/008, so it is an index probe rather than a read of every published body, and it
+ * runs once per request.
+ */
+export const articleImageLookupQuery = `WITH shown AS MATERIALIZED (
+  SELECT EXISTS (
+    SELECT 1 FROM articles a
+    WHERE jsonb_path_query_array(a.body, '$.** ? (@.type == "image").attrs.src')
+          @> jsonb_build_array('/api/article-images/' || $1::text)
+      AND a.published
+  ) AS published
+)
+SELECT i.content_type AS "contentType", shown.published,
+       CASE WHEN shown.published AND NOT $2 THEN i.content END AS content
+  FROM article_images i CROSS JOIN shown
+ WHERE i.id = $1::uuid`;
+
 export function articleImageIds(body: JSONContent): string[] {
   const ids = new Set<string>();
   const pending = [body];

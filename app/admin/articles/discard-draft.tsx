@@ -3,7 +3,7 @@
 import { AlertDialog, Button } from "@heroui/react";
 import { useActionState } from "react";
 import { discardWorkingDraft } from "@/lib/admin/actions";
-import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 
 const discardDraft = keepFormOnFailure(discardWorkingDraft);
 
@@ -36,7 +36,12 @@ export default function DiscardDraft({ slug, title, published, updatedToken, dra
                   <AlertDialog.Body className="grid gap-3">
                     <p>The editor will reopen the {published ? "live" : "last saved private"} version of <strong className="wrap-anywhere">{title}</strong>. You can restore saved revisions from Article history.</p>
                     {hasUnsavedChanges && <p>Discarding also clears your unsaved edits.</p>}
-                    {result.error && <AdminFeedback status="danger">{result.error}</AdminFeedback>}
+                    {result.error && (
+                      <AdminFeedback status="danger">
+                        {result.error}
+                        <SignInAgain state={result} retry="discard the draft again" keepsChanges={false} />
+                      </AdminFeedback>
+                    )}
                   </AlertDialog.Body>
                   <AlertDialog.Footer>
                     <Button type="button" variant="secondary" autoFocus onPress={close} isDisabled={pending}>Keep editing</Button>

@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Button, Description, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
 import { CheckBadgeIcon } from "@heroicons/react/24/outline";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
-import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 
 const markReviewed = keepFormOnFailure(markArticleReviewed);
@@ -51,7 +51,12 @@ export default function MarkReviewed({
                       <Description>Leave blank to clear the current due date.</Description>
                       {dateError && <FieldError>{dateError}</FieldError>}
                     </TextField>
-                    {result.error && <AdminFeedback status="danger">{result.error}</AdminFeedback>}
+                    {result.error && (
+                      <AdminFeedback status="danger">
+                        {result.error}
+                        <SignInAgain state={result} retry="mark it reviewed again" keepsChanges={false} />
+                      </AdminFeedback>
+                    )}
                   </Modal.Body>
                   <Modal.Footer>
                     <Button type="button" variant="secondary" onPress={close} isDisabled={pending}>Cancel</Button>

@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
-# Base image: Node 26 (LTS) on Debian 13 "trixie"
-FROM node:26-trixie-slim AS base
+# Base image: Node 26 (LTS) on Debian 13 "trixie", pinned by digest so every build uses the same
+# image. Dependabot opens a pull request when the tag moves (see .github/dependabot.yml).
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS base
 
 # Node 26 ships with an older npm; upgrade to the latest.
 RUN npm install -g npm@12.2.3 && npm cache clean --force

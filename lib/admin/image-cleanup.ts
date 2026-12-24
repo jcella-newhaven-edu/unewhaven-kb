@@ -10,17 +10,23 @@ function referencedBy(table: string) {
   )`;
 }
 
-/** The cleanup query, exported so tests can inspect its plan. */
-export const orphanedImagesQuery = `DELETE FROM article_images WHERE id IN (
-  SELECT i.id FROM article_images i
-  WHERE i.created_at < now() - interval '24 hours'
-    AND NOT ${referencedBy("articles")}
+const unreferenced = `NOT ${referencedBy("articles")}
     AND NOT ${referencedBy("article_working_drafts")}
-    AND NOT ${referencedBy("article_revisions")}
+    AND NOT ${referencedBy("article_revisions")}`;
+
+/** Locks a batch of day-old uploads that look unused, skipping any a save in progress holds. */
+export const orphanCandidatesQuery = `SELECT i.id::text FROM article_images i
+  WHERE i.created_at < now() - interval '24 hours'
+    AND ${unreferenced}
   ORDER BY i.created_at
   LIMIT 100
-  FOR UPDATE SKIP LOCKED
-)`;
+  FOR UPDATE SKIP LOCKED`;
+
+// A separate statement takes a fresh snapshot, so it sees a save that committed after the candidates
+// were read but before they were locked. Saves still in flight wait on the lock and then find the image gone.
+export const deleteOrphansQuery = `DELETE FROM article_images i
+  WHERE i.id = ANY($1::uuid[])
+    AND ${unreferenced}`;
 
 /** Removes a bounded batch of day-old uploads that no article, working draft, or revision uses. Returns how many. */
 export async function removeOrphanedImages(): Promise<number> {
@@ -28,7 +34,11 @@ export async function removeOrphanedImages(): Promise<number> {
     // Give way to content imports, which lock the image table.
     await client.query("SET LOCAL lock_timeout = '2s'");
     await client.query("SET LOCAL statement_timeout = '15s'");
-    const { rowCount } = await client.query(orphanedImagesQuery);
+    // Take the delete's table lock first, so an import in progress makes cleanup stop here.
+    await client.query("LOCK TABLE article_images IN ROW EXCLUSIVE MODE");
+    const { rows } = await client.query<{ id: string }>(orphanCandidatesQuery);
+    if (!rows.length) return 0;
+    const { rowCount } = await client.query(deleteOrphansQuery, [rows.map(({ id }) => id)]);
     return rowCount ?? 0;
   });
 }

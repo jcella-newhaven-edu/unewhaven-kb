@@ -65,7 +65,12 @@ function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAtt
         hasOlder={hasOlderRevisions}
         limit={articleRevisionListLimit}
         topics={topics}
-        version={{ slug: article.slug, updatedToken: article.updatedToken, draftToken: article.workingDraft?.updatedToken ?? "" }}
+        version={{
+          slug: article.slug,
+          updatedToken: article.updatedToken,
+          draftToken: article.workingDraft?.updatedToken ?? "",
+          published: article.published,
+        }}
         showAttribution={showAttribution}
       />
     </section>

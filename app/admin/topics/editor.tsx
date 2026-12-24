@@ -8,7 +8,7 @@ import type { ManagedTopic } from "@/lib/admin/topics";
 import { createTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-icons";
-import { keepFormOnFailure } from "../admin-feedback";
+import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
 
@@ -50,7 +50,12 @@ export default function TopicForm({
       {result.error && (
         <Alert status="danger" role="alert">
           <Alert.Indicator />
-          <Alert.Content><Alert.Description>{result.error}</Alert.Description></Alert.Content>
+          <Alert.Content>
+            <Alert.Description>
+              {result.error}
+              <SignInAgain state={result} />
+            </Alert.Description>
+          </Alert.Content>
         </Alert>
       )}
       {Object.keys(errors).length > 0 && !result.error && (

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -103,4 +103,24 @@ describe("a form saved through keepFormOnFailure", () => {
     expect(screen.getByText("That URL is already used.")).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Title" }).value).toBe("Printing");
   });
+
+  it("offers a new-tab sign-in when the session expired", async () => {
+    const expired = { error: "Sign in with an editorial account to change topics.", signInRequired: true };
+    actions.createTopic.mockResolvedValue(expired);
+    const user = userEvent.setup();
+    render(<TopicForm parentTopics={[]} />);
+
+    await user.type(screen.getByRole("textbox", { name: "Title" }), "Printing");
+    await user.click(screen.getByRole("button", { name: "Create topic" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(expired.error);
+    const link = within(alert).getByRole<HTMLAnchorElement>("link", { name: "Sign in again" });
+    expect(link.getAttribute("href")).toBe("/api/admin/auth/login");
+    expect(link.target).toBe("_blank");
+    expect(link.rel).toBe("noopener");
+    expect(alert.textContent).toContain("in a new tab, then save again. Your changes are still here.");
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Title" }).value).toBe("Printing");
+  });
 });
+

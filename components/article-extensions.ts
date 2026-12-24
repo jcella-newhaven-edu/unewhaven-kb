@@ -1,6 +1,12 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
-import { validArticleImageSrc } from "@/lib/article-media";
+import { siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
+
+// Copied pages and "Copy image address" give an uploaded image's full address; store its path, as the server does.
+function pastedImageSrc(element: HTMLElement) {
+  const src = element.getAttribute("src")?.trim();
+  return src ? siteArticleImageSrc(src, typeof window === "undefined" ? null : window.location.origin) : null;
+}
 
 export const ArticleImage = Node.create({
   name: "image",
@@ -9,13 +15,13 @@ export const ArticleImage = Node.create({
   draggable: true,
 
   addAttributes() {
-    return { src: { default: null }, alt: { default: "" } };
+    return { src: { default: null, parseHTML: pastedImageSrc }, alt: { default: "" } };
   },
 
   parseHTML() {
     return [{
       tag: "img[src]",
-      getAttrs: (element) => validArticleImageSrc(element.getAttribute("src")) ? null : false,
+      getAttrs: (element) => validArticleImageSrc(pastedImageSrc(element)) ? null : false,
     }];
   },
 

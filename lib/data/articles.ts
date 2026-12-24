@@ -22,12 +22,18 @@ const summaryFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", 
   ARRAY(SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
         ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug) AS "topicSlugs"`;
 
+// An entry that expires at once is not stored, so it adds nothing to the in-memory cache.
+const notCached = { revalidate: 0, expire: 0 };
+
 /** One published article by its current slug or a historical URL. */
 export async function getArticle(slug: string) {
   "use cache";
-  cacheLife("days");
-  if (slug.includes("\0")) return null;
-  cacheTag("articles", `article:${slug}`);
+  // Only found articles are cached. The slug comes from the URL, so caching misses would let
+  // requests for made-up slugs push real pages out of the cache.
+  if (slug.includes("\0")) {
+    cacheLife(notCached);
+    return null;
+  }
 
   const [article] = await queryRows<Article>(
     `SELECT ${summaryFields}, a.body, a.body_text AS "bodyText", a.published
@@ -36,7 +42,13 @@ export async function getArticle(slug: string) {
        AND a.published`,
     [slug],
   );
-  return article ?? null;
+  if (!article) {
+    cacheLife(notCached);
+    return null;
+  }
+  cacheLife("days");
+  cacheTag("articles", `article:${slug}`);
+  return article;
 }
 
 /** Resolve current and historical slugs to published article links. */

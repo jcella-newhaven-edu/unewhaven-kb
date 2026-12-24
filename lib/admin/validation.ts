@@ -1,10 +1,12 @@
 import type { JSONContent } from "@tiptap/core";
 import { articleAlertTitleMaxLength, defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
-import { articleImageAltMaxLength, validArticleImageSrc } from "@/lib/article-media";
+import { articleImageAltMaxLength, siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
 
 export type ArticleActionState = {
   error?: string;
   fieldErrors?: Record<string, string>;
+  /** The session expired or is missing: the editor can sign in again in another tab and retry. */
+  signInRequired?: boolean;
 };
 
 type Validation<T> = { data: T } | { fieldErrors: Record<string, string> };
@@ -176,7 +178,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
     fieldErrors.reviewDueOn = "Enter a valid review date.";
   }
   if (changesReview && reviewToken === null) {
-    fieldErrors.reviewToken = "Reload this page before changing the review settings.";
+    fieldErrors.reviewToken = "Undo your review changes, then save again.";
   }
 
   let content: ArticleBody | null = null;
@@ -206,6 +208,24 @@ function validTopicSlug(value: string) {
   return value.length > 0 && value.length <= 200 && value.isWellFormed() && !value.includes("\0");
 }
 
+/** The site's own origin from ADMIN_ORIGIN, or null when it isn't set. */
+function configuredSiteOrigin() {
+  const value = process.env.ADMIN_ORIGIN?.trim();
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+// Shows a rejected value in an error message: shortened, with control characters made visible.
+function quoted(value: string) {
+  const characters = Array.from(value.toWellFormed().replace(/[\u0000-\u001f\u007f]/g, "\uFFFD"));
+  return `“${characters.length > 60 ? `${characters.slice(0, 59).join("")}…` : characters.join("")}”`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -232,12 +252,17 @@ function validateMark(value: unknown): NonNullable<JSONContent["marks"]>[number]
 
   const href = isRecord(value.attrs) && typeof value.attrs.href === "string" ? value.attrs.href.trim() : null;
   if (!validHref(href)) {
-    throw new Error("Use links starting with https://, http://, mailto:, /, or #.");
+    const rule = "Use links starting with https://, http://, mailto:, /, or #.";
+    throw new Error(href ? `${rule} Change the link to ${quoted(href)}.` : rule);
   }
   return { type: "link", attrs: { href } };
 }
 
-export function parseArticleBody(raw: string | null): ArticleBody {
+/**
+ * Reads and checks an article body. Uploaded images linked by their full address on siteOrigin
+ * (ADMIN_ORIGIN by default) are stored by path, and other addresses on the site are refused.
+ */
+export function parseArticleBody(raw: string | null, siteOrigin = configuredSiteOrigin()): ArticleBody {
   if (raw === null || raw.length > 200_000) {
     throw new Error("Enter an article body smaller than 200,000 characters.");
   }
@@ -249,6 +274,7 @@ export function parseArticleBody(raw: string | null): ArticleBody {
   }
 
   let nodeCount = 0;
+  let imageCount = 0;
   function readNode(value: unknown, allowed: string[], depth: number): JSONContent {
     nodeCount += 1;
     if (nodeCount > 5000 || depth > 24) throw new Error("The article body contains too many nested elements.");
@@ -292,12 +318,18 @@ export function parseArticleBody(raw: string | null): ArticleBody {
       node.attrs = { language: attrs.language };
     }
     if (type === "image") {
-      const src = typeof attrs.src === "string" ? attrs.src.trim() : null;
+      imageCount += 1;
+      const given = typeof attrs.src === "string" ? attrs.src.trim() : null;
+      const src = given === null ? null : siteArticleImageSrc(given, siteOrigin);
       const alt = attrs.alt ?? "";
+      if (given !== null && src === null) {
+        throw new Error(`Image ${imageCount} points at ${quoted(given)} on this site. Upload the image instead.`);
+      }
       if (!validArticleImageSrc(src)) throw new Error("Use an HTTPS image URL or an uploaded image.");
       if (typeof alt !== "string" || alt.length > articleImageAltMaxLength || !alt.isWellFormed() || hasControlCharacter(alt)) {
         throw new Error(`Use up to ${articleImageAltMaxLength} characters for image descriptions.`);
       }
+      if (!alt.trim()) throw new Error(`Enter alt text that describes image ${imageCount}.`);
       node.attrs = { src, alt: alt.trim() };
     }
     if (type === "articleTabs" && (!node.content || node.content.length < 2 || node.content.length > 8)) {

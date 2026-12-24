@@ -71,6 +71,9 @@ function ImageView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
   const altId = useId();
   const { src, alt } = node.attrs as { src?: unknown; alt?: unknown };
   const altText = typeof alt === "string" ? alt : "";
+  // Saving rejects an image without alt text, so flag it here first.
+  const altMissing = !altText.trim();
+  const altHintId = `${altId}-hint`;
 
   return (
     <NodeViewWrapper as="figure" className={`${nodePanel} data-[selected]:outline-2 data-[selected]:outline-offset-2 data-[selected]:outline-focus`} data-selected={selected || undefined}>
@@ -84,10 +87,13 @@ function ImageView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
           id={altId}
           value={altText}
           maxLength={articleImageAltMaxLength}
+          aria-invalid={altMissing || undefined}
+          aria-describedby={altMissing ? altHintId : undefined}
           onChange={(event) => updateAttributes({ alt: event.target.value })}
           onKeyDown={preventFormSubmit}
         />
         <RemoveNodeButton label="Remove image" remove={deleteNode} />
+        {altMissing && <p id={altHintId} className={`basis-full ${adminStyles.error}`}>Enter alt text that describes the image.</p>}
       </div>
     </NodeViewWrapper>
   );

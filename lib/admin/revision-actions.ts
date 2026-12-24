@@ -4,7 +4,7 @@ import { getAdminSession } from "@/lib/admin/auth";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { queryRows } from "@/lib/postgres";
 
-export type RevisionTextResult = { bodyText: string } | { error: string };
+export type RevisionTextResult = { bodyText: string } | { error: string; signInRequired?: boolean };
 
 const revisionId = /^[1-9]\d{0,18}$/;
 
@@ -13,7 +13,7 @@ export async function readArticleRevisionText(slug: unknown, id: unknown): Promi
   try {
     const session = await getAdminSession();
     if (session?.role !== "admin" && session?.role !== "editor") {
-      return { error: "Sign in with an editorial account to view revisions." };
+      return { error: "Sign in with an editorial account to view revisions.", signInRequired: true };
     }
     if (typeof slug !== "string" || !isArticleSlug(slug) || typeof id !== "string" || !revisionId.test(id)
       || (id.length === 19 && id > "9223372036854775807")) {

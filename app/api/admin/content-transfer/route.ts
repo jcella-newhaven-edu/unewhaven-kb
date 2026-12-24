@@ -17,9 +17,21 @@ function json(payload: TransferResponse, status = 200) {
   return Response.json(payload, { status, headers: privateHeaders });
 }
 
+// The export page downloads with fetch(). Refuse <img> and other embedded loads, which a page could
+// use to make a signed-in editor's browser start large exports, and requests from other sites.
+function isPageDownload(request: Request) {
+  const dest = request.headers.get("sec-fetch-dest");
+  const site = request.headers.get("sec-fetch-site");
+  return (dest === null || dest === "empty" || dest === "document")
+    && (site === null || site === "same-origin" || site === "none");
+}
+
 export async function GET(request: Request) {
+  if (!isPageDownload(request)) {
+    return json({ error: "Download the export from the Import / Export page." }, 403);
+  }
   if (!await getAdminSession()) {
-    return json({ error: "Sign in with an editorial account to export content." }, 403);
+    return json({ error: "Sign in with an editorial account to export content.", signInRequired: true }, 403);
   }
 
   const query = new URL(request.url).searchParams;
@@ -49,8 +61,10 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const session = isAdminOrigin(request) ? await getAdminSession() : null;
-  if (!session) return json({ error: "Sign in with an editorial account to import content." }, 403);
+  const signIn = "Sign in with an editorial account to import content.";
+  if (!isAdminOrigin(request)) return json({ error: signIn }, 403);
+  const session = await getAdminSession();
+  if (!session) return json({ error: signIn, signInRequired: true }, 403);
 
   const query = new URL(request.url).searchParams;
   const phase = query.get("phase");
@@ -90,8 +104,9 @@ export async function POST(request: Request) {
     return json({ error: "The import could not be completed. Preview the file again." }, 500);
   }
   if ("error" in result) return json(result, phase === "apply" ? 409 : 422);
-  const { topics, articles } = result.summary;
-  if (phase === "apply" && (topics.created || topics.updated || articles.created || articles.updated)) {
+  const { topics, articles, redirects } = result.summary;
+  if (phase === "apply" && (topics.created || topics.updated || articles.created || articles.updated
+    || redirects.created || redirects.updated)) {
     revalidateTag("topics", { expire: 0 });
     revalidateTag("articles", { expire: 0 });
     revalidatePath("/", "layout");

@@ -29,6 +29,12 @@ export type TransferArticle = {
   bodyText?: string;
 };
 
+/** An old article URL that redirects to an article in the same file. */
+export type TransferRedirect = {
+  oldSlug: string;
+  articleSlug: string;
+};
+
 export type TransferImage = {
   id: string;
   contentType: string;
@@ -41,6 +47,8 @@ export type ContentTransfer = {
   topics: TransferTopic[];
   articles: TransferArticle[];
   images: TransferImage[];
+  // Added after version 1 shipped. Files without it import as before.
+  redirects?: TransferRedirect[];
 };
 
 type TransferCounts = { created: number; updated: number; skipped: number };
@@ -49,7 +57,8 @@ export type TransferSummary = {
   topics: TransferCounts;
   articles: TransferCounts;
   images: { created: number; reused: number };
+  redirects: TransferCounts;
   publishedArticles: number;
 };
 
-export type TransferResponse = { summary: TransferSummary; token?: string } | { error: string; issues?: string[] };
+export type TransferResponse = { summary: TransferSummary; token?: string } | { error: string; issues?: string[]; signInRequired?: boolean };

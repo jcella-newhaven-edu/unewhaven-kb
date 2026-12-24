@@ -1,17 +1,26 @@
 import "server-only";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
 
-// Reuse the pool across module reloads during development.
-const globalForPostgres = globalThis as typeof globalThis & { knowledgeBasePool?: Pool };
+// Reuse the pools across module reloads during development.
+const globalForPostgres = globalThis as typeof globalThis & {
+  knowledgeBasePool?: Pool;
+  knowledgeBaseLookupPool?: Pool;
+};
+
+/** proxy.ts gives up on its slug lookup after this long, and so does PostgreSQL. */
+export const LOOKUP_TIMEOUT_MS = 400;
+
+function connectionString() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set. Add it to .env.local.");
+  return url;
+}
 
 function getPool(): Pool {
   if (globalForPostgres.knowledgeBasePool) return globalForPostgres.knowledgeBasePool;
 
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is not set. Add it to .env.local.");
-
   const pool = new Pool({
-    connectionString,
+    connectionString: connectionString(),
     application_name: "unewhaven-kb",
     connectionTimeoutMillis: 5000,
     // Server-side limits so a request cannot wait forever, e.g. behind a content import's locks.
@@ -26,8 +35,32 @@ function getPool(): Pool {
   return pool;
 }
 
+// A separate small pool for proxy.ts, so a lookup it gave up on never waits in line with
+// page queries. Waiting for a connection and running the query both stop at the timeout.
+function getLookupPool(): Pool {
+  if (globalForPostgres.knowledgeBaseLookupPool) return globalForPostgres.knowledgeBaseLookupPool;
+
+  const pool = new Pool({
+    connectionString: connectionString(),
+    application_name: "unewhaven-kb-proxy",
+    max: 2,
+    connectionTimeoutMillis: LOOKUP_TIMEOUT_MS,
+    statement_timeout: LOOKUP_TIMEOUT_MS,
+    allowExitOnIdle: true,
+  });
+  pool.on("error", (error) => console.error("PostgreSQL idle lookup connection error:", error.message));
+  globalForPostgres.knowledgeBaseLookupPool = pool;
+  return pool;
+}
+
 export async function queryRows<Row extends QueryResultRow>(sql: string, values: unknown[] = []): Promise<Row[]> {
   const { rows } = await getPool().query<Row>(sql, values);
+  return rows;
+}
+
+/** A quick read for proxy.ts on its own pool. Fails after LOOKUP_TIMEOUT_MS rather than queue. */
+export async function queryLookupRows<Row extends QueryResultRow>(sql: string, values: unknown[] = []): Promise<Row[]> {
+  const { rows } = await getLookupPool().query<Row>(sql, values);
   return rows;
 }
 

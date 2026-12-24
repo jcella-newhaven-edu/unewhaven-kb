@@ -7,15 +7,16 @@ import {
   articleImageAccept,
   articleImageAltMaxLength,
   articleImageMaxBytes,
+  siteArticleImageSrc,
   validArticleImageSrc,
 } from "@/lib/article-media";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { SignInAgain } from "../admin-feedback";
 
 const imageTypes = articleImageAccept.split(",");
 const limitMiB = articleImageMaxBytes / (1024 * 1024);
 const imageFieldLabel = "text-[0.8125rem] font-[650] text-kb-heading";
 
-type ImageError = { message: string; field?: "source" | "alt" };
+type ImageError = { message: string; field?: "source" | "alt"; signInRequired?: boolean };
 
 export default function ImagePanel({
   editor,
@@ -71,9 +72,15 @@ export default function ImagePanel({
       return;
     }
     if (mode === "url") {
-      const imageSrc = src.trim();
+      // An uploaded image's full address is stored as its path, as the server does.
+      const imageSrc = siteArticleImageSrc(src.trim(), window.location.origin);
       if (!validArticleImageSrc(imageSrc)) {
-        setError({ field: "source", message: "Enter an HTTPS image URL, or upload the image instead." });
+        setError({
+          field: "source",
+          message: imageSrc === null
+            ? "That address is another page on this site. Upload the image instead."
+            : "Enter an HTTPS image URL, or upload the image instead.",
+        });
         return;
       }
       insertImage(imageSrc);
@@ -96,10 +103,13 @@ export default function ImagePanel({
         body: form,
         signal: request.signal,
       });
-      const result: { src?: unknown; error?: unknown } | null = await response.json().catch(() => null);
+      const result: { src?: unknown; error?: unknown; signInRequired?: unknown } | null = await response.json().catch(() => null);
       if (request.signal.aborted) return;
       if (!response.ok || !validArticleImageSrc(result?.src)) {
-        setError({ message: typeof result?.error === "string" ? result.error : "The image could not be uploaded. Try again." });
+        setError({
+          message: typeof result?.error === "string" ? result.error : "The image could not be uploaded. Try again.",
+          signInRequired: result?.signInRequired === true,
+        });
         return;
       }
       insertImage(result.src);
@@ -189,7 +199,12 @@ export default function ImagePanel({
           if (altError) setError(null);
         }}
       />
-      {error && <AdminFeedback id={errorId} status="danger">{error.message}</AdminFeedback>}
+      {error && (
+        <AdminFeedback id={errorId} status="danger">
+          {error.message}
+          <SignInAgain state={error} retry="upload the image again" />
+        </AdminFeedback>
+      )}
       <div className="mt-0.5 flex flex-wrap gap-1.5">
         <Button size="sm" type="button" variant="primary" isPending={uploading} onPress={() => void addImage()}>
           {uploading ? "Uploading…" : "Insert image"}

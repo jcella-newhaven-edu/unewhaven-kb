@@ -36,19 +36,19 @@ TEST_DATABASE_URL='postgresql://<user>:<password>@localhost:5432/postgres' npm r
 
 `npm run typecheck` generates the route types and runs `tsc6`, the TypeScript 6 compiler that `next build` also uses. The `typescript` dependency is the TypeScript 6 package because the ESLint TypeScript rules need its compiler API. Use the script rather than `npx tsc`.
 
-`npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, and the sign-in cookie. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, the unsaved-changes warning, revision history, the theme toggle, table sorting, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
+`npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, the sign-in cookie and sign-out, the admin actions' expired-session replies, the export and import route, which requests run the slug check in `proxy.ts`, and that `package.json` lists every imported package. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, the unsaved-changes warning, revision history, the theme toggle, table sorting, pasting images and links, the import preview, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
 
-`npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, every migration and `db/dev-seed.sql`, and drop the database when they finish. They cover migrations, revision merging, slug redirects, image cleanup, search insights, content import and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
+`npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, every migration and `db/dev-seed.sql`, and drop the database when they finish. They cover migrations, revision merging, slug redirects, image cleanup and the public image lookup, article saves, search insights, content import and export, what article, topic and search results are cached, and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
 
 The test databases are named `kb_test_` followed by random letters and digits. A run that is stopped partway, for example with Ctrl-C, can leave some behind. To list them, connect with the same role and run `SELECT datname FROM pg_database WHERE datname LIKE 'kb\_test\_%';`. Drop each one with `DROP DATABASE "<name>" WITH (FORCE);` once no test run is using it.
 
 ## Database and builds
 
-`npm run build` does not connect to PostgreSQL. Pages read the database when a request arrives and keep the results in an in-memory cache, which each admin change refreshes. The cache starts empty whenever the server restarts, so a restart never serves content from an earlier build.
+`npm run build` does not connect to PostgreSQL. Pages read the database when a request arrives and keep the results in an in-memory cache, which each admin change refreshes. The cache starts empty whenever the server restarts, so a restart never serves content from an earlier build. Search results, and article and topic URLs that match nothing published, are not cached, so requests for made-up searches or slugs cannot push real pages out of the cache.
 
 The app needs `DATABASE_URL` only at runtime. Apply `db/schema.sql` and the migrations before starting a new version.
 
-Requests for article and topic pages check the slug first. A previous URL of a published article returns a permanent `308` redirect to its current URL. Unknown or unpublished articles and unknown topics return `404`. If that lookup cannot reach PostgreSQL, the request continues and the page runs the same checks.
+Requests for article and topic pages check the slug first. A previous URL of a published article returns a permanent `308` redirect to its current URL. Unknown or unpublished articles and unknown topics return `404`. The lookup uses its own two PostgreSQL connections, separate from the ones pages use, and PostgreSQL cancels it after 400 ms. If it fails or takes longer, the request continues and the page runs the same checks.
 
 `GET /api/health` runs `SELECT 1` against PostgreSQL on every request. It returns `200` when the database answers and `503` when it does not. The Compose health check uses it.
 
@@ -79,7 +79,7 @@ Admin sign-in stays off until `ADMIN_ORIGIN` and all three `ENTRA_*` variables a
 
 ## Docker
 
-Each stack has its own private network for the app and PostgreSQL. The app also joins the external `proxy` network so a reverse proxy can reach it. PostgreSQL is not on `proxy`, so other stacks cannot connect to it. If `proxy` does not already exist, create it once.
+Each stack has its own private network for the app and PostgreSQL. The app also joins the external `proxy` network so a reverse proxy can reach it. PostgreSQL is not on `proxy`, so other stacks cannot connect to it. Every container on `proxy` can reach the app directly at `<project>-app:3000`, without going through the reverse proxy and its rate limits, and can set its own `X-Forwarded-For` header. Treat every container on `proxy` as trusted as the reverse proxy itself: attach only Nginx Proxy Manager and stacks you run and trust, and give other services their own network. If `proxy` does not already exist, create it once.
 
 ```bash
 docker network create proxy
@@ -129,6 +129,8 @@ docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait
 
 `--build` builds the app image once, without a database, using the `runner` target of `Dockerfile`. The container then runs only `node server.js`, so restarts do not rebuild. Run the same command again to deploy new code. The app also listens on host port `APP_PORT`, which defaults to 3080, on `127.0.0.1` only. Set `APP_BIND` to publish it on another address.
 
+`Dockerfile` and `db/Dockerfile` pin their base images by digest, so a rebuild uses the same Node and PostgreSQL images until you change them. Dependabot (`.github/dependabot.yml`) opens weekly pull requests for new digests of both images (the tags carry only the major version), for npm packages, and for GitHub Actions. The PostgreSQL digest also appears twice in `.github/workflows/deployment-smoke.yml`. Dependabot updates only `db/Dockerfile`, so copy the new digest into both workflow lines in the same pull request; the "Database tests" job fails until they match. To update a digest by hand, replace it with the one `docker buildx imagetools inspect node:26-trixie-slim` (or `postgres:19-bookworm`) prints as `Digest`. New major versions are left out and need a planned upgrade.
+
 ### Nginx Proxy Manager
 
 Attach Nginx Proxy Manager to the same external `proxy` Docker network as the app. For a project named `unewhaven-kb-dev`, use these settings in its Proxy Host. [Nginx Proxy Manager networking](https://nginxproxymanager.com/advanced-config/)
@@ -166,12 +168,26 @@ Server actions post to whichever page is open, so the last limit matches the req
 
 `http_top.conf` defines the limits and is shared by every proxy host. `advanced.conf` turns them on for one proxy host. Set them up in this order. If the Advanced settings refer to zones that do not exist yet, the configuration check fails and Nginx Proxy Manager takes the proxy host offline.
 
-1. Copy `http_top.conf` to `/data/nginx/custom/http_top.conf` in the Nginx Proxy Manager container. On the host, that is `nginx/custom/http_top.conf` under the folder or volume mounted at `/data`, often `./data` next to Nginx Proxy Manager's compose file. If that file already exists, add these lines to it. From a checkout on the same Docker host:
+1. Add the contents of `http_top.conf` to `/data/nginx/custom/http_top.conf` in the Nginx Proxy Manager container. On the host, that is `nginx/custom/http_top.conf` under the folder or volume mounted at `/data`, often `./data` next to Nginx Proxy Manager's compose file. Other proxy hosts may already have lines in that file, so add to it rather than replace it. From a checkout on the same Docker host, first check whether the file exists and whether it already defines these zones:
+
+   ```bash
+   docker exec "$NPM_CONTAINER" cat /data/nginx/custom/http_top.conf
+   ```
+
+   If it says `No such file or directory`, copy the file in:
 
    ```bash
    docker exec "$NPM_CONTAINER" mkdir -p /data/nginx/custom
    docker cp deploy/nginx-proxy-manager/http_top.conf "$NPM_CONTAINER":/data/nginx/custom/http_top.conf
    ```
+
+   If it exists and has no `kb_` zones yet, append to it instead. Run this once; a second run adds the zones twice and the check in step 2 fails.
+
+   ```bash
+   docker exec -i "$NPM_CONTAINER" sh -c 'cat >> /data/nginx/custom/http_top.conf' < deploy/nginx-proxy-manager/http_top.conf
+   ```
+
+   If it already has the `kb_` zones from an earlier setup, edit those lines to match `http_top.conf` instead of adding them again.
 
 2. Check the configuration and reload Nginx Proxy Manager. Restarting its container also works.
 
@@ -219,7 +235,13 @@ Article URLs are set in the editor. When the URL of a published article changes,
 
 On each topic or subtopic, choose an icon for its public listing. Existing topics use the open-book icon until an editor or administrator chooses another.
 
-An article has one primary topic for its breadcrumb and can also appear under additional topics or subtopics. The editor supports labeled content tabs, HTTPS image links, and PNG, JPEG, GIF, and WebP uploads up to 5 MiB. Uploads are stored in PostgreSQL and become public when used in a published article. An upload that no article, working draft, or revision uses is removed after 24 hours, so save the article after uploading an image.
+An article has one primary topic for its breadcrumb and can also appear under additional topics or subtopics. The editor supports labeled content tabs, HTTPS image links, and PNG, JPEG, GIF, and WebP uploads up to 5 MiB. Uploads are stored in PostgreSQL and become public when used in a published article. An upload that no article, working draft, or revision uses is removed after 24 hours, so save the article after uploading an image. If an upload was removed while the editor was open, the save says so; remove the image and upload it again.
+
+Every image needs alt text that describes it. An uploaded image pasted or entered by its full address on this site (`ADMIN_ORIGIN`) is stored as `/api/article-images/<id>`. Other addresses on this site can't be used as images. Links must start with `https://`, `http://`, `mailto:`, `/`, or `#`; the editor drops pasted links of other kinds, and a save that still has one names the link to change. Web and email addresses typed or pasted as text still become links, such as `www.newhaven.edu` to `http://www.newhaven.edu` and `help@newhaven.edu` to `mailto:help@newhaven.edu`.
+
+Changing an article's content doesn't send its review owner or due date, so someone marking the article reviewed in the meantime doesn't block the save. If both of you change the review settings, the editor keeps your edits and offers **Undo review changes**, so the rest can still be saved. Changing only the review owner or due date of a published article saves them directly, without a working draft.
+
+Admin sessions last an hour. If a save, image upload, import, export, or another admin action fails because the session ended, the message includes a **Sign in again** link that opens sign-in in a new tab. Sign in there, then come back and try again: the editor keeps unsaved edits. Signing out always clears the session cookie, even if the database can't be reached.
 
 Revision history lists the 50 most recent revisions of an article. Draft saves by the same editor within 10 minutes of each other are merged into one revision, for up to an hour after that revision's first save. Intermediate states inside a merged revision are not kept. The admin article pages show first publication and last edit dates when available. Only administrators can see the author and last editor.
 
@@ -227,11 +249,15 @@ Administrators can open **Admin → Users** to see accounts that have signed in 
 
 ### Bulk import and export
 
-Editors and admins can open **Admin → Import / Export**. Export the entire knowledge base, topics only, or the articles in a selected topic and its subtopics. Article exports include drafts, rich text, topic assignments, and referenced uploads. Import the exported JSON on another stack, or use an export as a template.
+Editors and admins can open **Admin → Import / Export**. Export the entire knowledge base, topics only, or the articles in a selected topic and its subtopics. Import the exported JSON on another stack, or use an export as a template.
+
+Exports include topics, articles (published and unpublished), their rich text and topic assignments, the uploaded images they use, and the old-URL redirects of exported articles. They do not include working drafts of published articles, revision history, review owners, review due dates or last-reviewed dates, because accounts differ between stacks. Publish or discard working drafts before exporting if you want those edits to move. An export fails if an article uses an uploaded image that no longer exists, and the error names the articles to fix.
 
 Choose a file and preview it before applying. The default skips matching slugs. **Update existing content** replaces matching topics and articles, including their publication status and topic assignments. Records absent from the file stay in place. New article authors are recorded as the importing user. Imports keep the authors of existing articles.
 
-A JSON file may contain just topics or just articles. Use an empty array for the other group. Article topic slugs must exist on the destination or be included in the file. For older content, replace `#`, `?`, or `%` in slugs and their references before importing.
+Import matches articles by slug. If the file says an article was renamed (it has a redirect from a slug that is still an article on this stack), the preview reports it instead of creating a duplicate: rename that article to its new slug here, or delete it, then import again. In **Update existing content** mode an existing redirect is moved to the article the file names; in the default mode it is left as it is. Import applies the same checks as saving, so files with images that have no alt text, or that point at other addresses on the importing site, are rejected until they are fixed.
+
+A JSON file may contain just topics or just articles. Use an empty array for the other group. The `images` and `redirects` arrays are optional; each redirect is `{ "oldSlug": "...", "articleSlug": "..." }` and must lead to an article in the same file. Article topic slugs must exist on the destination or be included in the file. For older content, replace `#`, `?`, or `%` in slugs and their references before importing.
 
 ```json
 {
@@ -256,7 +282,7 @@ A JSON file may contain just topics or just articles. Use an empty array for the
 }
 ```
 
-Files can be up to 32 MiB and can contain up to 10,000 topics, articles, or images per array. If a reverse proxy enforces a lower request limit, raise it to 32 MiB for `/api/admin/content-transfer`. Nginx Proxy Manager waits 60 seconds for a response by default, so a very large import or export can time out at the proxy. Raise `proxy_read_timeout` for that path if it does.
+Files can be up to 32 MiB and can contain up to 10,000 topics, articles, images, or redirects per array. If a reverse proxy enforces a lower request limit, raise it to 32 MiB for `/api/admin/content-transfer`. Nginx Proxy Manager waits 60 seconds for a response by default, so a very large import or export can time out at the proxy. Raise `proxy_read_timeout` for that path if it does.
 
 ### Microsoft sign-in and database setup
 
@@ -272,9 +298,9 @@ The app does not rate-limit requests. Set per-client limits in the reverse proxy
 
 Admin sign-in keeps its in-progress state in an encrypted cookie, so sign-in requests store nothing on the server. Changing `ENTRA_CLIENT_SECRET` cancels sign-ins that are in progress; users only need to sign in again.
 
-Search insights count each client once per term per day, and each client can add at most 10 terms a day. The client is the last `X-Forwarded-For` address, which the reverse proxy appends. Keep the app reachable only through the reverse proxy, since a client that reaches it directly can set that header itself. Compose publishes `APP_PORT` on `127.0.0.1` for this reason; if you change `APP_BIND`, firewall the port as described in [Nginx Proxy Manager](#nginx-proxy-manager). With Nginx Proxy Manager, also add the `set_real_ip_from` line from [Rate limits](#rate-limits), or a client on a private network can choose the address the proxy appends. Search terms can include personal names, and are kept for 30 days.
+Search insights count each client once per term per day, and each client can add at most 10 terms a day. The client is the last `X-Forwarded-For` address, which the reverse proxy appends. Keep the app reachable only through the reverse proxy, since a client that reaches it directly can set that header itself. That includes every container on the shared `proxy` Docker network (see [Docker](#docker)). Compose publishes `APP_PORT` on `127.0.0.1` for this reason; if you change `APP_BIND`, firewall the port as described in [Nginx Proxy Manager](#nginx-proxy-manager). With Nginx Proxy Manager, also add the `set_real_ip_from` line from [Rate limits](#rate-limits), or a client on a private network can choose the address the proxy appends. Search terms can include personal names, and are kept for 30 days.
 
-Apply the migrations to an existing database before starting a new version of the app. They can be run again safely, in name order. The app fails to save revisions until `008-revision-merging-and-image-cleanup.sql` has been applied, and records no search insights until `009-search-insight-clients.sql` has been applied. `010-drop-oidc-transactions.sql` drops a table that sign-in no longer uses. App versions from before sign-in moved to an encrypted cookie still write to that table and cannot sign anyone in once it is gone, so apply 010 as part of the usual migrate-then-redeploy steps. The article workflow migration adds a baseline revision for each existing article using its saved content, topic assignments, and publication status.
+Apply the migrations to an existing database before starting a new version of the app. They can be run again safely, in name order. The app fails to save revisions until `008-revision-merging-and-image-cleanup.sql` has been applied, and records no search insights until `009-search-insight-clients.sql` has been applied. `010-drop-oidc-transactions.sql` drops a table that sign-in no longer uses. App versions from before sign-in moved to an encrypted cookie still write to that table and cannot sign anyone in once it is gone, so apply 010 as part of the usual migrate-then-redeploy steps. `011-drop-published-image-paths-index.sql` drops an index the image route no longer uses; it can be applied at any time. The article workflow migration adds a baseline revision for each existing article using its saved content, topic assignments, and publication status.
 
 ```bash
 (

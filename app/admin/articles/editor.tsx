@@ -6,10 +6,12 @@ import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, TextArea, TextField } from "@heroui/react";
 import Link from "next/link";
+import { find } from "linkifyjs";
 import { createArticle, updateArticle } from "@/lib/admin/actions";
 import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/articles";
 import { slugFromTitle } from "@/lib/admin/slug";
-import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
+import { validHref } from "@/lib/admin/validation";
+import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
 import DiscardDraft from "./discard-draft";
@@ -37,7 +39,7 @@ const saveMessages = new Map([
   ["discarded-draft", "Working draft discarded."],
   ["published", "Article published."],
   ["unpublished", "Article unpublished."],
-  ["restored", "Revision restored as a working draft."],
+  ["restored", "Revision restored."],
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
@@ -52,10 +54,34 @@ const editorSurface = [
   "[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-kb-panel [&_pre]:p-3 [&_a]:text-link [&_a]:underline",
 ].join(" ");
 
+// Typed and pasted text is checked by the link it becomes: help@newhaven.edu links to
+// mailto:help@newhaven.edu and www.newhaven.edu to http://www.newhaven.edu.
+function autolinkAccepted(text: string) {
+  const links = find(text, { defaultProtocol: "http" });
+  if (links.length !== 1 || links[0].value !== text || !validHref(links[0].href)) return false;
+  // As TipTap does, leave bare names like localhost unlinked.
+  return links[0].type === "email" || links[0].href !== `http://${text}` || new URL(links[0].href).hostname.includes(".");
+}
+
+// Pasted links the server wouldn't accept keep their text but lose the link.
+function withoutRejectedLinks(html: string) {
+  const pasted = new DOMParser().parseFromString(html, "text/html");
+  const rejected = [...pasted.querySelectorAll("a[href]")].filter((link) => !validHref(link.getAttribute("href")?.trim()));
+  if (!rejected.length) return html;
+  for (const link of rejected) link.replaceWith(...link.childNodes);
+  return pasted.body.innerHTML;
+}
+
 const extensions = [
   StarterKit.configure({
     heading: { levels: [2, 3] },
-    link: { openOnClick: false },
+    link: {
+      openOnClick: false,
+      // Keep links to the ones the server accepts, so a tel: or relative link can't
+      // block the save. TipTap passes both hrefs and typed text here.
+      isAllowedUri: (url) => validHref(url.trim()) || autolinkAccepted(url),
+      shouldAutoLink: autolinkAccepted,
+    },
   }),
   EditorArticleImage,
   EditorArticleTabs,
@@ -65,10 +91,17 @@ const extensions = [
   EditorArticleAlert,
 ];
 
+// TipTap adds an empty paragraph after a final list, heading, or other block on the first
+// transaction, even a focus. Add it up front so an untouched body doesn't count as changed.
+function withTrailingParagraph(document: JSONContent): JSONContent {
+  const content = document.content ?? [];
+  return content.at(-1)?.type === "paragraph" ? document : { ...document, content: [...content, { type: "paragraph" }] };
+}
+
 function editorContent(article?: EditableArticle): JSONContent {
   if (!article) return emptyDocument;
   if (article.body?.type === "doc" && Array.isArray(article.body.content) && article.body.content.length) {
-    return article.body;
+    return withTrailingParagraph(article.body);
   }
   const paragraphs = article.bodyText.split(/\r?\n/).filter((line) => line.trim()).map((line) => ({
     type: "paragraph",
@@ -105,8 +138,10 @@ export default function AdminArticleForm({
   const [topic, setTopic] = useState(editable?.topicSlug ?? "");
   const [initialExtraTopics] = useState(() => editable?.topicSlugs?.filter((slug) => slug !== editable.topicSlug) ?? []);
   const [extraTopics, setExtraTopics] = useState(initialExtraTopics);
-  const [ownerId, setOwnerId] = useState(article?.ownerId ?? "");
-  const [reviewDueOn, setReviewDueOn] = useState(article?.reviewDueOn ?? "");
+  const savedOwnerId = article?.ownerId ?? "";
+  const savedReviewDueOn = article?.reviewDueOn ?? "";
+  const [ownerId, setOwnerId] = useState(savedOwnerId);
+  const [reviewDueOn, setReviewDueOn] = useState(savedReviewDueOn);
   const [slugOverride, setSlugOverride] = useState<string>();
   const [uploading, setUploading] = useState(false);
   const [body, setBody] = useState<JSONContent | null>(() => article ? null : emptyDocument);
@@ -124,6 +159,7 @@ export default function AdminArticleForm({
         role: "textbox",
         spellcheck: "true",
       },
+      transformPastedHTML: withoutRejectedLinks,
     },
     onCreate: ({ editor }) => {
       originalDocument.current = editor.state.doc;
@@ -140,7 +176,9 @@ export default function AdminArticleForm({
 
   const errors = result.fieldErrors ?? {};
   const saveError = result.error || (Object.keys(errors).length ? "Review the highlighted fields." : undefined);
-  const savedMessage = saved ? saveMessages.get(saved) : undefined;
+  const savedMessage = saved === "restored" && article?.workingDraft
+    ? "Revision restored as a working draft."
+    : saved ? saveMessages.get(saved) : undefined;
   const topicsBySlug = new Map(topics.map((item) => [item.slug, item.title]));
   const slug = slugOverride ?? editable?.slug ?? slugFromTitle(title);
   const live = article?.published ? article : undefined;
@@ -154,14 +192,18 @@ export default function AdminArticleForm({
   }, [editor, live]);
   const changesLiveBody = !!live && !!editor && !liveDocument?.eq(editor.state.doc);
   const workingDraft = article?.workingDraft;
+  // Send the review settings only when they were changed here, so a review recorded
+  // elsewhere doesn't block saving the content.
+  const ownerChanged = ownerId !== savedOwnerId;
+  const reviewDueOnChanged = reviewDueOn !== savedReviewDueOn;
+  const reviewChanged = ownerChanged || reviewDueOnChanged;
   const actionsDisabled = !editor || !topics.length || saving || uploading;
   const hasUnsavedChanges = bodyChanged
     || title !== (editable?.title ?? "")
     || summary !== (editable?.summary ?? "")
     || topic !== (editable?.topicSlug ?? "")
     || slug !== (editable?.slug ?? "")
-    || ownerId !== (article?.ownerId ?? "")
-    || reviewDueOn !== (article?.reviewDueOn ?? "")
+    || reviewChanged
     || extraTopics.length !== initialExtraTopics.length
     || extraTopics.some((candidate) => !initialExtraTopics.includes(candidate));
 
@@ -193,7 +235,7 @@ export default function AdminArticleForm({
           <input type="hidden" name="originalSlug" value={article.slug} />
           <input type="hidden" name="updatedToken" value={article.updatedToken} />
           <input type="hidden" name="draftToken" value={workingDraft?.updatedToken ?? ""} />
-          <input type="hidden" name="reviewToken" value={article.reviewToken} />
+          {reviewChanged && <input type="hidden" name="reviewToken" value={article.reviewToken} />}
         </>
       )}
       {body && <input type="hidden" name="body" value={JSON.stringify(body)} />}
@@ -291,18 +333,42 @@ export default function AdminArticleForm({
             <h2 id={reviewId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Review schedule</h2>
             <AdminSelect
               label="Review owner"
-              name="ownerId"
+              name={ownerChanged ? "ownerId" : undefined}
               options={[{ value: "", label: "Unassigned" }, ...owners.map(({ id, name }) => ({ value: id, label: name }))]}
               value={ownerId}
               onChange={setOwnerId}
               error={errors.ownerId}
               isDisabled={saving}
             />
-            <TextField className={styles.field} name="reviewDueOn" value={reviewDueOn} onChange={setReviewDueOn} isInvalid={!!errors.reviewDueOn}>
+            <TextField
+              className={styles.field}
+              name={reviewDueOnChanged ? "reviewDueOn" : undefined}
+              value={reviewDueOn}
+              onChange={setReviewDueOn}
+              isInvalid={!!errors.reviewDueOn}
+            >
               <Label>Review due date</Label>
               <Input type="date" fullWidth />
               {errors.reviewDueOn && <FieldError>{errors.reviewDueOn}</FieldError>}
             </TextField>
+            {errors.reviewToken && reviewChanged && (
+              <div className="grid gap-2">
+                <AdminFeedback status="warning">{errors.reviewToken}</AdminFeedback>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="justify-self-start"
+                  isDisabled={saving}
+                  onPress={() => {
+                    setOwnerId(savedOwnerId);
+                    setReviewDueOn(savedReviewDueOn);
+                  }}
+                >
+                  Undo review changes
+                </Button>
+              </div>
+            )}
           </section>
           {history}
           <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={publicationId}>
@@ -325,7 +391,12 @@ export default function AdminArticleForm({
                 <span className={fieldHint}>Saved <time dateTime={workingDraft.updated.toISOString()}>{draftDate.format(workingDraft.updated)} UTC</time></span>
               </div>
             ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
-            {saveError && <AdminFeedback status="danger">{saveError}</AdminFeedback>}
+            {saveError && (
+              <AdminFeedback status="danger">
+                {saveError}
+                <SignInAgain state={result} />
+              </AdminFeedback>
+            )}
             {savedMessage && !hasUnsavedChanges && !saving && !saveError && (
               <AdminFeedback status="success">{savedMessage}</AdminFeedback>
             )}
@@ -350,6 +421,7 @@ export default function AdminArticleForm({
                 disabled={actionsDisabled}
                 saving={saving}
                 error={saveError}
+                signInRequired={needsSignIn(result)}
               />
               <DraftPreview
                 title={title}

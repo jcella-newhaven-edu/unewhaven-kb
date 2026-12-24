@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Alert, AlertDialog, Button } from "@heroui/react";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import { deleteTopic } from "@/lib/admin/topic-actions";
-import { keepFormOnFailure } from "../admin-feedback";
+import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 
 const removeTopic = keepFormOnFailure(deleteTopic);
@@ -57,7 +57,12 @@ export function DeleteTopic({
                       <p><strong>{title}</strong> will be permanently deleted.</p>
                       {result.error && (
                         <Alert status="danger" role="alert">
-                          <Alert.Content><Alert.Description>{result.error}</Alert.Description></Alert.Content>
+                          <Alert.Content>
+                            <Alert.Description>
+                              {result.error}
+                              <SignInAgain state={result} retry="delete again" keepsChanges={false} />
+                            </Alert.Description>
+                          </Alert.Content>
                         </Alert>
                       )}
                     </AlertDialog.Body>

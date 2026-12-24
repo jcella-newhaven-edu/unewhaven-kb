@@ -47,6 +47,8 @@ describe("parseContentTransfer", () => {
           bodyText: "First line\nSecond line",
         }],
         images: [],
+        // Files from before redirects were exported have none.
+        redirects: [],
       },
     });
   });
@@ -76,11 +78,13 @@ describe("parseContentTransfer", () => {
         bodyText: "stale",
       }],
       images: [{ id: imageId, contentType: "image/png", data: png.toString("base64") }],
+      redirects: [{ oldSlug: "mfa-setup", articleSlug: "Legacy_Slug" }],
     }));
     if (!("data" in first)) throw new Error(first.issues.join("\n"));
     expect(first.data.articles[0]).toMatchObject({ title: "Set up MFA", published: true, bodyText: "Steps\nHelp\nQR code" });
     expect(first.data.topics[0]).toMatchObject({ description: "Sign-in help", sortOrder: -3, icon: "key" });
     expect(first.data.images[0].content.equals(png)).toBe(true);
+    expect(first.data.redirects).toEqual([{ oldSlug: "mfa-setup", articleSlug: "Legacy_Slug" }]);
 
     const exported = {
       format: "unewhaven-kb",
@@ -88,6 +92,7 @@ describe("parseContentTransfer", () => {
       topics: first.data.topics,
       articles: first.data.articles,
       images: first.data.images.map(({ content, ...image }) => ({ ...image, data: content.toString("base64") })),
+      redirects: first.data.redirects,
     };
     expect(parseContentTransfer(JSON.stringify(exported))).toEqual(first);
   });
@@ -111,13 +116,16 @@ describe("parseContentTransfer", () => {
   });
 
   it("requires arrays and limits their length", () => {
-    const arrays = ["Provide topics and articles arrays. If included, images must also be an array."];
+    const arrays = ["Provide topics and articles arrays. If included, images and redirects must also be arrays."];
     expect(issues(transfer({ topics: undefined }))).toEqual(arrays);
     expect(issues(transfer({ articles: {} }))).toEqual(arrays);
     expect(issues(transfer({ images: null }))).toEqual(arrays);
-    expect(issues(transfer({ images: [] }))).toEqual([]);
+    expect(issues(transfer({ redirects: {} }))).toEqual(arrays);
+    expect(issues(transfer({ images: [], redirects: [] }))).toEqual([]);
 
     expect(issues(transfer({ articles: Array.from({ length: 10_001 }, () => 0) })))
+      .toEqual(["Use at most 10,000 records in each array."]);
+    expect(issues(transfer({ redirects: Array.from({ length: 10_001 }, () => 0) })))
       .toEqual(["Use at most 10,000 records in each array."]);
   });
 
@@ -177,9 +185,10 @@ describe("parseContentTransfer", () => {
       title: "",
       summary: "a".repeat(501),
     })).toEqual(["Article 1. Enter a title between 1 and 160 characters. Use 500 characters or fewer for the summary."]);
+    // The message goes on to name the link.
     expect(articleIssue({
       body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "x", marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] }] }] },
-    })).toEqual(["Article 1. Use links starting with https://, http://, mailto:, /, or #."]);
+    })).toEqual([expect.stringMatching(/^Article 1\. Use links starting with https:\/\/, http:\/\/, mailto:, \/, or #\./)]);
     expect(articleIssue({ body: { type: "doc", content: [{ type: "image", attrs: { src: "http://example.com/a.png" } }] } }))
       .toEqual(["Article 1. Use an HTTPS image URL or an uploaded image."]);
   });
@@ -205,6 +214,38 @@ describe("parseContentTransfer", () => {
     const mismatch = "Image 1. Use PNG, JPEG, GIF, or WebP data matching the declared content type.";
     expect(image({ contentType: "image/jpeg" })).toEqual([mismatch]);
     expect(image({ contentType: "image/svg+xml", data: Buffer.from("<svg/>").toString("base64") })).toEqual([mismatch]);
+  });
+});
+
+describe("parseContentTransfer redirects", () => {
+  const redirect = { oldSlug: "password-reset", articleSlug: "reset-password" };
+  const redirectIssues = (...redirects: unknown[]) => issues(transfer({ redirects }));
+
+  it("reads redirects to articles in the file", () => {
+    const result = parseContentTransfer(transfer({ redirects: [redirect, { ...redirect, oldSlug: "Old_Reset" }] }));
+    expect(result).toMatchObject({ data: { redirects: [redirect, { ...redirect, oldSlug: "Old_Reset" }] } });
+  });
+
+  it("checks each redirect", () => {
+    expect(redirectIssues(null)).toEqual(["Redirect 1. Expected a redirect object."]);
+    for (const oldSlug of ["new", "a#b", "a?b", "a%20b", "a/b", "", undefined]) {
+      expect(redirectIssues({ ...redirect, oldSlug }), String(oldSlug))
+        .toEqual(["Redirect 1. Old slug: Use a valid URL slug without #, ?, or %. The slug “new” is reserved."]);
+    }
+    expect(redirectIssues({ ...redirect, articleSlug: 5 })).toEqual(["Redirect 1. Enter a valid article slug."]);
+    expect(redirectIssues({ oldSlug: "reset-password", articleSlug: "reset-password" }))
+      .toEqual(["Redirect 1. Use an old slug that differs from the article slug."]);
+    expect(redirectIssues(redirect, { ...redirect }))
+      .toEqual(["Redirect 2. “password-reset” appears more than once."]);
+  });
+
+  it("needs each redirect's article in the file, and no article at its old slug", () => {
+    expect(redirectIssues({ oldSlug: "password-reset", articleSlug: "elsewhere" }))
+      .toEqual(["Redirect 1. Article “elsewhere” is not in this file."]);
+    expect(issues(transfer({
+      articles: [article, { ...article, slug: "password-reset" }],
+      redirects: [redirect],
+    }))).toEqual(["Redirect 1. “password-reset” is also an article slug in this file."]);
   });
 });
 

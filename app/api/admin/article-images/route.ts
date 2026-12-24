@@ -18,9 +18,9 @@ async function cleanUpImages() {
 }
 
 export async function POST(request: Request) {
-  if (!isAdminOrigin(request) || !await getAdminSession()) {
-    return Response.json({ error: "Sign in with an editorial account to upload images." }, { status: 403 });
-  }
+  const signIn = "Sign in with an editorial account to upload images.";
+  if (!isAdminOrigin(request)) return Response.json({ error: signIn }, { status: 403 });
+  if (!await getAdminSession()) return Response.json({ error: signIn, signInRequired: true }, { status: 403 });
 
   if (Number(request.headers.get("content-length")) > requestLimit) {
     return Response.json({ error: "Upload an image up to 5 MB." }, { status: 413 });

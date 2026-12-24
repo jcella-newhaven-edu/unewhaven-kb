@@ -1,10 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { queryRows } from "@/lib/postgres";
+import { LOOKUP_TIMEOUT_MS, queryLookupRows } from "@/lib/postgres";
 
 // Matches no route, so a rewrite here renders app/not-found.tsx with a real 404 status.
 const NOT_FOUND_PATH = "/_kb-not-found";
-// The page does the same checks, so a slow lookup gives up early rather than delay the page.
-const LOOKUP_TIMEOUT_MS = 400;
 const FOUND_TTL_MS = 30_000;
 const MAX_FOUND = 1000;
 
@@ -16,7 +14,7 @@ const found = new Map<string, number>();
 async function currentSlug(section: string, slug: string): Promise<string | null> {
   if (section === "articles") {
     // One lookup: the current slug, through article_slug_redirects for an old one.
-    const [article] = await queryRows<{ slug: string }>(
+    const [article] = await queryLookupRows<{ slug: string }>(
       `SELECT a.slug FROM articles a
        WHERE a.slug = COALESCE((SELECT article_slug FROM article_slug_redirects WHERE old_slug = $1), $1)
          AND a.published`,
@@ -24,10 +22,12 @@ async function currentSlug(section: string, slug: string): Promise<string | null
     );
     return article?.slug ?? null;
   }
-  const [topic] = await queryRows<{ found: number }>("SELECT 1 AS found FROM topics WHERE slug = $1", [slug]);
+  const [topic] = await queryLookupRows<{ found: number }>("SELECT 1 AS found FROM topics WHERE slug = $1", [slug]);
   return topic ? slug : null;
 }
 
+// The page does the same checks, so a slow lookup gives up early rather than delay the page.
+// The lookup pool stops the abandoned query too (see lib/postgres.ts).
 function withTimeout<T>(promise: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
@@ -76,9 +76,12 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Router prefetches skip the lookup; the navigation that follows still runs it.
+  // Router prefetches skip the lookup; the navigation that follows still runs it. A prefetch
+  // always has the RSC header too, so a page request that only adds the prefetch header is checked.
   matcher: [
     { source: "/articles/:slug", missing: [{ type: "header", key: "next-router-prefetch" }] },
+    { source: "/articles/:slug", missing: [{ type: "header", key: "rsc" }] },
     { source: "/topics/:topic", missing: [{ type: "header", key: "next-router-prefetch" }] },
+    { source: "/topics/:topic", missing: [{ type: "header", key: "rsc" }] },
   ],
 };

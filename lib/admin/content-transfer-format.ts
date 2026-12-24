@@ -10,6 +10,7 @@ import {
   transferMaxRecords,
   transferVersion,
   type TransferArticle,
+  type TransferRedirect,
   type TransferTopic,
 } from "./content-transfer-types";
 import { isArticleSlug, validateArticle } from "./validation";
@@ -18,6 +19,7 @@ export type ValidatedTransfer = {
   topics: TransferTopic[];
   articles: (TransferArticle & { bodyText: string })[];
   images: { id: string; contentType: string; content: Buffer }[];
+  redirects: TransferRedirect[];
 };
 
 const issueLimit = 20;
@@ -28,7 +30,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function validSlug(value: unknown): value is string {
+export function validTransferSlug(value: unknown): value is string {
   // Next.js escapes these delimiters in dynamic params, so they can't round-trip as slugs.
   return typeof value === "string" && isArticleSlug(value) && value !== "new" && !/[#?%]/.test(value);
 }
@@ -41,7 +43,7 @@ function parseTopic(value: unknown): TransferTopic | string {
   if (!isObject(value)) return "Expected a topic object.";
 
   const { slug, title, description = "", sortOrder = 0, parentSlug = null, icon = defaultTopicIcon } = value;
-  if (!validSlug(slug)) return slugError;
+  if (!validTransferSlug(slug)) return slugError;
   if (typeof title !== "string" || !textField(title.trim(), 160) || !title.trim() || /[\r\n\t]/.test(title.trim())) {
     return "Enter a single-line title between 1 and 160 characters.";
   }
@@ -51,7 +53,7 @@ function parseTopic(value: unknown): TransferTopic | string {
   if (typeof sortOrder !== "number" || !Number.isInteger(sortOrder) || sortOrder < -2147483648 || sortOrder > 2147483647) {
     return "Enter a whole-number sort order between -2,147,483,648 and 2,147,483,647.";
   }
-  if (parentSlug !== null && !validSlug(parentSlug)) return "Use a valid parent topic slug or null.";
+  if (parentSlug !== null && !validTransferSlug(parentSlug)) return "Use a valid parent topic slug or null.";
   if (parentSlug === slug) return "Choose a different slug for the parent topic.";
   if (!isTopicIcon(icon)) return "Choose an icon from the topic icon catalog.";
 
@@ -71,11 +73,11 @@ export function paragraphsFromText(value: string): JSONContent {
 function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | string {
   if (!isObject(value)) return "Expected an article object.";
   const { slug, title, summary = "", topicSlug, additionalTopicSlugs = [], published = false, body, bodyText } = value;
-  if (!validSlug(slug)) return slugError;
+  if (!validTransferSlug(slug)) return slugError;
   if (typeof title !== "string") return "Enter a title.";
   if (typeof summary !== "string") return "Enter a text summary.";
-  if (!validSlug(topicSlug)) return "Enter a valid primary topic slug.";
-  if (!Array.isArray(additionalTopicSlugs) || additionalTopicSlugs.length > 99 || !additionalTopicSlugs.every(validSlug)) {
+  if (!validTransferSlug(topicSlug)) return "Enter a valid primary topic slug.";
+  if (!Array.isArray(additionalTopicSlugs) || additionalTopicSlugs.length > 99 || !additionalTopicSlugs.every(validTransferSlug)) {
     return "Use an array of up to 99 valid additional topic slugs.";
   }
   if (typeof published !== "boolean") return "Use true or false for published.";
@@ -133,6 +135,28 @@ function parseImage(value: unknown): ValidatedTransfer["images"][number] | strin
   return { id, contentType, content };
 }
 
+function parseRedirect(value: unknown): TransferRedirect | string {
+  if (!isObject(value)) return "Expected a redirect object.";
+  const { oldSlug, articleSlug } = value;
+  if (!validTransferSlug(oldSlug)) return `Old slug: ${slugError}`;
+  if (!validTransferSlug(articleSlug)) return "Enter a valid article slug.";
+  if (oldSlug === articleSlug) return "Use an old slug that differs from the article slug.";
+  return { oldSlug, articleSlug };
+}
+
+/** Each redirect must lead to an article in the file, and must not hide one. */
+function checkRedirects(redirects: TransferRedirect[], articles: { slug: string }[], issues: string[]) {
+  const articleSlugs = new Set(articles.map(({ slug }) => slug));
+  for (const [index, { oldSlug, articleSlug }] of redirects.entries()) {
+    if (issues.length >= issueLimit) return;
+    if (!articleSlugs.has(articleSlug)) {
+      issues.push(`Redirect ${index + 1}. Article “${articleSlug}” is not in this file.`);
+    } else if (articleSlugs.has(oldSlug)) {
+      issues.push(`Redirect ${index + 1}. “${oldSlug}” is also an article slug in this file.`);
+    }
+  }
+}
+
 function parseEntries<Entry extends object>(
   values: unknown[],
   kind: string,
@@ -176,11 +200,11 @@ export function parseContentTransfer(raw: string): { data: ValidatedTransfer } |
     return { issues: [`Use a ${transferFormat} version ${transferVersion} content file.`] };
   }
 
-  const { topics, articles, images = [] } = document;
-  if (!Array.isArray(topics) || !Array.isArray(articles) || !Array.isArray(images)) {
-    return { issues: ["Provide topics and articles arrays. If included, images must also be an array."] };
+  const { topics, articles, images = [], redirects = [] } = document;
+  if (!Array.isArray(topics) || !Array.isArray(articles) || !Array.isArray(images) || !Array.isArray(redirects)) {
+    return { issues: ["Provide topics and articles arrays. If included, images and redirects must also be arrays."] };
   }
-  if ([topics, articles, images].some((entries) => entries.length > transferMaxRecords)) {
+  if ([topics, articles, images, redirects].some((entries) => entries.length > transferMaxRecords)) {
     return { issues: [`Use at most ${transferMaxRecords.toLocaleString("en-US")} records in each array.`] };
   }
 
@@ -189,6 +213,8 @@ export function parseContentTransfer(raw: string): { data: ValidatedTransfer } |
     topics: parseEntries(topics, "Topic", parseTopic, (topic) => topic.slug, issues),
     articles: parseEntries(articles, "Article", parseArticle, (article) => article.slug, issues),
     images: parseEntries(images, "Image", parseImage, (image) => image.id, issues),
+    redirects: parseEntries(redirects, "Redirect", parseRedirect, (redirect) => redirect.oldSlug, issues),
   };
+  if (!issues.length) checkRedirects(data.redirects, data.articles, issues);
   return issues.length ? { issues } : { data };
 }

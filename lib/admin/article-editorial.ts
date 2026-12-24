@@ -1,4 +1,5 @@
 import "server-only";
+import { isDeepStrictEqual } from "node:util";
 import type { JSONContent } from "@tiptap/core";
 import type { PoolClient } from "pg";
 
@@ -58,6 +59,17 @@ export async function readRevisionSnapshot(client: PoolClient, slug: string, id:
     [slug, id],
   );
   return revision ?? null;
+}
+
+/**
+ * Whether two snapshots hold the same content. Bodies are compared as JSON values, since jsonb
+ * reorders object keys, and additional topics in any order.
+ */
+export function sameSnapshot(a: ArticleSnapshot, b: ArticleSnapshot) {
+  const additional = (snapshot: ArticleSnapshot) => [...new Set(snapshot.topicSlugs.slice(1))].sort();
+  return a.slug === b.slug && a.title === b.title && a.summary === b.summary && a.topicSlug === b.topicSlug
+    && a.topicSlugs[0] === b.topicSlugs[0] && isDeepStrictEqual(additional(a), additional(b))
+    && a.bodyText === b.bodyText && isDeepStrictEqual(a.body, b.body);
 }
 
 function snapshotValues(snapshot: ArticleSnapshot) {

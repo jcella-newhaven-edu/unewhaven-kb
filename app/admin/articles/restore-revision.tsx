@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { AlertDialog, Button } from "@heroui/react";
 import { restoreArticleRevision } from "@/lib/admin/actions";
-import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 
 const restoreRevision = keepFormOnFailure(restoreArticleRevision);
 
@@ -12,17 +12,23 @@ export default function RestoreArticleRevision({
   updatedToken,
   draftToken,
   revisionId,
+  published,
 }: {
   slug: string;
   updatedToken: string;
   draftToken: string;
   revisionId: string;
+  published: boolean;
 }) {
   const [result, restore, pending] = useActionState(restoreRevision, {});
+  // A private article without a working draft gets the revision applied to it directly.
+  const asWorkingDraft = published || draftToken !== "";
 
   return (
     <AlertDialog>
-      <Button type="button" variant="secondary" size="sm" className="w-full">Restore as working draft</Button>
+      <Button type="button" variant="secondary" size="sm" className="w-full">
+        {asWorkingDraft ? "Restore as working draft" : "Restore revision"}
+      </Button>
       <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>
         <AlertDialog.Container>
           <AlertDialog.Dialog>
@@ -37,8 +43,17 @@ export default function RestoreArticleRevision({
                   <input type="hidden" name="draftToken" value={draftToken} />
                   <input type="hidden" name="revisionId" value={revisionId} />
                   <AlertDialog.Body className="grid gap-3">
-                    <p>The revision opens as a private working draft. Restoring replaces any saved working draft and discards unsaved edits in this editor.</p>
-                    {result.error && <AdminFeedback status="danger">{result.error}</AdminFeedback>}
+                    {asWorkingDraft ? (
+                      <p>The revision opens as a private working draft. Restoring replaces any saved working draft and discards unsaved edits in this editor.</p>
+                    ) : (
+                      <p>The revision replaces this private draft, including its URL slug if that slug is still free. Restoring also discards unsaved edits in this editor.</p>
+                    )}
+                    {result.error && (
+                      <AdminFeedback status="danger">
+                        {result.error}
+                        <SignInAgain state={result} retry="restore again" keepsChanges={false} />
+                      </AdminFeedback>
+                    )}
                   </AlertDialog.Body>
                   <AlertDialog.Footer>
                     <Button type="button" autoFocus variant="secondary" onPress={close} isDisabled={pending}>Cancel</Button>

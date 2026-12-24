@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { readLockedArticle } from "@/lib/admin/article-editorial";
-import { queryRows, withTransaction } from "@/lib/postgres";
+import { queryLookupRows, queryRows, withTransaction } from "@/lib/postgres";
+import { closeLookupPool, whilePagePoolIsBusy } from "./busy-pool";
 import { createArticle, createEditor, createTopic, uniqueSlug } from "./fixtures";
+
+afterAll(closeLookupPool);
 
 async function setting(name: string) {
   const [row] = await queryRows<Record<string, string>>(`SHOW ${name}`);
@@ -38,6 +41,25 @@ describe("lib/postgres", () => {
     })).rejects.toMatchObject({ code: "22012" });
     expect(await queryRows("SELECT 1 FROM topics WHERE slug = $1", [topic])).toEqual([]);
     expect(await queryRows<{ ok: number }>("SELECT 1 AS ok")).toEqual([{ ok: 1 }]);
+  });
+});
+
+describe("proxy lookup pool", () => {
+  it("uses its own connections with a 400 ms statement timeout", async () => {
+    const [row] = await queryLookupRows<{ statement: string; app: string }>(
+      "SELECT current_setting('statement_timeout') AS statement, current_setting('application_name') AS app",
+    );
+    expect(row).toEqual({ statement: "400ms", app: "unewhaven-kb-proxy" });
+  });
+
+  it("cancels a lookup in PostgreSQL once it runs past the timeout", async () => {
+    const started = performance.now();
+    await expect(queryLookupRows("SELECT pg_sleep(5)")).rejects.toMatchObject({ code: "57014" });
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("answers while every page connection is busy", async () => {
+    expect(await whilePagePoolIsBusy(() => queryLookupRows<{ ok: number }>("SELECT 1 AS ok"))).toEqual([{ ok: 1 }]);
   });
 });
 

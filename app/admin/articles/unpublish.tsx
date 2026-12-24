@@ -3,7 +3,7 @@
 import { AlertDialog, Button } from "@heroui/react";
 import { useActionState } from "react";
 import { unpublishArticle } from "@/lib/admin/actions";
-import AdminFeedback, { keepFormOnFailure } from "../admin-feedback";
+import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 
 const unpublishLive = keepFormOnFailure(unpublishArticle);
 
@@ -36,7 +36,12 @@ export default function UnpublishArticle({ slug, title, updatedToken, draftToken
                     <p>Unpublishing removes <strong className="wrap-anywhere">{title}</strong> from the public knowledge base.</p>
                     {draftToken && <p>The saved working draft will open in the editor.</p>}
                     {hasUnsavedChanges && <p>Save a working draft first to keep your unsaved edits.</p>}
-                    {result.error && <AdminFeedback status="danger">{result.error}</AdminFeedback>}
+                    {result.error && (
+                      <AdminFeedback status="danger">
+                        {result.error}
+                        <SignInAgain state={result} retry="unpublish again" keepsChanges={false} />
+                      </AdminFeedback>
+                    )}
                   </AlertDialog.Body>
                   <AlertDialog.Footer>
                     <Button type="button" variant="secondary" autoFocus onPress={close} isDisabled={pending}>Cancel</Button>

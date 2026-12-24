@@ -2,6 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import type { JSONContent } from "@tiptap/core";
 import { DatabaseError, type PoolClient } from "pg";
 import {
   articleAliases,
@@ -10,10 +11,12 @@ import {
   readWorkingDraft,
   recordBaseline,
   recordRevision,
+  sameSnapshot,
   saveWorkingDraft,
   type ArticleSnapshot,
 } from "@/lib/admin/article-editorial";
 import { readAdminSession } from "@/lib/admin/auth";
+import { lockArticleImages, missingImageError } from "@/lib/admin/image-references";
 import {
   type ArticleActionState,
   validateArticle,
@@ -27,11 +30,15 @@ export type { ArticleActionState } from "@/lib/admin/validation";
 type Change = { slug: string; notice: string; publicTopics?: string[]; aliases?: string[] } | { failure: ArticleActionState };
 
 const staleArticle = "This article changed or was removed. Reload the page before trying again.";
-const staleReview = "The review settings changed. Reload the page before trying again.";
+const staleReview = {
+  error: "Someone else changed the review owner or due date while you were editing. Your edits are still here.",
+  fieldErrors: { reviewToken: "Undo your review changes to save your other edits, then set them again after the page reloads." },
+};
 const slugConflict = { fieldErrors: { slug: "An article or its URL redirect already uses this slug." } };
-const signIn = { error: "Sign in with an editorial account to change articles." };
+const signIn = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
 const saveFailed = { error: "The article could not be saved. Try again." };
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
+const missingImage = { fieldErrors: { body: missingImageError } };
 
 async function lockSelectedTopics(client: PoolClient, topicSlugs: string[]): Promise<ArticleActionState | null> {
   // Topic deletion takes a conflicting lock before checking for article references.
@@ -53,6 +60,11 @@ async function slugAvailable(client: PoolClient, slug: string, currentSlug: stri
     [slug, currentSlug],
   );
   return !result.taken;
+}
+
+// Call after the article locks. This locks the body's images until commit, so cleanup can't remove them.
+async function hasMissingImage(client: PoolClient, body: JSONContent | null) {
+  return body !== null && (await lockArticleImages(client, body)).length > 0;
 }
 
 function isSlugConflict(error: unknown) {
@@ -94,6 +106,21 @@ async function applySnapshot(
       ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null],
   );
   await saveTopicMemberships(client, slug, topicSlugs);
+}
+
+async function saveReviewSettings(
+  client: PoolClient,
+  slug: string,
+  ownerId: string | null | undefined,
+  reviewDueOn: string | null | undefined,
+) {
+  await client.query(
+    `UPDATE articles
+     SET owner_id = CASE WHEN $2 THEN $3::uuid ELSE owner_id END,
+         review_due_on = CASE WHEN $4 THEN $5::date ELSE review_due_on END
+     WHERE slug = $1`,
+    [slug, ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null],
+  );
 }
 
 async function saveTopicMemberships(client: PoolClient, slug: string, selected: string[]) {
@@ -172,6 +199,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       await client.query("SELECT lock_article_slug_namespace()");
       const ownershipFailure = await validateOwner(client, ownerId, session.id);
       if (ownershipFailure) return { failure: ownershipFailure };
+      if (await hasMissingImage(client, content.body)) return { failure: missingImage };
 
       const result = await client.query(
         `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, updated,
@@ -219,7 +247,7 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, originalSlug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
-      if (reviewToken !== null && prior.reviewToken !== reviewToken) return { failure: { error: staleReview } };
+      if (reviewToken !== null && prior.reviewToken !== reviewToken) return { failure: staleReview };
       if (prior.published && intent === "apply" && !published) {
         return { failure: { error: "Use Unpublish to remove this article from the public knowledge base." } };
       }
@@ -229,16 +257,18 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
 
       const source = content ?? draft ?? prior;
       const snapshot = { slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText };
+      const savesWorkingDraft = prior.published && intent !== "apply";
+      if (savesWorkingDraft && sameSnapshot(snapshot, draft ?? prior)) {
+        // Only the review settings changed, so leave the working draft and history alone.
+        await saveReviewSettings(client, originalSlug, ownerId, reviewDueOn);
+        return { slug: originalSlug, notice: "1" };
+      }
+      if (await hasMissingImage(client, snapshot.body)) return { failure: missingImage };
+
       await recordBaseline(client, prior);
-      if (prior.published && intent !== "apply") {
+      if (savesWorkingDraft) {
         await saveWorkingDraft(client, originalSlug, snapshot, session.id);
-        await client.query(
-          `UPDATE articles
-           SET owner_id = CASE WHEN $2 THEN $3::uuid ELSE owner_id END,
-               review_due_on = CASE WHEN $4 THEN $5::date ELSE review_due_on END
-           WHERE slug = $1`,
-          [originalSlug, ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null],
-        );
+        await saveReviewSettings(client, originalSlug, ownerId, reviewDueOn);
         await recordRevision(client, originalSlug, snapshot, "draft", session.id, { merge: true });
         return { slug: originalSlug, notice: "working-draft" };
       }
@@ -356,6 +386,10 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
       const draft = await readWorkingDraft(client, slug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
 
+      if (await hasMissingImage(client, revision.body)) {
+        return { failure: { error: "This revision uses an uploaded image that is no longer available." } };
+      }
+
       const restoredSlug = await slugAvailable(client, revision.slug, slug) ? revision.slug : slug;
       const snapshot = { ...revision, slug: restoredSlug };
       const restoreWorkingDraft = prior.published || draft !== null;
@@ -378,7 +412,8 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
 export async function deleteArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin") return { error: "Only administrators can delete articles." };
+  if (session === null) return signIn;
+  if (session.role !== "admin") return { error: "Only administrators can delete articles." };
 
   const version = validateArticleEditVersion(form, "slug");
   if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };

@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { Editor } from "@tiptap/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,19 +52,40 @@ const vpnArticle: Article = {
   reviewToken: "1",
 };
 
-function renderForm(article?: Article) {
+function renderForm(article?: Article, saved?: string) {
   return render(
     <AdminArticleForm
       article={article}
       topics={[{ slug: "it", title: "IT Services", parentSlug: null }]}
       owners={[{ id: "1", name: "Pat Editor" }]}
+      saved={saved}
     />,
   );
+}
+
+function withBody(content: NonNullable<Article["body"]["content"]>): Article {
+  return { ...vpnArticle, body: { type: "doc", content } };
+}
+
+function submittedForm() {
+  return actions.updateArticle.mock.lastCall![1];
 }
 
 async function bodyEditor() {
   // TipTap mounts after the first render.
   return screen.findByRole("textbox", { name: "Article body" });
+}
+
+function ownerTrigger() {
+  return screen.getByRole("button", { name: /Review owner/ });
+}
+
+async function chooseOwner(user: ReturnType<typeof userEvent.setup>, current: string, next: string) {
+  const trigger = ownerTrigger();
+  expect(trigger.textContent).toContain(current);
+  await user.click(trigger);
+  await user.click(await screen.findByRole("option", { name: next }));
+  expect(ownerTrigger().textContent).toContain(next);
 }
 
 function unloadIsBlocked() {
@@ -133,4 +155,225 @@ describe("AdminArticleForm", () => {
     expect(actions.createArticle).toHaveBeenCalledOnce();
     expect(JSON.parse(String(actions.createArticle.mock.calls[0][1].get("body")))).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
   });
+
+  it.each([
+    ["a private article", false],
+    ["a live article", true],
+  ])("doesn't count focusing the body of %s ending in a list as a change", async (_name, published) => {
+    const user = userEvent.setup();
+    renderForm({
+      ...withBody([
+        { type: "paragraph", content: [{ type: "text", text: "Steps:" }] },
+        { type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Open GlobalProtect." }] }] }] },
+      ]),
+      published,
+    }, "1");
+
+    await user.click(within(await bodyEditor()).getByText("Open GlobalProtect."));
+
+    expect(unloadIsBlocked()).toBe(false);
+    expect(screen.getByText("Article saved.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Review and publish" }));
+    expect(await screen.findByRole("heading", { name: "Article preview" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Proposed article preview" })).toBeNull();
+  });
+
+  it("leaves the review settings out of a content-only save", async () => {
+    actions.updateArticle.mockResolvedValue({ error: "Stop here." });
+    const user = userEvent.setup();
+    renderForm({ ...vpnArticle, ownerId: "1", reviewDueOn: "2027-01-15" });
+    await bodyEditor();
+
+    await user.type(screen.getByRole("textbox", { name: "Title" }), " off campus");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Stop here.");
+
+    const submitted = submittedForm();
+    expect(submitted.get("title")).toBe("Connect to the VPN off campus");
+    expect(submitted.has("ownerId")).toBe(false);
+    expect(submitted.has("reviewDueOn")).toBe(false);
+    expect(submitted.has("reviewToken")).toBe(false);
+  });
+
+  it("sends a changed review date with its token, and can undo it after someone else changes the review", async () => {
+    actions.updateArticle.mockResolvedValueOnce({
+      error: "Someone else changed the review settings. Your edits are still here.",
+      fieldErrors: { reviewToken: "Undo your review changes to save your other edits." },
+    }).mockResolvedValueOnce({ error: "Stop here." });
+    const user = userEvent.setup();
+    renderForm({ ...vpnArticle, ownerId: "1", reviewDueOn: "2027-01-15" });
+    await bodyEditor();
+
+    await user.type(screen.getByRole("textbox", { name: "Title" }), " off campus");
+    const dueDate = screen.getByLabelText<HTMLInputElement>("Review due date");
+    fireEvent.change(dueDate, { target: { value: "2027-03-01" } });
+    await chooseOwner(user, "Pat Editor", "Unassigned");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("Undo your review changes to save your other edits.")).toBeTruthy();
+    let submitted = submittedForm();
+    expect(submitted.get("reviewDueOn")).toBe("2027-03-01");
+    expect(submitted.get("reviewToken")).toBe("1");
+    expect(submitted.get("ownerId")).toBe("");
+    expect(screen.queryByText(/reload/i)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Undo review changes" }));
+    expect(dueDate.value).toBe("2027-01-15");
+    expect(ownerTrigger().textContent).toContain("Pat Editor");
+    expect(screen.queryByRole("button", { name: "Undo review changes" })).toBeNull();
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Title" }).value).toBe("Connect to the VPN off campus");
+
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Stop here.");
+    submitted = submittedForm();
+    expect(submitted.get("title")).toBe("Connect to the VPN off campus");
+    expect(submitted.has("reviewDueOn")).toBe(false);
+    expect(submitted.has("ownerId")).toBe(false);
+    expect(submitted.has("reviewToken")).toBe(false);
+  });
+
+  it("sends a changed review owner with its token", async () => {
+    actions.updateArticle.mockResolvedValue({ error: "Stop here." });
+    const user = userEvent.setup();
+    renderForm({ ...vpnArticle, reviewDueOn: "2027-01-15" });
+    await bodyEditor();
+
+    await chooseOwner(user, "Unassigned", "Pat Editor");
+    expect(unloadIsBlocked()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Stop here.");
+
+    const submitted = submittedForm();
+    expect(submitted.get("ownerId")).toBe("1");
+    expect(submitted.get("reviewToken")).toBe("1");
+    expect(submitted.has("reviewDueOn")).toBe(false);
+  });
+
+  it("counts typing at the end of a body ending in a list as a change and sends it", async () => {
+    actions.updateArticle.mockResolvedValue({ error: "Stop here." });
+    const user = userEvent.setup();
+    renderForm(withBody([
+      { type: "paragraph", content: [{ type: "text", text: "Steps:" }] },
+      { type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Open GlobalProtect." }] }] }] },
+    ]));
+    const body = await bodyEditor();
+
+    const editor = (body as HTMLElement & { editor: Editor }).editor;
+    act(() => { editor.chain().focus("end").insertContent("Done.").run(); });
+
+    await waitFor(() => expect(unloadIsBlocked()).toBe(true));
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Stop here.");
+    expect(String(submittedForm().get("body"))).toContain('"text":"Done."');
+  });
+
+  it("offers a new-tab sign-in when the session expired, keeping the edits", async () => {
+    const expired = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
+    actions.updateArticle.mockResolvedValue(expired);
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    await user.type(screen.getByRole("textbox", { name: "Title" }), " off campus");
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    const alert = (await screen.findByText(expired.error)).closest<HTMLElement>("[role=alert]")!;
+    const link = within(alert).getByRole<HTMLAnchorElement>("link", { name: "Sign in again" });
+    expect(link.getAttribute("href")).toBe("/api/admin/auth/login");
+    expect(link.target).toBe("_blank");
+    expect(link.rel).toBe("noopener");
+    expect(alert.textContent).toContain("in a new tab, then save again. Your changes are still here.");
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Title" }).value).toBe("Connect to the VPN off campus");
+    expect(unloadIsBlocked()).toBe(true);
+  });
+
+  it("doesn't offer sign-in for other errors", async () => {
+    actions.updateArticle.mockResolvedValue({ error: "The article could not be saved. Try again." });
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    await user.click(screen.getByRole("button", { name: "Save draft" }));
+
+    expect(await screen.findByText("The article could not be saved. Try again.")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Sign in again" })).toBeNull();
+  });
+
+  it("drops pasted links the server wouldn't accept", async () => {
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    const body = await bodyEditor();
+    await user.click(within(body).getByText("Install GlobalProtect."));
+
+    const html = '<p>Call <a href="tel:+12039327000">the Help Desk</a>, use <a href="ftp://files.example.edu/x">FTP</a>,'
+      + ' see <a href="page.aspx">the old page</a> or <a href="https://www.newhaven.edu/it">IT</a>.</p>';
+    const editor = (body as HTMLElement & { editor: Editor }).editor;
+    // Runs ProseMirror's paste handling, as a clipboard paste would. jsdom has no ClipboardEvent.
+    act(() => { editor.view.pasteHTML(html, new Event("paste") as ClipboardEvent); });
+
+    await waitFor(() => expect(body.textContent).toContain("Call the Help Desk, use FTP, see the old page or IT."));
+    expect([...body.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["https://www.newhaven.edu/it"]);
+    expect(editor.commands.setLink({ href: "tel:+12039327000" })).toBe(false);
+  });
+
+  it("drops pasted links to bare domains, which would be relative", async () => {
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    const body = await bodyEditor();
+    await user.click(within(body).getByText("Install GlobalProtect."));
+
+    const html = '<p>See <a href="www.newhaven.edu">the site</a>, <a href="help@newhaven.edu">email us</a>'
+      + ' or <a href="mailto:help@newhaven.edu">write</a>.</p>';
+    const editor = (body as HTMLElement & { editor: Editor }).editor;
+    act(() => { editor.view.pasteHTML(html, new Event("paste") as ClipboardEvent); });
+
+    await waitFor(() => expect(body.textContent).toContain("See the site, email us or write."));
+    expect([...body.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["mailto:help@newhaven.edu"]);
+  });
+
+  it("links typed and pasted email addresses and domains", async () => {
+    const user = userEvent.setup();
+    renderForm(withBody([{ type: "paragraph" }]));
+    const body = await bodyEditor();
+    const editor = (body as HTMLElement & { editor: Editor }).editor;
+
+    await user.click(body);
+    await user.keyboard("Email help@newhaven.edu or see www.newhaven.edu/it and localhost ");
+    act(() => { editor.view.pasteText("Or ask it@newhaven.edu, not tel:+12039327000.", new Event("paste") as ClipboardEvent); });
+
+    await waitFor(() => expect([...body.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["help@newhaven.edu", "mailto:help@newhaven.edu"],
+      ["www.newhaven.edu/it", "http://www.newhaven.edu/it"],
+      ["it@newhaven.edu", "mailto:it@newhaven.edu"],
+    ]));
+  });
+
+  it("flags an image whose alt text is empty", async () => {
+    const user = userEvent.setup();
+    renderForm(withBody([
+      { type: "image", attrs: { src: "https://www.newhaven.edu/vpn.png", alt: "" } },
+      { type: "paragraph" },
+    ]));
+    await bodyEditor();
+
+    const alt = await screen.findByRole<HTMLInputElement>("textbox", { name: "Alt text" });
+    expect(alt.getAttribute("aria-invalid")).toBe("true");
+    const hint = screen.getByText("Enter alt text that describes the image.");
+    expect(alt.getAttribute("aria-describedby")).toBe(hint.id);
+
+    await user.type(alt, "VPN settings dialog");
+    expect(alt.hasAttribute("aria-invalid")).toBe(false);
+    expect(screen.queryByText("Enter alt text that describes the image.")).toBeNull();
+  });
+
+  it.each([
+    ["without a working draft", null, "Revision restored."],
+    ["into a working draft", { ...vpnArticle, updated: new Date("2026-12-02T10:00:00Z"), updatedToken: "2026-12-02T10:00:00.000000Z" }, "Revision restored as a working draft."],
+  ])("describes a restore %s", async (_name, workingDraft, notice) => {
+    renderForm({ ...vpnArticle, workingDraft }, "restored");
+    await bodyEditor();
+
+    expect(screen.getByRole("status").textContent).toBe(notice);
+  });
 });
+

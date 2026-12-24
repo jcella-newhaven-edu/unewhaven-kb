@@ -12,6 +12,7 @@ import { queryRows } from "@/lib/postgres";
 
 const filters = ["status", "q", "review", "owner", "sort", "dir"];
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
+const signIn = { error: "Sign in with an editorial account to review articles.", signInRequired: true };
 
 export async function markArticleReviewed(
   _previous: ArticleActionState,
@@ -19,9 +20,7 @@ export async function markArticleReviewed(
 ): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") {
-    return { error: "Sign in with an editorial account to review articles." };
-  }
+  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
 
   const version = validateArticleVersion(form);
   const reviewToken = validateArticleReviewToken(form);

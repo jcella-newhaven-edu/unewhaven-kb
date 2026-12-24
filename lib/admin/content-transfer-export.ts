@@ -5,7 +5,7 @@ import { validArticleImageSrc } from "@/lib/article-media";
 import { articleImageIds } from "@/lib/article-media-server";
 import { withTransaction } from "@/lib/postgres";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
-import { paragraphsFromText } from "./content-transfer-format";
+import { paragraphsFromText, validTransferSlug } from "./content-transfer-format";
 import {
   transferFormat,
   transferMaxBytes,
@@ -16,6 +16,7 @@ import {
   type ExportScope,
   type TransferArticle,
   type TransferImage,
+  type TransferRedirect,
   type TransferTopic,
 } from "./content-transfer-types";
 
@@ -82,6 +83,16 @@ function exportArticle({ bodyText, ...article }: StoredArticle): TransferArticle
   return article;
 }
 
+// Names the articles to fix, so one broken image doesn't leave the whole export unexplained.
+function missingImages(articles: TransferArticle[], found: Set<string>): ExportFailure {
+  const slugs = articles
+    .filter(({ body }) => articleImageIds(body).some((id) => !found.has(id)))
+    .map(({ slug }) => `“${slug}”`);
+  const shown = slugs.length > 5 ? `${slugs.slice(0, 5).join(", ")} and ${slugs.length - 5} more` : slugs.join(", ");
+  const subject = slugs.length === 1 ? `Article ${shown} references` : `Articles ${shown} reference`;
+  return { error: `${subject} an uploaded image that could not be found. Remove the image or upload it again, then export again.` };
+}
+
 async function readImages(
   client: PoolClient,
   articles: TransferArticle[],
@@ -92,13 +103,14 @@ async function readImages(
   if (!ids.length) return [];
 
   // Bound the base64 output before fetching the image bytes.
-  const { rows: [stats] } = await client.query<{ count: number; bytes: string }>(
-    `SELECT count(*)::integer AS count,
+  const { rows: [stats] } = await client.query<{ found: string[] | null; bytes: string }>(
+    `SELECT array_agg(id::text) AS found,
             COALESCE(sum(4 * ((octet_length(content)::bigint + 2) / 3) + 100), 0)::text AS bytes
      FROM article_images WHERE id = ANY($1::uuid[])`,
     [ids],
   );
-  if (stats.count !== ids.length) return { error: "An exported article references an uploaded image that could not be found." };
+  const found = new Set(stats.found ?? []);
+  if (found.size !== ids.length) return missingImages(articles, found);
   if (Number(stats.bytes) > budget) return limitError;
 
   const { rows } = await client.query<StoredImage>(
@@ -148,6 +160,22 @@ export async function exportContentTransfer(
       budget -= results.bytes;
     }
 
+    // Old URLs of the exported articles, so a renamed article isn't imported as a new one.
+    let redirects: TransferRedirect[] = [];
+    if (articles.length) {
+      const redirectRows = await readBoundedRows<TransferRedirect>(
+        client,
+        `SELECT r.old_slug AS "oldSlug", r.article_slug AS "articleSlug" FROM article_slug_redirects r
+         WHERE r.article_slug = ANY($1::text[]) ORDER BY r.old_slug`,
+        [articles.map(({ slug }) => slug)],
+        budget,
+      );
+      if ("error" in redirectRows) return redirectRows;
+      // Import refuses slugs it can't route, so leave those old URLs out rather than fail the file.
+      redirects = redirectRows.rows.filter(({ oldSlug }) => validTransferSlug(oldSlug));
+      budget -= redirectRows.bytes;
+    }
+
     const ancestors = scope === "topic"
       ? `WITH RECURSIVE included(slug) AS (
           SELECT unnest($1::text[])
@@ -175,7 +203,7 @@ export async function exportContentTransfer(
     const images = await readImages(client, articles, budget - results.bytes);
     if ("error" in images) return images;
 
-    const data: ContentTransfer = { format: transferFormat, version: transferVersion, topics, articles, images };
+    const data: ContentTransfer = { format: transferFormat, version: transferVersion, topics, articles, images, redirects };
     const json = JSON.stringify(data);
     return Buffer.byteLength(json) > transferMaxBytes ? limitError : { json };
   });

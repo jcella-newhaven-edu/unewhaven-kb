@@ -1,0 +1,32 @@
+# Weekly pull requests for npm packages, base images and GitHub Actions, against dev.
+# Dependabot reads this file from the default branch, so it takes effect once it is on main.
+# The postgres digest in db/Dockerfile is repeated in .github/workflows/deployment-smoke.yml.
+# Dependabot updates only db/Dockerfile, so copy the new digest into the workflow's two
+# postgres lines in the same pull request; the "Database tests" job fails until they match.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories: [/, /db]
+    target-branch: dev
+    schedule:
+      interval: weekly
+    # New digests and minor tags only. A new Node or PostgreSQL major version is a planned
+    # upgrade, and a PostgreSQL one needs its data volume upgraded too.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
