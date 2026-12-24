@@ -386,6 +386,61 @@ describe("AdminArticleForm", () => {
     ]);
   });
 
+  it("ignores another pasted or dropped image while one is uploading, and says why", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    let finishUpload: (response: Response) => void = () => {};
+    const fetch = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((resolve, reject) => {
+      finishUpload = resolve;
+      init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+    }));
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    const body = await bodyEditor();
+    const editor = (body as HTMLElement & { editor: Editor }).editor;
+    act(() => { editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 1 + "Install ".length); });
+
+    const file = (name: string) => new File([new Uint8Array(64)], name, { type: "image/png" });
+    const paste = (name: string) => {
+      const event = { clipboardData: { types: ["Files"], files: [file(name)], getData: () => "" } } as unknown as ClipboardEvent;
+      let handled = false;
+      act(() => { handled = !!editor.view.someProp("handlePaste", (handle) => handle(editor.view, event, editor.state.doc.slice(0, 0))); });
+      return handled;
+    };
+    const drop = (name: string) => {
+      const event = { dataTransfer: { types: ["Files"], files: [file(name)] }, clientX: 0, clientY: 0 } as unknown as DragEvent;
+      let handled = false;
+      act(() => { handled = !!editor.view.someProp("handleDrop", (handle) => handle(editor.view, event, editor.state.doc.slice(0, 0), false)); });
+      return handled;
+    };
+
+    expect(paste("first.png")).toBe(true);
+    await user.type(await screen.findByRole("textbox", { name: "Alt text" }), "GlobalProtect sign-in");
+    const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
+    await user.click(screen.getAllByRole("button", { name: "Insert image" }).find((button) => !toolbar.contains(button))!);
+    expect(fetch).toHaveBeenCalledOnce();
+    const panel = screen.getByRole("group", { name: "Image source" }).parentElement!;
+    expect(within(panel).getByRole("status").textContent).toBe("Uploading the image…");
+
+    // Neither replaces the panel, which would cancel the upload.
+    expect(paste("second.png")).toBe(true);
+    expect(drop("third.png")).toBe(true);
+    expect(screen.getByText(/first\.png \(/)).toBeTruthy();
+    expect(screen.queryByText(/(second|third)\.png/)).toBeNull();
+    expect((fetch.mock.calls[0][1].signal as AbortSignal).aborted).toBe(false);
+    expect(within(panel).getByRole("status").textContent).toBe("Wait for the current image to finish uploading.");
+
+    await act(async () => { finishUpload(Response.json({ src: "/api/article-images/0b5f2a7c-1d2e-4f30-9a8b-112233445566" })); });
+    await waitFor(() => expect(screen.queryByText(/^Pasted image:/)).toBeNull());
+    expect((editor.getJSON().content as JSONContent[]).filter((node) => node.type === "image").map((node) => node.attrs?.alt))
+      .toEqual(["GlobalProtect sign-in"]);
+
+    // Once the upload is done, the next image opens the panel again.
+    expect(paste("second.png")).toBe(true);
+    expect(await screen.findByText(/second\.png \(/)).toBeTruthy();
+  });
+
   it("inserts and edits tables from the toolbar", async () => {
     const user = userEvent.setup();
     renderForm(withBody([{ type: "paragraph", content: [{ type: "text", text: "Compare the apps." }] }]));

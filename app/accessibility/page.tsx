@@ -2,15 +2,26 @@ import type { Metadata } from "next";
 import { Breadcrumbs } from "@heroui/react";
 import { browseStyles as styles } from "../browse-styles";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
+import { LAST_REVIEWED } from "./last-reviewed";
 
 export const metadata: Metadata = {
   title: "Accessibility",
   description: "How the IT Knowledge Base supports accessibility and how to report a barrier.",
 };
 
-// Update this date whenever the statement is reviewed. A static page: no database.
-const LAST_REVIEWED = new Date("2026-12-24T12:00:00Z");
+// A static page: no database. The review date, once there is one, is set in ./last-reviewed.ts.
 const reviewedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
+function LastReviewed({ day }: { day: string | null }) {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const date = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  return (
+    <p className="mt-9 text-sm">
+      Last reviewed <time dateTime={day}>{reviewedDate.format(date)}</time>.
+    </p>
+  );
+}
 
 const sectionHeading = "mt-9 text-2xl leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading";
 const paragraph = "mt-3 max-w-[72ch]";
@@ -76,9 +87,7 @@ export default function AccessibilityPage() {
           </p>
         </section>
 
-        <p className="mt-9 text-sm">
-          Last reviewed <time dateTime={LAST_REVIEWED.toISOString().slice(0, 10)}>{reviewedDate.format(LAST_REVIEWED)}</time>.
-        </p>
+        <LastReviewed day={LAST_REVIEWED} />
       </div>
     </main>
   );

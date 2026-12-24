@@ -4,6 +4,8 @@ import { articleImageAccept, articleImageMaxBytes } from "@/lib/article-media";
 const imageTypes = articleImageAccept.split(",");
 export const imageLimitMiB = articleImageMaxBytes / (1024 * 1024);
 export const imageFileMessage = `Choose a PNG, JPEG, GIF, or WebP image up to ${imageLimitMiB} MiB.`;
+/** Announced when an image is pasted or dropped while another one is uploading. */
+export const imageIgnoredMessage = "Wait for the current image to finish uploading.";
 
 /** An image pasted or dropped into the article body, waiting for its alt text before it's uploaded. */
 export type ImageRequest = {

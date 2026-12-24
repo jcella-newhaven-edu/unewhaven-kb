@@ -159,7 +159,7 @@ SQL
      sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > kb-prod-before-upgrade.dump
    ```
 
-3. In a branch, change the `FROM` line in `db/Dockerfile` to the new major version (and its digest in `.github/workflows/deployment-smoke.yml`), and rename the `postgres-19-data` volume in `compose.yaml`, such as to `postgres-20-data`, so the new version starts on a new, empty volume. Let CI pass.
+3. In a branch, change the `FROM` line in `db/Dockerfile` to the new major version and its digest (CI's smoke test reads the image from that line, so nothing else needs the digest), and rename the `postgres-19-data` volume in `compose.yaml`, such as to `postgres-20-data`, so the new version starts on a new, empty volume. Let CI pass.
 4. Deploy that branch. The new volume initializes with the schema, migrations and the empty production seed.
 5. Restore the dump over it. `--clean --if-exists` replaces what initialization created with the dumped objects and data:
 

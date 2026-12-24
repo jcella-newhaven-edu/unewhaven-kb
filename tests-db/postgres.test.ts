@@ -1,4 +1,5 @@
-import { afterAll, describe, expect, it } from "vitest";
+import type { Pool } from "pg";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { readLockedArticle } from "@/lib/admin/article-editorial";
 import { queryLookupRows, queryRows, withTransaction } from "@/lib/postgres";
 import { closeLookupPool, whilePagePoolIsBusy } from "./busy-pool";
@@ -40,6 +41,32 @@ describe("lib/postgres", () => {
       await client.query("SELECT 1 / 0");
     })).rejects.toMatchObject({ code: "22012" });
     expect(await queryRows("SELECT 1 FROM topics WHERE slug = $1", [topic])).toEqual([]);
+    expect(await queryRows<{ ok: number }>("SELECT 1 AS ok")).toEqual([{ ok: 1 }]);
+  });
+
+  it("logs an idle connection error from either pool as a JSON line", async () => {
+    await queryRows("SELECT 1");
+    await queryLookupRows("SELECT 1");
+    const pools = globalThis as typeof globalThis & { knowledgeBasePool?: Pool; knowledgeBaseLookupPool?: Pool };
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      pools.knowledgeBasePool!.emit("error", new Error("terminating connection due to administrator command"));
+      pools.knowledgeBaseLookupPool!.emit("error", new Error("Connection terminated unexpectedly"));
+      expect(logged.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+        expect.objectContaining({
+          level: "error",
+          message: "PostgreSQL idle connection error.",
+          error: { name: "Error", message: "terminating connection due to administrator command" },
+        }),
+        expect.objectContaining({
+          level: "error",
+          message: "PostgreSQL idle lookup connection error.",
+          error: { name: "Error", message: "Connection terminated unexpectedly" },
+        }),
+      ]);
+    } finally {
+      logged.mockRestore();
+    }
     expect(await queryRows<{ ok: number }>("SELECT 1 AS ok")).toEqual([{ ok: 1 }]);
   });
 });

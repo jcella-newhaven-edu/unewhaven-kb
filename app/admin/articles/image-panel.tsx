@@ -44,6 +44,7 @@ export default function ImagePanel({
   request,
   onClose,
   onUploadChange,
+  uploadNotice,
 }: {
   editor: Editor;
   id: string;
@@ -51,6 +52,8 @@ export default function ImagePanel({
   request?: ImageRequest | null;
   onClose: () => void;
   onUploadChange: (uploading: boolean) => void;
+  /** Replaces "Uploading the image…" in the status while uploading, such as why a paste was ignored. */
+  uploadNotice?: string;
 }) {
   const formId = useId();
   const [mode, setMode] = useState<"url" | "upload">(request ? "upload" : "url");
@@ -269,7 +272,7 @@ export default function ImagePanel({
           if (altError) setError(null);
         }}
       />
-      <p role="status" className="sr-only">{uploading ? "Uploading the image…" : ""}</p>
+      <p role="status" className="sr-only">{uploading ? uploadNotice ?? "Uploading the image…" : ""}</p>
       {error && (
         <AdminFeedback id={errorId} status="danger">
           {error.message}

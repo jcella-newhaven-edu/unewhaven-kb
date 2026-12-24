@@ -81,12 +81,15 @@ export default function FormattingToolbar({
   imageRequest = null,
   onImageRequestDone = () => {},
   onUploadChange,
+  uploadNotice,
 }: {
   editor: Editor;
   /** An image pasted or dropped into the body, which opens the image panel for its alt text. */
   imageRequest?: ImageRequest | null;
   onImageRequestDone?: () => void;
   onUploadChange: (uploading: boolean) => void;
+  /** Announced by the image panel while it uploads, such as why another image was ignored. */
+  uploadNotice?: string;
 }) {
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);
@@ -460,6 +463,7 @@ export default function FormattingToolbar({
           request={imageRequest}
           onClose={closeImagePanel}
           onUploadChange={onUploadChange}
+          uploadNotice={uploadNotice}
         />
       )}
       {link !== null && (

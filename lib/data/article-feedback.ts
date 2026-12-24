@@ -16,7 +16,13 @@ export const FEEDBACK_REPORT_DAYS = 30;
 export const FEEDBACK_DAILY_CAP_PER_ARTICLE = 500;
 /** Articles need this many answers in the report period to appear in the least helpful list. */
 export const FEEDBACK_MIN_SAMPLE = 5;
-/** Client and article pairs remembered for today. Past this, further answers today are dropped. */
+/**
+ * Answers counted per client address per article per day. Readers on campus can share one NAT
+ * address, so this is only a coarse cap on one address flooding an article; each browser
+ * remembers on its own that it already answered (see components/ArticleFeedback.tsx).
+ */
+export const FEEDBACK_PER_ADDRESS_PER_ARTICLE = 20;
+/** Address and article pairs remembered for today. Past this, further answers today are dropped. */
 const MAX_REMEMBERED_ANSWERS = 100_000;
 const LEAST_HELPFUL_LIMIT = 10;
 
@@ -34,53 +40,67 @@ export function parseArticleFeedback(input: unknown): Required<ArticleFeedbackIn
   return { slug, helpful, reason };
 }
 
-// Which clients answered for which article today, as keyed hashes (see lib/client-hash.ts). Kept
-// only in this process: the database never holds anything that could tell answers apart. A
-// restart forgets it, which at most lets a visitor answer again that day.
-const answered = { day: "", keys: new Set<string>() };
+// How many answers each client address sent for each article today, keyed by keyed hash (see
+// lib/client-hash.ts). Kept only in this process: the database never holds anything that could
+// tell answers apart. A restart forgets it, which at most lets an address send more that day.
+const answered = { day: "", counts: new Map<string, number>() };
 
 function utcDay(now: Date) {
   return now.toISOString().slice(0, 10);
 }
 
-type Claim = { status: "claimed"; release: () => void } | { status: "duplicate" | "full" };
+type Claim = { status: "claimed"; release: () => void } | { status: "limited" };
 
-/** Reserves this client's one answer for the article today. Synchronous, so two requests can't both pass. */
+/**
+ * Reserves one of this address's answers for the article today, or "limited" past
+ * FEEDBACK_PER_ADDRESS_PER_ARTICLE or the memory bound. Synchronous, so concurrent requests can't
+ * pass the cap together.
+ */
 export function claimFeedbackSlot(slug: string, forwardedFor: string | null, now = new Date()): Claim {
   const day = utcDay(now);
   if (answered.day !== day) {
     answered.day = day;
-    answered.keys = new Set();
+    answered.counts = new Map();
   }
-  // 16 bytes of the hash keep collisions negligible at this size and the set small.
+  // 16 bytes of the hash keep collisions negligible at this size and the map small.
   const key = clientHash(forwardedFor, `article-feedback:${slug}`).subarray(0, 16).toString("base64url");
-  if (answered.keys.has(key)) return { status: "duplicate" };
-  if (answered.keys.size >= MAX_REMEMBERED_ANSWERS) return { status: "full" };
-  answered.keys.add(key);
-  const keys = answered.keys;
-  return { status: "claimed", release: () => keys.delete(key) };
+  const count = answered.counts.get(key) ?? 0;
+  if (count >= FEEDBACK_PER_ADDRESS_PER_ARTICLE) return { status: "limited" };
+  if (count === 0 && answered.counts.size >= MAX_REMEMBERED_ANSWERS) return { status: "limited" };
+  const counts = answered.counts;
+  counts.set(key, count + 1);
+  let released = false;
+  return {
+    status: "claimed",
+    release: () => {
+      if (released) return;
+      released = true;
+      const current = counts.get(key) ?? 0;
+      if (current <= 1) counts.delete(key);
+      else counts.set(key, current - 1);
+    },
+  };
 }
 
 /** Forgets today's answers. For tests. */
 export function resetFeedbackSlots() {
   answered.day = "";
-  answered.keys = new Set();
+  answered.counts = new Map();
 }
 
 /**
  * - "recorded": counted.
- * - "duplicate": this client already answered for this article today.
- * - "limited": dropped by the daily cap for the article or the in-memory limit.
+ * - "limited": dropped by a daily cap (per article, per address) or the in-memory limit.
  * - "not-found": no published article has this slug.
  */
-export type FeedbackOutcome = "recorded" | "duplicate" | "limited" | "not-found";
+export type FeedbackOutcome = "recorded" | "limited" | "not-found";
 
 export async function recordArticleFeedback(
   { slug, helpful, reason }: Required<ArticleFeedbackInput>,
   forwardedFor: string | null,
 ): Promise<FeedbackOutcome> {
   const claim = claimFeedbackSlot(slug, forwardedFor);
-  if (claim.status !== "claimed") return claim.status === "duplicate" ? "duplicate" : "limited";
+  if (claim.status !== "claimed") return "limited";
 
   const counts = [helpful ? 1 : 0, helpful ? 0 : 1, ...feedbackReasons.map(({ id }) => (reason === id ? 1 : 0))];
   const columns = ["helpful", "not_helpful", ...feedbackReasons.map(({ id }) => id)];
@@ -103,7 +123,7 @@ export async function recordArticleFeedback(
       [slug, ...counts, FEEDBACK_DAILY_CAP_PER_ARTICLE],
     );
   } catch (error) {
-    // Nothing was counted, so let the visitor try again.
+    // Nothing was counted, so give the address its answer back.
     claim.release();
     throw error;
   }

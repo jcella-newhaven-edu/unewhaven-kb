@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -27,7 +27,7 @@ import {
   EditorArticleTabs,
 } from "./editor-nodes";
 import FormattingToolbar from "./formatting-toolbar";
-import { imageRequest as requestImage, transferredFiles, type ImageRequest } from "./image-files";
+import { imageIgnoredMessage, imageRequest as requestImage, transferredFiles, type ImageRequest } from "./image-files";
 import PublishReview from "./publish-review";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "./unsaved-changes";
@@ -146,6 +146,15 @@ export default function AdminArticleForm({
   const [reviewDueOn, setReviewDueOn] = useState(savedReviewDueOn);
   const [slugOverride, setSlugOverride] = useState<string>();
   const [uploading, setUploading] = useState(false);
+  // The paste and drop handlers below are kept from the editor's first render, so they read this.
+  const uploadingNow = useRef(false);
+  // A paste or drop came in while an image was uploading and was ignored.
+  const [imageIgnored, setImageIgnored] = useState(false);
+  const changeUploading = useCallback((value: boolean) => {
+    uploadingNow.current = value;
+    setUploading(value);
+    if (!value) setImageIgnored(false);
+  }, []);
   const [imageRequest, setImageRequest] = useState<ImageRequest | null>(null);
   const [body, setBody] = useState<JSONContent | null>(() => article ? null : emptyDocument);
   const [initialBody] = useState(() => editorContent(editable));
@@ -164,16 +173,26 @@ export default function AdminArticleForm({
       },
       transformPastedHTML: withoutRejectedLinks,
       // A pasted or dropped image file opens the image panel, which asks for alt text before it
-      // uploads the image and inserts it where it was pasted or dropped.
+      // uploads the image and inserts it where it was pasted or dropped. While an image is
+      // uploading, another one is ignored with a message: opening it would replace the panel and
+      // cancel the upload.
       handlePaste: (view, event) => {
         const files = transferredFiles(event.clipboardData);
         if (!files) return false;
+        if (uploadingNow.current) {
+          setImageIgnored(true);
+          return true;
+        }
         setImageRequest(requestImage(files, view.state.selection.to, "paste"));
         return true;
       },
       handleDrop: (view, event, _slice, moved) => {
         const files = moved ? null : transferredFiles(event.dataTransfer);
         if (!files) return false;
+        if (uploadingNow.current) {
+          setImageIgnored(true);
+          return true;
+        }
         const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.to;
         setImageRequest(requestImage(files, position, "drop"));
         return true;
@@ -281,7 +300,8 @@ export default function AdminArticleForm({
             error={errors.body}
             imageRequest={imageRequest}
             onImageRequestDone={() => setImageRequest(null)}
-            onUploadChange={setUploading}
+            onUploadChange={changeUploading}
+            uploadNotice={imageIgnored ? imageIgnoredMessage : undefined}
           />
         </div>
 
@@ -497,6 +517,7 @@ function BodyField({
   imageRequest,
   onImageRequestDone,
   onUploadChange,
+  uploadNotice,
 }: {
   editor: Editor | null;
   labelId: string;
@@ -504,6 +525,7 @@ function BodyField({
   imageRequest: ImageRequest | null;
   onImageRequestDone: () => void;
   onUploadChange: (uploading: boolean) => void;
+  uploadNotice?: string;
 }) {
   const helpId = `${labelId}-help`;
   const errorId = `${labelId}-error`;
@@ -529,6 +551,7 @@ function BodyField({
               imageRequest={imageRequest}
               onImageRequestDone={onImageRequestDone}
               onUploadChange={onUploadChange}
+              uploadNotice={uploadNotice}
             />
             <EditorContent editor={editor} className={editorSurface} />
           </>

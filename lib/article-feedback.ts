@@ -19,8 +19,7 @@ export function isFeedbackReason(value: unknown): value is FeedbackReason {
 export type ArticleFeedbackInput = { slug: string; helpful: boolean; reason?: FeedbackReason | null };
 
 /**
- * - "recorded": thanks shown.
- * - "duplicate": this visitor already answered for this article today.
+ * - "recorded": thanks shown. Also returned when a daily limit quietly dropped the answer.
  * - "error": the answer couldn't be recorded; the visitor can try again.
  */
-export type ArticleFeedbackResult = { status: "recorded" | "duplicate" | "error" };
+export type ArticleFeedbackResult = { status: "recorded" | "error" };

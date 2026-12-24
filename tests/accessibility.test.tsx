@@ -18,6 +18,7 @@ const router = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),
 }));
 const submitSearch = vi.hoisted(() => vi.fn<(form: FormData) => Promise<void>>());
+const review = vi.hoisted(() => ({ lastReviewed: null as string | null }));
 
 vi.mock("next/navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/navigation")>(),
@@ -26,6 +27,11 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/app/search/actions", () => ({ submitSearch }));
+vi.mock("@/app/accessibility/last-reviewed", () => ({
+  get LAST_REVIEWED() {
+    return review.lastReviewed;
+  },
+}));
 // The suggestions load from the database at request time.
 vi.mock("@/app/not-found-suggestions", () => ({ default: () => null }));
 
@@ -222,6 +228,28 @@ describe("support, footer and static pages", () => {
     expect(screen.getByText(/WCAG\) 2\.2/)).toBeTruthy();
     expect(await axeViolations(document.body, { page: true })).toEqual([]);
   });
+
+  it("the accessibility statement says nothing about a review until one has happened", async () => {
+    const { LAST_REVIEWED } = await vi.importActual<typeof import("@/app/accessibility/last-reviewed")>("@/app/accessibility/last-reviewed");
+    expect(LAST_REVIEWED).toBeNull();
+    review.lastReviewed = null;
+    render(<AccessibilityPage />);
+    expect(document.body.textContent).not.toMatch(/reviewed/i);
+    expect(document.querySelector("time")).toBeNull();
+  });
+
+  it("the accessibility statement shows the review date once it is set", () => {
+    review.lastReviewed = "2027-02-15";
+    try {
+      render(<AccessibilityPage />);
+      const time = screen.getByText("February 15, 2027");
+      expect(time.tagName).toBe("TIME");
+      expect(time.getAttribute("datetime")).toBe("2027-02-15");
+      expect(time.parentElement?.textContent).toBe("Last reviewed February 15, 2027.");
+    } finally {
+      review.lastReviewed = null;
+    }
+  });
 });
 
 describe("search results focus", () => {
@@ -241,6 +269,21 @@ describe("search results focus", () => {
     const { unmount } = render(<ResultsHeading>First</ResultsHeading>);
     unmount();
     render(<ResultsHeading>Second</ResultsHeading>);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("uses up a search for the query already shown, so a results link opened later keeps focus where it is", () => {
+    const { rerender, unmount } = render(<ResultsHeading key="vpn">3 articles match “vpn”</ResultsHeading>);
+    expect(document.activeElement).toBe(document.body);
+
+    // Searching for "vpn" again renders the same heading again instead of mounting a new one.
+    markSearchSubmitted();
+    rerender(<ResultsHeading key="vpn">3 articles match “vpn”</ResultsHeading>);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "3 articles match “vpn”" }));
+    unmount();
+
+    // A results page opened from a link moments later.
+    render(<ResultsHeading key="wifi">2 articles match “wifi”</ResultsHeading>);
     expect(document.activeElement).toBe(document.body);
   });
 

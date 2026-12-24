@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAdminSession } from "@/lib/admin/auth";
 import {
   FEEDBACK_DAILY_CAP_PER_ARTICLE,
+  FEEDBACK_PER_ADDRESS_PER_ARTICLE,
   listArticleFeedback,
   recordArticleFeedback,
   resetFeedbackSlots,
@@ -64,13 +65,17 @@ describe("recordArticleFeedback", () => {
     expect(count).toBe(1);
   });
 
-  it("counts one answer per client per article per day", async () => {
+  it("counts readers who share an address, up to the per-address cap for each article per day", async () => {
     const { slug } = await createArticle();
     const { slug: other } = await createArticle();
-    expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, client(1))).toBe("recorded");
-    expect(await recordArticleFeedback({ slug, helpful: false, reason: null }, `10.0.0.1, ${client(1)}`)).toBe("duplicate");
+    for (let index = 0; index < FEEDBACK_PER_ADDRESS_PER_ARTICLE; index += 1) {
+      expect(await recordArticleFeedback({ slug, helpful: index % 2 === 0, reason: null }, client(1))).toBe("recorded");
+    }
+    expect(await recordArticleFeedback({ slug, helpful: false, reason: null }, `10.0.0.1, ${client(1)}`)).toBe("limited");
+    expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, client(2))).toBe("recorded");
     expect(await recordArticleFeedback({ slug: other, helpful: true, reason: null }, client(1))).toBe("recorded");
-    expect(await todaysCounts(slug)).toEqual({ ...none, helpful: 1 });
+    const half = FEEDBACK_PER_ADDRESS_PER_ARTICLE / 2;
+    expect(await todaysCounts(slug)).toEqual({ ...none, helpful: half + 1, not_helpful: half });
     expect(await todaysCounts(other)).toEqual({ ...none, helpful: 1 });
   });
 

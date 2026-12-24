@@ -23,7 +23,11 @@ function ActionError({ state, retry }: { state: { error?: string }; retry: strin
   );
 }
 
-/** Ends an active alert now, so the banner comes down on the next page load. */
+/**
+ * Ends an active alert now. New page loads stop showing it at once; pages already open drop it
+ * within about a minute, once the visitor moves to another page or returns to the tab (see
+ * components/LiveSiteAlerts.tsx).
+ */
 export function EndAlert({ id, message }: { id: string; message: string }) {
   const [result, end, pending] = useActionState(takeDown, {});
   return (
@@ -53,7 +57,7 @@ export function DeleteAlert({ id, message }: { id: string; message: string }) {
                 <form action={submit} aria-busy={pending}>
                   <input type="hidden" name="id" value={id} />
                   <AlertDialog.Body>
-                    <p><strong>{message}</strong> will be permanently deleted. If it is showing, it comes down on the next page load.</p>
+                    <p><strong>{message}</strong> will be permanently deleted. If it is showing, it comes down for visitors within about a minute, as they move to another page or return to the tab.</p>
                     <ActionError state={result} retry="delete again" />
                   </AlertDialog.Body>
                   <AlertDialog.Footer>

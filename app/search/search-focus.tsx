@@ -3,8 +3,9 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { submitSearch } from "./actions";
 
-// Set when someone submits a search, so the results page moves focus to its result count.
-// Kept in memory only: a search link opened directly, or a full page load, never moves focus.
+// Set when someone submits a search, so the results page moves focus to its result count, and
+// cleared by the first results heading that renders after it. Kept in memory only: a search link
+// opened directly, or a full page load, never moves focus.
 let submittedAt: number | null = null;
 const SUBMIT_WINDOW_MS = 15_000;
 
@@ -43,9 +44,12 @@ export function SearchFormElement({ className, children }: { className?: string;
  */
 export function ResultsHeading({ className, children }: { className?: string; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  // After every render, not only the first: searching again for the query already shown renders
+  // this heading again without mounting a new one, and must use up the submitted search here.
+  // Left waiting, it would move focus on a results page opened from a link moments later.
   useEffect(() => {
     if (takeSubmittedSearch()) heading.current?.focus();
-  }, []);
+  });
   return (
     <h2 ref={heading} id="search-results-heading" tabIndex={-1} className={className}>
       {children}

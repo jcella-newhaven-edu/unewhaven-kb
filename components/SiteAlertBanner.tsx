@@ -1,5 +1,5 @@
 import { ExclamationCircleIcon, ExclamationTriangleIcon, InformationCircleIcon } from "@heroicons/react/20/solid";
-import { ALERT_DEFAULT_LINK_TEXT, activeSiteAlerts, severityLabel, type AlertSeverity, type SiteAlert } from "@/lib/site-alerts";
+import { ALERT_DEFAULT_LINK_TEXT, ALERT_MAX_SHOWN, severityLabel, type AlertSeverity, type BannerAlert } from "@/lib/site-alerts";
 
 const styles: Record<AlertSeverity, { box: string; icon: string; Icon: typeof InformationCircleIcon }> = {
   outage: {
@@ -20,13 +20,14 @@ const styles: Record<AlertSeverity, { box: string; icon: string; Icon: typeof In
 };
 
 /**
- * Service alerts at the top of the page: those active at `now`, most severe first, at most three.
- * Messages and link text are plain text; React escapes them. An outage uses role="alert" so screen
- * readers announce it when it streams in; warnings and notices use role="status", which waits for
- * a pause instead of interrupting.
+ * Service alerts at the top of the page, in the order given: pass bannerAlerts(), which picks the
+ * active ones, most severe first, at most three. Messages and link text are plain text; React
+ * escapes them. An outage uses role="alert" so screen readers announce it when it streams in or
+ * appears after a refresh; warnings and notices use role="status", which waits for a pause instead
+ * of interrupting.
  */
-export default function SiteAlertBanner({ alerts, now }: { alerts: SiteAlert[]; now: Date }) {
-  const shown = activeSiteAlerts(alerts, now);
+export default function SiteAlertBanner({ alerts }: { alerts: BannerAlert[] }) {
+  const shown = alerts.slice(0, ALERT_MAX_SHOWN);
   if (shown.length === 0) return null;
 
   return (

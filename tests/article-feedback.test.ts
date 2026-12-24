@@ -4,6 +4,7 @@ import { feedbackReasons, isFeedbackReason } from "@/lib/article-feedback";
 import {
   claimFeedbackSlot,
   FEEDBACK_MIN_SAMPLE,
+  FEEDBACK_PER_ADDRESS_PER_ARTICLE,
   parseArticleFeedback,
   resetFeedbackSlots,
   summarizeArticleFeedback,
@@ -63,21 +64,40 @@ describe("parseArticleFeedback", () => {
 describe("claimFeedbackSlot", () => {
   const now = new Date("2026-12-24T15:00:00Z");
 
-  it("allows one answer per client per article per day", () => {
-    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("claimed");
-    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("duplicate");
+  function claimAll(times: number, slug: string, forwardedFor: string, at = now) {
+    return Array.from({ length: times }, () => claimFeedbackSlot(slug, forwardedFor, at).status);
+  }
+
+  it("lets readers who share an address answer, up to a cap per address per article per day", () => {
+    expect(FEEDBACK_PER_ADDRESS_PER_ARTICLE).toBe(20);
+    expect(claimAll(FEEDBACK_PER_ADDRESS_PER_ARTICLE, "vpn", "198.51.100.1")).toEqual(Array(20).fill("claimed"));
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("limited");
     // The proxy appends the address it saw, so only the last entry counts.
-    expect(claimFeedbackSlot("vpn", "203.0.113.9, 198.51.100.1", now).status).toBe("duplicate");
+    expect(claimFeedbackSlot("vpn", "203.0.113.9, 198.51.100.1", now).status).toBe("limited");
     expect(claimFeedbackSlot("vpn", "198.51.100.2", now).status).toBe("claimed");
     expect(claimFeedbackSlot("wifi", "198.51.100.1", now).status).toBe("claimed");
     expect(claimFeedbackSlot("vpn", "198.51.100.1", new Date("2026-12-25T00:00:01Z")).status).toBe("claimed");
   });
 
-  it("frees the answer when it is released", () => {
+  it("gives an answer back when it is released, once", () => {
+    claimAll(FEEDBACK_PER_ADDRESS_PER_ARTICLE - 1, "vpn", "198.51.100.1");
     const claim = claimFeedbackSlot("vpn", "198.51.100.1", now);
     if (claim.status !== "claimed") throw new Error("expected a claim");
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("limited");
+    claim.release();
     claim.release();
     expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("claimed");
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("limited");
+  });
+
+  it("stops remembering new addresses past 100,000 a day, but keeps counting known ones", () => {
+    for (let index = 0; index < 100_000; index += 1) {
+      claimFeedbackSlot("vpn", `10.${index >> 16}.${(index >> 8) & 255}.${index & 255}`, now);
+    }
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("limited");
+    expect(claimFeedbackSlot("vpn", "10.0.0.0", now).status).toBe("claimed");
+    // A new day starts empty.
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", new Date("2026-12-25T00:00:01Z")).status).toBe("claimed");
   });
 });
 
@@ -101,11 +121,20 @@ describe("submitArticleFeedback", () => {
     expect(queryRows).not.toHaveBeenCalled();
   });
 
-  it("tells a client who already answered today, without counting again", async () => {
+  it("counts several answers from one address, as from readers behind a campus NAT", async () => {
     databaseAnswers(true, true);
-    await submitArticleFeedback({ slug: "vpn", helpful: true });
-    expect(await submitArticleFeedback({ slug: "vpn", helpful: false })).toEqual({ status: "duplicate" });
-    expect(queryRows).toHaveBeenCalledTimes(1);
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: false })).toEqual({ status: "recorded" });
+    expect(queryRows).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops answers past the per-address cap quietly, still thanking the visitor", async () => {
+    databaseAnswers(true, true);
+    for (let index = 0; index < FEEDBACK_PER_ADDRESS_PER_ARTICLE; index += 1) {
+      await submitArticleFeedback({ slug: "vpn", helpful: true });
+    }
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+    expect(queryRows).toHaveBeenCalledTimes(FEEDBACK_PER_ADDRESS_PER_ARTICLE);
   });
 
   it("thanks the visitor when the article's daily cap drops the answer", async () => {
@@ -113,27 +142,41 @@ describe("submitArticleFeedback", () => {
     expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
   });
 
-  it("reports an unknown or unpublished article as an error and lets the client answer later", async () => {
+  // Uses up all but one of the address's answers for the article today.
+  function fillAllButOne(slug: string) {
+    for (let index = 1; index < FEEDBACK_PER_ADDRESS_PER_ARTICLE; index += 1) claimFeedbackSlot(slug, forwardedFor.value);
+  }
+
+  it("reports an unknown or unpublished article as an error and gives the address its answer back", async () => {
+    fillAllButOne("draft");
     databaseAnswers(false, false);
     expect(await submitArticleFeedback({ slug: "draft", helpful: true })).toEqual({ status: "error" });
     databaseAnswers(true, true);
     expect(await submitArticleFeedback({ slug: "draft", helpful: true })).toEqual({ status: "recorded" });
+    expect(queryRows).toHaveBeenCalledTimes(2);
+    // That was the last one.
+    expect(await submitArticleFeedback({ slug: "draft", helpful: true })).toEqual({ status: "recorded" });
+    expect(queryRows).toHaveBeenCalledTimes(2);
   });
 
-  it("logs a database failure, returns an error instead of throwing, and lets the client retry", async () => {
+  it("logs a database failure, returns an error instead of throwing, and gives the address its answer back", async () => {
+    fillAllButOne("vpn");
     vi.mocked(queryRows).mockRejectedValueOnce(new Error("connection refused"));
     expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "error" });
     expect(log).toHaveBeenCalledWith("error", "Article feedback could not be recorded.", expect.objectContaining({ slug: "vpn" }));
 
     databaseAnswers(true, true);
     expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+    expect(queryRows).toHaveBeenCalledTimes(2);
   });
 
-  it("counts clients without a forwarded address as one client", async () => {
+  it("counts clients without a forwarded address as one address", async () => {
     forwardedFor.value = null;
     databaseAnswers(true, true);
-    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
-    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "duplicate" });
+    for (let index = 0; index <= FEEDBACK_PER_ADDRESS_PER_ARTICLE; index += 1) {
+      expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+    }
+    expect(queryRows).toHaveBeenCalledTimes(FEEDBACK_PER_ADDRESS_PER_ARTICLE);
   });
 });
 

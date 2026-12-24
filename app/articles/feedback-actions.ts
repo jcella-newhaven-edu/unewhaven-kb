@@ -16,8 +16,8 @@ export async function submitArticleFeedback(input: unknown): Promise<ArticleFeed
 
   try {
     const outcome = await recordArticleFeedback(feedback, (await headers()).get("x-forwarded-for"));
-    if (outcome === "duplicate") return { status: "duplicate" };
-    // An answer past a daily limit is dropped quietly: the limits only bound abuse.
+    // An answer past a daily limit is dropped quietly and still thanked: the limits only bound
+    // abuse, and readers sharing a campus address must never be told they already answered.
     if (outcome === "not-found") return { status: "error" };
     return { status: "recorded" };
   } catch (error) {

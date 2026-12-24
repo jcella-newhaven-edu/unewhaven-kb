@@ -59,6 +59,35 @@ export function activeSiteAlerts<Alert extends Pick<SiteAlert, "severity" | "sta
     .slice(0, ALERT_MAX_SHOWN);
 }
 
+/** What the public banner shows of an alert: no times, authors or other details. */
+export type BannerAlert = Pick<SiteAlert, "id" | "severity" | "message" | "linkUrl" | "linkText">;
+
+/**
+ * The alerts the banner shows at `now`, as activeSiteAlerts() picks and orders them, with only the
+ * fields the banner needs. The server render and GET /api/site-alerts both use this, so neither
+ * can show a scheduled or ended alert, or send more than the banner displays.
+ */
+export function bannerAlerts(alerts: SiteAlert[], now: Date): BannerAlert[] {
+  return activeSiteAlerts(alerts, now).map(({ id, severity, message, linkUrl, linkText }) => ({
+    id, severity, message, linkUrl, linkText,
+  }));
+}
+
+function isBannerAlert(value: unknown): value is BannerAlert {
+  if (typeof value !== "object" || value === null) return false;
+  const { id, severity, message, linkUrl, linkText } = value as Record<string, unknown>;
+  return typeof id === "string" && isAlertSeverity(severity) && typeof message === "string"
+    && (linkUrl === null || (typeof linkUrl === "string" && validAlertLink(linkUrl) !== null))
+    && (linkText === null || typeof linkText === "string");
+}
+
+/** The alerts in a GET /api/site-alerts response, or null if it isn't one. */
+export function parseBannerAlerts(body: unknown): BannerAlert[] | null {
+  const alerts = typeof body === "object" && body !== null ? (body as { alerts?: unknown }).alerts : undefined;
+  if (!Array.isArray(alerts) || alerts.length > ALERT_MAX_SHOWN || !alerts.every(isBannerAlert)) return null;
+  return alerts.map(({ id, severity, message, linkUrl, linkText }) => ({ id, severity, message, linkUrl, linkText }));
+}
+
 export type AlertStatus = "active" | "scheduled" | "ended";
 
 export function alertStatus({ startsAt, endsAt }: Pick<SiteAlert, "startsAt" | "endsAt">, now: Date): AlertStatus {
