@@ -4,7 +4,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-24
+## [0.2.1] - 2026-12-24
 
 ### Added
 
@@ -28,3 +28,62 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 [Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.1.0
+
+## [0.1.7] - 2026-12-23
+### Added
+- Component, unit, and DB tests for GitHub.
+- Initial version history.
+
+### Removed
+- Unused code from previous builds.
+
+
+## [0.1.6] - 2026-12-22
+### Fixed
+- Docker optimization.
+
+### Security
+- Updated dependencies.
+
+## [0.1.5] - 2026-11-29
+### Change
+- Impoved article publishing, review, and search.
+
+## [0.1.4] - 2026-11-27
+### Added
+- Tailwind CSS.
+- Bulk import and export of articles.
+- HeroUI components.
+
+## [0.1.3] - 2026-11-25
+### Added
+- Admin pages with Entra ID login.
+
+### Changed
+- References to Help Desk.
+
+## [0.1.2] - 2026-11-24
+### Changed
+- Upgraded PostgreSQL 17 to PostgreSQL 19
+
+
+## [0.1.1] - 2026-11-23
+### Changed
+- DB from MongoDB to PostgreSQL 17.
+- Updated Docker network.
+
+### Deprecated
+- MongoDB.
+
+## [0.1.0] - 2026-11-21
+
+### Changed
+- Switched design of application.
+
+### Added
+- Dockerfile for easier deployment.
+
+## [0.0.1] - 2026-10-06
+
+### Created
+- Initial application using nextjs 16.
