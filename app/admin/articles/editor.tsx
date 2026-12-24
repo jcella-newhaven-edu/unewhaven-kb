@@ -585,6 +585,7 @@ export default function AdminArticleForm({
           type="button"
           variant="secondary"
           aria-haspopup="dialog"
+          aria-expanded={reviewOpen}
           isDisabled={actionsDisabled}
           onPress={() => setReviewOpen(true)}
         >
