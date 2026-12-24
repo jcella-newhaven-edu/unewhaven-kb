@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
+import { setClipboard } from "./clipboard";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL, SUPPORT_HOURS, SUPPORT_PHONE, telHref } from "@/lib/site-links";
 
 function panel() {
@@ -10,7 +11,7 @@ function panel() {
 
 function stubClipboard(writeText: (text: string) => Promise<void>) {
   const spy = vi.fn(writeText);
-  vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText: spy }, configurable: true } }));
+  setClipboard({ writeText: spy });
   return spy;
 }
 
@@ -78,7 +79,7 @@ describe("NeedMoreHelp", () => {
 
   it("shows the address to copy by hand when there is no clipboard", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: undefined, configurable: true } }));
+    setClipboard(undefined);
     render(<NeedMoreHelp />);
 
     await user.click(screen.getByRole("button", { name: "Copy link to this page" }));

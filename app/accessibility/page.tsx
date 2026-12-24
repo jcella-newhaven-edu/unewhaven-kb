@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import { Breadcrumbs } from "@heroui/react";
+import { browseStyles as styles } from "../browse-styles";
+import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
+
+export const metadata: Metadata = {
+  title: "Accessibility",
+  description: "How the IT Knowledge Base supports accessibility and how to report a barrier.",
+};
+
+// Update this date whenever the statement is reviewed. A static page: no database.
+const LAST_REVIEWED = new Date("2026-12-24T12:00:00Z");
+const reviewedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
+const sectionHeading = "mt-9 text-2xl leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading";
+const paragraph = "mt-3 max-w-[72ch]";
+const list = "mt-3 max-w-[72ch] list-disc space-y-1.5 ps-6";
+const link = "rounded-sm font-[650] text-link underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+export default function AccessibilityPage() {
+  return (
+    <main className={styles.shell}>
+      <Breadcrumbs>
+        <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
+        <Breadcrumbs.Item>Accessibility</Breadcrumbs.Item>
+      </Breadcrumbs>
+
+      <h1 className={styles.heading}>Accessibility</h1>
+      <p className={styles.intro}>
+        We want everyone to be able to use the IT Knowledge Base, including people who use a screen reader,
+        a keyboard, magnification or voice control.
+      </p>
+
+      <div className="text-[0.9375rem] leading-[1.6] text-kb-muted">
+        <section aria-labelledby="commitment-heading">
+          <h2 id="commitment-heading" className={sectionHeading}>Our goal</h2>
+          <p className={paragraph}>
+            We aim to meet the{" "}
+            <a href="https://www.w3.org/TR/WCAG22/" className={link}>Web Content Accessibility Guidelines (WCAG) 2.2</a>{" "}
+            at Level AA. To work toward that, the knowledge base:
+          </p>
+          <ul className={list}>
+            <li>can be used with a keyboard alone, with a visible focus indicator and a link to skip to the content;</li>
+            <li>uses headings, landmarks and labels that screen readers can announce;</li>
+            <li>requires a text description for every image in an article;</li>
+            <li>offers light and dark themes;</li>
+            <li>runs automated accessibility checks on its pages’ building blocks whenever the site changes.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="limitations-heading">
+          <h2 id="limitations-heading" className={sectionHeading}>Known limitations</h2>
+          <ul className={list}>
+            <li>
+              Image descriptions are written by the staff who write each article, so their quality can vary.
+              Tell us if a description is missing or doesn’t help.
+            </li>
+            <li>The page may move slightly while images in an article load.</li>
+            <li>
+              Articles link to other University sites and to services run by other companies. This statement covers only
+              the knowledge base.
+            </li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="report-heading">
+          <h2 id="report-heading" className={sectionHeading}>Report a barrier</h2>
+          <p className={paragraph}>
+            If something on this site is hard to use or doesn’t work with the technology you use, please let us know.{" "}
+            <a href={KACE_PORTAL_URL} className={link}>Submit a ticket</a> or see{" "}
+            <a href={IT_SUPPORT_URL} className={link}>IT Support contact information</a>.
+          </p>
+          <p className={paragraph}>
+            It helps to include the address of the page, what you were trying to do, and the browser and any assistive
+            technology you use. If you need the information on a page in another format, say so in your ticket.
+          </p>
+        </section>
+
+        <p className="mt-9 text-sm">
+          Last reviewed <time dateTime={LAST_REVIEWED.toISOString().slice(0, 10)}>{reviewedDate.format(LAST_REVIEWED)}</time>.
+        </p>
+      </div>
+    </main>
+  );
+}

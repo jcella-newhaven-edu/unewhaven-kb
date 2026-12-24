@@ -11,11 +11,19 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - Server error logging: errors in pages, server actions and routes are logged as JSON lines with the version, build number and the error digest shown on the error page, and failed admin sign-ins log Microsoft's error code, such as an expired client secret. Logs leave out request bodies, cookies, tokens, search queries and email addresses.
 - An uptime monitoring guide (`deploy/monitoring/README.md`) listing what to check, how often and when to alert, with an example Uptime Kuma setup that alerts a Teams channel or email.
 - A **Still need help?** panel after every article, on the not-found page and when a search finds nothing, with links to submit a ticket in the KACE portal and to IT Support's contact information. Because a ticket can't be started from a link, it has a **Copy link to this page** button so the link can be pasted into the ticket.
+- An accessibility statement (`/accessibility`), linked from the footer, with how to report an accessibility barrier.
 
 ### Changed
 
 - Docker Compose rotates each container's log at 10 MB, keeps 5 files, and limits each container's memory and CPU, 1 GiB and one CPU by default.
 - The health check (`/api/health`) reports the database as unavailable after 2 seconds instead of waiting for it.
+- After a search, focus moves to the number of results so screen readers announce it.
+- The not-found and error pages use the site's colors in light and dark themes.
+
+### Fixed
+
+- Code examples in articles that scroll sideways can now be reached and scrolled with the keyboard.
+- Each set of content tabs in an article has its own name for screen readers, taken from the heading before it, instead of every set being called "Article tabs".
 
 ### Security
 

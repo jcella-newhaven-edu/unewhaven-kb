@@ -6,6 +6,7 @@ import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
 import { submitSearch } from "@/app/search/actions";
+import { markSearchSubmitted } from "@/app/search/search-focus";
 import type { SearchResult } from "@/lib/data/search";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
 import NeedMoreHelp from "./NeedMoreHelp";
@@ -178,6 +179,7 @@ function SearchDialog() {
   function seeAll(value: string) {
     onOpenChange(false);
     requestEditorNavigation(() => {
+      markSearchSubmitted();
       const form = new FormData();
       form.set("q", value);
       startTransition(async () => {

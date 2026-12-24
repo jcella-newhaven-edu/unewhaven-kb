@@ -31,7 +31,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
       </head>
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         <title>Something went wrong | IT Knowledge Base</title>
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-16 sm:px-6 sm:py-24">
+        <main className={errorPageStyles.shell}>
           <p className={errorPageStyles.eyebrow}>
             Error
           </p>
@@ -41,7 +41,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           <p className={errorPageStyles.lead}>
             The IT Knowledge Base couldn’t be loaded right now. Try again in a moment.
           </p>
-          {digest && <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Reference: {digest}</p>}
+          {digest && <p className={errorPageStyles.reference}>Reference: {digest}</p>}
 
           <div className="mt-8 flex flex-wrap gap-3">
             <button
