@@ -44,7 +44,6 @@ const vpnArticle: Article = {
       { type: "paragraph", content: [{ type: "text", text: "Install GlobalProtect." }] },
     ],
   },
-  bodyText: "Before you start\nInstall GlobalProtect.",
   published: false,
   workingDraft: null,
   ownerId: null,
@@ -110,11 +109,11 @@ describe("AdminArticleForm", () => {
     expect(unloadIsBlocked()).toBe(false);
   });
 
-  it("falls back to the plain body text when there's no rich body", async () => {
-    renderForm({ ...vpnArticle, body: { type: "doc", content: [] }, bodyText: "Line one\n\nLine two" });
+  it("opens an empty body when the article has no content", async () => {
+    renderForm({ ...vpnArticle, body: { type: "doc", content: [] } });
 
     const body = await bodyEditor();
-    expect([...body.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["Line one", "Line two"]);
+    expect([...body.querySelectorAll("p")].map((p) => p.textContent)).toEqual([""]);
   });
 
   it("keeps the edited title when a save can't reach the server", async () => {
@@ -368,7 +367,7 @@ describe("AdminArticleForm", () => {
 
   it.each([
     ["without a working draft", null, "Revision restored."],
-    ["into a working draft", { ...vpnArticle, updated: new Date("2026-12-02T10:00:00Z"), updatedToken: "2026-12-02T10:00:00.000000Z" }, "Revision restored as a working draft."],
+    ["into a working draft", { ...vpnArticle, bodyText: "Before you start\nInstall GlobalProtect.", updated: new Date("2026-12-02T10:00:00Z"), updatedToken: "2026-12-02T10:00:00.000000Z" }, "Revision restored as a working draft."],
   ])("describes a restore %s", async (_name, workingDraft, notice) => {
     renderForm({ ...vpnArticle, workingDraft }, "restored");
     await bodyEditor();

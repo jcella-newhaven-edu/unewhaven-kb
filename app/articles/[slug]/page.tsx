@@ -30,7 +30,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
   if (article.slug !== slug) permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
 
   const trail = await getTopicTrail(article.topicSlug);
-  const { content, headings } = prepareArticleBody(article.body, article.bodyText);
+  const { content, headings } = prepareArticleBody(article.body);
   const hasOutline = headings.length > 0;
 
   return (

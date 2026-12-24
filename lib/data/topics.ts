@@ -19,7 +19,7 @@ type TopicWithCount = Topic & { articleCount: number };
 /** A top-level topic with its subtopics. articleCount includes the subtopics' articles. */
 export type TopicTree = TopicWithCount & { subtopics: TopicWithCount[] };
 
-const topicFields = `slug, title, icon, description, sort_order AS "order", NULLIF(parent_slug, '') AS "parentSlug"`;
+const topicFields = `slug, title, icon, description, sort_order AS "order", parent_slug AS "parentSlug"`;
 
 /** One topic or subtopic, or null if it doesn't exist. */
 export async function getTopic(slug: string) {
@@ -66,7 +66,7 @@ export async function getTopics(): Promise<TopicTree[]> {
          SELECT article_slug, topic_slug FROM published_memberships
          UNION
          SELECT m.article_slug, t.parent_slug FROM published_memberships m
-         JOIN topics t ON t.slug = m.topic_slug WHERE NULLIF(t.parent_slug, '') IS NOT NULL
+         JOIN topics t ON t.slug = m.topic_slug WHERE t.parent_slug IS NOT NULL
        )
        SELECT topic_slug AS "topicSlug", count(*)::integer AS "articleCount"
        FROM grouped_memberships GROUP BY topic_slug`,

@@ -7,7 +7,7 @@ import {
   saveWorkingDraft,
 } from "@/lib/admin/article-editorial";
 import { queryRows, withTransaction } from "@/lib/postgres";
-import { createArticle, createEditor, revisions, snapshot } from "./fixtures";
+import { createArticle, createEditor, paragraph, revisions, snapshot } from "./fixtures";
 
 type Kind = Parameters<typeof recordRevision>[3];
 
@@ -126,9 +126,9 @@ describe("recordRevision draft merging", () => {
       `INSERT INTO article_revisions
          (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, published, kind, editor_id,
           mergeable, merged_since)
-       VALUES ($1, $1, 'Imported', '', $2, ARRAY[$2], '{}'::jsonb, 'imported', $3 = 'published', $3, $4,
+       VALUES ($1, $1, 'Imported', '', $2, ARRAY[$2], $5::jsonb, 'imported', $3 = 'published', $3, $4,
                true, statement_timestamp())`,
-      [slug, topicSlug, kind, editor],
+      [slug, topicSlug, kind, editor, JSON.stringify(paragraph("imported"))],
     );
     await save("after");
 

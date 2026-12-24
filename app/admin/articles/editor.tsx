@@ -30,7 +30,7 @@ import PublishReview from "./publish-review";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "./unsaved-changes";
 
-type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "bodyText">;
+type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body">;
 type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken">;
 
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
@@ -103,11 +103,7 @@ function editorContent(article?: EditableArticle): JSONContent {
   if (article.body?.type === "doc" && Array.isArray(article.body.content) && article.body.content.length) {
     return withTrailingParagraph(article.body);
   }
-  const paragraphs = article.bodyText.split(/\r?\n/).filter((line) => line.trim()).map((line) => ({
-    type: "paragraph",
-    content: [{ type: "text", text: line }],
-  }));
-  return paragraphs.length ? { type: "doc", content: paragraphs } : emptyDocument;
+  return emptyDocument;
 }
 
 export default function AdminArticleForm({

@@ -53,7 +53,7 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
   }
 
   const { rows: storedTopics } = await client.query<StoredTopic>(
-    `SELECT slug, NULLIF(parent_slug, '') AS "parentSlug", xmin::text AS revision
+    `SELECT slug, parent_slug AS "parentSlug", xmin::text AS revision
      FROM topics
      WHERE slug = ANY($1::text[]) OR parent_slug = ANY($2::text[])
      ORDER BY slug`,

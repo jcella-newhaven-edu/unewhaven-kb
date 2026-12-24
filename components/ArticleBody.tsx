@@ -159,7 +159,7 @@ function headingId(title: string, ids: Set<string>, prefix: string) {
 }
 
 /** Prepare a renderable document and use its heading IDs for both outlines. */
-export function prepareArticleBody(body: JSONContent, bodyText: string, headingPrefix = "section") {
+export function prepareArticleBody(body: JSONContent, headingPrefix = "section") {
   const headings: ArticleHeading[] = [];
   const ids = new Set<string>();
   let hasContent = false;
@@ -190,22 +190,9 @@ export function prepareArticleBody(body: JSONContent, bodyText: string, headingP
   }
 
   const content = prepare(body);
-  if (content && hasContent) {
-    const sections = headings.filter((heading) => heading.level === 2);
-    return { content, headings: sections.length ? sections : headings };
-  }
-
-  // Older articles may only have a plain-text copy of their content.
-  return {
-    content: {
-      type: "doc",
-      content: bodyText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((text) => ({
-        type: "paragraph",
-        content: [{ type: "text", text }],
-      })),
-    },
-    headings: [],
-  };
+  if (!content || !hasContent) return { content: { type: "doc", content: [] }, headings: [] };
+  const sections = headings.filter((heading) => heading.level === 2);
+  return { content, headings: sections.length ? sections : headings };
 }
 
 /** Render the prepared Tiptap document without loading an editor. */

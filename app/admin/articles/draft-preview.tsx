@@ -7,11 +7,11 @@ import { EyeIcon } from "@heroicons/react/24/outline";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, OutlineLinks } from "@/components/ArticlePresentation";
 
-type PreviewArticle = { title: string; summary: string; body: JSONContent; bodyText?: string };
+type PreviewArticle = { title: string; summary: string; body: JSONContent };
 
-export function DraftPreviewContent({ title, summary, body, bodyText = "" }: PreviewArticle) {
+export function DraftPreviewContent({ title, summary, body }: PreviewArticle) {
   const id = useId();
-  const { content, headings } = prepareArticleBody(body, bodyText, `preview-${id}`);
+  const { content, headings } = prepareArticleBody(body, `preview-${id}`);
 
   return (
     <article className="mx-auto min-w-0 max-w-[49rem] wrap-anywhere">

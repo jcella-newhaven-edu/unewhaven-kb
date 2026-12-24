@@ -1,11 +1,9 @@
 import "server-only";
-import type { JSONContent } from "@tiptap/core";
 import type { PoolClient, QueryResultRow } from "pg";
-import { validArticleImageSrc } from "@/lib/article-media";
 import { articleImageIds } from "@/lib/article-media-server";
 import { withTransaction } from "@/lib/postgres";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
-import { paragraphsFromText, validTransferSlug } from "./content-transfer-format";
+import { validTransferSlug } from "./content-transfer-format";
 import {
   transferFormat,
   transferMaxBytes,
@@ -20,7 +18,6 @@ import {
   type TransferTopic,
 } from "./content-transfer-types";
 
-type StoredArticle = TransferArticle & { bodyText: string };
 type StoredImage = { id: string; contentType: string; content: Buffer };
 type ExportFailure = { error: string };
 
@@ -32,11 +29,11 @@ const limitError = {
 const bundleOverhead = 256;
 
 const topicFields = `t.slug, t.title, t.description, t.sort_order AS "sortOrder",
-  NULLIF(t.parent_slug, '') AS "parentSlug", t.icon`;
+  t.parent_slug AS "parentSlug", t.icon`;
 const articleFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug",
   ARRAY(SELECT m.topic_slug FROM article_topics m
     WHERE m.article_slug = a.slug AND m.topic_slug <> a.topic_slug ORDER BY m.topic_slug) AS "additionalTopicSlugs",
-  a.published, a.body, a.body_text AS "bodyText"`;
+  a.published, a.body`;
 
 async function readBoundedRows<Row extends QueryResultRow>(
   client: PoolClient,
@@ -56,31 +53,6 @@ async function readBoundedRows<Row extends QueryResultRow>(
 
   const { rows } = await client.query<Row>(limited, values);
   return { rows, bytes };
-}
-
-function hasArticleContent(body: JSONContent) {
-  if (body?.type !== "doc") return false;
-  const pending = [body];
-  while (pending.length) {
-    const node = pending.pop();
-    if (node?.type === "text" && node.text?.trim()) return true;
-    if (node?.type === "image" && validArticleImageSrc(node.attrs?.src)) return true;
-    if (node?.content?.length && (node.type === "articleTabs" || node.type === "articleAccordion" || node.type === "articleAlert")) {
-      return true;
-    }
-    if (Array.isArray(node?.content)) {
-      for (const child of node.content) pending.push(child);
-    }
-  }
-  return false;
-}
-
-function exportArticle({ bodyText, ...article }: StoredArticle): TransferArticle {
-  // Some older articles render only their stored plain text.
-  if (article.body?.type !== "doc" || (bodyText.trim() && !hasArticleContent(article.body))) {
-    return { ...article, body: paragraphsFromText(bodyText) };
-  }
-  return article;
 }
 
 // Names the articles to fix, so one broken image doesn't leave the whole export unexplained.
@@ -149,14 +121,14 @@ export async function exportContentTransfer(
         ? `WHERE EXISTS (SELECT 1 FROM article_topic_memberships m
              WHERE m.article_slug = a.slug AND m.topic_slug = ANY($1::text[]))`
         : "";
-      const results = await readBoundedRows<StoredArticle>(
+      const results = await readBoundedRows<TransferArticle>(
         client,
         `SELECT ${articleFields} FROM articles a ${selection} ORDER BY a.slug`,
         scope === "topic" ? [topicSlugs] : [],
         budget,
       );
       if ("error" in results) return results;
-      articles = results.rows.map(exportArticle);
+      articles = results.rows;
       budget -= results.bytes;
     }
 
@@ -181,7 +153,7 @@ export async function exportContentTransfer(
           SELECT unnest($1::text[])
           UNION
           SELECT t.parent_slug FROM topics t JOIN included i ON i.slug = t.slug
-          WHERE NULLIF(t.parent_slug, '') IS NOT NULL
+          WHERE t.parent_slug IS NOT NULL
         )`
       : "";
     const topicSelection = scope === "topic" ? "JOIN included i ON i.slug = t.slug" : "";

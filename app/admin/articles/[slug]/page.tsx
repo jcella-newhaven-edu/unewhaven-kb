@@ -106,7 +106,6 @@ export default function EditAdminArticle({
                 published: article.published,
                 updatedToken: article.updatedToken,
                 body: article.body,
-                bodyText: article.bodyText,
                 workingDraft: article.workingDraft,
                 ownerId: article.ownerId,
                 reviewDueOn: article.reviewDueOn,

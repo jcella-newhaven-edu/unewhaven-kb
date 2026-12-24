@@ -139,7 +139,7 @@ async function saveTopicMemberships(client: PoolClient, slug: string, selected: 
 async function affectedTopicRoutes(client: PoolClient, slugs: string[]) {
   const { rows } = await client.query<{ parentSlug: string }>(
     `SELECT DISTINCT parent_slug AS "parentSlug" FROM topics
-     WHERE slug = ANY($1::text[]) AND NULLIF(parent_slug, '') IS NOT NULL`,
+     WHERE slug = ANY($1::text[]) AND parent_slug IS NOT NULL`,
     [slugs],
   );
   return [...slugs, ...rows.map(({ parentSlug }) => parentSlug)];

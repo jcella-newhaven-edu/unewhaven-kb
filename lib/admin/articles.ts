@@ -158,6 +158,6 @@ export async function listArticleRevisions(slug: string): Promise<{ revisions: A
 export async function listAdminTopics(): Promise<AdminTopic[]> {
   await requireEditorialAccess();
   return queryRows<AdminTopic>(
-    `SELECT slug, title, NULLIF(parent_slug, '') AS "parentSlug" FROM topics ORDER BY sort_order, title, slug`,
+    `SELECT slug, title, parent_slug AS "parentSlug" FROM topics ORDER BY sort_order, title, slug`,
   );
 }

@@ -66,7 +66,7 @@ function PublicationComparison({ current, live, topicOptions }: {
   );
 }
 
-function LiveArticlePreview({ article }: { article: ArticleDetails & { body: JSONContent; bodyText: string } }) {
+function LiveArticlePreview({ article }: { article: ArticleDetails & { body: JSONContent } }) {
   const [expanded, setExpanded] = useState(false);
 
   return (
@@ -80,7 +80,7 @@ function LiveArticlePreview({ article }: { article: ArticleDetails & { body: JSO
       <Disclosure.Content>
         {expanded && (
           <Disclosure.Body className="p-2">
-            <DraftPreviewContent title={article.title} summary={article.summary} body={article.body} bodyText={article.bodyText} />
+            <DraftPreviewContent title={article.title} summary={article.summary} body={article.body} />
           </Disclosure.Body>
         )}
       </Disclosure.Content>
@@ -92,7 +92,7 @@ export default function PublishReview({ formId, current, body, live, changesLive
   formId: string;
   current: ArticleDetails;
   body: JSONContent;
-  live?: ArticleDetails & { body: JSONContent; bodyText: string };
+  live?: ArticleDetails & { body: JSONContent };
   changesLiveBody: boolean;
   topicOptions: { value: string; label: string }[];
   disabled: boolean;

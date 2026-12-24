@@ -98,7 +98,7 @@ async function withLockedTopics<Result>(run: (client: PoolClient) => Promise<Res
 async function canUseParent(client: PoolClient, parentSlug: string | null) {
   if (parentSlug === null) return true;
   const { rowCount } = await client.query(
-    "SELECT 1 FROM topics WHERE slug = $1 AND NULLIF(parent_slug, '') IS NULL",
+    "SELECT 1 FROM topics WHERE slug = $1 AND parent_slug IS NULL",
     [parentSlug],
   );
   return rowCount === 1;
@@ -106,7 +106,7 @@ async function canUseParent(client: PoolClient, parentSlug: string | null) {
 
 async function currentTopic(client: PoolClient, slug: string) {
   const { rows } = await client.query<TopicVersion>(
-    `SELECT t.xmin::text AS "updatedToken", NULLIF(t.parent_slug, '') AS "parentSlug",
+    `SELECT t.xmin::text AS "updatedToken", t.parent_slug AS "parentSlug",
             EXISTS (SELECT 1 FROM topics c WHERE c.parent_slug = t.slug) AS "hasChildren",
             (
               EXISTS (SELECT 1 FROM article_topic_memberships m WHERE m.topic_slug = t.slug)

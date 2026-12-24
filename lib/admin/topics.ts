@@ -22,11 +22,11 @@ export async function listManagedTopics(): Promise<ManagedTopic[]> {
 
   return queryRows<ManagedTopic>(`
     SELECT t.slug, t.title, t.icon, t.description, t.sort_order AS "sortOrder",
-           NULLIF(t.parent_slug, '') AS "parentSlug", p.title AS "parentTitle",
+           t.parent_slug AS "parentSlug", p.title AS "parentTitle",
            COALESCE(a.article_count, 0) AS "articleCount", COALESCE(c.child_count, 0) AS "childCount",
            t.xmin::text AS "updatedToken"
     FROM topics t
-    LEFT JOIN topics p ON NULLIF(t.parent_slug, '') = p.slug
+    LEFT JOIN topics p ON t.parent_slug = p.slug
     LEFT JOIN (
       SELECT topic_slug, count(*)::integer AS article_count
       FROM (
