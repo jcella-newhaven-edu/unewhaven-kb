@@ -18,15 +18,27 @@ export type UpcomingSiteAlerts = { ok: true; alerts: SiteAlert[] } | { ok: false
 /** How long a failed read is cached, in seconds, so an outage doesn't send every page to the database. */
 export const SITE_ALERTS_FAILURE_SECONDS = 5;
 
+// The last list read successfully in this process. On globalThis, because pages and route handlers
+// are bundled separately and each bundle gets its own copy of this module (see lib/throttled-log.ts).
+const globalForAlerts = globalThis as typeof globalThis & {
+  knowledgeBaseLastSiteAlerts?: { alerts: SiteAlert[] | null };
+};
+const lastGood = (globalForAlerts.knowledgeBaseLastSiteAlerts ??= { alerts: null });
+
 /**
  * Alerts that haven't ended, for the public banner, which picks the ones active at render time
  * with activeSiteAlerts(). Scheduled alerts are included, so one that starts while this is cached
  * still shows on time. Admin changes update the tag at once; the short lifetime covers changes
  * made outside the app.
  *
- * A failed read returns { ok: false } instead of throwing, cached for a few seconds. Thrown, the
- * error would cross the cache boundary as a generic error, and Next.js would print it with its
- * stack on every request; returned, the real error is logged here, at most once a minute.
+ * A failed read doesn't throw. Thrown, the error would cross the cache boundary as a generic
+ * error, and Next.js would print it with its stack on every request; returned, the real error is
+ * logged here, at most once a minute. The cache stores what a failed read returns, replacing the
+ * good list, so a failure returns the last list this process read successfully, if any, and
+ * { ok: false } only when there is none. Either way the result is cached for a few seconds, so
+ * the next read after that tries the database again; the first one that succeeds replaces the
+ * remembered list, including after an admin change updated the tag. The banner picks the alerts
+ * showing at each request, so a remembered alert still disappears when it ends.
  */
 export async function getUpcomingSiteAlerts(): Promise<UpcomingSiteAlerts> {
   "use cache";
@@ -37,6 +49,7 @@ export async function getUpcomingSiteAlerts(): Promise<UpcomingSiteAlerts> {
       `SELECT ${fields} FROM site_alerts WHERE ends_at > statement_timestamp()
        ORDER BY starts_at, id LIMIT 50`,
     );
+    lastGood.alerts = alerts;
     cacheLife({ stale: 30, revalidate: 60, expire: 300 });
     return { ok: true, alerts };
   } catch (error) {
@@ -45,8 +58,13 @@ export async function getUpcomingSiteAlerts(): Promise<UpcomingSiteAlerts> {
     cacheLife({ stale: SITE_ALERTS_FAILURE_SECONDS, revalidate: SITE_ALERTS_FAILURE_SECONDS, expire: SITE_ALERTS_FAILURE_SECONDS * 2 });
     // Shared by the banner and GET /api/site-alerts: at most one line a minute per process.
     throttledLog("error", "Service alerts could not be loaded.", { error });
-    return { ok: false };
+    return lastGood.alerts ? { ok: true, alerts: lastGood.alerts } : { ok: false };
   }
+}
+
+/** Forgets the last list read successfully. For tests. */
+export function resetLastSiteAlerts() {
+  lastGood.alerts = null;
 }
 
 export type ManagedSiteAlert = SiteAlert & {

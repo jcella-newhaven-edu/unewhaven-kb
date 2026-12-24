@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { submitArticleFeedback } from "@/app/articles/feedback-actions";
 import { feedbackReasons, isFeedbackReason } from "@/lib/article-feedback";
 import {
@@ -105,6 +105,16 @@ describe("claimFeedbackSlot", () => {
     expect(claimFeedbackSlot("vpn", "198.51.100.2", now).status).toBe("claimed");
   });
 
+  it("doesn't give an answer back after another answer from the address used up its answers", () => {
+    // Two answers in flight at once: the article refuses the second as a reader, then the first fails.
+    const inFlight = claimFeedbackSlot("vpn", "198.51.100.1", now);
+    const refused = claimFeedbackSlot("vpn", "198.51.100.1", now);
+    if (inFlight.status !== "claimed" || refused.status !== "claimed") throw new Error("expected claims");
+    refused.exhaust();
+    inFlight.release();
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("limited");
+  });
+
   it("gives an answer back when it is released, once", () => {
     claimAll(FEEDBACK_PER_ADDRESS_PER_ARTICLE - 1, "vpn", "198.51.100.1");
     const claim = claimFeedbackSlot("vpn", "198.51.100.1", now);
@@ -128,28 +138,40 @@ describe("claimFeedbackSlot", () => {
 });
 
 describe("submitArticleFeedback", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   function databaseAnswers(found: boolean, counted: boolean) {
     vi.mocked(queryRows).mockResolvedValue([{ found, counted }]);
   }
 
-  it("records a valid answer with fixed counts and the slug as parameters", async () => {
+  it("records a valid answer with fixed counts, the slug and the app's UTC day as parameters", async () => {
+    // Just before midnight UTC: the day comes from the app's clock, not the database's.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-24T23:59:59.900Z"));
     databaseAnswers(true, true);
     expect(await submitArticleFeedback({ slug: "vpn", helpful: false, reason: "hard_to_follow" })).toEqual({ status: "recorded" });
     const [sql, values] = vi.mocked(queryRows).mock.calls[0];
-    expect(values).toEqual(["vpn", 0, 1, 0, 0, 1, 0, 1, 200]);
+    expect(values).toEqual(["vpn", 0, 1, 0, 0, 1, 0, 1, 200, "2026-12-24"]);
     expect(sql).toContain("WHERE slug = $1 AND published");
+    expect(sql).toContain("$10::date");
+    expect(sql).not.toContain("statement_timestamp");
     expect(sql).not.toContain("vpn");
   });
 
   it("counts the address as a new reader only with its first answer for the article today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-24T15:00:00Z"));
+    const today = "2026-12-24";
     databaseAnswers(true, true);
     await submitArticleFeedback({ slug: "vpn", helpful: true });
     await submitArticleFeedback({ slug: "vpn", helpful: false });
     await submitArticleFeedback({ slug: "wifi", helpful: true });
     expect(vi.mocked(queryRows).mock.calls.map(([, values]) => values)).toEqual([
-      ["vpn", 1, 0, 0, 0, 0, 0, 1, 200],
-      ["vpn", 0, 1, 0, 0, 0, 0, 0, 200],
-      ["wifi", 1, 0, 0, 0, 0, 0, 1, 200],
+      ["vpn", 1, 0, 0, 0, 0, 0, 1, 200, today],
+      ["vpn", 0, 1, 0, 0, 0, 0, 0, 200, today],
+      ["wifi", 1, 0, 0, 0, 0, 0, 1, 200, today],
     ]);
   });
 

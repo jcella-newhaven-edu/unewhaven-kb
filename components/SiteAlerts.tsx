@@ -9,8 +9,9 @@ import LiveSiteAlerts from "./LiveSiteAlerts";
  * The service alert banner for the root layout. Render it inside <Suspense>: connection() keeps it
  * out of the build, so the build needs no database, and picks the active alerts per request from
  * the cached list for the first paint. LiveSiteAlerts then keeps them current during client-side
- * navigation. If the alerts can't be read, the page shows no banner rather than an error, and the
- * banner can still appear on a later check. getUpcomingSiteAlerts() logs that failure itself.
+ * navigation. If the alerts can't be read, getUpcomingSiteAlerts() returns the last list this
+ * process read and logs the failure itself; with no such list, the page shows no banner rather
+ * than an error, and the banner can still appear on a later check.
  */
 export default async function SiteAlerts() {
   await connection();

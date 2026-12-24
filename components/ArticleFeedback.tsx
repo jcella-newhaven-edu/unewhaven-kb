@@ -65,13 +65,16 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
   // the thank-you that replaces them takes it.
   const focusThanks = useRef(false);
   const subscribeToStorage = useCallback((onChange: () => void) => {
-    const changed = () => {
+    const changed = (event: StorageEvent) => {
+      // Only this article's key, or the whole storage being cleared (key null): an answer to
+      // another article mustn't move focus here.
+      if (event.key !== null && event.key !== `${ANSWERED_KEY_PREFIX}${slug}`) return;
       focusThanks.current = !!askRef.current?.contains(document.activeElement);
       onChange();
     };
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
-  }, []);
+  }, [slug]);
   // False on the server and during hydration, so the server HTML and the first client render
   // match; the stored answer is read right after. Only used while asking: someone choosing a
   // reason or reading the thank-you here keeps it when another tab answers.

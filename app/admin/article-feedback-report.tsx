@@ -30,8 +30,8 @@ function answers(count: number) {
   return `${count} ${count === 1 ? "answer" : "answers"}`;
 }
 
-function readers(count: number) {
-  return `${count} ${count === 1 ? "reader" : "readers"}`;
+function readerDays(count: number) {
+  return `${count} ${count === 1 ? "reader-day" : "reader-days"}`;
 }
 
 /** Reasons given with "No", most common first; answers without a reason are counted too. */
@@ -66,9 +66,12 @@ export default function ArticleFeedbackReport({
         <h2 id="article-feedback-report" className="text-xl font-[720] tracking-[-0.03em] text-kb-heading">Reader feedback</h2>
         <p className="max-w-3xl text-sm text-kb-muted">
           Answers to “Was this article helpful?” in the last {FEEDBACK_REPORT_DAYS} days. Each browser can answer once per
-          article per day. Readers counts the network addresses that answered, once per day: people who share a campus
-          address count as one reader, and one address can add up to {FEEDBACK_PER_ADDRESS_PER_ARTICLE} answers a day. No
-          names, addresses or comments are collected.
+          article per day. Reader-days are the network addresses that answered each day, added up over the period:
+          people who share a campus address count once a day, the same address answering on three days counts three
+          times, and one address can add up to {FEEDBACK_PER_ADDRESS_PER_ARTICLE} answers a day. The least helpful list
+          needs at least {FEEDBACK_MIN_SAMPLE} reader-days, which stops one address from listing an article in a single
+          day. Treat it as a sign to check the article, not proof that {FEEDBACK_MIN_SAMPLE} different people found it
+          unhelpful. No names, addresses or comments are collected.
         </p>
       </div>
 
@@ -96,7 +99,7 @@ export default function ArticleFeedbackReport({
                       <td data-label="Helpful" className={adminTable.cell}>
                         {article.helpfulPercent}%
                         <span className={adminStyles.rowDetail}>
-                          {article.helpful} of {answers(article.total)} from {readers(article.readers)}
+                          {article.helpful} of {answers(article.total)} from {readerDays(article.readers)}
                         </span>
                       </td>
                       <td data-label="Why not" className={adminTable.cell}><ReasonBreakdown article={article} /></td>
@@ -106,7 +109,7 @@ export default function ArticleFeedbackReport({
               </table>
             ) : (
               <p className={adminStyles.emptyResults}>
-                No article has answers from at least {FEEDBACK_MIN_SAMPLE} readers including a “No” yet.
+                No article has answers on at least {FEEDBACK_MIN_SAMPLE} reader-days including a “No” yet.
               </p>
             )}
           </div>
@@ -120,7 +123,7 @@ export default function ArticleFeedbackReport({
                   <th scope="col" className={adminTable.column}>Helpful</th>
                   <th scope="col" className={adminTable.column}>Yes</th>
                   <th scope="col" className={adminTable.column}>No</th>
-                  <th scope="col" className={adminTable.column}>Readers</th>
+                  <th scope="col" className={adminTable.column}>Reader-days</th>
                 </tr>
               </thead>
               <tbody className={adminTable.body}>
@@ -130,7 +133,7 @@ export default function ArticleFeedbackReport({
                     <td data-label="Helpful" className={adminTable.cell}>{article.helpfulPercent}%</td>
                     <td data-label="Yes" className={adminTable.cell}>{article.helpful}</td>
                     <td data-label="No" className={adminTable.cell}>{article.notHelpful}</td>
-                    <td data-label="Readers" className={adminTable.cell}>{article.readers}</td>
+                    <td data-label="Reader-days" className={adminTable.cell}>{article.readers}</td>
                   </tr>
                 ))}
               </tbody>

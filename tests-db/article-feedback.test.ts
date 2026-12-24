@@ -18,7 +18,8 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-// The same day the app uses, so a test never depends on the machine's time zone.
+// The database's UTC day, which is the app's UTC day too outside the moment around midnight, so a
+// test never depends on the machine's time zone.
 const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
 
 type Counts = {
@@ -145,6 +146,25 @@ describe("recordArticleFeedback", () => {
       [slug],
     );
     expect(rows).toEqual([{ age: 399, helpful: 2 }, { age: 0, helpful: 1 }]);
+  });
+
+  it("counts the answer on the app's UTC day and keeps 400 days back from it, not from the database's day", async () => {
+    const { slug } = await createArticle();
+    // The app's clock says yesterday, as just before midnight when the database's has moved on.
+    const yesterday = new Date(Date.now() - 86_400_000);
+    await queryRows(
+      `INSERT INTO article_feedback_daily (article_slug, day, helpful) VALUES
+         ($1, $2::date - 400, 1), ($1, $2::date - 399, 2)`,
+      [slug, yesterday.toISOString().slice(0, 10)],
+    );
+    expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, client(1), yesterday)).toBe("recorded");
+    const rows = await queryRows<{ age: number; helpful: number; distinct_clients: number }>(
+      `SELECT ($2::date - day) AS age, helpful, distinct_clients FROM article_feedback_daily
+       WHERE article_slug = $1 ORDER BY day`,
+      [slug, yesterday.toISOString().slice(0, 10)],
+    );
+    expect(rows).toEqual([{ age: 399, helpful: 2, distinct_clients: 0 }, { age: 0, helpful: 1, distinct_clients: 1 }]);
+    expect(await todaysCounts(slug)).toBeUndefined();
   });
 });
 

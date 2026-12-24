@@ -147,6 +147,29 @@ describe("ArticleFeedback", () => {
     expect(document.activeElement).toBe(thanks);
   });
 
+  it("ignores storage changes for other articles, but rereads after storage is cleared", async () => {
+    const user = userEvent.setup();
+    render(<ArticleFeedback slug="vpn-setup" />);
+    await user.tab();
+    const yes = within(widget()).getByRole("button", { name: "Yes" });
+    const getItem = vi.spyOn(Storage.prototype, "getItem");
+    try {
+      localStorage.setItem(`${ANSWERED_KEY_PREFIX}wifi`, today());
+      act(() => { window.dispatchEvent(new StorageEvent("storage", { key: `${ANSWERED_KEY_PREFIX}wifi`, newValue: today() })); });
+      expect(getItem).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(yes);
+
+      // Another tab cleared storage and this article's answer was then stored again; the browser
+      // reports the clear with no key.
+      localStorage.setItem(`${ANSWERED_KEY_PREFIX}vpn-setup`, today());
+      act(() => { window.dispatchEvent(new StorageEvent("storage", { key: null })); });
+      expect(getItem).toHaveBeenCalled();
+      expect(document.activeElement).toBe(within(widget()).getByText("You already answered for this article today. Thank you."));
+    } finally {
+      getItem.mockRestore();
+    }
+  });
+
   it("asks again for an answer from an earlier day or for another article", () => {
     localStorage.setItem(`${ANSWERED_KEY_PREFIX}vpn-setup`, "2000-01-01");
     localStorage.setItem(`${ANSWERED_KEY_PREFIX}wifi`, today());
@@ -222,19 +245,24 @@ describe("ArticleFeedbackReport", () => {
     ...fields,
   });
 
-  it("shows how many readers the answers came from", () => {
+  it("shows how many reader-days the answers came from", () => {
     const article = summary({ slug: "vpn" });
     render(<ArticleFeedbackReport feedback={{ articles: [article, summary({ slug: "wifi", readers: 1, total: 1, helpful: 1, notHelpful: 0, helpfulPercent: 100 })], leastHelpful: [article] }} />);
     const least = screen.getByRole("table", { name: "Least helpful articles" });
-    expect(within(least).getByText("4 of 10 answers from 5 readers")).toBeTruthy();
+    expect(within(least).getByText("4 of 10 answers from 5 reader-days")).toBeTruthy();
     const all = screen.getByRole("table", { name: "Reader feedback by article" });
-    expect(within(all).getByRole("columnheader", { name: "Readers" })).toBeTruthy();
+    expect(within(all).getByRole("columnheader", { name: "Reader-days" })).toBeTruthy();
     const wifi = within(all).getByRole("row", { name: /WIFI/ });
     expect(within(wifi).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["100%", "1", "0", "1"]);
   });
 
-  it("explains that the least helpful list needs answers from enough readers", () => {
+  it("explains that the least helpful list needs answers on enough reader-days", () => {
     render(<ArticleFeedbackReport feedback={{ articles: [summary({ slug: "vpn", readers: 1 })], leastHelpful: [] }} />);
-    expect(screen.getByText("No article has answers from at least 5 readers including a “No” yet.")).toBeTruthy();
+    expect(screen.getByText("No article has answers on at least 5 reader-days including a “No” yet.")).toBeTruthy();
+    // Reader-days aren't people, and the report says so.
+    const intro = screen.getByText(/Reader-days are the network addresses that answered each day/);
+    expect(intro.textContent).toMatch(/same address answering on three days counts three\s+times/);
+    expect(intro.textContent).toMatch(/stops one address from listing an article in a single\s+day/);
+    expect(intro.textContent).toMatch(/not proof that 5 different people found it\s+unhelpful/);
   });
 });

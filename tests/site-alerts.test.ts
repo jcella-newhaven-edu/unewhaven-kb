@@ -15,7 +15,7 @@ import {
 } from "@/lib/site-alerts";
 import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { notFound, redirect } from "next/navigation";
-import { getUpcomingSiteAlerts, SITE_ALERTS_FAILURE_SECONDS } from "@/lib/data/site-alerts";
+import { getUpcomingSiteAlerts, resetLastSiteAlerts, SITE_ALERTS_FAILURE_SECONDS } from "@/lib/data/site-alerts";
 import { log } from "@/lib/log";
 import { resetThrottledLogs } from "@/lib/throttled-log";
 
@@ -174,6 +174,7 @@ describe("getUpcomingSiteAlerts", () => {
     vi.mocked(cacheTag).mockReset();
     vi.mocked(log).mockReset();
     resetThrottledLogs();
+    resetLastSiteAlerts();
   });
 
   it("returns the alerts, cached under the site-alerts tag with one lifetime", async () => {
@@ -184,7 +185,7 @@ describe("getUpcomingSiteAlerts", () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it("returns a failure instead of throwing, cached for a few seconds, and logs the real error at most once a minute", async () => {
+  it("returns a failure instead of throwing when nothing was read before, cached for a few seconds, and logs the real error at most once a minute", async () => {
     vi.mocked(queryRows).mockRejectedValue(new Error("connect ECONNREFUSED 10.0.0.5:5432"));
     expect(await getUpcomingSiteAlerts()).toEqual({ ok: false });
     expect(await getUpcomingSiteAlerts()).toEqual({ ok: false });
@@ -198,6 +199,46 @@ describe("getUpcomingSiteAlerts", () => {
     expect(log).toHaveBeenCalledExactlyOnceWith("error", "Service alerts could not be loaded.", {
       error: expect.objectContaining({ message: "connect ECONNREFUSED 10.0.0.5:5432" }),
     });
+  });
+
+  const failureLife = {
+    stale: SITE_ALERTS_FAILURE_SECONDS,
+    revalidate: SITE_ALERTS_FAILURE_SECONDS,
+    expire: SITE_ALERTS_FAILURE_SECONDS * 2,
+  };
+  const outage: SiteAlert = {
+    id: "7f0c2a52-4d9b-4f39-8f5e-6f3bb0f0b0a1",
+    severity: "outage",
+    message: "The database is down.",
+    linkUrl: null,
+    linkText: null,
+    startsAt: new Date("2026-12-24T14:00:00Z"),
+    endsAt: new Date("2026-12-24T18:00:00Z"),
+  };
+
+  it("keeps the last good alerts after a failure, so the cache doesn't replace them with nothing", async () => {
+    vi.mocked(queryRows).mockResolvedValueOnce([outage]);
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: true, alerts: [outage] });
+
+    vi.mocked(cacheLife).mockClear();
+    vi.mocked(queryRows).mockRejectedValue(new Error("connect ECONNREFUSED 10.0.0.5:5432"));
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: true, alerts: [outage] });
+    // Cached only briefly, so the database is tried again soon.
+    expect(cacheLife).toHaveBeenCalledExactlyOnceWith(failureLife);
+    expect(log).toHaveBeenCalledExactlyOnceWith("error", "Service alerts could not be loaded.", expect.anything());
+  });
+
+  it("replaces the last good alerts with the next successful read, such as after an admin change", async () => {
+    vi.mocked(queryRows).mockResolvedValueOnce([outage]);
+    await getUpcomingSiteAlerts();
+    vi.mocked(queryRows).mockRejectedValueOnce(new Error("connection refused"));
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: true, alerts: [outage] });
+
+    // The alert was ended meanwhile; the database is back.
+    vi.mocked(queryRows).mockResolvedValueOnce([]);
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: true, alerts: [] });
+    vi.mocked(queryRows).mockRejectedValueOnce(new Error("connection refused"));
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: true, alerts: [] });
   });
 
   it("lets Next.js handle its own control-flow errors", async () => {

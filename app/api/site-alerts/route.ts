@@ -17,7 +17,8 @@ function unavailable() {
 // alerts, times and authors are never included. connection() keeps it out of the build, so the
 // build needs no database; the list comes from the same cache as the banner and is filtered by
 // the time of each request, and the response itself is never cached. If the alerts can't be read,
-// it answers 503; getUpcomingSiteAlerts() logs that failure itself.
+// getUpcomingSiteAlerts() returns the last list this process read, or, with none, a failure, and
+// then this answers 503; getUpcomingSiteAlerts() logs that failure itself.
 export async function GET() {
   await connection();
   try {
