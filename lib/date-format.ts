@@ -1,6 +1,14 @@
-// Shared date formatters. Dates are shown in UTC so server and browser render the same text.
+// Shared date formatters. Each uses a fixed time zone, never the server's or the browser's, so
+// server and browser render the same text.
 
-// For example "Dec 23, 2026".
+/**
+ * The university is in Connecticut. Admin pages show times in this zone, with its abbreviation,
+ * and admins enter service alert times in it.
+ */
+export const SITE_TIME_ZONE = "America/New_York";
+
+// For example "Dec 23, 2026". In UTC, which suits calendar dates stored without a time, such as
+// review due dates, changelog dates and UTC day counts: "2026-12-23" stays Dec 23 everywhere.
 export const shortDate = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -8,9 +16,34 @@ export const shortDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-// For example "Dec 23, 2026, 3:42 PM". Callers add " UTC" where it is shown.
-export const dateTime = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
+// For example "Dec 23, 2026": the day a moment fell on in Connecticut.
+export const siteDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: SITE_TIME_ZONE,
 });
+
+const siteDateTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: SITE_TIME_ZONE });
+const siteDateTimeSeconds = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: SITE_TIME_ZONE });
+const siteZoneName = new Intl.DateTimeFormat("en-US", { timeZone: SITE_TIME_ZONE, timeZoneName: "short" });
+
+/**
+ * A moment in Connecticut time with its zone, for example "Dec 24, 2026, 9:30 AM EST", or
+ * "Dec 24, 2026, 9:30:15 AM EST" with seconds. The one format for times on admin pages.
+ */
+export function formatSiteTime(date: Date, { seconds = false } = {}) {
+  const time = (seconds ? siteDateTimeSeconds : siteDateTime).format(date);
+  const zone = siteZoneName.formatToParts(date).find(({ type }) => type === "timeZoneName")?.value;
+  return zone ? `${time} ${zone}` : time;
+}
+
+/**
+ * formatSiteTime split into the day and the time, for example "Dec 24, 2026," and "9:30 AM EST",
+ * so a narrow column can wrap between them but never inside the time.
+ */
+export function siteTimeParts(date: Date, options: { seconds?: boolean } = {}) {
+  const text = formatSiteTime(date, options);
+  const split = text.lastIndexOf(", ");
+  return split < 0 ? { day: "", time: text } : { day: text.slice(0, split + 1), time: text.slice(split + 2) };
+}

@@ -1,6 +1,8 @@
 // Service alert banners: severities, form validation and which alerts show. Shared by the public
 // banner, the admin pages and their server actions, so it must stay free of server-only imports.
 
+import { SITE_TIME_ZONE } from "@/lib/date-format";
+
 export const alertSeverities = [
   { id: "outage", label: "Outage" },
   { id: "warning", label: "Warning" },
@@ -37,12 +39,8 @@ export const ALERT_MAX_DAYS_AHEAD = 366;
 /** Text for an alert link that has no text of its own. */
 export const ALERT_DEFAULT_LINK_TEXT = "More information";
 
-/**
- * Admins enter alert times as wall-clock times in this zone, and the admin pages show them in it.
- * The university is in Connecticut. A fixed zone, rather than the browser's or the server's, means
- * the server and the browser render the same text.
- */
-export const SITE_TIME_ZONE = "America/New_York";
+// Admins enter alert times as wall-clock times in SITE_TIME_ZONE, and the admin pages show them in it.
+export { SITE_TIME_ZONE };
 
 const severityRank: Record<AlertSeverity, number> = { outage: 0, warning: 1, info: 2 };
 
@@ -149,19 +147,6 @@ export function dateToWallTime(date: Date, timeZone = SITE_TIME_ZONE) {
   const { year, month, day, hour, minute } = zoneParts(date, timeZone);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
-}
-
-/** For example "Dec 24, 2026, 9:30 AM EST". */
-export const alertDateTime = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: SITE_TIME_ZONE,
-});
-
-export function formatAlertTime(date: Date) {
-  const zone = new Intl.DateTimeFormat("en-US", { timeZone: SITE_TIME_ZONE, timeZoneName: "short" })
-    .formatToParts(date).find(({ type }) => type === "timeZoneName")?.value;
-  return zone ? `${alertDateTime.format(date)} ${zone}` : alertDateTime.format(date);
 }
 
 // Form validation ------------------------------------------------------------------------------------

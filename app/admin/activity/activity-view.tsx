@@ -8,8 +8,8 @@ import {
   describeAuditEvent,
   type ActivityFilters,
 } from "@/lib/audit-events";
-import { formatAlertTime } from "@/lib/site-alerts";
 import { adminStyles, adminTable } from "../admin-styles";
+import SiteTime from "../site-time";
 
 const entityNames: Record<string, string> = {
   article: "article",
@@ -20,10 +20,6 @@ const entityNames: Record<string, string> = {
 
 const input = "min-h-10 min-w-0 w-full rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const secondaryButton = "inline-flex min-h-10 items-center justify-center rounded-lg border border-kb-line bg-kb-panel px-3.5 py-2 text-sm font-semibold text-kb-heading hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-
-function EventTime({ date }: { date: Date }) {
-  return <time dateTime={date.toISOString()}>{formatAlertTime(date)}</time>;
-}
 
 function roleName(role: ActivityEvent["actorRole"]) {
   return role === "admin" ? "Administrator" : role === "editor" ? "Editor" : null;
@@ -99,9 +95,9 @@ function ActivityRow({ event, filters }: { event: ActivityEvent; filters: Activi
   return (
     <tr className={adminTable.row}>
       <td data-label="When" className={adminTable.cell}>
-        <EventTime date={event.occurredAt} />
+        <SiteTime date={event.occurredAt} />
         {event.lastOccurredAt && (
-          <span className={adminStyles.rowDetail}>Last save <EventTime date={event.lastOccurredAt} /></span>
+          <span className={adminStyles.rowDetail}>Last save <SiteTime date={event.lastOccurredAt} /></span>
         )}
       </td>
       <td data-label="Who" className={adminTable.cell}><Actor event={event} /></td>

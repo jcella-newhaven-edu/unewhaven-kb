@@ -54,7 +54,9 @@ describe("ActivityView", () => {
 
     const [published, saved, deleted, cleanup] = rows;
     expect(within(published).getByRole("rowheader")?.textContent).toContain("Published “VPN setup”");
-    expect(within(published).getByText("Dec 24, 2026, 10:00 AM EST").getAttribute("datetime")).toBe("2026-12-24T15:00:00.000Z");
+    const when = published.querySelector("time")!;
+    expect(when.textContent).toBe("Dec 24, 2026, 10:00 AM EST");
+    expect(when.getAttribute("datetime")).toBe("2026-12-24T15:00:00.000Z");
     expect(within(published).getByRole("link", { name: "Open article: VPN setup" }).getAttribute("href")).toBe("/admin/articles/vpn");
     expect(within(published).getByRole("link", { name: "Only this article: VPN setup" }).getAttribute("href")).toBe("/admin/activity?article=vpn");
     expect(published.querySelector('[data-label="Who"]')?.textContent).toContain("Pat AdminAdministrator");

@@ -594,6 +594,17 @@ describe("AdminArticleForm", () => {
     expect(screen.queryByText("Enter alt text that describes the image.")).toBeNull();
   });
 
+  it("shows when the working draft was saved in Connecticut time", async () => {
+    const updated = new Date("2026-12-02T03:15:00Z");
+    renderForm({ ...vpnArticle, published: true, workingDraft: { ...vpnArticle, bodyText: "", updated, updatedToken: "t" } });
+    await bodyEditor();
+
+    const saved = within(publication()).getByText("Dec 1, 2026,", { exact: false }).closest("time")!;
+    expect(saved.textContent).toBe("Dec 1, 2026, 10:15 PM EST");
+    expect(saved.getAttribute("datetime")).toBe("2026-12-02T03:15:00.000Z");
+    expect(publication().textContent).not.toContain("UTC");
+  });
+
   it.each([
     ["without a working draft", null, "Revision restored."],
     ["into a working draft", { ...vpnArticle, bodyText: "Before you start\nInstall GlobalProtect.", updated: new Date("2026-12-02T10:00:00Z"), updatedToken: "2026-12-02T10:00:00.000000Z" }, "Revision restored as a working draft."],

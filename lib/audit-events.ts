@@ -4,8 +4,8 @@
 // server-only imports. lib/admin/audit.ts writes events; lib/data/audit-log.ts reads them.
 
 import { isArticleSlug } from "@/lib/admin/validation";
-import { shortDate } from "@/lib/date-format";
-import { formatAlertTime, isAlertSeverity, severityLabel } from "@/lib/site-alerts";
+import { formatSiteTime, shortDate } from "@/lib/date-format";
+import { isAlertSeverity, severityLabel } from "@/lib/site-alerts";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 
 /** Events older than this many days are deleted when an administrator opens the Activity page. */
@@ -254,7 +254,7 @@ function formatValue(key: string, value: AuditValue | undefined): string {
   if (Array.isArray(value)) return value.length ? value.map((item) => formatValue(key, item)).join(", ") : "none";
   if (typeof value === "string") {
     if (key === "reviewDueOn" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return shortDate.format(new Date(value));
-    if ((key === "startsAt" || key === "endsAt") && !Number.isNaN(Date.parse(value))) return formatAlertTime(new Date(value));
+    if ((key === "startsAt" || key === "endsAt") && !Number.isNaN(Date.parse(value))) return formatSiteTime(new Date(value));
     if (key === "severity" && isAlertSeverity(value)) return severityLabel(value);
     if (key === "role") return value === "admin" ? "Administrator" : value === "editor" ? "Editor" : value;
     return value;
@@ -372,7 +372,7 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
     case "article.purged": {
       const by = typeof details.deletedBy === "string" && details.deletedBy ? ` by ${details.deletedBy}` : "";
       const when = typeof details.deletedAt === "string" && !Number.isNaN(Date.parse(details.deletedAt))
-        ? ` on ${formatAlertTime(new Date(details.deletedAt))}` : "";
+        ? ` on ${formatSiteTime(new Date(details.deletedAt))}` : "";
       return {
         summary: details.automatic === true ? `Deleted ${name} permanently after ${TRASH_RETENTION_DAYS} days in the trash` : `Deleted ${name} permanently`,
         detail: `Moved to the trash${by}${when}.${details.wasPublished === true ? " It had been published." : ""}`,

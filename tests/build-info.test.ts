@@ -317,8 +317,8 @@ describe("build info formatting", () => {
     expect(versionAnchor("Unreleased")).toBe("unreleased");
   });
 
-  it("formats times and dates in UTC", () => {
-    expect(formatBuildTime(new Date("2026-12-23T15:42:00Z"))).toMatch(/^Dec 23, 2026, 3:42\sPM UTC$/);
+  it("formats build times in Connecticut time and release dates as written", () => {
+    expect(formatBuildTime(new Date("2026-12-23T15:42:00Z"))).toMatch(/^Dec 23, 2026, 10:42\sAM EST$/);
     // Midnight UTC is still the previous evening in New York, where the tests run.
     expect(formatReleaseDate("2026-12-23")).toBe("Dec 23, 2026");
   });

@@ -16,7 +16,7 @@ import AdminArticleForm from "../editor";
 import { MoveToTrash } from "../move-to-trash";
 import ArticleRevisions from "../revision-history";
 import { adminStyles as styles } from "../../admin-styles";
-import { dateTime } from "@/lib/date-format";
+import SiteTime from "../../site-time";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "../../admin-feedback";
 
@@ -44,13 +44,13 @@ function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAtt
           <dt>First published</dt>
           <dd>
             {article.publishedAt
-              ? <time dateTime={article.publishedAt.toISOString()}>{dateTime.format(article.publishedAt)} UTC</time>
+              ? <SiteTime date={article.publishedAt} />
               : "Not recorded"}
           </dd>
         </div>
         <div>
           <dt>Last edited</dt>
-          <dd><time dateTime={edited.toISOString()}>{dateTime.format(edited)} UTC</time></dd>
+          <dd><SiteTime date={edited} /></dd>
         </div>
         {showAttribution && (
           <div>

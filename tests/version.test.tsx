@@ -70,7 +70,7 @@ describe("VersionControl", () => {
     await user.tab();
     const tooltip = await screen.findByRole("tooltip");
     expect(tooltip.textContent).toMatch(/Build\s*64/);
-    expect(tooltip.textContent).toMatch(/Built\s*Dec 23, 2026, 3:42\sPM UTC/);
+    expect(tooltip.textContent).toMatch(/Built\s*Dec 23, 2026, 10:42\sAM EST/);
     expect(tooltip.textContent).toMatch(/Commit\s*0123456/);
     expect(tooltip.textContent).not.toContain(sha);
     expect(tooltip.textContent).toContain("Click for what's new");
@@ -107,7 +107,7 @@ describe("VersionControl", () => {
     const released = view.getByText("Dec 24, 2026");
     expect(released.tagName).toBe("TIME");
     expect(released.getAttribute("datetime")).toBe("2026-12-24");
-    const builtAt = view.getByText(/^Dec 23, 2026, 3:42\sPM UTC$/);
+    const builtAt = view.getByText(/^Dec 23, 2026, 10:42\sAM EST$/);
     expect(builtAt.getAttribute("datetime")).toBe("2026-12-23T15:42:00.000Z");
     expect(view.getByRole("link", { name: sha }).getAttribute("href")).toBe(`https://github.com/jcella-newhaven-edu/unewhaven-kb/commit/${sha}`);
     expect(view.getByRole("link", { name: "v0.2.0 on GitHub" }).getAttribute("href")).toBe(

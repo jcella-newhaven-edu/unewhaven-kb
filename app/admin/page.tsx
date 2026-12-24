@@ -4,7 +4,7 @@ import { Button, Chip, Dropdown, SearchField } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
 import { listArticleFeedback } from "@/lib/data/article-feedback";
-import { shortDate } from "@/lib/date-format";
+import { shortDate, siteDate } from "@/lib/date-format";
 import { log } from "@/lib/log";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "./admin-feedback";
@@ -271,7 +271,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                 )}
                                 {article.lastReviewedAt && (
                                   <span className={adminStyles.rowDetail}>
-                                    Reviewed <time dateTime={article.lastReviewedAt.toISOString()}>{shortDate.format(article.lastReviewedAt)}</time>
+                                    Reviewed <time dateTime={article.lastReviewedAt.toISOString()}>{siteDate.format(article.lastReviewedAt)}</time>
                                     {showAttribution && article.lastReviewerName && <span className="block">Reviewed by {article.lastReviewerName}</span>}
                                   </span>
                                 )}
@@ -289,11 +289,11 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                             )}
                             <td data-label="First published" className={adminTable.cell}>
                               {article.publishedAt
-                                ? <time dateTime={article.publishedAt.toISOString()}>{shortDate.format(article.publishedAt)}</time>
+                                ? <time dateTime={article.publishedAt.toISOString()}>{siteDate.format(article.publishedAt)}</time>
                                 : <span className={adminStyles.rowDetail}>Not recorded</span>}
                             </td>
                             <td data-label="Last edited" className={adminTable.cell}>
-                              <time dateTime={edited.toISOString()}>{shortDate.format(edited)}</time>
+                              <time dateTime={edited.toISOString()}>{siteDate.format(edited)}</time>
                               {showAttribution && (
                                 <span className={adminStyles.rowDetail}>{editorName ?? "Editor not recorded"}</span>
                               )}

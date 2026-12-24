@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Button } from "@heroui/react";
 import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, ClockIcon, DocumentTextIcon, MegaphoneIcon, PlusIcon, RectangleStackIcon, TrashIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
+import AdminBar from "./admin-bar";
 import { adminStyles } from "./admin-styles";
 import { AdminVersion } from "./version";
 
@@ -108,31 +109,33 @@ export function AdminHeader({
 }) {
   return (
     <>
-      <div className="mb-[clamp(1.25rem,3vw,2rem)] flex flex-wrap items-center justify-between gap-3 rounded-xl border border-kb-line bg-kb-panel px-3 py-[0.55rem]">
-        <nav aria-label="Administration" className="flex flex-wrap items-center gap-1.5">
+      {/* Below 42rem everything is one row that scrolls sideways, with the name and Sign out at
+          the end, instead of wrapping onto five rows. */}
+      <AdminBar className="mb-[clamp(1.25rem,3vw,2rem)] flex flex-wrap items-center justify-between gap-3 rounded-xl border border-kb-line bg-kb-panel px-3 py-[0.55rem] max-[42rem]:flex-nowrap max-[42rem]:justify-start max-[42rem]:gap-4 max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:px-2 max-[42rem]:py-1.5 max-[42rem]:scrollbar-thin">
+        <nav aria-label="Administration" className="flex flex-wrap items-center gap-1.5 max-[42rem]:flex-none max-[42rem]:flex-nowrap max-[42rem]:gap-0.5">
           {sections.filter(({ id }) => !adminOnlySections.has(id) || session.role === "admin").map(({ id, label, href, icon: Icon }) => (
             <Link
               key={id}
               href={href}
               prefetch={false}
               aria-current={section === id ? "page" : undefined}
-              className="flex items-center gap-1.5 rounded-[0.4rem] px-[0.7rem] py-[0.45rem] text-sm font-[620] text-kb-muted hover:bg-kb-hover hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-[0.4rem] px-[0.7rem] py-[0.45rem] text-sm font-[620] text-kb-muted hover:bg-kb-hover hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:text-kb-heading aria-[current=page]:shadow-[inset_0_-2px_0_var(--kb-heading)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[42rem]:min-h-11 max-[42rem]:flex-none"
             >
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               {label}
             </Link>
           ))}
         </nav>
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <div className="grid wrap-anywhere text-sm leading-[1.3] font-[650] text-kb-heading">
+        <div className="flex min-w-0 flex-wrap items-center gap-3 max-[42rem]:flex-none max-[42rem]:flex-nowrap max-[42rem]:border-s max-[42rem]:border-kb-line max-[42rem]:ps-4">
+          <div className="grid wrap-anywhere text-sm leading-[1.3] font-[650] text-kb-heading max-[42rem]:whitespace-nowrap max-[42rem]:[overflow-wrap:normal]">
             <span>{session.displayName}</span>
             <span className="text-xs leading-[1.3] font-medium text-kb-muted">{session.role === "admin" ? "Administrator" : "Editor"}</span>
           </div>
           <form action="/api/admin/auth/logout" method="post">
-            <Button type="submit" variant="secondary" size="sm">Sign out</Button>
+            <Button type="submit" variant="secondary" size="sm" className="max-[42rem]:min-h-11">Sign out</Button>
           </form>
         </div>
-      </div>
+      </AdminBar>
       <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="grid min-w-0 gap-[0.7rem]">
           {children}

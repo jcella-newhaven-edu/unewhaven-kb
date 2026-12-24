@@ -1,11 +1,27 @@
 import Link from "next/link";
 import { Chip } from "@heroui/react";
+import { ClockIcon, ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import type { TrashedArticle } from "@/lib/admin/trash";
-import { formatAlertTime } from "@/lib/site-alerts";
 import { TRASH_RETENTION_DAYS, trashDaysLeft, trashDaysLeftLabel, trashPurgeDate } from "@/lib/trash";
 import AdminFeedback from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
+import SiteTime from "../site-time";
 import { PurgeArticle, RestoreArticle } from "./trash-controls";
+
+/**
+ * Days left as a chip: red with a warning sign at 3 days or fewer, amber with a clock at 7 or fewer.
+ * The icons and the number say it too, so it never rests on colour alone.
+ */
+function DaysLeft({ days }: { days: number }) {
+  const urgency = days <= 3 ? "danger" : days <= 7 ? "warning" : "default";
+  const Icon = urgency === "danger" ? ExclamationTriangleIcon : urgency === "warning" ? ClockIcon : null;
+  return (
+    <Chip color={urgency} variant="soft" size="sm" className="whitespace-nowrap">
+      {Icon && <Icon aria-hidden="true" className="size-3.5 shrink-0" />}
+      <Chip.Label>{trashDaysLeftLabel(days)}</Chip.Label>
+    </Chip>
+  );
+}
 
 export type TrashNotice = { kind: "restored"; slug: string } | { kind: "purged" } | null;
 
@@ -42,9 +58,8 @@ export function TrashView({ articles, now, notice }: { articles: TrashedArticle[
                 <th scope="col" className={`${adminTable.column} w-[30%]`}>Article</th>
                 <th scope="col" className={adminTable.column}>Deleted by</th>
                 <th scope="col" className={adminTable.column}>Moved to trash</th>
-                <th scope="col" className={adminTable.column}>Was published</th>
                 <th scope="col" className={adminTable.column}>Deleted permanently in</th>
-                <th scope="col" className={`${adminTable.column} w-48`}>Actions</th>
+                <th scope="col" className={`${adminTable.column} w-68`}>Actions</th>
               </tr>
             </thead>
             <tbody className={adminTable.body}>
@@ -58,27 +73,23 @@ export function TrashView({ articles, now, notice }: { articles: TrashedArticle[
                         <span className="text-[0.9375rem] font-semibold text-kb-heading">{article.title}</span>
                         <span className={adminStyles.rowDetail}>/articles/{article.slug}</span>
                         <span className={adminStyles.rowDetail}>{article.topicTitle}</span>
+                        <span className={adminStyles.rowDetail}>{article.wasPublished ? "Was published" : "Was a draft"}</span>
                       </div>
                     </th>
                     <td data-label="Deleted by" className={adminTable.cell}>
                       {article.deletedByName ?? <span className={adminStyles.rowDetail}>Not recorded</span>}
                     </td>
                     <td data-label="Moved to trash" className={adminTable.cell}>
-                      <time dateTime={article.deletedAt.toISOString()}>{formatAlertTime(article.deletedAt)}</time>
-                    </td>
-                    <td data-label="Was published" className={adminTable.cell}>
-                      <Chip color={article.wasPublished ? "success" : "default"} variant="soft" size="sm">
-                        <Chip.Label>{article.wasPublished ? "Yes" : "No"}</Chip.Label>
-                      </Chip>
+                      <SiteTime date={article.deletedAt} />
                     </td>
                     <td data-label="Deleted permanently in" className={adminTable.cell}>
-                      {trashDaysLeftLabel(daysLeft)}
+                      <DaysLeft days={daysLeft} />
                       <span className={adminStyles.rowDetail}>
-                        <time dateTime={trashPurgeDate(article.deletedAt).toISOString()}>{formatAlertTime(trashPurgeDate(article.deletedAt))}</time>
+                        <SiteTime date={trashPurgeDate(article.deletedAt)} />
                       </span>
                     </td>
-                    <td data-label="Actions" className={adminTable.cell}>
-                      <div className="flex flex-wrap items-start gap-1">
+                    <td data-label="Actions" className={`${adminTable.cell} max-[52rem]:col-span-full`}>
+                      <div className="flex flex-wrap items-start gap-2">
                         <RestoreArticle {...target} />
                         <PurgeArticle {...target} />
                       </div>

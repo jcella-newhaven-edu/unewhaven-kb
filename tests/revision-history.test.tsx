@@ -67,7 +67,7 @@ function props(overrides: Partial<ComponentProps<typeof ArticleRevisions>> = {})
   };
 }
 
-const draftLabel = /Draft saved · Dec 1, 2026, 3:30:00 PM UTC/;
+const draftLabel = /Draft saved · Dec 1, 2026, 10:30:00 AM EST/;
 
 async function openHistory(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Revision history" }));
@@ -109,7 +109,7 @@ describe("ArticleRevisions", () => {
     const triggers = screen.getAllByRole("button", { expanded: false }).map((button) => button.textContent);
     expect(triggers).toEqual([
       expect.stringMatching(draftLabel),
-      expect.stringMatching(/^Published · Nov 30, 2026, 9:05:00 AM UTC/),
+      expect.stringMatching(/^Published · Nov 30, 2026, 4:05:00 AM EST/),
       expect.stringMatching(/^Starting version · /),
     ]);
     expect(screen.getByText("Showing the 50 most recent revisions. Older revisions are kept but not listed here.")).toBeTruthy();
@@ -234,7 +234,7 @@ describe("ArticleRevisions", () => {
 
     // Same revision id, rewritten by a later draft save.
     rerender(<ArticleRevisions {...props({ revisions: [revision({ createdAt: new Date("2026-12-01T15:45:00Z") })] })} />);
-    await user.click(screen.getByRole("button", { name: /Draft saved · Dec 1, 2026, 3:45:00 PM UTC/ }));
+    await user.click(screen.getByRole("button", { name: /Draft saved · Dec 1, 2026, 10:45:00 AM EST/ }));
 
     expect(await screen.findByText("Merged draft.")).toBeTruthy();
     expect(screen.queryByText("First draft.")).toBeNull();

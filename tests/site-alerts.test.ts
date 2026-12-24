@@ -8,9 +8,9 @@ import {
   ALERT_MAX_DAYS_AHEAD,
   alertStatus,
   dateToWallTime,
-  formatAlertTime,
   parseSiteAlertForm,
   validAlertLink,
+  SITE_TIME_ZONE,
   wallTimeToDate,
   type SiteAlert,
 } from "@/lib/site-alerts";
@@ -74,8 +74,8 @@ describe("wallTimeToDate and dateToWallTime", () => {
     },
   );
 
-  it("labels admin times with the zone", () => {
-    expect(formatAlertTime(new Date("2026-12-24T15:00:00Z"))).toBe("Dec 24, 2026, 10:00 AM EST");
+  it("uses the site's zone, which date-format also uses for admin times", () => {
+    expect(SITE_TIME_ZONE).toBe("America/New_York");
   });
 });
 

@@ -1,4 +1,4 @@
-import { dateTime, shortDate } from "@/lib/date-format";
+import { formatSiteTime, shortDate } from "@/lib/date-format";
 
 // Formatting for the version and build shown on admin pages. Safe to use in client components:
 // it reads no build values itself; lib/build-info.ts does that on the server.
@@ -32,9 +32,9 @@ export function versionAnchor(version: string): string {
   return version === "Unreleased" ? "unreleased" : `v${version}`;
 }
 
-// For example "Dec 23, 2026, 3:42 PM UTC".
+// For example "Dec 23, 2026, 10:42 AM EST", like every other time on admin pages.
 export function formatBuildTime(time: Date): string {
-  return `${dateTime.format(time)} UTC`;
+  return formatSiteTime(time);
 }
 
 // A changelog date such as 2026-12-23 as "Dec 23, 2026".

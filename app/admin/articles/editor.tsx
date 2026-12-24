@@ -12,7 +12,7 @@ import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/article
 import { articleTableExtensions } from "@/components/article-extensions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { validHref } from "@/lib/admin/validation";
-import { dateTime } from "@/lib/date-format";
+import SiteTime from "../site-time";
 import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
@@ -350,7 +350,7 @@ export default function AdminArticleForm({
             {workingDraft ? (
               <div className="grid min-w-0 gap-0.5 text-sm">
                 <span className="font-semibold text-kb-heading">Editing the working draft</span>
-                <span className={fieldHint}>Saved <time dateTime={workingDraft.updated.toISOString()}>{dateTime.format(workingDraft.updated)} UTC</time></span>
+                <span className={fieldHint}>Saved <SiteTime date={workingDraft.updated} /></span>
               </div>
             ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
             {saveError && (

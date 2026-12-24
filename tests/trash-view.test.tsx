@@ -53,22 +53,46 @@ describe("TrashView", () => {
 
     const table = screen.getByRole("table", { name: "Articles in the trash" });
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
-      "Article", "Deleted by", "Moved to trash", "Was published", "Deleted permanently in", "Actions",
+      "Article", "Deleted by", "Moved to trash", "Deleted permanently in", "Actions",
     ]);
     const [vpn, printing] = within(table).getAllByRole("row").slice(1);
-    expect(within(vpn).getByRole("rowheader").textContent).toBe("Connect to the VPN/articles/vpnNetwork");
+    expect(within(vpn).getByRole("rowheader").textContent).toBe("Connect to the VPN/articles/vpnNetworkWas published");
     expect(vpn.querySelector('[data-label="Deleted by"]')?.textContent).toBe("Pat Admin");
-    expect(within(vpn).getByText("Dec 20, 2026, 9:30 AM EST").getAttribute("datetime")).toBe("2026-12-20T14:30:00.000Z");
-    expect(vpn.querySelector('[data-label="Was published"]')?.textContent).toBe("Yes");
+    const moved = vpn.querySelector('[data-label="Moved to trash"] time')!;
+    expect(moved.textContent).toBe("Dec 20, 2026, 9:30 AM EST");
+    expect(moved.getAttribute("datetime")).toBe("2026-12-20T14:30:00.000Z");
+    // The line can break after the day, never inside the time.
+    expect(within(vpn.querySelector<HTMLElement>('[data-label="Moved to trash"]')!).getByText("9:30 AM EST").className).toContain("whitespace-nowrap");
     expect(vpn.querySelector('[data-label="Deleted permanently in"]')?.textContent).toBe("26 daysJan 19, 2027, 9:30 AM EST");
 
     expect(printing.querySelector('[data-label="Deleted by"]')?.textContent).toBe("Not recorded");
-    expect(printing.querySelector('[data-label="Was published"]')?.textContent).toBe("No");
+    expect(within(printing).getByRole("rowheader").textContent).toContain("Was a draft");
     expect(printing.querySelector('[data-label="Deleted permanently in"]')?.textContent).toMatch(/^1 day/);
 
     expect(within(vpn).getByRole("button", { name: "Restore Connect to the VPN" })).toBeTruthy();
     expect(within(vpn).getByRole("button", { name: "Delete permanently: Connect to the VPN" })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("marks articles close to permanent deletion with an icon and colour as well as the days", () => {
+    const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+    const at = (slug: string, days: number) => ({ ...articles[0], slug, title: slug, deletedAt: daysAgo(days) });
+    render(<TrashView articles={[at("calm", 20), at("this-week", 24), at("soon", 27), at("today", 30)]} now={now} notice={null} />);
+
+    const chip = (slug: string) => {
+      const row = screen.getByRole("rowheader", { name: new RegExp(`^${slug}`) }).closest("tr")!;
+      return row.querySelector<HTMLElement>('[data-label="Deleted permanently in"] [data-slot="chip"], [data-label="Deleted permanently in"] .chip')!;
+    };
+    expect(chip("calm").textContent).toBe("10 days");
+    expect(chip("calm").querySelector("svg")).toBeNull();
+    expect(chip("this-week").textContent).toBe("6 days");
+    expect(chip("this-week").className).toMatch(/warning/);
+    expect(chip("this-week").querySelector("svg[aria-hidden=true]")).not.toBeNull();
+    expect(chip("soon").textContent).toBe("3 days");
+    expect(chip("soon").className).toMatch(/danger/);
+    expect(chip("soon").querySelector("svg[aria-hidden=true]")).not.toBeNull();
+    expect(chip("today").textContent).toBe("Today");
+    expect(chip("today").className).toMatch(/danger/);
   });
 
   it("says when the trash is empty, and shows the restored and deleted notices", async () => {

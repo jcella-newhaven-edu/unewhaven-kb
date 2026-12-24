@@ -1,6 +1,6 @@
 import { Chip } from "@heroui/react";
 import type { ManagedUser } from "@/lib/admin/users";
-import { dateTime } from "@/lib/date-format";
+import SiteTime from "../site-time";
 
 export function UserRole({ role }: { role: ManagedUser["role"] }) {
   return (
@@ -11,5 +11,5 @@ export function UserRole({ role }: { role: ManagedUser["role"] }) {
 }
 
 export function UserDate({ value }: { value: Date }) {
-  return <time dateTime={value.toISOString()}>{dateTime.format(value)} UTC</time>;
+  return <SiteTime date={value} />;
 }

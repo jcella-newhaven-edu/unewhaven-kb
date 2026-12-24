@@ -3,6 +3,7 @@
 import { Disclosure } from "@heroui/react";
 import { useState } from "react";
 import type { AdminTopic, ArticleRevision } from "@/lib/admin/articles";
+import SiteTime from "../site-time";
 import { readArticleRevisionText } from "@/lib/admin/revision-actions";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import RestoreArticleRevision from "./restore-revision";
@@ -15,9 +16,6 @@ type RevisionText =
   | { status: "error"; message: string; signInRequired?: boolean }
   | { status: "ready"; bodyText: string };
 
-const revisionDate = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium", timeStyle: "medium", timeZone: "UTC",
-});
 
 const revisionLabels = new Map([
   ["baseline", "Starting version"],
@@ -193,7 +191,7 @@ export default function ArticleRevisions({ current, revisions, hasOlder, limit, 
                 <Disclosure.Heading level={4}>
                   <Disclosure.Trigger type="button" className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-xs font-semibold text-kb-heading hover:bg-kb-hover">
                     <span className="min-w-0">
-                      {revisionLabels.get(revision.kind) ?? "Revision"} · <time dateTime={revision.createdAt.toISOString()}>{revisionDate.format(revision.createdAt)} UTC</time>
+                      {revisionLabels.get(revision.kind) ?? "Revision"} · <SiteTime date={revision.createdAt} seconds />
                     </span>
                     <Disclosure.Indicator aria-hidden="true" />
                   </Disclosure.Trigger>

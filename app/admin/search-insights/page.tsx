@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { shortDate } from "@/lib/date-format";
 import { listSearchMisses } from "@/lib/data/search-insights";
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminGate, AdminHeader, AdminPage } from "../shell";
 
 export const metadata: Metadata = { title: "Search insights" };
-
-const formatDate = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
 
 export default function AdminSearchInsights() {
   return (
@@ -38,7 +34,7 @@ export default function AdminSearchInsights() {
                         <th scope="row" className={adminTable.name}>{query}</th>
                         <td data-label="Searches" className={adminTable.cell}>{count}</td>
                         <td data-label="Last submitted" className={adminTable.cell}>
-                          <time dateTime={date}>{formatDate.format(new Date(`${date}T00:00:00Z`))}</time>
+                          <time dateTime={date}>{shortDate.format(new Date(`${date}T00:00:00Z`))}</time>
                         </td>
                       </tr>
                     ))}

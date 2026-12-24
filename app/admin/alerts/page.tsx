@@ -3,12 +3,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Chip } from "@heroui/react";
 import { PlusIcon } from "@heroicons/react/24/outline";
+import SiteTime from "../site-time";
 import { listManagedSiteAlerts, type ManagedSiteAlert } from "@/lib/data/site-alerts";
 import {
   ALERT_DEFAULT_LINK_TEXT,
   ALERT_MAX_SHOWN,
   alertStatus,
-  formatAlertTime,
   severityLabel,
   type AlertSeverity,
   type AlertStatus,
@@ -38,10 +38,6 @@ const severityColor: Record<AlertSeverity, "danger" | "warning" | "accent"> = {
   warning: "warning",
   info: "accent",
 };
-
-function AlertTime({ date }: { date: Date }) {
-  return <time dateTime={date.toISOString()}>{formatAlertTime(date)}</time>;
-}
 
 function AlertTable({ alerts, status, title }: { alerts: ManagedSiteAlert[]; status: AlertStatus; title: string }) {
   return (
@@ -73,8 +69,8 @@ function AlertTable({ alerts, status, title }: { alerts: ManagedSiteAlert[]; sta
                 </span>
               </div>
             </th>
-            <td data-label="Starts" className={adminTable.cell}><AlertTime date={alert.startsAt} /></td>
-            <td data-label="Ends" className={adminTable.cell}><AlertTime date={alert.endsAt} /></td>
+            <td data-label="Starts" className={adminTable.cell}><SiteTime date={alert.startsAt} /></td>
+            <td data-label="Ends" className={adminTable.cell}><SiteTime date={alert.endsAt} /></td>
             <td data-label="Actions" className={adminTable.cell}>
               <div className="flex flex-wrap items-start gap-1">
                 <AdminEditLink href={`/admin/alerts/${alert.id}`} title={alert.message} />
