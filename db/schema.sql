@@ -82,7 +82,18 @@ CREATE TABLE IF NOT EXISTS articles (
     last_reviewer_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
     -- Advanced by a trigger below whenever the review fields change, so a stale review form can't
     -- overwrite a newer one.
-    review_version bigint NOT NULL DEFAULT 0
+    review_version bigint NOT NULL DEFAULT 0,
+    -- The trash: deleting an article sets deleted_at, who did it, and whether it was published, and
+    -- unpublishes it. The app treats a trashed article as gone, restores it unpublished, and removes
+    -- it for good 30 days later. A trashed article can never be published.
+    deleted_at timestamptz,
+    deleted_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    was_published boolean,
+    CONSTRAINT articles_trash_fields CHECK (
+        (deleted_at IS NULL AND deleted_by IS NULL AND was_published IS NULL)
+        OR (deleted_at IS NOT NULL AND was_published IS NOT NULL)
+    ),
+    CONSTRAINT articles_trash_not_published CHECK (deleted_at IS NULL OR NOT published)
 );
 
 CREATE INDEX IF NOT EXISTS article_search
@@ -90,6 +101,10 @@ CREATE INDEX IF NOT EXISTS article_search
 
 CREATE INDEX IF NOT EXISTS articles_published_updated
     ON articles (updated DESC) WHERE published;
+
+-- The Trash page and the automatic purge read trashed articles by age.
+CREATE INDEX IF NOT EXISTS articles_trash
+    ON articles (deleted_at) WHERE deleted_at IS NOT NULL;
 
 -- No index on topic_slug: topic pages find their articles through article_topic_memberships, which
 -- an index on articles can't serve.
@@ -243,6 +258,44 @@ CREATE TABLE IF NOT EXISTS site_alerts (
 -- The banner reads alerts that haven't ended yet.
 CREATE INDEX IF NOT EXISTS site_alerts_ends_at
     ON site_alerts (ends_at);
+
+-- Audit log ----------------------------------------------------------------------------------------
+
+-- Who changed what in the admin area, for the administrators' Activity page. Each row is written in
+-- the same transaction as the change it records. actor_name and actor_role are copied at the time,
+-- so history survives a removed account; both are NULL for changes the app makes itself. Details
+-- hold field names and short old and new values, never article bodies, email addresses or tokens.
+-- Repeated draft saves by one person update one row (repeat_count, last_occurred_at). The action
+-- names are listed in lib/audit-events.ts; the check only fixes their form. The app deletes rows
+-- older than 730 days.
+CREATE TABLE IF NOT EXISTS audit_events (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    occurred_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    actor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    actor_name text,
+    actor_role text CHECK (actor_role IN ('admin', 'editor')),
+    action text NOT NULL CHECK (action ~ '^[a-z_]+\.[a-z_]+$' AND char_length(action) <= 64),
+    entity_type text NOT NULL
+        CHECK (entity_type IN ('article', 'topic', 'alert', 'account', 'content', 'image', 'system')),
+    entity_id text,
+    entity_label text,
+    details jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(details) = 'object'),
+    repeat_count integer NOT NULL DEFAULT 1 CHECK (repeat_count >= 1),
+    last_occurred_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS audit_events_recent
+    ON audit_events (occurred_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS audit_events_entity
+    ON audit_events (entity_type, entity_id, occurred_at DESC);
+
+CREATE INDEX IF NOT EXISTS audit_events_actor
+    ON audit_events (actor_id, occurred_at DESC);
+
+-- Follows an article from an old URL slug to the next one, to link old events to the article.
+CREATE INDEX IF NOT EXISTS audit_events_slug_changes
+    ON audit_events ((details->'slug'->>'from'), occurred_at) WHERE action = 'article.slug_changed';
 
 -- Article slugs ------------------------------------------------------------------------------------
 

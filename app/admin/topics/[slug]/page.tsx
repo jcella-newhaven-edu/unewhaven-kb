@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@heroui/react";
 import { listManagedTopics } from "@/lib/admin/topics";
+import { topicUsedByTrash } from "@/lib/trash";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import { adminStyles } from "../../admin-styles";
 import TopicForm from "../editor";
@@ -46,18 +48,32 @@ export default function EditAdminTopic({
                     <dt>Articles assigned</dt>
                     <dd>{topic.articleCount}</dd>
                   </div>
+                  {session.role === "admin" && topic.trashedCount > 0 && (
+                    <div>
+                      <dt>Articles in the trash</dt>
+                      <dd>{topic.trashedCount}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Subtopics</dt>
                     <dd>{topic.childCount}</dd>
                   </div>
                 </dl>
                 {session.role === "admin" && (
-                  deleteBlocker ? (
+                  deleteBlocker || topic.trashedCount > 0 ? (
                     <div className="mt-3.5 grid justify-items-start gap-2.5 border-t border-kb-line pt-3.5">
                       <Button type="button" variant="danger-soft" isDisabled>Delete topic</Button>
-                      <p className="text-[0.8125rem] text-kb-muted">
-                        Move or remove {deleteBlocker} before deleting this topic.{hasArticles && " Drafts count as articles."}
-                      </p>
+                      {deleteBlocker && (
+                        <p className="text-[0.8125rem] text-kb-muted">
+                          Move or remove {deleteBlocker} before deleting this topic.{hasArticles && " Drafts count as articles."}
+                        </p>
+                      )}
+                      {topic.trashedCount > 0 && (
+                        <p className="text-[0.8125rem] text-kb-muted">
+                          {topicUsedByTrash(topic.trashedCount)}{" "}
+                          <Link href="/admin/trash" className={adminStyles.backLink} prefetch={false}>Open Trash</Link>
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <DeleteTopic slug={topic.slug} title={topic.title} updatedToken={topic.updatedToken} />

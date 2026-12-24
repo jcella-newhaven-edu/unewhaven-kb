@@ -6,18 +6,19 @@ import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "
 import { listArticleFeedback } from "@/lib/data/article-feedback";
 import { shortDate } from "@/lib/date-format";
 import { log } from "@/lib/log";
+import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "./admin-feedback";
 import ArticleFeedbackReport from "./article-feedback-report";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
-import { DeleteArticle } from "./articles/delete";
+import { MoveToTrash } from "./articles/move-to-trash";
 import MarkReviewed from "./articles/mark-reviewed";
 import { AdminEditLink, compareSortValues, MobileSort, nextSort, parseSort, SortHeader, type SortColumn, type SortState } from "./table-sort";
 
 type AdminSearch = {
   error?: string | string[];
   status?: string | string[];
-  deleted?: string | string[];
+  trashed?: string | string[];
   q?: string | string[];
   sort?: string | string[];
   dir?: string | string[];
@@ -161,7 +162,12 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
           return (
             <>
               <AdminHeader title="Articles" session={session} actions={<AdminCreateLink section="articles" />} />
-              {query.deleted === "1" && <AdminFeedback status="success" className="mb-5 max-w-3xl">Article deleted.</AdminFeedback>}
+              {query.trashed === "1" && (
+                <AdminFeedback status="success" className="mb-5 max-w-3xl">
+                  Article moved to the trash. An administrator can restore it for {TRASH_RETENTION_DAYS} days.{" "}
+                  {session.role === "admin" && <Link href="/admin/trash" className={adminStyles.backLink} prefetch={false}>Open Trash</Link>}
+                </AdminFeedback>
+              )}
               {query.reviewed === "1" && <AdminFeedback status="success" className="mb-5 max-w-3xl">Review recorded.</AdminFeedback>}
               <div className={adminStyles.directory}>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-kb-line px-4 py-3.5 max-[42rem]:p-3">
@@ -304,7 +310,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                   returnQuery={returnQuery}
                                 />
                                 {showAttribution && (
-                                  <DeleteArticle compact slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />
+                                  <MoveToTrash compact slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />
                                 )}
                               </div>
                             </td>

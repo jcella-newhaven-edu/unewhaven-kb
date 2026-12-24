@@ -16,7 +16,7 @@ Use a separate app registration for production, so dev's client secret and role 
 
    | Value | Who gets it |
    | --- | --- |
-   | `KB.Admin` | People who manage the knowledge base. Admins can also delete articles and topics and see users and article attribution. |
+   | `KB.Admin` | People who manage the knowledge base. Admins can also move articles to the trash, restore them or delete them permanently, delete topics, and see users and article attribution. |
    | `KB.Editor` | Everyone else on the team who writes content, including student workers. Editors can create and edit articles and topics, change article URLs, save drafts, and publish and unpublish, but cannot delete anything. |
 
    The values must be exactly `KB.Admin` and `KB.Editor`. Display names and descriptions can be anything.
@@ -146,6 +146,8 @@ DELETE FROM admin_sessions s USING admin_accounts a
  WHERE s.account_id = a.id AND lower(a.email) = lower('person@example.edu');
 SQL
 ```
+
+Their articles stay, and the audit log keeps their name. To review what they changed, open **Admin → Activity** and filter by the person. Editors can't delete articles; if an administrator removed one by mistake, restore it from **Admin → Trash** within 30 days.
 
 ## PostgreSQL major upgrade
 

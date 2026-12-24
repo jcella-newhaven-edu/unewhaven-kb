@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createSiteAlert, deleteSiteAlert, endSiteAlert, updateSiteAlert } from "@/lib/admin/alert-actions";
+import { recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
-import { queryRows } from "@/lib/postgres";
+import { queryRows, withTransaction } from "@/lib/postgres";
 import {
   activeSiteAlerts,
   ALERT_MAX_DAYS_AHEAD,
@@ -20,7 +21,15 @@ import { log } from "@/lib/log";
 import { resetThrottledLogs } from "@/lib/throttled-log";
 
 vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn(), getAdminSession: vi.fn() }));
-vi.mock("@/lib/postgres", () => ({ queryRows: vi.fn() }));
+const client = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock("@/lib/postgres", () => ({
+  queryRows: vi.fn(),
+  withTransaction: vi.fn((run: (transaction: typeof client) => Promise<unknown>) => run(client)),
+}));
+vi.mock("@/lib/admin/audit", () => ({
+  auditActor: (session: unknown) => session,
+  recordAudit: vi.fn(),
+}));
 vi.mock("@/lib/log", () => ({ log: vi.fn() }));
 vi.mock("next/cache", () => ({ updateTag: vi.fn(), cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -252,9 +261,20 @@ describe("alert actions", () => {
   const actions = { createSiteAlert, updateSiteAlert, endSiteAlert, deleteSiteAlert };
   const id = "7f0c2a52-4d9b-4f39-8f5e-6f3bb0f0b0a1";
 
+  const stored = {
+    severity: "warning",
+    message: "Planned maintenance tonight.",
+    linkUrl: null,
+    linkText: null,
+    startsAt: new Date("2026-12-24T14:00:00Z"),
+    endsAt: new Date("2026-12-24T18:00:00Z"),
+  };
+
   beforeEach(() => {
     vi.mocked(readAdminSession).mockReset();
-    vi.mocked(queryRows).mockReset();
+    client.query.mockReset();
+    vi.mocked(withTransaction).mockClear();
+    vi.mocked(recordAudit).mockReset();
     vi.mocked(updateTag).mockReset();
     vi.mocked(redirect).mockClear();
   });
@@ -262,7 +282,8 @@ describe("alert actions", () => {
   it.each(Object.entries(actions))("%s refuses editors, so student workers can't post a banner", async (_name, action) => {
     vi.mocked(readAdminSession).mockResolvedValue({ id: "e", displayName: "Editor", email: null, role: "editor" });
     expect(await action({}, form({ ...valid, id, updatedToken: "1" }))).toEqual({ error: "Only administrators can manage service alerts." });
-    expect(queryRows).not.toHaveBeenCalled();
+    expect(withTransaction).not.toHaveBeenCalled();
+    expect(recordAudit).not.toHaveBeenCalled();
     expect(updateTag).not.toHaveBeenCalled();
   });
 
@@ -271,7 +292,7 @@ describe("alert actions", () => {
     expect(await action({}, form(valid))).toMatchObject({ signInRequired: true });
     vi.mocked(readAdminSession).mockResolvedValue(undefined);
     expect(await action({}, form(valid))).toEqual({ error: "Your sign-in could not be checked. Try again." });
-    expect(queryRows).not.toHaveBeenCalled();
+    expect(withTransaction).not.toHaveBeenCalled();
   });
 
   describe("for an administrator", () => {
@@ -279,27 +300,53 @@ describe("alert actions", () => {
       vi.mocked(readAdminSession).mockResolvedValue({ id: "admin-id", displayName: "Admin", email: null, role: "admin" });
     });
 
-    it("posts a valid alert, updates the banner's cache tag and returns to the list", async () => {
-      vi.mocked(queryRows).mockResolvedValue([]);
+    it("posts a valid alert, records it in the audit log, updates the banner's cache tag and returns to the list", async () => {
+      client.query.mockResolvedValue({ rows: [{ id }] });
       // An end more than a year away is refused before the database.
       expect(await createSiteAlert({}, form({ ...valid, endsAt: "2099-01-01T00:00" }))).toHaveProperty(["fieldErrors", "endsAt"]);
-      expect(queryRows).not.toHaveBeenCalled();
+      expect(withTransaction).not.toHaveBeenCalled();
+      expect(recordAudit).not.toHaveBeenCalled();
 
       const soon = dateToWallTime(new Date(Date.now() + 3_600_000));
       await expect(createSiteAlert({}, form({ ...valid, endsAt: soon }))).rejects.toThrow("redirect /admin/alerts?saved=created");
-      const [, values] = vi.mocked(queryRows).mock.calls[0];
+      const [, values] = client.query.mock.calls[0];
       expect(values?.slice(0, 4)).toEqual(["outage", "Wi-Fi is down in Bartels Hall.", null, null]);
       expect(values?.[6]).toBe("admin-id");
+      expect(recordAudit).toHaveBeenCalledWith(client, expect.objectContaining({ id: "admin-id" }), {
+        action: "alert.created",
+        entityId: id,
+        entityLabel: "Wi-Fi is down in Bartels Hall.",
+        details: { severity: "outage", startsAt: expect.any(Date), endsAt: wallTimeToDate(soon), link: false },
+      });
       expect(updateTag).toHaveBeenCalledWith("site-alerts");
     });
 
-    it("returns field errors without saving", async () => {
+    it("returns field errors without saving or recording anything", async () => {
       expect(await createSiteAlert({}, form({ ...valid, linkUrl: "http://example.edu" }))).toHaveProperty(["fieldErrors", "linkUrl"]);
-      expect(queryRows).not.toHaveBeenCalled();
+      expect(withTransaction).not.toHaveBeenCalled();
+      expect(recordAudit).not.toHaveBeenCalled();
+    });
+
+    it("records which fields an edit changed, with the old and new severity and times", async () => {
+      client.query.mockResolvedValue({ rows: [stored] });
+      const later = dateToWallTime(new Date(Date.now() + 7_200_000));
+      await expect(updateSiteAlert({}, form({ ...valid, endsAt: later, id, updatedToken: "5" })))
+        .rejects.toThrow("redirect /admin/alerts?saved=updated");
+      expect(recordAudit).toHaveBeenCalledWith(client, expect.anything(), {
+        action: "alert.updated",
+        entityId: id,
+        entityLabel: valid.message,
+        details: {
+          changed: ["severity", "message", "startsAt", "endsAt"],
+          severity: { from: "warning", to: "outage" },
+          startsAt: { from: stored.startsAt, to: expect.any(Date) },
+          endsAt: { from: stored.endsAt, to: wallTimeToDate(later) },
+        },
+      });
     });
 
     it("reports a stale edit, an alert that isn't showing, and a deleted alert", async () => {
-      vi.mocked(queryRows).mockResolvedValue([]);
+      client.query.mockResolvedValue({ rows: [] });
       const soon = dateToWallTime(new Date(Date.now() + 3_600_000));
       expect(await updateSiteAlert({}, form({ ...valid, endsAt: soon, id, updatedToken: "5" })))
         .toEqual({ error: expect.stringMatching(/changed or was removed/) });
@@ -308,18 +355,33 @@ describe("alert actions", () => {
       expect(await endSiteAlert({}, form({ id }))).toEqual({ error: expect.stringMatching(/showing now/) });
       expect(await deleteSiteAlert({}, form({ id }))).toEqual({ error: expect.stringMatching(/already deleted/) });
       expect(updateTag).not.toHaveBeenCalled();
+      expect(recordAudit).not.toHaveBeenCalled();
     });
 
-    it("ends and deletes alerts, updating the banner each time", async () => {
-      vi.mocked(queryRows).mockResolvedValue([{ "?column?": 1 }]);
+    it("ends and deletes alerts, recording each with a snapshot of a deleted alert, and updating the banner each time", async () => {
+      const ended = new Date("2026-12-24T15:00:00Z");
+      client.query.mockImplementation(async (sql: string) => ({ rows: [sql.includes("RETURNING ends_at") ? { endsAt: ended } : stored] }));
       await expect(endSiteAlert({}, form({ id }))).rejects.toThrow("redirect /admin/alerts?saved=ended");
       await expect(deleteSiteAlert({}, form({ id }))).rejects.toThrow("redirect /admin/alerts?saved=deleted");
+      expect(vi.mocked(recordAudit).mock.calls.map(([, , event]) => event)).toEqual([
+        {
+          action: "alert.ended",
+          entityId: id,
+          entityLabel: stored.message,
+          details: { changed: ["endsAt"], endsAt: { from: stored.endsAt, to: ended } },
+        },
+        { action: "alert.deleted", entityId: id, entityLabel: stored.message, details: stored },
+      ]);
       expect(updateTag).toHaveBeenCalledTimes(2);
     });
 
-    it("turns a database failure into a form error", async () => {
-      vi.mocked(queryRows).mockRejectedValue(new Error("connection refused"));
+    it("turns a database failure, including one writing the audit event, into a form error", async () => {
+      vi.mocked(withTransaction).mockRejectedValueOnce(new Error("connection refused"));
       expect(await deleteSiteAlert({}, form({ id }))).toEqual({ error: "The alert could not be deleted. Try again." });
+      client.query.mockResolvedValue({ rows: [stored] });
+      vi.mocked(recordAudit).mockRejectedValueOnce(new Error("audit_events_action_check"));
+      expect(await deleteSiteAlert({}, form({ id }))).toEqual({ error: "The alert could not be deleted. Try again." });
+      expect(updateTag).not.toHaveBeenCalled();
     });
   });
 });

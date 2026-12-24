@@ -30,7 +30,8 @@ export async function GET(request: Request) {
   if (!isPageDownload(request)) {
     return json({ error: "Download the export from the Import / Export page." }, 403);
   }
-  if (!await getAdminSession()) {
+  const session = await getAdminSession();
+  if (!session) {
     return json({ error: "Sign in with an editorial account to export content.", signInRequired: true }, 403);
   }
 
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const result = await exportContentTransfer(scope, topic);
+    const result = await exportContentTransfer(scope, topic, session.id);
     if ("error" in result) return json(result, 422);
     return new Response(result.json, {
       headers: {

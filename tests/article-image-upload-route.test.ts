@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   getAdminSession: vi.fn(),
   isAdminOrigin: vi.fn(),
-  queryRows: vi.fn(),
+  withTransaction: vi.fn(),
 }));
 
 vi.mock("@/lib/admin/auth", () => ({ getAdminSession: mocks.getAdminSession, isAdminOrigin: mocks.isAdminOrigin }));
 vi.mock("@/lib/admin/image-cleanup", () => ({ removeOrphanedImages: vi.fn() }));
-vi.mock("@/lib/postgres", () => ({ queryRows: mocks.queryRows }));
+vi.mock("@/lib/postgres", () => ({ withTransaction: mocks.withTransaction }));
 vi.mock("next/server", () => ({ after: vi.fn() }));
 
 const { POST } = await import("@/app/api/admin/article-images/route");
@@ -22,7 +22,7 @@ function upload() {
 beforeEach(() => {
   mocks.getAdminSession.mockReset().mockResolvedValue(null);
   mocks.isAdminOrigin.mockReset().mockReturnValue(true);
-  mocks.queryRows.mockReset();
+  mocks.withTransaction.mockReset();
 });
 
 describe("article image upload", () => {
@@ -30,7 +30,7 @@ describe("article image upload", () => {
     const response = await POST(upload());
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "Sign in with an editorial account to upload images.", signInRequired: true });
-    expect(mocks.queryRows).not.toHaveBeenCalled();
+    expect(mocks.withTransaction).not.toHaveBeenCalled();
   });
 
   it("doesn't offer sign-in for a request from another origin", async () => {

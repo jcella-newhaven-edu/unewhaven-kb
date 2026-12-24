@@ -39,6 +39,8 @@ describe("content export GET", () => {
       expect(response.status, JSON.stringify(headers)).toBe(200);
     }
     expect(mocks.exportContentTransfer).toHaveBeenCalledTimes(4);
+    // The exporter's account, for the audit log.
+    expect(mocks.exportContentTransfer).toHaveBeenCalledWith("all", "", "1");
   });
 
   it("refuses images and other embedded loads, and requests from other sites, before starting an export", async () => {

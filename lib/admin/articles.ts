@@ -92,17 +92,28 @@ async function requireEditorialAccess() {
   return session;
 }
 
+/** Every article not in the trash, most recently edited first. */
 export async function listAdminArticles(): Promise<AdminArticleSummary[]> {
   const session = await requireEditorialAccess();
   return queryRows<AdminArticleSummary>(
-    `SELECT ${fields} ${from} ORDER BY GREATEST(draft.updated, a.updated) DESC, a.slug`,
+    `SELECT ${fields} ${from} WHERE a.deleted_at IS NULL ORDER BY GREATEST(draft.updated, a.updated) DESC, a.slug`,
     [session.id],
   );
 }
 
-export async function getAdminArticle(slug: string): Promise<AdminArticle | null> {
+/** An article in the trash, which the editor page shows a notice for instead of the form. */
+export type TrashedArticleNotice = { trashed: true; slug: string; title: string };
+
+/** The article to edit, a notice if it is in the trash, or null if there is none. */
+export async function getAdminArticle(slug: string): Promise<AdminArticle | TrashedArticleNotice | null> {
   const session = await requireEditorialAccess();
   if (!isArticleSlug(slug)) return null;
+
+  const [trashed] = await queryRows<{ title: string }>(
+    "SELECT title FROM articles WHERE slug = $1 AND deleted_at IS NOT NULL",
+    [slug],
+  );
+  if (trashed) return { trashed: true, slug, title: trashed.title };
 
   const [article] = await queryRows<Omit<AdminArticle, "workingDraft"> & {
     workingDraft: Omit<WorkingDraft, "updated"> | null;
@@ -113,7 +124,7 @@ export async function getAdminArticle(slug: string): Promise<AdminArticle | null
               'topicSlug', draft.topic_slug, 'topicSlugs', draft.topic_slugs,
               'body', draft.body, 'bodyText', draft.body_text, 'updatedToken', ${draftToken}
             ) END AS "workingDraft"
-     ${from} WHERE a.slug = $2`,
+     ${from} WHERE a.slug = $2 AND a.deleted_at IS NULL`,
     [session.id, slug],
   );
   if (!article) return null;
@@ -145,7 +156,7 @@ export async function listArticleRevisions(slug: string): Promise<{ revisions: A
             r.body IS DISTINCT FROM COALESCE(draft.body, a.body) AS "bodyChanged",
             r.body_text IS DISTINCT FROM COALESCE(draft.body_text, a.body_text) AS "bodyTextChanged"
      FROM article_revisions r
-     JOIN articles a ON a.slug = r.article_slug
+     JOIN articles a ON a.slug = r.article_slug AND a.deleted_at IS NULL
      LEFT JOIN article_working_drafts draft ON draft.article_slug = a.slug
      LEFT JOIN admin_accounts viewer ON viewer.id = $1 AND viewer.role = 'admin'
      LEFT JOIN admin_accounts editor ON editor.id = r.editor_id AND editor.tenant_id = viewer.tenant_id

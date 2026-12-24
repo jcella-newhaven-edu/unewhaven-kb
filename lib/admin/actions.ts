@@ -15,6 +15,15 @@ import {
   saveWorkingDraft,
   type ArticleSnapshot,
 } from "@/lib/admin/article-editorial";
+import {
+  articleChanges,
+  articleTopicList,
+  auditActor,
+  auditPersonName,
+  recordAudit,
+  topicsDiffer,
+  type AuditActor,
+} from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { lockArticleImages, missingImageError } from "@/lib/admin/image-references";
 import {
@@ -23,7 +32,10 @@ import {
   validateArticleEditVersion,
   validateArticleRevisionId,
 } from "@/lib/admin/validation";
+import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
+import { articleInTrash, slugInTrash } from "@/lib/trash";
+import { purgeExpiredTrash } from "@/lib/admin/trash";
 
 export type { ArticleActionState } from "@/lib/admin/validation";
 
@@ -35,6 +47,8 @@ const staleReview = {
   fieldErrors: { reviewToken: "Undo your review changes to save your other edits, then set them again after the page reloads." },
 };
 const slugConflict = { fieldErrors: { slug: "An article or its URL redirect already uses this slug." } };
+const slugTrashConflict = { fieldErrors: { slug: slugInTrash } };
+const inTrash = { error: articleInTrash };
 const signIn = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
 const saveFailed = { error: "The article could not be saved. Try again." };
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
@@ -52,14 +66,24 @@ async function lockSelectedTopics(client: PoolClient, topicSlugs: string[]): Pro
     : { fieldErrors: { topicSlug: "Choose an existing primary topic." } };
 }
 
-async function slugAvailable(client: PoolClient, slug: string, currentSlug: string | null) {
-  const { rows: [result] } = await client.query<{ taken: boolean }>(
-    `SELECT EXISTS (SELECT 1 FROM articles WHERE slug = $1 AND slug IS DISTINCT FROM $2)
-         OR EXISTS (SELECT 1 FROM article_slug_redirects WHERE old_slug = $1 AND article_slug IS DISTINCT FROM $2)
-           AS taken`,
+/**
+ * Whether another article, or a redirect to one, uses `slug`: "free", "taken", or "trash" when the
+ * article using it is in the trash, so the editor can be told to restore or purge it first.
+ */
+async function slugUse(client: PoolClient, slug: string, currentSlug: string | null): Promise<"free" | "taken" | "trash"> {
+  const { rows: [owner] } = await client.query<{ trashed: boolean }>(
+    `SELECT a.deleted_at IS NOT NULL AS trashed FROM articles a
+     WHERE a.slug IS DISTINCT FROM $2 AND (
+       a.slug = $1 OR a.slug = (SELECT article_slug FROM article_slug_redirects WHERE old_slug = $1)
+     )
+     ORDER BY trashed LIMIT 1`,
     [slug, currentSlug],
   );
-  return !result.taken;
+  return !owner ? "free" : owner.trashed ? "trash" : "taken";
+}
+
+function slugFailure(use: "taken" | "trash") {
+  return use === "trash" ? slugTrashConflict : slugConflict;
 }
 
 // Call after the article locks. This locks the body's images until commit, so cleanup can't remove them.
@@ -80,6 +104,73 @@ async function validateOwner(client: PoolClient, ownerId: string | null | undefi
     [ownerId, editorId],
   );
   return rowCount === 1 ? null : { fieldErrors: { ownerId: "Choose an editorial account in your organization." } };
+}
+
+async function accountName(client: PoolClient, id: string | null | undefined) {
+  if (!id) return null;
+  const { rows: [account] } = await client.query<{ name: string }>(
+    "SELECT display_name AS name FROM admin_accounts WHERE id = $1", [id],
+  );
+  return account?.name ? auditPersonName(account.name) : null;
+}
+
+/**
+ * The review owner and due date changes a save will make, as audit details, or null if it changes
+ * neither. Call before saving, with the article row locked.
+ */
+async function reviewChanges(
+  client: PoolClient,
+  slug: string,
+  ownerId: string | null | undefined,
+  reviewDueOn: string | null | undefined,
+) {
+  if (ownerId === undefined && reviewDueOn === undefined) return null;
+  const { rows: [current] } = await client.query<{ ownerId: string | null; ownerName: string | null; reviewDueOn: string | null }>(
+    `SELECT a.owner_id::text AS "ownerId", owner.display_name AS "ownerName",
+            to_char(a.review_due_on, 'YYYY-MM-DD') AS "reviewDueOn"
+     FROM articles a LEFT JOIN admin_accounts owner ON owner.id = a.owner_id WHERE a.slug = $1`,
+    [slug],
+  );
+  if (!current) return null;
+  const changed: string[] = [];
+  const details: Record<string, unknown> = {};
+  if (ownerId !== undefined && ownerId !== current.ownerId) {
+    changed.push("owner");
+    details.owner = { from: current.ownerName ? auditPersonName(current.ownerName) : null, to: await accountName(client, ownerId) };
+  }
+  if (reviewDueOn !== undefined && reviewDueOn !== current.reviewDueOn) {
+    changed.push("reviewDueOn");
+    details.reviewDueOn = { from: current.reviewDueOn, to: reviewDueOn };
+  }
+  return changed.length ? { changed, ...details } : null;
+}
+
+/**
+ * Records the separate events for a change to an article's canonical row: a new URL slug, then
+ * changed topics. Call before the save's own event, so the slug change comes first.
+ */
+async function recordCanonicalChanges(
+  client: PoolClient,
+  actor: AuditActor,
+  before: ArticleSnapshot,
+  after: ArticleSnapshot,
+) {
+  if (before.slug !== after.slug) {
+    await recordAudit(client, actor, {
+      action: "article.slug_changed",
+      entityId: after.slug,
+      entityLabel: after.title,
+      details: { slug: { from: before.slug, to: after.slug } },
+    });
+  }
+  if (topicsDiffer(before, after)) {
+    await recordAudit(client, actor, {
+      action: "article.topics_changed",
+      entityId: after.slug,
+      entityLabel: after.title,
+      details: { topics: { from: articleTopicList(before), to: articleTopicList(after) } },
+    });
+  }
 }
 
 async function applySnapshot(
@@ -197,6 +288,8 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       const failure = await lockSelectedTopics(client, topicSlugs);
       if (failure) return { failure };
       await client.query("SELECT lock_article_slug_namespace()");
+      const use = await slugUse(client, slug, null);
+      if (use !== "free") return { failure: slugFailure(use) };
       const ownershipFailure = await validateOwner(client, ownerId, session.id);
       if (ownershipFailure) return { failure: ownershipFailure };
       if (await hasMissingImage(client, content.body)) return { failure: missingImage };
@@ -212,7 +305,19 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       );
       if (result.rowCount !== 1) return { failure: slugConflict };
       await saveTopicMemberships(client, slug, topicSlugs);
-      await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id);
+      const revisionId = await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id);
+      await recordAudit(client, auditActor(session), {
+        action: "article.created",
+        entityId: slug,
+        entityLabel: title,
+        details: {
+          published,
+          topics: articleTopicList(snapshot),
+          owner: await accountName(client, ownerId),
+          reviewDueOn: reviewDueOn ?? null,
+          revisionId,
+        },
+      });
       const publicTopics = published ? await affectedTopicRoutes(client, topicSlugs) : undefined;
       return { slug, notice: published ? "published" : "1", publicTopics };
     });
@@ -244,6 +349,7 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (failure) return { failure };
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, originalSlug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, originalSlug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
@@ -251,16 +357,27 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (prior.published && intent === "apply" && !published) {
         return { failure: { error: "Use Unpublish to remove this article from the public knowledge base." } };
       }
-      if (!await slugAvailable(client, slug, originalSlug)) return { failure: slugConflict };
+      const use = await slugUse(client, slug, originalSlug);
+      if (use !== "free") return { failure: slugFailure(use) };
       const ownershipFailure = await validateOwner(client, ownerId, session.id);
       if (ownershipFailure) return { failure: ownershipFailure };
 
       const source = content ?? draft ?? prior;
       const snapshot = { slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText };
       const savesWorkingDraft = prior.published && intent !== "apply";
+      const actor = auditActor(session);
+      const review = await reviewChanges(client, originalSlug, ownerId, reviewDueOn);
+      const recordReview = async (articleSlug: string, label: string) => {
+        if (review) {
+          await recordAudit(client, actor, {
+            action: "article.review_settings_changed", entityId: articleSlug, entityLabel: label, details: review,
+          });
+        }
+      };
       if (savesWorkingDraft && sameSnapshot(snapshot, draft ?? prior)) {
         // Only the review settings changed, so leave the working draft and history alone.
         await saveReviewSettings(client, originalSlug, ownerId, reviewDueOn);
+        await recordReview(originalSlug, prior.title);
         return { slug: originalSlug, notice: "1" };
       }
       if (await hasMissingImage(client, snapshot.body)) return { failure: missingImage };
@@ -269,13 +386,30 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (savesWorkingDraft) {
         await saveWorkingDraft(client, originalSlug, snapshot, session.id);
         await saveReviewSettings(client, originalSlug, ownerId, reviewDueOn);
-        await recordRevision(client, originalSlug, snapshot, "draft", session.id, { merge: true });
+        const revisionId = await recordRevision(client, originalSlug, snapshot, "draft", session.id, { merge: true });
+        await recordAudit(client, actor, {
+          action: "article.draft_saved",
+          entityId: originalSlug,
+          entityLabel: snapshot.title,
+          details: { ...articleChanges(draft ?? prior, snapshot, { slug: true, topics: true }), workingDraft: true, revisionId },
+        });
+        await recordReview(originalSlug, snapshot.title);
         return { slug: originalSlug, notice: "working-draft" };
       }
 
       await applySnapshot(client, originalSlug, snapshot, published, session.id, ownerId, reviewDueOn);
       if (draft) await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
-      await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id, { merge: true });
+      const revisionId = await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id, { merge: true });
+      await recordCanonicalChanges(client, actor, prior, snapshot);
+      await recordAudit(client, actor, published
+        ? {
+          action: "article.published",
+          entityId: slug,
+          entityLabel: title,
+          details: { ...articleChanges(prior, snapshot), firstPublish: !prior.published, revisionId },
+        }
+        : { action: "article.draft_saved", entityId: slug, entityLabel: title, details: { ...articleChanges(prior, snapshot), revisionId } });
+      await recordReview(slug, title);
       if (!published) return { slug, notice: "1" };
 
       return {
@@ -307,6 +441,7 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
       // Take the same lock as bulk imports before locking the article row.
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
@@ -319,7 +454,10 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
          WHERE slug = $1`,
         [slug, session.id],
       );
-      await recordRevision(client, slug, prior, "draft", session.id);
+      const revisionId = await recordRevision(client, slug, prior, "draft", session.id);
+      await recordAudit(client, auditActor(session), {
+        action: "article.unpublished", entityId: slug, entityLabel: prior.title, details: { revisionId },
+      });
 
       return {
         slug,
@@ -350,11 +488,18 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
     change = await withTransaction(async (client) => {
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if (draft?.updatedToken !== draftToken) return { failure: { error: staleArticle } };
 
       await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
+      await recordAudit(client, auditActor(session), {
+        action: "article.draft_discarded",
+        entityId: slug,
+        entityLabel: prior.title,
+        details: { changed: draft ? articleChanges(prior, draft, { slug: true, topics: true }).changed : [] },
+      });
       return { slug, notice: "discarded-draft" };
     });
   } catch (error) {
@@ -382,6 +527,7 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
       if (failure) return { failure: { error: "This revision refers to a topic that has been removed." } };
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
@@ -390,7 +536,7 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
         return { failure: { error: "This revision uses an uploaded image that is no longer available." } };
       }
 
-      const restoredSlug = await slugAvailable(client, revision.slug, slug) ? revision.slug : slug;
+      const restoredSlug = await slugUse(client, revision.slug, slug) === "free" ? revision.slug : slug;
       const snapshot = { ...revision, slug: restoredSlug };
       const restoreWorkingDraft = prior.published || draft !== null;
       if (restoreWorkingDraft) {
@@ -399,7 +545,21 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
         await applySnapshot(client, slug, snapshot, false, session.id);
       }
       const canonicalSlug = restoreWorkingDraft ? slug : restoredSlug;
-      await recordRevision(client, canonicalSlug, snapshot, "restored", session.id);
+      const restoredRevisionId = await recordRevision(client, canonicalSlug, snapshot, "restored", session.id);
+      const actor = auditActor(session);
+      const before = restoreWorkingDraft ? draft ?? prior : prior;
+      if (!restoreWorkingDraft) await recordCanonicalChanges(client, actor, prior, snapshot);
+      await recordAudit(client, actor, {
+        action: "article.revision_restored",
+        entityId: canonicalSlug,
+        entityLabel: snapshot.title,
+        details: {
+          ...articleChanges(before, snapshot, { slug: restoreWorkingDraft, topics: restoreWorkingDraft }),
+          revisionId,
+          restoredRevisionId,
+          workingDraft: restoreWorkingDraft,
+        },
+      });
       return { slug: canonicalSlug, notice: "restored" };
     });
   } catch (error) {
@@ -409,11 +569,16 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
   return finishChange(change);
 }
 
-export async function deleteArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
+/**
+ * Moves an article to the trash: it is unpublished at once and treated as gone everywhere, with its
+ * history, working draft, redirects, topics, feedback and images kept, so an administrator can
+ * restore it for TRASH_RETENTION_DAYS days. Administrators only.
+ */
+export async function trashArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
   if (session === null) return signIn;
-  if (session.role !== "admin") return { error: "Only administrators can delete articles." };
+  if (session.role !== "admin") return { error: "Only administrators can move articles to the trash." };
 
   const version = validateArticleEditVersion(form, "slug");
   if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
@@ -425,22 +590,43 @@ export async function deleteArticle(_previous: ArticleActionState, form: FormDat
       // Bulk imports take the namespace lock before locking the article table.
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
+      if (prior === "trashed") return { failure: { error: "This article is already in the trash." } };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
       const aliases = await articleAliases(client, slug);
-      await client.query("DELETE FROM articles WHERE slug = $1", [slug]);
-      return { slug, notice: "deleted", aliases, publicTopics: await affectedTopicRoutes(client, prior.topicSlugs) };
+      await client.query(
+        `UPDATE articles
+         SET was_published = published, published = false, deleted_at = statement_timestamp(), deleted_by = $2
+         WHERE slug = $1`,
+        [slug, session.id],
+      );
+      await recordAudit(client, auditActor(session), {
+        action: "article.trashed",
+        entityId: slug,
+        entityLabel: prior.title,
+        details: { wasPublished: prior.published, topics: articleTopicList(prior), workingDraft: draft !== null },
+      });
+      return { slug, notice: "trashed", aliases, publicTopics: await affectedTopicRoutes(client, prior.topicSlugs) };
     });
   } catch (error) {
-    console.error("Article deletion failed.", error);
-    return { error: "The article could not be deleted. Try again." };
+    console.error("Moving the article to the trash failed.", error);
+    return { error: "The article could not be moved to the trash. Try again." };
   }
   if ("failure" in change) return change.failure;
+
+  // Trashing is a good moment to remove articles whose time in the trash is up. It is best effort:
+  // the article is already in the trash, and the next visit to Trash tries again.
+  try {
+    await purgeExpiredTrash();
+  } catch (error) {
+    log("error", "Expired articles in the trash could not be deleted.", { error });
+  }
 
   if (change.publicTopics) refreshArticle(slug, change.publicTopics, change.aliases ?? []);
   revalidatePath("/admin");
   revalidatePath("/admin/topics");
   revalidatePath("/admin/users");
-  redirect("/admin?deleted=1");
+  revalidatePath("/admin/trash");
+  redirect("/admin?trashed=1");
 }

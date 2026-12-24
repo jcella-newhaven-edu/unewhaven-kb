@@ -26,21 +26,33 @@ const snapshotFields = 'slug, title, summary, topic_slug AS "topicSlug", body, b
 const topicSlugsField = 'topic_slugs AS "topicSlugs"';
 const updatedVersion = `to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
-export async function readLockedArticle(client: PoolClient, slug: string, updatedToken: string) {
-  const { rows: [article] } = await client.query<Omit<LockedArticle, "topicSlugs">>(
+/**
+ * Locks an article for a change and returns it, or null if it is gone or `updatedToken` is out of
+ * date, or "trashed" if it is in the trash: every change refuses a trashed article, whatever the
+ * token, so the editor learns why.
+ */
+export async function readLockedArticle(
+  client: PoolClient,
+  slug: string,
+  updatedToken: string,
+): Promise<LockedArticle | "trashed" | null> {
+  const { rows: [article] } = await client.query<Omit<LockedArticle, "topicSlugs"> & { trashed: boolean }>(
     `SELECT ${snapshotFields}, ${updatedVersion} AS "updatedToken", review_version::text AS "reviewToken",
-            published, last_editor_id AS "lastEditorId"
-     FROM articles WHERE slug = $1 AND ${updatedVersion} = $2 FOR UPDATE`,
-    [slug, updatedToken],
+            published, last_editor_id AS "lastEditorId", deleted_at IS NOT NULL AS trashed
+     FROM articles WHERE slug = $1 FOR UPDATE`,
+    [slug],
   );
   if (!article) return null;
+  const { trashed, ...locked } = article;
+  if (trashed) return "trashed";
+  if (locked.updatedToken !== updatedToken) return null;
 
   const { rows } = await client.query<{ topicSlug: string }>(
     `SELECT topic_slug AS "topicSlug" FROM article_topic_memberships WHERE article_slug = $1
      ORDER BY (topic_slug = $2) DESC, topic_slug`,
-    [slug, article.topicSlug],
+    [slug, locked.topicSlug],
   );
-  return { ...article, topicSlugs: rows.map(({ topicSlug }) => topicSlug) };
+  return { ...locked, topicSlugs: rows.map(({ topicSlug }) => topicSlug) };
 }
 
 /** Read after locking the canonical row so the draft check sees any prior save. */
@@ -100,7 +112,7 @@ const draftMergeSpan = "1 hour";
  * Records a revision. With `merge`, a draft save updates the latest revision in place when that
  * revision is also a mergeable draft by the same editor from the last few minutes whose first
  * save was within the last hour. Published, unpublish, restore and baseline revisions are always
- * inserted and are never merged into.
+ * inserted and are never merged into. Returns the ID of the revision written or updated.
  */
 export async function recordRevision(
   client: PoolClient,
@@ -109,10 +121,10 @@ export async function recordRevision(
   kind: "draft" | "published" | "restored",
   editorId: string,
   { merge = false }: { merge?: boolean } = {},
-) {
+): Promise<string> {
   const mergeable = merge && kind === "draft";
   if (mergeable) {
-    const { rowCount } = await client.query(
+    const { rows: [merged] } = await client.query<{ id: string }>(
       `WITH latest AS (
          SELECT id, kind, mergeable, editor_id, created_at, merged_since FROM article_revisions
          WHERE article_slug = $1 ORDER BY created_at DESC, id DESC LIMIT 1 FOR UPDATE
@@ -123,18 +135,21 @@ export async function recordRevision(
        FROM latest
        WHERE r.id = latest.id AND latest.kind = 'draft' AND latest.mergeable AND latest.editor_id = $9
          AND latest.created_at > statement_timestamp() - $10::interval
-         AND latest.merged_since > statement_timestamp() - $11::interval`,
+         AND latest.merged_since > statement_timestamp() - $11::interval
+       RETURNING r.id::text`,
       [articleSlug, ...snapshotValues(snapshot), editorId, draftMergeWindow, draftMergeSpan],
     );
-    if (rowCount === 1) return;
+    if (merged) return merged.id;
   }
 
-  await client.query(
+  const { rows: [inserted] } = await client.query<{ id: string }>(
     `INSERT INTO article_revisions
        (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, kind, published, editor_id, mergeable, merged_since)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, CASE WHEN $12 THEN statement_timestamp() END)`,
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, CASE WHEN $12 THEN statement_timestamp() END)
+     RETURNING id::text`,
     [articleSlug, ...snapshotValues(snapshot), kind, kind === "published", editorId, mergeable],
   );
+  return inserted.id;
 }
 
 /** Seed files and other SQL loads add articles with no revision; capture one before the first change. */

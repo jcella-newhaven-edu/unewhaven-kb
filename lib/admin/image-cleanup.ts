@@ -1,5 +1,6 @@
 import "server-only";
 import { withTransaction } from "@/lib/postgres";
+import { recordAudit } from "./audit";
 
 // Matches the image-source indexes in db/schema.sql, so each lookup is an index probe.
 function referencedBy(table: string) {
@@ -39,6 +40,9 @@ export async function removeOrphanedImages(): Promise<number> {
     const { rows } = await client.query<{ id: string }>(orphanCandidatesQuery);
     if (!rows.length) return 0;
     const { rowCount } = await client.query(deleteOrphansQuery, [rows.map(({ id }) => id)]);
-    return rowCount ?? 0;
+    const removed = rowCount ?? 0;
+    // The app removes these itself, so the event has no person.
+    if (removed) await recordAudit(client, null, { action: "image.cleanup", details: { removed } });
+    return removed;
   });
 }

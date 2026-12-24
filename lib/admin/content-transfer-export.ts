@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient, QueryResultRow } from "pg";
 import { articleImageIds } from "@/lib/article-media-server";
 import { withTransaction } from "@/lib/postgres";
+import { auditActorById, recordAudit } from "./audit";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
 import { validTransferSlug } from "./content-transfer-format";
 import {
@@ -93,10 +94,30 @@ async function readImages(
   return rows.map(({ id, contentType, content }) => ({ id, contentType, data: content.toString("base64") }));
 }
 
+/**
+ * Builds an export and records who exported what in the audit log. The export reads one consistent
+ * snapshot; the event is written after it, and the export isn't returned if the event can't be.
+ */
 export async function exportContentTransfer(
   scope: ExportScope,
-  topic?: string,
+  topic: string | undefined,
+  actorId: string,
 ): Promise<{ json: string } | ExportFailure> {
+  const result = await readExport(scope, topic);
+  if ("error" in result) return result;
+  await withTransaction(async (client) => {
+    await recordAudit(client, await auditActorById(client, actorId), {
+      action: "content.exported",
+      details: { scope, topic: scope === "topic" ? topic : null, ...result.counts },
+    });
+  });
+  return { json: result.json };
+}
+
+async function readExport(
+  scope: ExportScope,
+  topic?: string,
+): Promise<{ json: string; counts: { topics: number; articles: number; images: number } } | ExportFailure> {
   return withTransaction(async (client) => {
     await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
     // Large exports can take longer than the pool's 30-second statement limit.
@@ -117,10 +138,11 @@ export async function exportContentTransfer(
     let budget = transferMaxBytes - bundleOverhead;
     let articles: TransferArticle[] = [];
     if (scope !== "topics") {
+      // Articles in the trash are left out: they are deleted as far as the knowledge base is concerned.
       const selection = scope === "topic"
-        ? `WHERE EXISTS (SELECT 1 FROM article_topic_memberships m
+        ? `WHERE a.deleted_at IS NULL AND EXISTS (SELECT 1 FROM article_topic_memberships m
              WHERE m.article_slug = a.slug AND m.topic_slug = ANY($1::text[]))`
-        : "";
+        : "WHERE a.deleted_at IS NULL";
       const results = await readBoundedRows<TransferArticle>(
         client,
         `SELECT ${articleFields} FROM articles a ${selection} ORDER BY a.slug`,
@@ -177,6 +199,7 @@ export async function exportContentTransfer(
 
     const data: ContentTransfer = { format: transferFormat, version: transferVersion, topics, articles, images, redirects };
     const json = JSON.stringify(data);
-    return Buffer.byteLength(json) > transferMaxBytes ? limitError : { json };
+    if (Buffer.byteLength(json) > transferMaxBytes) return limitError;
+    return { json, counts: { topics: topics.length, articles: articles.length, images: images.length } };
   });
 }

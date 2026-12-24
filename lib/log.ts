@@ -23,7 +23,9 @@ const sensitiveKey =
 const pathKey = /^(?:path|url|href|location|referr?er)$/i;
 const reservedKeys = new Set(["time", "level", "message", "version", "build"]);
 
-const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+// Any run of address characters around an @, so names like o'brien, José or guest UPNs with #EXT#
+// are caught whole.
+const emailPattern = /[^\s@<>()[\]",;:'][^\s@<>()[\]",;:]*@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 const jwtPattern = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g;
 const bearerPattern = /\bBearer\s+[^\s"',;]+/gi;
 const sensitiveParamPattern =

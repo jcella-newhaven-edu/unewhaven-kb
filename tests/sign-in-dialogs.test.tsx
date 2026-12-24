@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DeleteArticle } from "@/app/admin/articles/delete";
+import { MoveToTrash } from "@/app/admin/articles/move-to-trash";
 import DiscardDraft from "@/app/admin/articles/discard-draft";
 import MarkReviewed from "@/app/admin/articles/mark-reviewed";
 import PublishReview from "@/app/admin/articles/publish-review";
@@ -11,7 +11,7 @@ import { DeleteTopic } from "@/app/admin/topics/delete";
 
 type Action = (previous: object, form: FormData) => Promise<object>;
 const actions = vi.hoisted(() => ({
-  deleteArticle: vi.fn<Action>(),
+  trashArticle: vi.fn<Action>(),
   unpublishArticle: vi.fn<Action>(),
   discardWorkingDraft: vi.fn<Action>(),
   markArticleReviewed: vi.fn<Action>(),
@@ -19,7 +19,7 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/admin/actions", () => ({
-  deleteArticle: actions.deleteArticle,
+  trashArticle: actions.trashArticle,
   unpublishArticle: actions.unpublishArticle,
   discardWorkingDraft: actions.discardWorkingDraft,
 }));
@@ -31,7 +31,7 @@ const refused = { error: "Someone else changed this article. Reload it and try a
 const article = { slug: "vpn", title: "Connect to the VPN", updatedToken: "1" };
 
 const dialogs: [string, keyof typeof actions, () => ReactElement, string, string, string][] = [
-  ["Delete article", "deleteArticle", () => <DeleteArticle {...article} />, "Delete article", "Delete article", "delete again"],
+  ["Move to trash", "trashArticle", () => <MoveToTrash {...article} />, "Move to trash", "Move to trash", "try again"],
   [
     "Unpublish",
     "unpublishArticle",

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Button } from "@heroui/react";
-import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, DocumentTextIcon, MegaphoneIcon, PlusIcon, RectangleStackIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, ClockIcon, DocumentTextIcon, MegaphoneIcon, PlusIcon, RectangleStackIcon, TrashIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { adminStyles } from "./admin-styles";
 import { AdminVersion } from "./version";
@@ -11,7 +11,7 @@ import { AdminVersion } from "./version";
 type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
 type EditableSection = "articles" | "topics";
 // "versions" has no navigation item; the version line at the end of each page links to it.
-type AdminSection = EditableSection | "content-transfer" | "users" | "search-insights" | "alerts" | "versions";
+type AdminSection = EditableSection | "content-transfer" | "users" | "search-insights" | "alerts" | "activity" | "trash" | "versions";
 
 const sections = [
   { id: "articles", label: "Articles", href: "/admin", icon: DocumentTextIcon },
@@ -20,10 +20,12 @@ const sections = [
   { id: "users", label: "Users", href: "/admin/users", icon: UsersIcon },
   { id: "search-insights", label: "Search insights", href: "/admin/search-insights", icon: ChartBarIcon },
   { id: "alerts", label: "Service alerts", href: "/admin/alerts", icon: MegaphoneIcon },
+  { id: "activity", label: "Activity", href: "/admin/activity", icon: ClockIcon },
+  { id: "trash", label: "Trash", href: "/admin/trash", icon: TrashIcon },
 ] as const;
 
 // Sections only administrators see. Their pages and actions check the role too.
-const adminOnlySections: ReadonlySet<AdminSection> = new Set(["users", "search-insights", "alerts"]);
+const adminOnlySections: ReadonlySet<AdminSection> = new Set(["users", "search-insights", "alerts", "activity", "trash"]);
 
 const heading = "m-0 text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.1] font-[740] tracking-[-0.045em] text-kb-heading";
 
