@@ -153,3 +153,17 @@
 @utility kb-shell {
   @apply mx-auto w-[min(76rem,calc(100%_-_4rem))] max-[48rem]:w-[calc(100%_-_1.875rem)];
 }
+
+/* HeroUI colours the current breadcrumb, which isn't a link, like a link and the real links grey.
+   Swap them: crumbs that are links use the link colour, and the current page reads as plain,
+   heavier text. Same layer and selector weight as HeroUI's rules, so these win by coming later. */
+@layer components {
+  .breadcrumbs .breadcrumbs__link {
+    color: var(--link);
+  }
+
+  .breadcrumbs .breadcrumbs__link[data-current="true"] {
+    color: var(--kb-heading);
+    font-weight: 600;
+  }
+}

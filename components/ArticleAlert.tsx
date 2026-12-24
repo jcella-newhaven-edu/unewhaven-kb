@@ -44,7 +44,7 @@ export default function ArticleAlert({
             {customTitle || label}
           </Alert.Title>
         )}
-        <div className="w-full min-w-0 text-[0.9375rem] leading-relaxed text-kb-muted wrap-anywhere [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_a]:text-[color:color-mix(in_srgb,var(--link),var(--kb-heading)_30%)]">
+        <div className="w-full min-w-0 text-base leading-relaxed text-foreground wrap-anywhere [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_a]:text-[color:color-mix(in_srgb,var(--link),var(--kb-heading)_30%)]">
           {children}
         </div>
       </Alert.Content>

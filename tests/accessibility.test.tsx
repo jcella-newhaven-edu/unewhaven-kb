@@ -157,6 +157,29 @@ describe("article bodies", () => {
     expect(image.className).toContain("max-w-full");
   });
 
+  it("set body text, alerts and accordion sections at full size and contrast", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ArticleText body={prepareArticleBody(article).content} />);
+    const body = container.firstElementChild as HTMLElement;
+    expect(body.className).toContain("text-base");
+    expect(body.className).toContain("text-foreground");
+    expect(body.className).not.toContain("text-kb-muted");
+    expect(screen.getByText("Save your work first.").closest("div")?.className).toContain("text-foreground");
+    await user.click(screen.getByRole("button", { name: "Before you start" }));
+    const section = screen.getByRole("heading", { name: "Inside a section" }).parentElement as HTMLElement;
+    expect(section.className).toContain("text-foreground");
+    expect(section.className).not.toContain("text-kb-muted");
+  });
+
+  it("keep tab labels on one line so they never break mid-word", () => {
+    render(<ArticleText body={prepareArticleBody(article).content} />);
+    for (const tab of screen.getAllByRole("tab")) {
+      expect(tab.className).toContain("whitespace-nowrap");
+      expect(tab.className).toContain("flex-none");
+      expect(tab.className).toContain("[overflow-wrap:normal]");
+    }
+  });
+
   it("have no axe violations", async () => {
     const { container } = render(<main><ArticleText body={prepareArticleBody(article).content} /></main>);
     expect(await axeViolations(container)).toEqual([]);

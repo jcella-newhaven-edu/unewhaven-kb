@@ -24,7 +24,7 @@ export function ArticleHeader({
 
 export function ArticleText({ body }: { body: JSONContent }) {
   return (
-    <div className="text-[0.9375rem] leading-[1.6] text-kb-muted [&>:first-child]:mt-[1.5625rem]">
+    <div className="text-base leading-[1.6] text-foreground [&>:first-child]:mt-[1.5625rem]">
       <ArticleBody body={body} />
     </div>
   );

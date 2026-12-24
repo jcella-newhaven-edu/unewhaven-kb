@@ -26,11 +26,15 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - The health check (`/api/health`) reports the database as unavailable after 2 seconds instead of waiting for it.
 - After a search, focus moves to the number of results so screen readers announce it.
 - The not-found and error pages use the site's colors in light and dark themes.
+- Article text, including alerts, accordion sections and the accessibility statement, is now full size and full contrast, matching numbered steps and tables.
+- An article's breadcrumb no longer repeats the article title, which is already the page heading. On phones it is a single link back to the article's topic.
+- Breadcrumbs show the pages you can go back to in the link color and the current page in plain bold text, instead of the other way round.
 
 ### Fixed
 
 - Code examples in articles that scroll sideways can now be reached and scrolled with the keyboard.
 - Each set of content tabs in an article has its own name for screen readers, taken from the heading before it, instead of every set being called "Article tabs".
+- Content tab labels in articles, such as "Chromebook", no longer break in the middle of a word; a row of tabs wider than the page scrolls sideways instead.
 
 ### Security
 

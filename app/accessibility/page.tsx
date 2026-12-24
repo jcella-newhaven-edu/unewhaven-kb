@@ -41,7 +41,7 @@ export default function AccessibilityPage() {
         a keyboard, magnification or voice control.
       </p>
 
-      <div className="text-[0.9375rem] leading-[1.6] text-kb-muted">
+      <div className="text-base leading-[1.6] text-foreground">
         <section aria-labelledby="commitment-heading">
           <h2 id="commitment-heading" className={sectionHeading}>Our goal</h2>
           <p className={paragraph}>

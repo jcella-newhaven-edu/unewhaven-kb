@@ -90,9 +90,12 @@ const nodeMapping = {
     return (
       <Tabs className="my-6 min-w-0 rounded-xl border border-kb-line bg-kb-panel" variant="secondary" defaultSelectedKey={tabs[0].id}>
         <Tabs.ListContainer className="overflow-x-auto px-3">
-          <Tabs.List aria-label={label}>
+          {/* Labels keep to one line; a strip wider than the column scrolls sideways. */}
+          <Tabs.List aria-label={label} className="w-max min-w-full">
             {tabs.map(({ id, label }) => (
-              <Tabs.Tab id={id} key={id}>{label}<Tabs.Indicator /></Tabs.Tab>
+              <Tabs.Tab id={id} key={id} className="h-10 w-auto flex-none whitespace-nowrap [overflow-wrap:normal]">
+                {label}<Tabs.Indicator />
+              </Tabs.Tab>
             ))}
           </Tabs.List>
         </Tabs.ListContainer>
@@ -151,7 +154,7 @@ const nodeMapping = {
                 </Accordion.Trigger>
               </Accordion.Heading>
               <Accordion.Panel>
-                <Accordion.Body className="text-[0.9375rem] leading-[1.6] text-kb-muted">
+                <Accordion.Body className="text-base leading-[1.6] text-foreground">
                   {panels[index]}
                 </Accordion.Body>
               </Accordion.Panel>

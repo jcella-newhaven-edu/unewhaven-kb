@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
-import { Breadcrumbs } from "@heroui/react";
 import { getArticle, readingMinutes } from "@/lib/data/articles";
 import { getTopicTrail } from "@/lib/data/topics";
 import { shortDate } from "@/lib/date-format";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, OutlineLinks } from "@/components/ArticlePresentation";
+import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
 import ArticleFeedback from "@/components/ArticleFeedback";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import TopicSidebar from "@/components/TopicSidebar";
@@ -37,17 +37,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
 
   return (
     <>
-      <Breadcrumbs
-        className="mb-[1.8rem] flex-wrap gap-x-2 gap-y-[0.35rem] text-[0.8125rem] text-kb-muted max-[791px]:mb-6 [&_[data-slot=link]]:text-[length:inherit] [&_[data-slot=link]]:text-inherit [&_[data-slot=breadcrumbs-item]]:min-w-0 [&_[data-slot=breadcrumbs-item]]:shrink [&_[data-slot=breadcrumbs-item]]:justify-start [&_[data-slot=breadcrumbs-item]]:wrap-anywhere [&_:is([aria-current=page],[data-current=true])]:font-[650] [&_:is([aria-current=page],[data-current=true])]:text-kb-heading"
-      >
-        <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-        {trail.map((topic) => (
-          <Breadcrumbs.Item key={topic.slug} href={`/topics/${encodeURIComponent(topic.slug)}`}>
-            {topic.title}
-          </Breadcrumbs.Item>
-        ))}
-        <Breadcrumbs.Item>{article.title}</Breadcrumbs.Item>
-      </Breadcrumbs>
+      <ArticleBreadcrumb trail={trail} />
 
       <div
         className="grid grid-cols-[var(--article-sidebar-width,0px)_minmax(0,1fr)_var(--article-outline-width,0px)] items-start [grid-template-areas:'topics_article_outline'] min-[791px]:has-[[data-article-sidebar]]:[--article-sidebar-width:13.1875rem] min-[1071px]:has-[[data-article-sidebar]]:[--article-sidebar-width:15.4375rem] min-[1071px]:has-[[data-article-outline]]:[--article-outline-width:12.625rem]"
