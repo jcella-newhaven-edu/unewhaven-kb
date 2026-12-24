@@ -271,7 +271,7 @@ export default function FormattingToolbar({
         <div className={toolbarGroup}>
           <Dropdown>
             <Dropdown.Trigger
-              className="inline-flex min-h-8 min-w-27 items-center justify-between gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus data-[open]:bg-kb-hover"
+              className="inline-flex min-h-8 min-w-24 items-center justify-between gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus data-[open]:bg-kb-hover"
               type="button"
               aria-label={`Text style: ${textStyle.label}`}
             >
@@ -407,9 +407,11 @@ export default function FormattingToolbar({
             <Dropdown.Trigger
               className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
               type="button"
+              aria-label="Table options"
               isDisabled={!active.insideTable}
             >
-              Table options
+              {/* Short, so the toolbar fits on one row on a laptop. */}
+              Table
               <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
             </Dropdown.Trigger>
             <Dropdown.Popover placement="bottom start">

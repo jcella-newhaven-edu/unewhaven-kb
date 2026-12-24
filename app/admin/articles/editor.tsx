@@ -151,6 +151,7 @@ export default function AdminArticleForm({
   const [ownerId, setOwnerId] = useState(savedOwnerId);
   const [reviewDueOn, setReviewDueOn] = useState(savedReviewDueOn);
   const [slugOverride, setSlugOverride] = useState<string>();
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   // The paste and drop handlers below are kept from the editor's first render, so they read this.
   const uploadingNow = useRef(false);
@@ -179,6 +180,10 @@ export default function AdminArticleForm({
         spellcheck: "true",
       },
       transformPastedHTML: withoutRejectedLinks,
+      // Keep the cursor clear of the sticky site header and formatting toolbar above it and the
+      // phone action bar below it when typing scrolls the page.
+      scrollThreshold: { top: 160, right: 0, bottom: 112, left: 0 },
+      scrollMargin: { top: 160, right: 5, bottom: 112, left: 5 },
       // A pasted or dropped image file opens the image panel, which asks for alt text before it
       // uploads the image and inserts it where it was pasted or dropped. While an image is
       // uploading, another one is ignored with a message: opening it would replace the panel and
@@ -257,6 +262,15 @@ export default function AdminArticleForm({
   }
 
   const topicOptions = topics.map((item) => ({ value: item.slug, label: topicLabel(item) }));
+  const showSaved = !!savedMessage && !hasUnsavedChanges && !saving && !saveError;
+  // The details stay in the Publication card, where the alert is announced; the bar says where.
+  const barStatus = saveError ? "Not saved. The reason is in the Publication section." : showSaved ? savedMessage : undefined;
+  // Shown in the Publication card and in the phone action bar.
+  const saveButton = (
+    <Button type="submit" name="intent" value="working-draft" variant="primary" isPending={saving} isDisabled={actionsDisabled}>
+      {saving ? "Saving…" : live ? "Save working draft" : "Save draft"}
+    </Button>
+  );
   const publicationDetails = {
     title: title.trim(),
     summary: summary.trim(),
@@ -312,7 +326,90 @@ export default function AdminArticleForm({
           />
         </div>
 
-        <aside className="grid min-w-0 gap-4" aria-labelledby={settingsId}>
+        {/* Publication comes first so Save and Publish are near the top. From 58rem the aside
+            stays in view while the body scrolls, and scrolls on its own if it's taller than the
+            window. The padding keeps focus rings inside its scroll area. */}
+        <aside
+          className="grid min-w-0 gap-4 min-[58rem]:sticky min-[58rem]:top-[calc(var(--kb-header-height)+1rem)] min-[58rem]:-m-1 min-[58rem]:max-h-[calc(100dvh-var(--kb-header-height)-2rem)] min-[58rem]:overflow-y-auto min-[58rem]:overscroll-contain min-[58rem]:p-1 min-[58rem]:scrollbar-thin"
+          aria-labelledby={settingsId}
+        >
+          <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={publicationId}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
+              <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
+                <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
+              </Chip>
+            </div>
+            {live && (
+              <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
+                <span className="font-semibold text-kb-heading">Live version</span>
+                <span className="text-kb-muted">{live.title}</span>
+                <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
+              </div>
+            )}
+            {workingDraft ? (
+              <div className="grid min-w-0 gap-0.5 text-sm">
+                <span className="font-semibold text-kb-heading">Editing the working draft</span>
+                <span className={fieldHint}>Saved <time dateTime={workingDraft.updated.toISOString()}>{dateTime.format(workingDraft.updated)} UTC</time></span>
+              </div>
+            ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
+            {saveError && (
+              <AdminFeedback status="danger">
+                {saveError}
+                <SignInAgain state={result} />
+              </AdminFeedback>
+            )}
+            {showSaved && <AdminFeedback status="success">{savedMessage}</AdminFeedback>}
+            <div className={styles.formActions}>
+              {saveButton}
+              <PublishReview
+                formId={formId}
+                current={publicationDetails}
+                body={body ?? initialBody}
+                live={live}
+                changesLiveBody={changesLiveBody}
+                topicOptions={topicOptions}
+                disabled={actionsDisabled}
+                saving={saving}
+                error={saveError}
+                signInRequired={needsSignIn(result)}
+                isOpen={reviewOpen}
+                onOpenChange={setReviewOpen}
+              />
+              <DraftPreview
+                title={title}
+                summary={summary}
+                body={body ?? initialBody}
+                isDisabled={!editor || saving || uploading}
+              />
+              <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
+            </div>
+            {(live || workingDraft) && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
+                {article && workingDraft && (
+                  <DiscardDraft
+                    slug={article.slug}
+                    title={article.title}
+                    published={article.published}
+                    updatedToken={article.updatedToken}
+                    draftToken={workingDraft.updatedToken}
+                    hasUnsavedChanges={hasUnsavedChanges}
+                    disabled={saving || uploading}
+                  />
+                )}
+                {live && (
+                  <UnpublishArticle
+                    slug={live.slug}
+                    title={live.title}
+                    updatedToken={live.updatedToken}
+                    draftToken={workingDraft?.updatedToken ?? ""}
+                    hasUnsavedChanges={hasUnsavedChanges}
+                    disabled={actionsDisabled}
+                  />
+                )}
+              </div>
+            )}
+          </section>
           <div className="grid min-w-0 gap-4 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5">
             <h2 id={settingsId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Article settings</h2>
             <AdminSelect
@@ -423,95 +520,31 @@ export default function AdminArticleForm({
             )}
           </section>
           {history}
-          <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={publicationId}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
-              <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
-                <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
-              </Chip>
-            </div>
-            {live && (
-              <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
-                <span className="font-semibold text-kb-heading">Live version</span>
-                <span className="text-kb-muted">{live.title}</span>
-                <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
-              </div>
-            )}
-            {workingDraft ? (
-              <div className="grid min-w-0 gap-0.5 text-sm">
-                <span className="font-semibold text-kb-heading">Editing the working draft</span>
-                <span className={fieldHint}>Saved <time dateTime={workingDraft.updated.toISOString()}>{dateTime.format(workingDraft.updated)} UTC</time></span>
-              </div>
-            ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
-            {saveError && (
-              <AdminFeedback status="danger">
-                {saveError}
-                <SignInAgain state={result} />
-              </AdminFeedback>
-            )}
-            {savedMessage && !hasUnsavedChanges && !saving && !saveError && (
-              <AdminFeedback status="success">{savedMessage}</AdminFeedback>
-            )}
-            <div className={styles.formActions}>
-              <Button
-                type="submit"
-                name="intent"
-                value="working-draft"
-                variant="primary"
-                isPending={saving}
-                isDisabled={actionsDisabled}
-              >
-                {saving ? "Saving…" : live ? "Save working draft" : "Save draft"}
-              </Button>
-              <PublishReview
-                formId={formId}
-                current={publicationDetails}
-                body={body ?? initialBody}
-                live={live}
-                changesLiveBody={changesLiveBody}
-                topicOptions={topicOptions}
-                disabled={actionsDisabled}
-                saving={saving}
-                error={saveError}
-                signInRequired={needsSignIn(result)}
-              />
-              <DraftPreview
-                title={title}
-                summary={summary}
-                body={body ?? initialBody}
-                isDisabled={!editor || saving || uploading}
-              />
-              <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
-            </div>
-            {(live || workingDraft) && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
-                {article && workingDraft && (
-                  <DiscardDraft
-                    slug={article.slug}
-                    title={article.title}
-                    published={article.published}
-                    updatedToken={article.updatedToken}
-                    draftToken={workingDraft.updatedToken}
-                    hasUnsavedChanges={hasUnsavedChanges}
-                    disabled={saving || uploading}
-                  />
-                )}
-                {live && (
-                  <UnpublishArticle
-                    slug={live.slug}
-                    title={live.title}
-                    updatedToken={live.updatedToken}
-                    draftToken={workingDraft?.updatedToken ?? ""}
-                    hasUnsavedChanges={hasUnsavedChanges}
-                    disabled={actionsDisabled}
-                  />
-                )}
-              </div>
-            )}
-          </section>
           {deletion}
         </aside>
       </fieldset>
+      {/* Below 58rem the Publication card is below the body, so Save and Review and publish also
+          sit in a bar along the bottom of the window. It's last in the form, so once scrolled to
+          the end it takes its own space and covers nothing. The buttons are the same ones as in
+          the Publication card: one submits the form, the other opens the same review dialog. */}
+      <div
+        role="group"
+        aria-label="Save and publish"
+        data-kb-sticky-actions=""
+        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] min-[58rem]:hidden"
+      >
+        {barStatus && <p className={`basis-full text-[.8125rem] ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}
+        {saveButton}
+        <Button
+          type="button"
+          variant="secondary"
+          aria-haspopup="dialog"
+          isDisabled={actionsDisabled}
+          onPress={() => setReviewOpen(true)}
+        >
+          Review and publish
+        </Button>
+      </div>
       <UnsavedChangesWarning active={hasUnsavedChanges} />
     </Form>
   );

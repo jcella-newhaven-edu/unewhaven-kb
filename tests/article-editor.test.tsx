@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminArticleForm from "@/app/admin/articles/editor";
 import type { ArticleActionState } from "@/lib/admin/actions";
+import { axeViolations } from "./axe";
 
 type ArticleAction = (previous: ArticleActionState, form: FormData) => Promise<ArticleActionState>;
 const actions = vi.hoisted(() => ({
@@ -76,6 +77,19 @@ async function bodyEditor() {
   return screen.findByRole("textbox", { name: "Article body" });
 }
 
+// The Publication card's buttons. Below 58rem the same actions also sit in a bar at the bottom.
+function publication() {
+  return screen.getByRole("region", { name: "Publication" });
+}
+
+function saveButton(name = "Save draft") {
+  return within(publication()).getByRole("button", { name });
+}
+
+function actionBar() {
+  return screen.getByRole("group", { name: "Save and publish" });
+}
+
 function ownerTrigger() {
   return screen.getByRole("button", { name: /Review owner/ });
 }
@@ -106,7 +120,7 @@ describe("AdminArticleForm", () => {
     expect(within(body).getByRole("heading", { level: 2, name: "Before you start" })).toBeTruthy();
     expect(within(body).getByText("Install GlobalProtect.")).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Title" }).value).toBe("Connect to the VPN");
-    expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
+    expect(saveButton()).toBeTruthy();
     expect(unloadIsBlocked()).toBe(false);
   });
 
@@ -115,6 +129,64 @@ describe("AdminArticleForm", () => {
 
     const body = await bodyEditor();
     expect([...body.querySelectorAll("p")].map((p) => p.textContent)).toEqual([""]);
+  });
+
+  it("puts Publication first and repeats Save and Review and publish in a bottom bar", async () => {
+    renderForm({ ...vpnArticle, published: true });
+    await bodyEditor();
+
+    const aside = screen.getByRole("complementary");
+    expect(aside.querySelector("section")).toBe(publication());
+    const bar = actionBar();
+    // The bar comes after the fields, so it never covers the last one once scrolled to the end.
+    expect(aside.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bar.className).toContain("sticky");
+    expect(bar.className).toContain("min-[58rem]:hidden");
+    expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Save working draft", "Review and publish"]);
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("saves from the bottom bar the same way, keeping both Save buttons in step", async () => {
+    let finish!: (state: ArticleActionState) => void;
+    actions.updateArticle.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    await user.type(screen.getByRole("textbox", { name: "Title" }), " off campus");
+    await user.click(within(actionBar()).getByRole("button", { name: "Save draft" }));
+
+    await waitFor(() => expect(actions.updateArticle).toHaveBeenCalledOnce());
+    expect(submittedForm().get("intent")).toBe("working-draft");
+    expect(submittedForm().get("title")).toBe("Connect to the VPN off campus");
+    for (const region of [publication(), actionBar()]) {
+      const save = await within(region).findByRole("button", { name: /Saving/ });
+      expect(save.hasAttribute("disabled") || save.getAttribute("aria-disabled") === "true").toBe(true);
+      const review = within(region).getByRole("button", { name: "Review and publish" });
+      expect(review.hasAttribute("disabled") || review.getAttribute("aria-disabled") === "true").toBe(true);
+    }
+
+    await act(async () => finish({ error: "Stop here." }));
+    expect(await within(actionBar()).findByText("Not saved. The reason is in the Publication section.")).toBeTruthy();
+    expect(within(publication()).getByText("Stop here.")).toBeTruthy();
+    expect(within(actionBar()).getByRole<HTMLButtonElement>("button", { name: "Save draft" }).disabled).toBe(false);
+  });
+
+  it("opens the one review dialog from the bottom bar and returns focus there", async () => {
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    const open = within(actionBar()).getByRole("button", { name: "Review and publish" });
+    expect(open.getAttribute("aria-haspopup")).toBe("dialog");
+    await user.click(open);
+    const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(within(dialog).getByRole("button", { name: "Publish article" }).getAttribute("type")).toBe("submit");
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(open));
   });
 
   it("keeps the edited title when a save can't reach the server", async () => {
@@ -128,7 +200,7 @@ describe("AdminArticleForm", () => {
     await user.clear(title);
     await user.type(title, "Connect to the campus VPN");
     expect(unloadIsBlocked()).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
 
     expect((await screen.findByText(offline)).closest("[role=alert]")).not.toBeNull();
     expect(actions.updateArticle).toHaveBeenCalledOnce();
@@ -148,7 +220,7 @@ describe("AdminArticleForm", () => {
     renderForm();
     await bodyEditor();
 
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
 
     expect(await screen.findByText("Review the highlighted fields.")).toBeTruthy();
     expect(screen.getByText("Enter a title.")).toBeTruthy();
@@ -172,8 +244,8 @@ describe("AdminArticleForm", () => {
     await user.click(within(await bodyEditor()).getByText("Open GlobalProtect."));
 
     expect(unloadIsBlocked()).toBe(false);
-    expect(screen.getByText("Article saved.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Review and publish" }));
+    expect(within(publication()).getByText("Article saved.")).toBeTruthy();
+    await user.click(within(publication()).getByRole("button", { name: "Review and publish" }));
     expect(await screen.findByRole("heading", { name: "Article preview" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Proposed article preview" })).toBeNull();
   });
@@ -185,7 +257,7 @@ describe("AdminArticleForm", () => {
     await bodyEditor();
 
     await user.type(screen.getByRole("textbox", { name: "Title" }), " off campus");
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
     await screen.findByText("Stop here.");
 
     const submitted = submittedForm();
@@ -208,7 +280,7 @@ describe("AdminArticleForm", () => {
     const dueDate = screen.getByLabelText<HTMLInputElement>("Review due date");
     fireEvent.change(dueDate, { target: { value: "2027-03-01" } });
     await chooseOwner(user, "Pat Editor", "Unassigned");
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
 
     expect(await screen.findByText("Undo your review changes to save your other edits.")).toBeTruthy();
     let submitted = submittedForm();
@@ -223,7 +295,7 @@ describe("AdminArticleForm", () => {
     expect(screen.queryByRole("button", { name: "Undo review changes" })).toBeNull();
     expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Title" }).value).toBe("Connect to the VPN off campus");
 
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
     await screen.findByText("Stop here.");
     submitted = submittedForm();
     expect(submitted.get("title")).toBe("Connect to the VPN off campus");
@@ -240,7 +312,7 @@ describe("AdminArticleForm", () => {
 
     await chooseOwner(user, "Unassigned", "Pat Editor");
     expect(unloadIsBlocked()).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
     await screen.findByText("Stop here.");
 
     const submitted = submittedForm();
@@ -262,7 +334,7 @@ describe("AdminArticleForm", () => {
     act(() => { editor.chain().focus("end").insertContent("Done.").run(); });
 
     await waitFor(() => expect(unloadIsBlocked()).toBe(true));
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
     await screen.findByText("Stop here.");
     expect(String(submittedForm().get("body"))).toContain('"text":"Done."');
   });
@@ -275,7 +347,7 @@ describe("AdminArticleForm", () => {
     await bodyEditor();
 
     await user.type(screen.getByRole("textbox", { name: "Title" }), " off campus");
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
 
     const alert = (await screen.findByText(expired.error)).closest<HTMLElement>("[role=alert]")!;
     const link = within(alert).getByRole<HTMLAnchorElement>("link", { name: "Sign in again" });
@@ -293,7 +365,7 @@ describe("AdminArticleForm", () => {
     renderForm(vpnArticle);
     await bodyEditor();
 
-    await user.click(screen.getByRole("button", { name: "Save draft" }));
+    await user.click(saveButton());
 
     expect(await screen.findByText("The article could not be saved. Try again.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Sign in again" })).toBeNull();
@@ -449,6 +521,26 @@ describe("AdminArticleForm", () => {
     // Once the upload is done, the next image opens the panel again.
     expect(paste("second.png")).toBe(true);
     expect(await screen.findByText(/second\.png \(/)).toBeTruthy();
+  });
+
+  it("keeps the formatting toolbar under the site header, scrolling sideways on phones, with arrow keys", async () => {
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
+    expect(toolbar.className).toContain("sticky");
+    expect(toolbar.className).toContain("top-(--kb-header-height)");
+    expect(toolbar.className).toContain("max-[42rem]:overflow-x-auto");
+    // overflow-hidden would make the wrapper the scroll container and stop the toolbar sticking.
+    expect(toolbar.parentElement!.className).toContain("overflow-clip");
+    expect(toolbar.parentElement!.className).not.toContain("overflow-hidden");
+
+    act(() => within(toolbar).getByRole("button", { name: "Bold" }).focus());
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(within(toolbar).getByRole("button", { name: "Italic" }));
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(document.activeElement).toBe(within(toolbar).getByRole("button", { name: /Text style/ }));
   });
 
   it("inserts and edits tables from the toolbar", async () => {

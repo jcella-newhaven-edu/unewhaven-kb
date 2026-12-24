@@ -34,6 +34,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - The home page's **Still need help?** band now says what its button does, **Submit a ticket**, sits after **Recently updated**, and stacks on phones.
 - The home page's topics are one column of compact rows on phones.
 - A topic page's heading is more compact on phones, with the icon beside the title and the number of articles as plain text, so the first articles show on the first screen.
+- The article editor keeps **Save** and **Review and publish** in reach: the **Publication** card is first beside the body and stays in view while you scroll on wider screens, and on phones and tablets the two buttons also sit in a bar at the bottom of the window. The formatting toolbar stays at the top of the body while you scroll, fits on one row on a laptop, and is one row that scrolls sideways on phones.
 
 ### Fixed
 

@@ -88,7 +88,7 @@ function LiveArticlePreview({ article }: { article: ArticleDetails & { body: JSO
   );
 }
 
-export default function PublishReview({ formId, current, body, live, changesLiveBody, topicOptions, disabled, saving, error, signInRequired = false }: {
+export default function PublishReview({ formId, current, body, live, changesLiveBody, topicOptions, disabled, saving, error, signInRequired = false, isOpen, onOpenChange }: {
   formId: string;
   current: ArticleDetails;
   body: JSONContent;
@@ -99,9 +99,12 @@ export default function PublishReview({ formId, current, body, live, changesLive
   saving: boolean;
   error?: string;
   signInRequired?: boolean;
+  /** Lets the editor open the same dialog from its phone action bar. */
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
 }) {
   return (
-    <Modal>
+    <Modal isOpen={isOpen} onOpenChange={onOpenChange}>
       <Button type="button" variant="secondary" isDisabled={disabled}>Review and publish</Button>
       <Modal.Backdrop isDismissable={!saving} isKeyboardDismissDisabled={saving}>
         <Modal.Container scroll="inside" size="lg">
