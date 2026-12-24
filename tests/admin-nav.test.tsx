@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminHeader } from "@/app/admin/shell";
 import { axeViolations } from "./axe";
@@ -8,13 +8,15 @@ vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn(), isAdminAuthConfig
 vi.mock("@/app/admin/version", () => ({ AdminVersion: () => null }));
 
 const admin = { id: "a", displayName: "Jordan Rivera", email: null, role: "admin" } as const;
+const editor = { ...admin, role: "editor" } as const;
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The row of links, which scrolls sideways on phones.
 function bar() {
-  return screen.getByRole("navigation", { name: "Administration" }).parentElement!;
+  return screen.getByRole("navigation", { name: "Administration" });
 }
 
 describe("admin menu bar", () => {
@@ -45,6 +47,19 @@ describe("admin menu bar", () => {
     }
   });
 
+  it.each([["administrators", admin], ["editors", editor]])("keeps the name and Sign out out of the scrolling row for %s", (_, session) => {
+    render(<AdminHeader title="Articles" session={session} />);
+
+    const signOut = screen.getByRole("button", { name: "Sign out" });
+    expect(bar().contains(signOut)).toBe(false);
+    expect(bar().contains(screen.getByText("Jordan Rivera"))).toBe(false);
+    // On phones it's a row of its own under the links, with a 44 pixel button.
+    const account = signOut.closest("form")!.parentElement!;
+    expect(account.parentElement).toBe(bar().parentElement);
+    expect(account.className).toContain("max-[42rem]:border-t");
+    expect(signOut.className).toContain("max-[42rem]:min-h-11");
+    expect(bar().parentElement!.className).toContain("max-[42rem]:grid");
+  });
   it("scrolls the row so the current page's link shows", () => {
     // jsdom has no layout: give the row a width and the links positions.
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
@@ -63,5 +78,30 @@ describe("admin menu bar", () => {
   it("leaves the row alone when it all fits", () => {
     render(<AdminHeader title="Trash" session={admin} section="trash" />);
     expect(bar().scrollLeft).toBe(0);
+    expect(bar().hasAttribute("data-more")).toBe(false);
+  });
+
+  it("fades the row's end while more links are off to the right", () => {
+    let scrollWidth = 900;
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => scrollWidth);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+
+    render(<AdminHeader title="Articles" session={admin} />);
+    expect(bar().hasAttribute("data-more")).toBe(true);
+    expect(bar().className).toContain("max-[42rem]:data-[more]:[mask-image:");
+
+    bar().scrollLeft = 540;
+    fireEvent.scroll(bar());
+    expect(bar().hasAttribute("data-more")).toBe(false);
+
+    bar().scrollLeft = 100;
+    fireEvent.scroll(bar());
+    expect(bar().hasAttribute("data-more")).toBe(true);
+
+    // Everything fits.
+    scrollWidth = 360;
+    bar().scrollLeft = 0;
+    fireEvent.scroll(bar());
+    expect(bar().hasAttribute("data-more")).toBe(false);
   });
 });

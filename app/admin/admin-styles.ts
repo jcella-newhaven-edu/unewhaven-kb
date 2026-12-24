@@ -21,9 +21,14 @@ export const adminStyles = {
   // Unlike overflow-hidden it doesn't let the grid shrink the box, hence min-w-0.
   editor: "min-w-0 overflow-clip rounded-[0.625rem] border border-kb-line",
   editorLoading: "min-h-52 px-4 py-3.5 leading-relaxed text-kb-muted",
-  // Sticks under the site header while the body scrolls. On phones it's one row that scrolls
-  // sideways; arrow keys and Tab still move along it, and focus scrolls the button into view.
-  toolbar: "sticky top-(--kb-header-height) z-10 flex w-full flex-wrap gap-1 border-b border-kb-line bg-kb-panel p-1.5 max-[42rem]:flex-nowrap max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:scrollbar-thin max-[42rem]:[&>*]:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
+  // The toolbar and the link or image panel under it stick under the site header together while
+  // the body scrolls, so a panel opens next to the button that opened it. The panels scroll on
+  // their own if they're taller than the room left on the screen.
+  toolbarArea: "sticky top-(--kb-header-height) z-10",
+  toolbarPanels: "max-h-[calc(100dvh-var(--kb-header-height)-8rem)] overflow-y-auto overscroll-contain scrollbar-thin",
+  // On phones the toolbar is one row that scrolls sideways; arrow keys and Tab still move along
+  // it, and focus scrolls the button into view.
+  toolbar: "flex w-full flex-wrap gap-1 border-b border-kb-line bg-kb-panel p-1.5 max-[42rem]:flex-nowrap max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:scrollbar-thin max-[42rem]:[&>*]:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
   linkPanel: "grid gap-1.5 border-b border-kb-line bg-kb-panel p-2.5 text-sm",
   linkControls: "flex flex-wrap items-center gap-1.5 [&_input]:min-w-40 [&_input]:flex-1",
   formActions: "flex flex-wrap items-center gap-4",

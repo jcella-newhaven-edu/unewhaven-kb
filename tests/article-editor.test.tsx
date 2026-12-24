@@ -146,6 +146,50 @@ describe("AdminArticleForm", () => {
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
+  it("keeps only the Publication card in view on desktop, letting the other cards scroll with the page", async () => {
+    renderForm({ ...vpnArticle, published: true });
+    await bodyEditor();
+
+    const aside = screen.getByRole("complementary");
+    // The aside never clips its cards behind a scroll area of its own.
+    expect(aside.className).not.toMatch(/overflow|max-h-|sticky/);
+    // It's as tall as the body, so the card can stick all the way down.
+    expect(aside.className).toContain("min-[58rem]:self-stretch");
+    expect(aside.className).toContain("content-start");
+    expect(publication().className).toContain("min-[58rem]:[@media(min-height:40rem)]:sticky");
+    for (const section of aside.querySelectorAll("section")) {
+      if (section !== publication()) expect(section.className).not.toContain("sticky");
+    }
+  });
+
+  it("scrolls a settings field out from under the stuck Publication card when it gets focus", async () => {
+    renderForm({ ...vpnArticle, published: true });
+    await bodyEditor();
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
+    // jsdom has no layout: the card is stuck at 90 to 530 and the slug field has scrolled under it.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const [top, bottom] = this === publication() ? [90, 530] : [300, 340];
+      return { top, bottom, left: 0, right: 300, width: 300, height: bottom - top, x: 0, y: top, toJSON: () => ({}) };
+    });
+    const slug = screen.getByRole("textbox", { name: "Article URL slug" });
+
+    // Not stuck, as below 58rem: nothing to do.
+    act(() => slug.focus());
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    act(() => slug.blur());
+    publication().style.position = "sticky";
+    act(() => slug.focus());
+    // 300 - 530 - 16: the field ends up 16 pixels below the card.
+    expect(scrollBy).toHaveBeenCalledWith({ top: -246 });
+
+    // Focus inside the card itself never scrolls.
+    scrollBy.mockClear();
+    act(() => within(publication()).getByRole("button", { name: "Save working draft" }).focus());
+    expect(scrollBy).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
   it("saves from the bottom bar the same way, keeping both Save buttons in step", async () => {
     let finish!: (state: ArticleActionState) => void;
     actions.updateArticle.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
@@ -529,18 +573,46 @@ describe("AdminArticleForm", () => {
     await bodyEditor();
 
     const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
-    expect(toolbar.className).toContain("sticky");
-    expect(toolbar.className).toContain("top-(--kb-header-height)");
+    const area = toolbar.parentElement!;
+    expect(area.className).toContain("sticky");
+    expect(area.className).toContain("top-(--kb-header-height)");
     expect(toolbar.className).toContain("max-[42rem]:overflow-x-auto");
-    // overflow-hidden would make the wrapper the scroll container and stop the toolbar sticking.
-    expect(toolbar.parentElement!.className).toContain("overflow-clip");
-    expect(toolbar.parentElement!.className).not.toContain("overflow-hidden");
+    // overflow-hidden would make the editor box the scroll container and stop the toolbar sticking.
+    expect(area.parentElement!.className).toContain("overflow-clip");
+    expect(area.parentElement!.className).not.toContain("overflow-hidden");
 
     act(() => within(toolbar).getByRole("button", { name: "Bold" }).focus());
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(within(toolbar).getByRole("button", { name: "Italic" }));
     await user.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(document.activeElement).toBe(within(toolbar).getByRole("button", { name: /Text style/ }));
+  });
+
+  it("opens the link and image panels inside the sticky toolbar area, so they open next to its buttons", async () => {
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
+    const area = toolbar.parentElement!;
+    expect(area.className).toContain("sticky");
+    expect(toolbar.className).not.toContain("sticky");
+    expect(area.children).toHaveLength(1);
+
+    await user.click(within(toolbar).getByRole("button", { name: "Add link" }));
+    const url = screen.getByRole("textbox", { name: "Link URL" });
+    expect(document.activeElement).toBe(url);
+    expect(area.contains(url)).toBe(true);
+    // A tall panel scrolls inside the room left under the header instead of running off the screen.
+    const panels = url.closest(`.${CSS.escape("overflow-y-auto")}`)!;
+    expect(panels.parentElement).toBe(area);
+    expect(panels.className).toContain("max-h-[calc(100dvh-var(--kb-header-height)-8rem)]");
+
+    await user.click(within(toolbar).getByRole("button", { name: "Insert image" }));
+    expect(screen.queryByRole("textbox", { name: "Link URL" })).toBeNull();
+    const image = document.getElementById(within(toolbar).getByRole("button", { name: "Insert image" }).getAttribute("aria-controls")!)!;
+    expect(area.contains(image)).toBe(true);
+    expect(await axeViolations(area)).toEqual([]);
   });
 
   it("inserts and edits tables from the toolbar", async () => {

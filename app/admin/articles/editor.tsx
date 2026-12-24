@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -52,6 +52,19 @@ const saveMessages = new Map([
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
+// From 58rem, on windows at least 40rem tall, the Publication card sticks under the site header.
+// The strip above it, outside its border, is in the page colour. Written out in full so Tailwind
+// finds the classes.
+const stickyPublication = [
+  "min-[58rem]:[@media(min-height:40rem)]:sticky",
+  "min-[58rem]:[@media(min-height:40rem)]:top-[calc(var(--kb-header-height)+1rem)]",
+  "min-[58rem]:[@media(min-height:40rem)]:z-10",
+  "min-[58rem]:[@media(min-height:40rem)]:before:absolute",
+  "min-[58rem]:[@media(min-height:40rem)]:before:-inset-x-px",
+  "min-[58rem]:[@media(min-height:40rem)]:before:bottom-[calc(100%+1px)]",
+  "min-[58rem]:[@media(min-height:40rem)]:before:h-4",
+  "min-[58rem]:[@media(min-height:40rem)]:before:bg-background",
+].join(" ");
 const fieldHint = "text-[.8125rem] leading-[1.5] text-kb-muted";
 const editorSurface = [
   "[&_.tiptap]:min-h-60 min-[58rem]:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-[1.65] [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
@@ -155,6 +168,7 @@ export default function AdminArticleForm({
   const [uploading, setUploading] = useState(false);
   // The paste and drop handlers below are kept from the editor's first render, so they read this.
   const uploadingNow = useRef(false);
+  const publicationCard = useRef<HTMLElement>(null);
   // How many pastes and drops came in while an image was uploading and were ignored. Each one
   // gives the notice a new id, so screen readers announce it again.
   const [imagesIgnored, setImagesIgnored] = useState(0);
@@ -180,10 +194,10 @@ export default function AdminArticleForm({
         spellcheck: "true",
       },
       transformPastedHTML: withoutRejectedLinks,
-      // Keep the cursor clear of the sticky site header and formatting toolbar above it and the
-      // phone action bar below it when typing scrolls the page.
-      scrollThreshold: { top: 160, right: 0, bottom: 112, left: 0 },
-      scrollMargin: { top: 160, right: 5, bottom: 112, left: 5 },
+      // Keep the cursor clear of the sticky site header, formatting toolbar and any link or image
+      // panel open under it above, and the phone action bar below, when typing scrolls the page.
+      scrollThreshold: { top: 192, right: 0, bottom: 112, left: 0 },
+      scrollMargin: { top: 192, right: 5, bottom: 112, left: 5 },
       // A pasted or dropped image file opens the image panel, which asks for alt text before it
       // uploads the image and inserts it where it was pasted or dropped. While an image is
       // uploading, another one is ignored with a message: opening it would replace the panel and
@@ -279,6 +293,19 @@ export default function AdminArticleForm({
     topicSlugs: [topic, ...extraTopics],
   };
 
+  // The cards after Publication scroll under it while it sticks. If focus moves into one of them
+  // there, by Tab or to a field with an error, scroll the page so the control shows below it.
+  function revealFocusedSetting(event: FocusEvent<HTMLElement>) {
+    const card = publicationCard.current;
+    const target = event.target;
+    // Focus inside a popover is in a portal, outside the aside, and is left alone.
+    if (!card || card.contains(target) || !event.currentTarget.contains(target)) return;
+    if (getComputedStyle(card).position !== "sticky") return;
+    const cardBottom = card.getBoundingClientRect().bottom;
+    const { top } = target.getBoundingClientRect();
+    if (top < cardBottom + 8) window.scrollBy({ top: top - cardBottom - 16 });
+  }
+
   return (
     <Form
       id={formId}
@@ -326,14 +353,17 @@ export default function AdminArticleForm({
           />
         </div>
 
-        {/* Publication comes first so Save and Publish are near the top. From 58rem the aside
-            stays in view while the body scrolls, and scrolls on its own if it's taller than the
-            window. The padding keeps focus rings inside its scroll area. */}
-        <aside
-          className="grid min-w-0 gap-4 min-[58rem]:sticky min-[58rem]:top-[calc(var(--kb-header-height)+1rem)] min-[58rem]:-m-1 min-[58rem]:max-h-[calc(100dvh-var(--kb-header-height)-2rem)] min-[58rem]:overflow-y-auto min-[58rem]:overscroll-contain min-[58rem]:p-1 min-[58rem]:scrollbar-thin"
-          aria-labelledby={settingsId}
-        >
-          <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={publicationId}>
+        {/* Publication comes first so Save and Publish are near the top. From 58rem, on windows
+            tall enough for it, the Publication card stays in view while the body scrolls and the
+            other cards scroll with the page under it. The aside stretches to the body's height so
+            the card can stick all the way down, and a strip in the page colour hides the cards
+            passing through the gap above it. */}
+        <aside className="grid min-w-0 content-start gap-4 min-[58rem]:self-stretch" aria-labelledby={settingsId} onFocus={revealFocusedSetting}>
+          <section
+            ref={publicationCard}
+            className={`grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5 ${stickyPublication}`}
+            aria-labelledby={publicationId}
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
               <Chip size="sm" variant="soft" color={live ? "success" : "default"}>

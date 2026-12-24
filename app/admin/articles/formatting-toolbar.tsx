@@ -266,7 +266,7 @@ export default function FormattingToolbar({
   }
 
   return (
-    <>
+    <div className={adminStyles.toolbarArea}>
       <Toolbar className={`${adminStyles.toolbar} ${groupSeparators}`} aria-label="Article formatting">
         <div className={toolbarGroup}>
           <Dropdown>
@@ -457,57 +457,61 @@ export default function FormattingToolbar({
         </div>
       </Toolbar>
 
-      {imagePanelOpen && (
-        <ImagePanel
-          key={imageRequest ? `request-${imageRequest.id}` : "toolbar"}
-          editor={editor}
-          id={imagePanelId}
-          request={imageRequest}
-          onClose={closeImagePanel}
-          onUploadChange={onUploadChange}
-          uploadNotice={uploadNotice}
-        />
-      )}
-      {link !== null && (
-        <div id={`${linkId}-panel`} className={adminStyles.linkPanel}>
-          <label htmlFor={linkId}>Link URL</label>
-          <div className={adminStyles.linkControls}>
-            <Input
-              ref={linkInput}
-              id={linkId}
-              value={link}
-              inputMode="url"
-              spellCheck={false}
-              aria-invalid={linkError || undefined}
-              aria-describedby={linkError ? `${linkId}-error` : undefined}
-              onChange={(event) => {
-                setLink(event.target.value);
-                setLinkError(false);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  applyLink();
-                }
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  closeLinkPanel();
-                }
-              }}
+      {(imagePanelOpen || link !== null) && (
+        <div className={adminStyles.toolbarPanels}>
+          {imagePanelOpen && (
+            <ImagePanel
+              key={imageRequest ? `request-${imageRequest.id}` : "toolbar"}
+              editor={editor}
+              id={imagePanelId}
+              request={imageRequest}
+              onClose={closeImagePanel}
+              onUploadChange={onUploadChange}
+              uploadNotice={uploadNotice}
             />
-            <Button size="sm" type="button" variant="secondary" onPress={applyLink}>Apply</Button>
-            {active.link && (
-              <Button size="sm" type="button" variant="ghost" onPress={() => {
-                editor.chain().focus().extendMarkRange("link").unsetLink().run();
-                closeLinkPanel();
-              }}>Remove link</Button>
-            )}
-            <Button size="sm" type="button" variant="ghost" onPress={closeLinkPanel}>Cancel</Button>
-          </div>
-          {linkError && <AdminFeedback id={`${linkId}-error`} status="danger">Enter a valid web, email, or site link.</AdminFeedback>}
+          )}
+          {link !== null && (
+            <div id={`${linkId}-panel`} className={adminStyles.linkPanel}>
+              <label htmlFor={linkId}>Link URL</label>
+              <div className={adminStyles.linkControls}>
+                <Input
+                  ref={linkInput}
+                  id={linkId}
+                  value={link}
+                  inputMode="url"
+                  spellCheck={false}
+                  aria-invalid={linkError || undefined}
+                  aria-describedby={linkError ? `${linkId}-error` : undefined}
+                  onChange={(event) => {
+                    setLink(event.target.value);
+                    setLinkError(false);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      applyLink();
+                    }
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      closeLinkPanel();
+                    }
+                  }}
+                />
+                <Button size="sm" type="button" variant="secondary" onPress={applyLink}>Apply</Button>
+                {active.link && (
+                  <Button size="sm" type="button" variant="ghost" onPress={() => {
+                    editor.chain().focus().extendMarkRange("link").unsetLink().run();
+                    closeLinkPanel();
+                  }}>Remove link</Button>
+                )}
+                <Button size="sm" type="button" variant="ghost" onPress={closeLinkPanel}>Cancel</Button>
+              </div>
+              {linkError && <AdminFeedback id={`${linkId}-error`} status="danger">Enter a valid web, email, or site link.</AdminFeedback>}
+            </div>
+          )}
         </div>
       )}
-    </>
+    </div>
   );
 }
 

@@ -109,10 +109,11 @@ export function AdminHeader({
 }) {
   return (
     <>
-      {/* Below 42rem everything is one row that scrolls sideways, with the name and Sign out at
-          the end, instead of wrapping onto five rows. */}
-      <AdminBar className="mb-[clamp(1.25rem,3vw,2rem)] flex flex-wrap items-center justify-between gap-3 rounded-xl border border-kb-line bg-kb-panel px-3 py-[0.55rem] max-[42rem]:flex-nowrap max-[42rem]:justify-start max-[42rem]:gap-4 max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:px-2 max-[42rem]:py-1.5 max-[42rem]:scrollbar-thin">
-        <nav aria-label="Administration" className="flex flex-wrap items-center gap-1.5 max-[42rem]:flex-none max-[42rem]:flex-nowrap max-[42rem]:gap-0.5">
+      {/* Below 42rem the links are one row that scrolls sideways instead of wrapping onto several
+          rows, with its end faded while more links are off to the right. The name and Sign out
+          get their own row under it, so they never scroll out of sight. */}
+      <div className="mb-[clamp(1.25rem,3vw,2rem)] flex flex-wrap items-center justify-between gap-3 rounded-xl border border-kb-line bg-kb-panel px-3 py-[0.55rem] max-[42rem]:grid max-[42rem]:grid-cols-1 max-[42rem]:gap-0 max-[42rem]:p-0">
+        <AdminBar className="flex flex-wrap items-center gap-1.5 max-[42rem]:min-w-0 max-[42rem]:flex-nowrap max-[42rem]:gap-0.5 max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:px-2 max-[42rem]:py-1.5 max-[42rem]:scrollbar-thin max-[42rem]:data-[more]:[mask-image:linear-gradient(to_right,#000_calc(100%-3rem),transparent)]">
           {sections.filter(({ id }) => !adminOnlySections.has(id) || session.role === "admin").map(({ id, label, href, icon: Icon }) => (
             <Link
               key={id}
@@ -125,17 +126,17 @@ export function AdminHeader({
               {label}
             </Link>
           ))}
-        </nav>
-        <div className="flex min-w-0 flex-wrap items-center gap-3 max-[42rem]:flex-none max-[42rem]:flex-nowrap max-[42rem]:border-s max-[42rem]:border-kb-line max-[42rem]:ps-4">
-          <div className="grid wrap-anywhere text-sm leading-[1.3] font-[650] text-kb-heading max-[42rem]:whitespace-nowrap max-[42rem]:[overflow-wrap:normal]">
+        </AdminBar>
+        <div className="flex min-w-0 flex-wrap items-center gap-3 max-[42rem]:flex-nowrap max-[42rem]:justify-between max-[42rem]:border-t max-[42rem]:border-kb-line max-[42rem]:px-3 max-[42rem]:py-1">
+          <div className="grid min-w-0 wrap-anywhere text-sm leading-[1.3] font-[650] text-kb-heading">
             <span>{session.displayName}</span>
             <span className="text-xs leading-[1.3] font-medium text-kb-muted">{session.role === "admin" ? "Administrator" : "Editor"}</span>
           </div>
-          <form action="/api/admin/auth/logout" method="post">
+          <form action="/api/admin/auth/logout" method="post" className="shrink-0">
             <Button type="submit" variant="secondary" size="sm" className="max-[42rem]:min-h-11">Sign out</Button>
           </form>
         </div>
-      </AdminBar>
+      </div>
       <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="grid min-w-0 gap-[0.7rem]">
           {children}
