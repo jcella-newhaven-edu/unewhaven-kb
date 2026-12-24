@@ -1,4 +1,5 @@
 import { Node, mergeAttributes } from "@tiptap/core";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
 import { siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
 
@@ -140,3 +141,53 @@ export const ArticleAlert = Node.create({
     return ["aside", mergeAttributes(HTMLAttributes, { "data-article-alert": "" }), 0];
   },
 });
+
+// Articles don't support merged cells, so a pasted table's spans are read as single cells and the
+// table plugin pads the rows to an even width. The server rejects spans in imported content.
+const singleSpan = { default: 1, parseHTML: () => 1 };
+
+/**
+ * A table with a header row. Cells hold paragraphs only, so a table can't contain images, lists or
+ * another table, and the article renders it as a plain, scrollable HTML table.
+ */
+export const ArticleTable = Table.extend({
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      // Tab moves between cells but leaves the editor after the last one instead of adding a row,
+      // so keyboard users aren't kept in the table.
+      Tab: () => this.editor.commands.goToNextCell(),
+    };
+  },
+});
+
+export const ArticleTableRow = TableRow;
+
+// Cells hold paragraphs only. In a pasted table, list items become paragraphs and images are left
+// out, so the table stays whole instead of being split around them.
+const insideCell = "tableCell//|tableHeader//";
+const cellContentRules = [
+  { tag: "ul", context: insideCell, skip: true, priority: 60 },
+  { tag: "ol", context: insideCell, skip: true, priority: 60 },
+  { tag: "li", context: insideCell, node: "paragraph", priority: 60 },
+  { tag: "img", context: insideCell, ignore: true, priority: 60 },
+] as const;
+
+export const ArticleTableHeader = TableHeader.extend({
+  content: "paragraph+",
+  addAttributes() {
+    return { ...this.parent?.(), colspan: singleSpan, rowspan: singleSpan };
+  },
+});
+
+export const ArticleTableCell = TableCell.extend({
+  content: "paragraph+",
+  addAttributes() {
+    return { ...this.parent?.(), colspan: singleSpan, rowspan: singleSpan };
+  },
+  parseHTML() {
+    return [...cellContentRules, ...this.parent?.() ?? []];
+  },
+});
+
+export const articleTableExtensions = [ArticleTable, ArticleTableRow, ArticleTableHeader, ArticleTableCell];

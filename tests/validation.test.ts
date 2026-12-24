@@ -473,6 +473,78 @@ describe("parseArticleBody", () => {
     expect(() => alert({}, [])).toThrow("Include a paragraph or another block in each alert.");
   });
 
+  describe("tables", () => {
+    const cell = (value: string | Node[], type = "tableCell", attrs?: Record<string, unknown>) => ({
+      type,
+      ...(attrs && { attrs }),
+      content: typeof value === "string" ? [paragraph(text(value))] : value,
+    });
+    const header = (value: string, attrs?: Record<string, unknown>) => cell(value, "tableHeader", attrs);
+    const row = (...content: unknown[]) => ({ type: "tableRow", content });
+    const table = (...content: unknown[]) => ({ type: "table", content });
+    const editorAttrs = { colspan: 1, rowspan: 1, colwidth: null, align: "center" };
+
+    it("accepts a table with a header row and drops widths and alignment", () => {
+      const result = body(table(
+        row(header("Platform", editorAttrs), header("App")),
+        row(cell("Windows", "tableCell", editorAttrs), cell([paragraph(text("GlobalProtect")), paragraph()])),
+        row(cell([]), cell("Built in")),
+      ));
+      expect(result.body.content?.[0]).toEqual(table(
+        row(header("Platform"), header("App")),
+        row(cell("Windows"), cell([paragraph(text("GlobalProtect")), paragraph()])),
+        // An empty cell gets the paragraph the editor expects.
+        row(cell([paragraph()]), cell("Built in")),
+      ));
+      // Empty paragraphs leave blank lines, as they do elsewhere in the body.
+      expect(result.bodyText).toBe("Platform\nApp\nWindows\nGlobalProtect\n\n\nBuilt in");
+    });
+
+    it("rejects merged cells", () => {
+      expect(() => body(table(row(header("A", { colspan: 2 })), row(cell("B")))))
+        .toThrow("Table 1 has merged cells. Split them so each cell spans one row and one column.");
+      expect(() => body(
+        table(row(header("A")), row(cell("B"))),
+        table(row(header("A"), header("B")), row(cell("C", "tableCell", { rowspan: 2 }), cell("D")), row(cell("E"))),
+      )).toThrow("Table 2 has merged cells.");
+      expect(() => body(table(row(header("A", { colspan: "1" })), row(cell("B"))))).toThrow("Table 1 has merged cells.");
+    });
+
+    it("rejects malformed tables", () => {
+      expect(() => body(table())).toThrow("Table 1 has no rows. Add rows to it or delete it.");
+      expect(() => body({ type: "table" })).toThrow("Table 1 has no rows.");
+      expect(() => body(table(row(header("A")), row()))).toThrow("Table 1 has an empty row.");
+      expect(() => body(table(row(header("A"), header("B")), row(cell("C")))))
+        .toThrow("Give every row in table 1 the same number of cells.");
+      expect(() => body(table(row(cell("A")), row(cell("B")))))
+        .toThrow("Make the first row of table 1 a header row: select a cell in it and choose Table options, then Toggle header row.");
+      expect(() => body(table(row(header("A"), header(" ")), row(cell("B"), cell("C")))))
+        .toThrow("Enter a column heading in every header cell of table 1.");
+      expect(() => body(table(row(header("A")), row(header("B")))))
+        .toThrow("Use header cells only in the first row of table 1.");
+      expect(() => body(table(row(header("A"))))).toThrow("Add a row below the header row of table 1.");
+      const wide = Array.from({ length: 13 }, (_, index) => header(`Column ${index}`));
+      expect(() => body(table(row(...wide), row(...wide.map(() => cell("x")))))).toThrow("Use up to 12 columns in table 1.");
+    });
+
+    it("only allows paragraphs in cells and tables where blocks go", () => {
+      const image = { type: "image", attrs: { src: "https://example.com/a.png", alt: "Diagram" } };
+      const valid = table(row(header("A")), row(cell("B")));
+      for (const content of [
+        table(row(header("A")), row(cell([image]))),
+        table(row(header("A")), row(cell([valid]))),
+        table(row(header("A")), row(cell([{ type: "bulletList", content: [{ type: "listItem", content: [paragraph(text("x"))] }] }]))),
+        table(row(header("A")), row(paragraph(text("B")))),
+        table(paragraph(text("A"))),
+        { type: "paragraph", content: [valid] },
+      ]) {
+        expect(() => body(content)).toThrow("The article body contains an unsupported element.");
+      }
+      expect(body({ type: "articleAlert", attrs: {}, content: [valid] }).body.content?.[0].content).toEqual([valid]);
+      expect(body({ type: "bulletList", content: [{ type: "listItem", content: [paragraph(text("x")), valid] }] }).bodyText).toBe("x\nA\nB");
+    });
+  });
+
   it("extracts searchable text", () => {
     const result = body(
       { type: "heading", attrs: { level: 2 }, content: [text("Intro")] },

@@ -37,6 +37,14 @@ const tabs = (...labels: string[]): JSONContent => ({
   content: labels.map((label) => ({ type: "articleTab", attrs: { label }, content: [paragraph(`${label} steps.`)] })),
 });
 
+const table = (rows: string[][]): JSONContent => ({
+  type: "table",
+  content: rows.map((cells, index) => ({
+    type: "tableRow",
+    content: cells.map((cell) => ({ type: index ? "tableCell" : "tableHeader", content: [paragraph(cell)] })),
+  })),
+});
+
 const article: JSONContent = {
   type: "doc",
   content: [
@@ -60,6 +68,7 @@ const article: JSONContent = {
     { type: "orderedList", content: [{ type: "listItem", content: [paragraph("First step.")] }] },
     { type: "bulletList", content: [{ type: "listItem", content: [paragraph("A point.")] }] },
     { type: "blockquote", content: [paragraph("A quote.")] },
+    table([["Device", "App"], ["Windows", "GlobalProtect"], ["Mac", "GlobalProtect"]]),
     { type: "paragraph", content: [{ type: "text", text: "A link", marks: [{ type: "link", attrs: { href: "https://www.newhaven.edu/" } }] }] },
   ],
 };
@@ -112,6 +121,26 @@ describe("article bodies", () => {
       ],
     });
     expect(content.content?.map((node) => node.attrs?.accessibleLabel)).toEqual(["Article tabs 1", "Article tabs 2"]);
+  });
+
+  it("show tables with a header row in a named region that scrolls by keyboard", () => {
+    const { content } = prepareArticleBody({
+      type: "doc",
+      content: [table([["A"], ["1"]]), heading(2, "Compare plans"), table([["Plan", "Storage"], ["Basic", "5 GB"]]), table([["B"], ["2"]])],
+    });
+    expect(content.content?.filter((node) => node.type === "table").map((node) => node.attrs?.accessibleLabel))
+      .toEqual(["Article table 1", "Compare plans table", "Compare plans table 2"]);
+
+    render(<ArticleText body={prepareArticleBody(article).content} />);
+    const region = screen.getByRole("region", { name: "Install the app table" });
+    expect(region.tabIndex).toBe(0);
+    const grid = within(region).getByRole("table");
+    const headers = within(grid).getAllByRole("columnheader");
+    expect(headers.map((header) => [header.tagName, header.getAttribute("scope"), header.textContent]))
+      .toEqual([["TH", "col", "Device"], ["TH", "col", "App"]]);
+    expect(headers[0].closest("thead")).not.toBeNull();
+    expect(within(grid).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Windows", "GlobalProtect", "Mac", "GlobalProtect"]);
+    expect(within(grid).getAllByRole("cell")[0].closest("tbody")).not.toBeNull();
   });
 
   it("scale images without distorting them", () => {

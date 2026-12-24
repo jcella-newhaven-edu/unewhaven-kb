@@ -72,6 +72,13 @@ describe("parseContentTransfer", () => {
             { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Steps" }] },
             { type: "paragraph", content: [{ type: "text", text: "Help", marks: [{ type: "link", attrs: { href: "mailto:help@newhaven.edu" } }] }] },
             { type: "image", attrs: { src: `/api/article-images/${imageId}`, alt: "QR code" } },
+            {
+              type: "table",
+              content: [
+                { type: "tableRow", content: ["Method", "Where"].map((heading) => ({ type: "tableHeader", attrs: { colspan: 1, rowspan: 1, colwidth: null }, content: [{ type: "paragraph", content: [{ type: "text", text: heading }] }] })) },
+                { type: "tableRow", content: ["Authenticator app", "Phone"].map((value) => ({ type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: value }] }] })) },
+              ],
+            },
           ],
         },
         // Ignored when a body is supplied: the text is rebuilt from the body.
@@ -81,7 +88,11 @@ describe("parseContentTransfer", () => {
       redirects: [{ oldSlug: "mfa-setup", articleSlug: "Legacy_Slug" }],
     }));
     if (!("data" in first)) throw new Error(first.issues.join("\n"));
-    expect(first.data.articles[0]).toMatchObject({ title: "Set up MFA", published: true, bodyText: "Steps\nHelp\nQR code" });
+    expect(first.data.articles[0]).toMatchObject({ title: "Set up MFA", published: true, bodyText: "Steps\nHelp\nQR code\nMethod\nWhere\nAuthenticator app\nPhone" });
+    // The table is kept, without the editor's span and width attributes.
+    expect(first.data.articles[0].body.content?.[3].content?.[0].content?.[0]).toEqual({
+      type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Method" }] }],
+    });
     expect(first.data.topics[0]).toMatchObject({ description: "Sign-in help", sortOrder: -3, icon: "key" });
     expect(first.data.images[0].content.equals(png)).toBe(true);
     expect(first.data.redirects).toEqual([{ oldSlug: "mfa-setup", articleSlug: "Legacy_Slug" }]);

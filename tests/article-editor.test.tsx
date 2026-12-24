@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { JSONContent } from "@tiptap/core";
 import type { Editor } from "@tiptap/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
@@ -345,6 +346,73 @@ describe("AdminArticleForm", () => {
       ["www.newhaven.edu/it", "http://www.newhaven.edu/it"],
       ["it@newhaven.edu", "mailto:it@newhaven.edu"],
     ]));
+  });
+
+  it("asks for alt text when a screenshot is pasted, then uploads it", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/preview");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const fetch = vi.fn().mockResolvedValue(Response.json({ src: "/api/article-images/0b5f2a7c-1d2e-4f30-9a8b-112233445566" }));
+    vi.stubGlobal("fetch", fetch);
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    const body = await bodyEditor();
+    const editor = (body as HTMLElement & { editor: Editor }).editor;
+    act(() => { editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 1 + "Install ".length); });
+
+    // jsdom has no ClipboardEvent, so call the editor's paste handling with a stand-in.
+    const paste = (types: string[]) => {
+      const event = { clipboardData: { types, files: [new File([new Uint8Array(64)], "image.png", { type: "image/png" })], getData: () => "" } } as unknown as ClipboardEvent;
+      let handled = false;
+      act(() => { handled = !!editor.view.someProp("handlePaste", (handle) => handle(editor.view, event, editor.state.doc.slice(0, 0))); });
+      return handled;
+    };
+    // A copied web page or document is pasted as HTML, as before.
+    expect(paste(["text/html", "Files"])).toBe(false);
+    expect(screen.queryByText(/^Pasted image:/)).toBeNull();
+
+    expect(paste(["Files"])).toBe(true);
+    const alt = await screen.findByRole("textbox", { name: "Alt text" });
+    expect(document.activeElement).toBe(alt);
+    const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
+    expect(within(toolbar).getByRole("button", { name: "Insert image" }).getAttribute("aria-expanded")).toBe("true");
+    await user.type(alt, "GlobalProtect sign-in");
+    await user.click(screen.getAllByRole("button", { name: "Insert image" }).find((button) => !toolbar.contains(button))!);
+
+    await waitFor(() => expect(screen.queryByText(/^Pasted image:/)).toBeNull());
+    expect(fetch).toHaveBeenCalledOnce();
+    // The paragraph is split where the image was pasted.
+    expect((editor.getJSON().content as JSONContent[]).map((node) => node.type === "image" ? node.attrs?.alt : node.content?.[0]?.text)).toEqual([
+      "Before you start", "Install ", "GlobalProtect sign-in", "GlobalProtect.",
+    ]);
+  });
+
+  it("inserts and edits tables from the toolbar", async () => {
+    const user = userEvent.setup();
+    renderForm(withBody([{ type: "paragraph", content: [{ type: "text", text: "Compare the apps." }] }]));
+    const body = await bodyEditor();
+    const editor = (body as HTMLElement & { editor: Editor }).editor;
+    const options = () => screen.getByRole("button", { name: "Table options" });
+    expect(options().hasAttribute("disabled") || options().getAttribute("aria-disabled") === "true").toBe(true);
+
+    act(() => { editor.commands.focus("end"); });
+    await user.click(screen.getByRole("button", { name: "Insert table" }));
+    const table = await within(body).findByRole("table");
+    expect(within(table).getAllByRole("columnheader")).toHaveLength(3);
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    // Blocks that can't go in a cell are turned off.
+    for (const name of ["Insert table", "Insert image", "Insert alert", "Insert tabs", "Insert accordion"]) {
+      expect(screen.getByRole("button", { name }).hasAttribute("disabled"), name).toBe(true);
+    }
+
+    await user.click(options());
+    await user.click(await screen.findByRole("menuitem", { name: "Add row below" }));
+    expect(within(body).getAllByRole("row")).toHaveLength(4);
+    await user.click(options());
+    await user.click(await screen.findByRole("menuitem", { name: "Add column right" }));
+    expect(within(body).getAllByRole("columnheader")).toHaveLength(4);
+    await user.click(options());
+    await user.click(await screen.findByRole("menuitem", { name: "Delete table" }));
+    expect(within(body).queryByRole("table")).toBeNull();
   });
 
   it("flags an image whose alt text is empty", async () => {

@@ -103,6 +103,36 @@ const nodeMapping = {
     );
   },
   articleTab: ({ children }) => <>{children}</>,
+  // Wide tables scroll sideways inside a named region that takes keyboard focus, like code blocks.
+  // Saved tables always start with a header row, which becomes the <thead>.
+  table: ({ node, children }) => {
+    const rows = Children.toArray(children);
+    if (!rows.length) return null;
+    const hasHeader = node.content?.[0]?.content?.every((cell) => cell.type === "tableHeader") ?? false;
+    const label = typeof node.attrs?.accessibleLabel === "string" && node.attrs.accessibleLabel.trim()
+      ? node.attrs.accessibleLabel
+      : "Table";
+    return (
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={label}
+        className="my-5 max-w-full overflow-x-auto rounded-lg border border-kb-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <table className="w-full border-collapse text-left text-[0.9375rem] leading-normal [&_p]:my-0 [&_p]:max-w-none [&_p+p]:mt-1.5">
+          {hasHeader && <thead className="bg-kb-panel text-kb-heading">{rows[0]}</thead>}
+          <tbody>{hasHeader ? rows.slice(1) : rows}</tbody>
+        </table>
+      </div>
+    );
+  },
+  tableRow: ({ children }) => <tr className="border-b border-kb-line last:border-b-0">{children}</tr>,
+  tableHeader: ({ children }) => (
+    <th scope="col" className="min-w-32 px-3 py-2 align-bottom font-semibold [&+th]:border-s [&+th]:border-kb-line">{children}</th>
+  ),
+  tableCell: ({ children }) => (
+    <td className="min-w-32 px-3 py-2 align-top text-foreground [&+td]:border-s [&+td]:border-kb-line">{children}</td>
+  ),
   articleAccordion: ({ node, children }) => {
     if (!node.content?.length) return null;
     const panels = Children.toArray(children);
@@ -177,24 +207,25 @@ function headingId(title: string, ids: Set<string>, prefix: string) {
 }
 
 /**
- * Prepare a renderable document and use its heading IDs for both outlines. Each tab set gets
- * an accessible name from the heading before it, such as "Install the app tabs", or "Article tabs 1"
- * when no heading comes before it, so screen reader users can tell tab sets apart.
+ * Prepare a renderable document and use its heading IDs for both outlines. Each tab set and table
+ * gets an accessible name from the heading before it, such as "Install the app tabs" or "Install
+ * the app table", or "Article tabs 1" and "Article table 1" when no heading comes before it, so
+ * screen reader users can tell them apart.
  */
 export function prepareArticleBody(body: JSONContent, headingPrefix = "section") {
   const headings: ArticleHeading[] = [];
   const ids = new Set<string>();
-  const tabLabels = new Set<string>();
+  const regionLabels = new Set<string>();
+  const unnamed = { tabs: 0, table: 0 };
   let previousHeading = "";
-  let tabSets = 0;
   let hasContent = false;
 
-  function tabLabel() {
-    if (!previousHeading) tabSets += 1;
-    const base = previousHeading ? `${previousHeading} tabs` : `Article tabs ${tabSets}`;
+  function regionLabel(kind: keyof typeof unnamed) {
+    if (!previousHeading) unnamed[kind] += 1;
+    const base = previousHeading ? `${previousHeading} ${kind}` : `Article ${kind} ${unnamed[kind]}`;
     let label = base;
-    for (let suffix = 2; tabLabels.has(label); suffix += 1) label = `${base} ${suffix}`;
-    tabLabels.add(label);
+    for (let suffix = 2; regionLabels.has(label); suffix += 1) label = `${base} ${suffix}`;
+    regionLabels.add(label);
     return label;
   }
 
@@ -203,7 +234,9 @@ export function prepareArticleBody(body: JSONContent, headingPrefix = "section")
     const text = typeof node.text === "string" ? node.text : undefined;
     const hasPanels = node.type === "articleTabs" || node.type === "articleAccordion";
     // Named before its panels are prepared, so a heading inside a tab doesn't name its own set.
-    const accessibleLabel = node.type === "articleTabs" && node.content?.length ? tabLabel() : undefined;
+    const accessibleLabel = !node.content?.length ? undefined
+      : node.type === "articleTabs" ? regionLabel("tabs")
+        : node.type === "table" ? regionLabel("table") : undefined;
     if ((node.type === "text" && text?.trim()) || (node.type === "image" && validArticleImageSrc(node.attrs?.src))
       || ((hasPanels || node.type === "articleAlert") && node.content?.length)) hasContent = true;
     const content = Array.isArray(node.content)

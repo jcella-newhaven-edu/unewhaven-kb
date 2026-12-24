@@ -9,6 +9,7 @@ import Link from "next/link";
 import { find } from "linkifyjs";
 import { createArticle, updateArticle } from "@/lib/admin/actions";
 import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/articles";
+import { articleTableExtensions } from "@/components/article-extensions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { validHref } from "@/lib/admin/validation";
 import { dateTime } from "@/lib/date-format";
@@ -26,6 +27,7 @@ import {
   EditorArticleTabs,
 } from "./editor-nodes";
 import FormattingToolbar from "./formatting-toolbar";
+import { imageRequest as requestImage, transferredFiles, type ImageRequest } from "./image-files";
 import PublishReview from "./publish-review";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "./unsaved-changes";
@@ -52,6 +54,9 @@ const editorSurface = [
   "[&_p+p]:mt-2 [&_:is(ul,ol)]:my-1.5 [&_:is(ul,ol)]:ps-6 [&_ul]:list-disc [&_ol]:list-decimal",
   "[&_blockquote]:border-s-[3px] [&_blockquote]:border-kb-line [&_blockquote]:ps-[.8rem]",
   "[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-kb-panel [&_pre]:p-3 [&_a]:text-link [&_a]:underline",
+  "[&_.tableWrapper]:my-3 [&_.tableWrapper]:overflow-x-auto [&_table]:w-full [&_table]:border-collapse",
+  "[&_:is(th,td)]:min-w-24 [&_:is(th,td)]:border [&_:is(th,td)]:border-kb-line [&_:is(th,td)]:px-2.5 [&_:is(th,td)]:py-1.5 [&_:is(th,td)]:align-top",
+  "[&_th]:bg-kb-panel [&_th]:text-left [&_th]:font-semibold [&_:is(th,td)_p+p]:mt-1 [&_.selectedCell]:bg-kb-highlight",
 ].join(" ");
 
 // Typed and pasted text is checked by the link it becomes: help@newhaven.edu links to
@@ -89,6 +94,7 @@ const extensions = [
   EditorArticleAccordion,
   EditorArticleAccordionItem,
   EditorArticleAlert,
+  ...articleTableExtensions,
 ];
 
 // TipTap adds an empty paragraph after a final list, heading, or other block on the first
@@ -140,6 +146,7 @@ export default function AdminArticleForm({
   const [reviewDueOn, setReviewDueOn] = useState(savedReviewDueOn);
   const [slugOverride, setSlugOverride] = useState<string>();
   const [uploading, setUploading] = useState(false);
+  const [imageRequest, setImageRequest] = useState<ImageRequest | null>(null);
   const [body, setBody] = useState<JSONContent | null>(() => article ? null : emptyDocument);
   const [initialBody] = useState(() => editorContent(editable));
   const originalDocument = useRef<Editor["state"]["doc"] | null>(null);
@@ -156,6 +163,21 @@ export default function AdminArticleForm({
         spellcheck: "true",
       },
       transformPastedHTML: withoutRejectedLinks,
+      // A pasted or dropped image file opens the image panel, which asks for alt text before it
+      // uploads the image and inserts it where it was pasted or dropped.
+      handlePaste: (view, event) => {
+        const files = transferredFiles(event.clipboardData);
+        if (!files) return false;
+        setImageRequest(requestImage(files, view.state.selection.to, "paste"));
+        return true;
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        const files = moved ? null : transferredFiles(event.dataTransfer);
+        if (!files) return false;
+        const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.to;
+        setImageRequest(requestImage(files, position, "drop"));
+        return true;
+      },
     },
     onCreate: ({ editor }) => {
       originalDocument.current = editor.state.doc;
@@ -253,7 +275,14 @@ export default function AdminArticleForm({
             {errors.summary && <FieldError>{errors.summary}</FieldError>}
           </TextField>
 
-          <BodyField editor={editor} labelId={bodyLabelId} error={errors.body} onUploadChange={setUploading} />
+          <BodyField
+            editor={editor}
+            labelId={bodyLabelId}
+            error={errors.body}
+            imageRequest={imageRequest}
+            onImageRequestDone={() => setImageRequest(null)}
+            onUploadChange={setUploading}
+          />
         </div>
 
         <aside className="grid min-w-0 gap-4" aria-labelledby={settingsId}>
@@ -465,11 +494,15 @@ function BodyField({
   editor,
   labelId,
   error,
+  imageRequest,
+  onImageRequestDone,
   onUploadChange,
 }: {
   editor: Editor | null;
   labelId: string;
   error?: string;
+  imageRequest: ImageRequest | null;
+  onImageRequestDone: () => void;
   onUploadChange: (uploading: boolean) => void;
 }) {
   const helpId = `${labelId}-help`;
@@ -485,11 +518,18 @@ function BodyField({
   return (
     <div className={styles.field}>
       <span id={labelId}>Article body</span>
-      <p id={helpId} className={fieldHint}>Use headings for sections and lists for steps.</p>
+      <p id={helpId} className={fieldHint}>
+        Use headings for sections and lists for steps. Paste or drop a screenshot to add it with alt text.
+      </p>
       <div className={`${styles.editor} bg-background`}>
         {editor ? (
           <>
-            <FormattingToolbar editor={editor} onUploadChange={onUploadChange} />
+            <FormattingToolbar
+              editor={editor}
+              imageRequest={imageRequest}
+              onImageRequestDone={onImageRequestDone}
+              onUploadChange={onUploadChange}
+            />
             <EditorContent editor={editor} className={editorSurface} />
           </>
         ) : <p className={styles.editorLoading} role="status">Loading editor…</p>}

@@ -33,7 +33,7 @@ const REVIEW_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const POSTGRES_BIGINT_MAX = "9223372036854775807";
 const BLOCKS = [
   "paragraph", "heading", "bulletList", "orderedList", "blockquote", "codeBlock", "horizontalRule",
-  "image", "articleTabs", "articleAccordion", "articleAlert",
+  "image", "articleTabs", "articleAccordion", "articleAlert", "table",
 ];
 const INLINE = ["text", "hardBreak"];
 const CHILDREN: Record<string, string[]> = {
@@ -50,6 +50,11 @@ const CHILDREN: Record<string, string[]> = {
   articleAccordion: ["articleAccordionItem"],
   articleAccordionItem: BLOCKS,
   articleAlert: BLOCKS,
+  // Cells hold paragraphs only, so tables can't nest or hold images.
+  table: ["tableRow"],
+  tableRow: ["tableHeader", "tableCell"],
+  tableHeader: ["paragraph"],
+  tableCell: ["paragraph"],
   image: [],
   horizontalRule: [],
   hardBreak: [],
@@ -59,7 +64,9 @@ const MARKS = new Set(["bold", "italic", "underline", "strike", "code", "link"])
 const TEXT_BLOCKS = new Set([
   "doc", "listItem", "bulletList", "orderedList", "blockquote",
   "articleTabs", "articleTab", "articleAccordion", "articleAccordionItem", "articleAlert",
+  "table", "tableRow", "tableHeader", "tableCell",
 ]);
+export const articleTableMaxColumns = 12;
 
 function formString(form: FormData, name: string): string | null {
   const fields = form.getAll(name);
@@ -275,6 +282,7 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
 
   let nodeCount = 0;
   let imageCount = 0;
+  let tableCount = 0;
   function readNode(value: unknown, allowed: string[], depth: number): JSONContent {
     nodeCount += 1;
     if (nodeCount > 5000 || depth > 24) throw new Error("The article body contains too many nested elements.");
@@ -284,6 +292,8 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
 
     const type = value.type;
     const node: JSONContent = { type };
+    // Numbered before its cells are read, so messages about a cell name the right table.
+    const tableNumber = type === "table" ? ++tableCount : tableCount;
     const childTypes = CHILDREN[type];
     if (value.content !== undefined) {
       if (!Array.isArray(value.content) || childTypes.length === 0) {
@@ -365,6 +375,17 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       if (!node.content?.length) throw new Error("Include a paragraph or another block in each alert.");
       node.attrs = { status, title: trimmedTitle };
     }
+    if (type === "tableHeader" || type === "tableCell") {
+      // Merged cells aren't supported: the editor reads pasted spans as single cells.
+      for (const span of ["colspan", "rowspan"]) {
+        if (attrs[span] != null && attrs[span] !== 1) {
+          throw new Error(`Table ${tableNumber} has merged cells. Split them so each cell spans one row and one column.`);
+        }
+      }
+      // Column widths and alignment aren't kept: articles show every table the same way.
+      if (!node.content?.length) node.content = [{ type: "paragraph" }];
+    }
+    if (type === "table") validateTable(node, tableNumber);
     if (type === "listItem" && node.content?.[0]?.type !== "paragraph") {
       throw new Error("The article body contains an invalid list item.");
     }
@@ -372,6 +393,31 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       throw new Error("The article body contains an empty list or quote.");
     }
     return node;
+  }
+
+  function validateTable(table: JSONContent, number: number) {
+    const rows = table.content ?? [];
+    if (!rows.length) throw new Error(`Table ${number} has no rows. Add rows to it or delete it.`);
+    if (rows.some((row) => !row.content?.length)) {
+      throw new Error(`Table ${number} has an empty row. Add cells to it or delete it.`);
+    }
+    const columns = rows[0].content!.length;
+    if (columns > articleTableMaxColumns) {
+      throw new Error(`Use up to ${articleTableMaxColumns} columns in table ${number}.`);
+    }
+    if (rows.some((row) => row.content!.length !== columns)) {
+      throw new Error(`Give every row in table ${number} the same number of cells.`);
+    }
+    if (rows[0].content!.some((cell) => cell.type !== "tableHeader")) {
+      throw new Error(`Make the first row of table ${number} a header row: select a cell in it and choose Table options, then Toggle header row.`);
+    }
+    if (rows[0].content!.some((cell) => !extractText(cell).trim())) {
+      throw new Error(`Enter a column heading in every header cell of table ${number}.`);
+    }
+    if (rows.slice(1).some((row) => row.content!.some((cell) => cell.type !== "tableCell"))) {
+      throw new Error(`Use header cells only in the first row of table ${number}.`);
+    }
+    if (rows.length < 2) throw new Error(`Add a row below the header row of table ${number}.`);
   }
 
   function extractText(node: JSONContent): string {

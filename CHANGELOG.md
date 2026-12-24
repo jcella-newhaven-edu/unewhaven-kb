@@ -12,6 +12,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - An uptime monitoring guide (`deploy/monitoring/README.md`) listing what to check, how often and when to alert, with an example Uptime Kuma setup that alerts a Teams channel or email.
 - A **Still need help?** panel after every article, on the not-found page and when a search finds nothing, with links to submit a ticket in the KACE portal and to IT Support's contact information. Because a ticket can't be started from a link, it has a **Copy link to this page** button so the link can be pasted into the ticket.
 - An accessibility statement (`/accessibility`), linked from the footer, with how to report an accessibility barrier.
+- Paste or drop a screenshot into the article editor to add it: the editor asks for alt text, then uploads the image and inserts it where it was pasted or dropped.
+- Tables in articles, with a header row, added and edited from the editor toolbar. Articles show them in a region that can be scrolled sideways with the keyboard, and their text is included in search.
 
 ### Changed
 
