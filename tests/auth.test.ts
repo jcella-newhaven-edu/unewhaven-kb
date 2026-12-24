@@ -1,7 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isAdminAuthConfigured, isAdminOrigin, openTransaction, sealTransaction, signOutAdmin } from "@/lib/admin/auth";
+import * as oidc from "openid-client";
+import {
+  isAdminAuthConfigured,
+  isAdminOrigin,
+  openTransaction,
+  sealTransaction,
+  signInErrorFields,
+  signOutAdmin,
+} from "@/lib/admin/auth";
+import { formatLogLine } from "@/lib/log";
 import { queryRows } from "@/lib/postgres";
 
 vi.mock("@/lib/postgres", () => ({ queryRows: vi.fn(), withTransaction: vi.fn() }));
@@ -221,6 +230,75 @@ describe("sign-out", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.mocked(queryRows).mockRejectedValue(new Error("connect ECONNREFUSED"));
     expectSignedOut(await signOutAdmin(signOutRequest()));
-    expect(logged).toHaveBeenCalledWith("Admin session revocation failed.", expect.any(Error));
+    expect(JSON.parse(logged.mock.calls[0][0] as string)).toMatchObject({
+      level: "error",
+      message: "Admin session revocation failed.",
+      error: { name: "Error", message: "connect ECONNREFUSED" },
+    });
+  });
+});
+
+describe("sign-in error logging", () => {
+  const traceId = "11111111-2222-3333-4444-555555555555";
+  const correlationId = "66666666-7777-8888-9999-000000000000";
+
+  it("logs Entra's error and AADSTS description from the callback, but not the callback parameters", () => {
+    const params = new URLSearchParams({
+      error: "access_denied",
+      error_description: "AADSTS65004: User declined to consent to access the app.",
+      state: "secret-state",
+    });
+    const fields = signInErrorFields(new oidc.AuthorizationResponseError("authorization response from the server is an error", { cause: params }));
+    expect(fields).toEqual({
+      errorClass: "AuthorizationResponseError",
+      errorCode: "OAUTH_AUTHORIZATION_RESPONSE_ERROR",
+      oauthError: "access_denied",
+      errorDescription: "AADSTS65004: User declined to consent to access the app.",
+    });
+    expect(JSON.stringify(fields)).not.toContain("secret-state");
+  });
+
+  it("logs the token endpoint's error codes and IDs, but not the rest of its response", () => {
+    const body = {
+      error: "invalid_client",
+      error_description: `AADSTS7000222: The provided client secret keys for app '${clientId}' are expired. Trace ID: ${traceId}`,
+      error_codes: [7000222],
+      trace_id: traceId,
+      correlation_id: correlationId,
+      error_uri: "https://login.microsoftonline.com/error?code=7000222",
+      timestamp: "2026-12-24 15:00:00Z",
+    };
+    const response = new Response(JSON.stringify(body), { status: 401 });
+    const fields = signInErrorFields(new oidc.ResponseBodyError("server responded with an error in the response body", { cause: body, response }));
+    expect(fields).toEqual({
+      errorClass: "ResponseBodyError",
+      errorCode: "OAUTH_RESPONSE_BODY_ERROR",
+      oauthError: "invalid_client",
+      errorDescription: body.error_description,
+      status: 401,
+      entraErrorCodes: [7000222],
+      traceId,
+      correlationId,
+    });
+  });
+
+  it("logs the message and cause of other failures, such as discovery", () => {
+    const cause = Object.assign(new Error("getaddrinfo ENOTFOUND login.microsoftonline.com"), { code: "ENOTFOUND" });
+    const fields = signInErrorFields(new TypeError("fetch failed", { cause }));
+    expect(fields).toEqual({ errorClass: "TypeError", errorMessage: "fetch failed", cause });
+  });
+
+  it("masks an email address that Entra puts in the description", () => {
+    const params = new URLSearchParams({
+      error: "invalid_request",
+      error_description: "AADSTS50020: User account 'first.last@newhaven.edu' from identity provider 'live.com' does not exist in tenant.",
+    });
+    const line = formatLogLine("warn", "Could not finish admin sign-in.", signInErrorFields(new oidc.AuthorizationResponseError("x", { cause: params })));
+    expect(line).not.toContain("first.last");
+    expect(JSON.parse(line).errorDescription).toBe("AADSTS50020: User account '[email]' from identity provider 'live.com' does not exist in tenant.");
+  });
+
+  it("describes a thrown value that is not an Error by its type", () => {
+    expect(signInErrorFields("nope")).toEqual({ errorClass: "string" });
   });
 });

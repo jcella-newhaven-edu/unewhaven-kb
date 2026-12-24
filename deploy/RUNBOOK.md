@@ -108,7 +108,7 @@ The production Nginx Proxy Manager is a separate instance from dev's, so it need
    docker compose --env-file .env.prod -p unewhaven-kb-prod logs --tail 80 nextjs
    ```
 
-   Sign in and confirm the version line shows the new version.
+   Sign in and confirm the version line shows the new version. Look for `"level":"error"` lines in the log; each `Request failed.` line names the route and the digest that readers see on the error page.
 
 ## Rollback
 
@@ -127,7 +127,7 @@ Database changes are forward-only: migrations have no "down" scripts, and the ro
 
 ## Rotating the Entra client secret
 
-Do this before the expiry date you wrote down. An expired secret stops all admin sign-in; the public site keeps working.
+Do this before the expiry date you wrote down. An expired secret stops all admin sign-in; the public site keeps working. The app then logs `Could not finish admin sign-in.` with `AADSTS7000222` in `errorDescription` (see [Server logs](../README.md#server-logs)).
 
 1. In the app registration, open **Certificates & secrets** and create a new client secret. Note its expiry date.
 2. Replace `ENTRA_CLIENT_SECRET` in `.env.prod` with the new value.
