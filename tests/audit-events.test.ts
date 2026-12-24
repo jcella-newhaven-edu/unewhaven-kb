@@ -259,6 +259,11 @@ describe("auditPersonName", () => {
     expect(auditPersonName("")).toBe("Unnamed account");
     expect(auditPersonName(null)).toBe("Unnamed account");
     expect(auditPersonName("Pat (pat@newhaven.edu)")).toBe("Pat ([email])");
+    expect(auditPersonName("mary.o'brien@newhaven.edu")).toBe("Unnamed account");
+    expect(auditPersonName("José.García@newhaven.edu")).toBe("Unnamed account");
+    expect(auditPersonName("jdoe_gmail.com#EXT#@unh.onmicrosoft.com")).toBe("Unnamed account");
+    expect(auditPersonName("Mary O'Brien (mary.o'brien@newhaven.edu)")).toBe("Mary O'Brien ([email])");
+    expect(auditPersonName("Pat @ Help Desk")).toBe("Unnamed account");
   });
 });
 

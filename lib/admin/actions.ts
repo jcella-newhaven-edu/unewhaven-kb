@@ -19,6 +19,7 @@ import {
   articleChanges,
   articleTopicList,
   auditActor,
+  auditPersonName,
   recordAudit,
   topicsDiffer,
   type AuditActor,
@@ -110,7 +111,7 @@ async function accountName(client: PoolClient, id: string | null | undefined) {
   const { rows: [account] } = await client.query<{ name: string }>(
     "SELECT display_name AS name FROM admin_accounts WHERE id = $1", [id],
   );
-  return account?.name ?? null;
+  return account?.name ? auditPersonName(account.name) : null;
 }
 
 /**
@@ -135,7 +136,7 @@ async function reviewChanges(
   const details: Record<string, unknown> = {};
   if (ownerId !== undefined && ownerId !== current.ownerId) {
     changed.push("owner");
-    details.owner = { from: current.ownerName, to: await accountName(client, ownerId) };
+    details.owner = { from: current.ownerName ? auditPersonName(current.ownerName) : null, to: await accountName(client, ownerId) };
   }
   if (reviewDueOn !== undefined && reviewDueOn !== current.reviewDueOn) {
     changed.push("reviewDueOn");

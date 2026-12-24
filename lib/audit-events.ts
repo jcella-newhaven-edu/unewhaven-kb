@@ -83,7 +83,9 @@ export type AuditDetails = { [key: string]: AuditValue };
 // whatever a caller passes in.
 const sensitiveKey =
   /token|secret|passw|cookie|session|e-?mail|authori[sz]|credential|nonce|verifier|^ip$|ip_?addr|forwarded|^address$|^body|body_?text|^html$|^content$|^message_?body$/i;
-const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+// Any run of address characters around an @, so names like o'brien, José or guest UPNs with #EXT#
+// are caught whole.
+const emailPattern = /[^\s@<>()[\]",;:'][^\s@<>()[\]",;:]*@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu;
 const jwtPattern = /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g;
 const bearerPattern = /\bBearer\s+[^\s"',;]+/gi;
 const maxDepth = 4;

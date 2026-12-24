@@ -46,7 +46,9 @@ export const UNNAMED_ACCOUNT = "Unnamed account";
  */
 export function auditPersonName(displayName: string | null | undefined) {
   const name = label(displayName);
-  return name && /[\p{L}\p{N}]/u.test(name.replaceAll("[email]", "")) ? name : UNNAMED_ACCOUNT;
+  // Anything still holding an @ is an address the pattern couldn't fully mask: never keep it.
+  if (!name || name.includes("@")) return UNNAMED_ACCOUNT;
+  return /[\p{L}\p{N}]/u.test(name.replaceAll("[email]", "")) ? name : UNNAMED_ACCOUNT;
 }
 
 type LatestRow = {
