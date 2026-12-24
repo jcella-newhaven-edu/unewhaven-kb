@@ -69,14 +69,40 @@ describe("claimFeedbackSlot", () => {
   }
 
   it("lets readers who share an address answer, up to a cap per address per article per day", () => {
-    expect(FEEDBACK_PER_ADDRESS_PER_ARTICLE).toBe(20);
-    expect(claimAll(FEEDBACK_PER_ADDRESS_PER_ARTICLE, "vpn", "198.51.100.1")).toEqual(Array(20).fill("claimed"));
+    expect(FEEDBACK_PER_ADDRESS_PER_ARTICLE).toBe(10);
+    expect(claimAll(FEEDBACK_PER_ADDRESS_PER_ARTICLE, "vpn", "198.51.100.1")).toEqual(Array(10).fill("claimed"));
     expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("limited");
     // The proxy appends the address it saw, so only the last entry counts.
     expect(claimFeedbackSlot("vpn", "203.0.113.9, 198.51.100.1", now).status).toBe("limited");
     expect(claimFeedbackSlot("vpn", "198.51.100.2", now).status).toBe("claimed");
     expect(claimFeedbackSlot("wifi", "198.51.100.1", now).status).toBe("claimed");
     expect(claimFeedbackSlot("vpn", "198.51.100.1", new Date("2026-12-25T00:00:01Z")).status).toBe("claimed");
+  });
+
+  it("marks only an address's first answer for an article each day as a new reader", () => {
+    const first = (slug: string, forwardedFor: string, at = now) => {
+      const claim = claimFeedbackSlot(slug, forwardedFor, at);
+      return claim.status === "claimed" ? claim.first : null;
+    };
+    expect(first("vpn", "198.51.100.1")).toBe(true);
+    expect(first("vpn", "198.51.100.1")).toBe(false);
+    expect(first("vpn", "203.0.113.9, 198.51.100.1")).toBe(false);
+    expect(first("vpn", "198.51.100.2")).toBe(true);
+    expect(first("wifi", "198.51.100.1")).toBe(true);
+    expect(first("vpn", "198.51.100.1", new Date("2026-12-25T00:00:01Z"))).toBe(true);
+  });
+
+  it("makes the first answer first again when it is given back, and refuses the rest of the day once exhausted", () => {
+    const claim = claimFeedbackSlot("vpn", "198.51.100.1", now);
+    if (claim.status !== "claimed") throw new Error("expected a claim");
+    claim.release();
+    const again = claimFeedbackSlot("vpn", "198.51.100.1", now);
+    if (again.status !== "claimed") throw new Error("expected a claim");
+    expect(again.first).toBe(true);
+    again.exhaust();
+    again.release();
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("limited");
+    expect(claimFeedbackSlot("vpn", "198.51.100.2", now).status).toBe("claimed");
   });
 
   it("gives an answer back when it is released, once", () => {
@@ -110,9 +136,21 @@ describe("submitArticleFeedback", () => {
     databaseAnswers(true, true);
     expect(await submitArticleFeedback({ slug: "vpn", helpful: false, reason: "hard_to_follow" })).toEqual({ status: "recorded" });
     const [sql, values] = vi.mocked(queryRows).mock.calls[0];
-    expect(values).toEqual(["vpn", 0, 1, 0, 0, 1, 0, 500]);
+    expect(values).toEqual(["vpn", 0, 1, 0, 0, 1, 0, 1, 200]);
     expect(sql).toContain("WHERE slug = $1 AND published");
     expect(sql).not.toContain("vpn");
+  });
+
+  it("counts the address as a new reader only with its first answer for the article today", async () => {
+    databaseAnswers(true, true);
+    await submitArticleFeedback({ slug: "vpn", helpful: true });
+    await submitArticleFeedback({ slug: "vpn", helpful: false });
+    await submitArticleFeedback({ slug: "wifi", helpful: true });
+    expect(vi.mocked(queryRows).mock.calls.map(([, values]) => values)).toEqual([
+      ["vpn", 1, 0, 0, 0, 0, 0, 1, 200],
+      ["vpn", 0, 1, 0, 0, 0, 0, 0, 200],
+      ["wifi", 1, 0, 0, 0, 0, 0, 1, 200],
+    ]);
   });
 
   it("refuses invalid input without touching the database", async () => {
@@ -137,9 +175,13 @@ describe("submitArticleFeedback", () => {
     expect(queryRows).toHaveBeenCalledTimes(FEEDBACK_PER_ADDRESS_PER_ARTICLE);
   });
 
-  it("thanks the visitor when the article's daily cap drops the answer", async () => {
+  it("thanks the visitor when the article's daily reader cap drops the answer, and drops the address's later answers", async () => {
     databaseAnswers(true, false);
     expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+    // Its next answer wouldn't be its first, so the database wouldn't check the cap again.
+    databaseAnswers(true, true);
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+    expect(queryRows).toHaveBeenCalledTimes(1);
   });
 
   // Uses up all but one of the address's answers for the article today.
@@ -187,6 +229,7 @@ describe("summarizeArticleFeedback", () => {
     published: true,
     helpful,
     notHelpful,
+    readers: helpful + notHelpful,
     outdated: 0,
     steps_failed: 0,
     hard_to_follow: 0,
@@ -204,5 +247,16 @@ describe("summarizeArticleFeedback", () => {
     expect(articles.map(({ slug }) => slug)).toEqual(["loved", "mixed", "worse", "small"]);
     expect(articles.find(({ slug }) => slug === "mixed")).toMatchObject({ total: 6, helpfulPercent: 33, reasons: { outdated: 3 } });
     expect(leastHelpful.map(({ slug }) => slug)).toEqual(["worse", "mixed"]);
+  });
+
+  it("needs answers from enough readers, not just enough answers, for the least helpful list", () => {
+    const { articles, leastHelpful } = summarizeArticleFeedback([
+      // One address's answers, as many as the cap lets it send.
+      { ...row("one-address", 0, FEEDBACK_PER_ADDRESS_PER_ARTICLE), readers: 1 },
+      { ...row("few-readers", 2, 8), readers: FEEDBACK_MIN_SAMPLE - 1 },
+      { ...row("enough-readers", 4, 6), readers: FEEDBACK_MIN_SAMPLE },
+    ]);
+    expect(articles.find(({ slug }) => slug === "one-address")).toMatchObject({ total: 10, readers: 1 });
+    expect(leastHelpful.map(({ slug }) => slug)).toEqual(["enough-readers"]);
   });
 });

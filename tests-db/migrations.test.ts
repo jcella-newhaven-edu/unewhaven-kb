@@ -121,6 +121,39 @@ describe("db/schema.sql and migrations", () => {
     expect(actual).toEqual(expected);
   });
 
+  it("add distinct_clients to an article_feedback_daily made by an earlier draft of 014, keeping its counts", async () => {
+    const fresh = await freshDatabase([schemaFile, ...migrationFiles]);
+    const upgraded = await freshDatabase([schemaFile, seedFile]);
+    const expected = await withClient(fresh, schemaSnapshot);
+    const actual = await withClient(upgraded, async (client) => {
+      await client.query("DROP TABLE article_feedback_daily");
+      await client.query(
+        `CREATE TABLE article_feedback_daily (
+           article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+           day date NOT NULL,
+           helpful integer NOT NULL DEFAULT 0 CHECK (helpful >= 0),
+           not_helpful integer NOT NULL DEFAULT 0 CHECK (not_helpful >= 0),
+           outdated integer NOT NULL DEFAULT 0 CHECK (outdated >= 0),
+           steps_failed integer NOT NULL DEFAULT 0 CHECK (steps_failed >= 0),
+           hard_to_follow integer NOT NULL DEFAULT 0 CHECK (hard_to_follow >= 0),
+           not_what_i_needed integer NOT NULL DEFAULT 0 CHECK (not_what_i_needed >= 0),
+           PRIMARY KEY (article_slug, day),
+           CONSTRAINT article_feedback_daily_reasons_within_not_helpful
+               CHECK (outdated + steps_failed + hard_to_follow + not_what_i_needed <= not_helpful)
+         )`,
+      );
+      await client.query(
+        "INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful) VALUES ($1, DATE '2026-12-01', 3, 1)",
+        [sampleSlug],
+      );
+      for (const file of migrationFiles) await applySqlFile(client, file);
+      const { rows } = await client.query("SELECT helpful, not_helpful, distinct_clients FROM article_feedback_daily");
+      expect(rows).toEqual([{ helpful: 3, not_helpful: 1, distinct_clients: 0 }]);
+      return schemaSnapshot(client);
+    });
+    expect(actual).toEqual(expected);
+  });
+
   it("can run again without changing the schema or existing content", async () => {
     const url = await freshDatabase([schemaFile, ...migrationFiles, seedFile]);
     await withClient(url, async (client) => {

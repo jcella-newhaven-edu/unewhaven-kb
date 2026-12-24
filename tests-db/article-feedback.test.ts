@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAdminSession } from "@/lib/admin/auth";
 import {
-  FEEDBACK_DAILY_CAP_PER_ARTICLE,
+  FEEDBACK_DAILY_CLIENTS_PER_ARTICLE,
+  FEEDBACK_MIN_SAMPLE,
   FEEDBACK_PER_ADDRESS_PER_ARTICLE,
   listArticleFeedback,
   recordArticleFeedback,
@@ -27,18 +28,21 @@ type Counts = {
   steps_failed: number;
   hard_to_follow: number;
   not_what_i_needed: number;
+  distinct_clients: number;
 };
 
 async function todaysCounts(slug: string) {
   const [row] = await queryRows<Counts>(
-    `SELECT helpful, not_helpful, outdated, steps_failed, hard_to_follow, not_what_i_needed
+    `SELECT helpful, not_helpful, outdated, steps_failed, hard_to_follow, not_what_i_needed, distinct_clients
      FROM article_feedback_daily WHERE article_slug = $1 AND day = ${today}`,
     [slug],
   );
   return row;
 }
 
-const none: Counts = { helpful: 0, not_helpful: 0, outdated: 0, steps_failed: 0, hard_to_follow: 0, not_what_i_needed: 0 };
+const none: Counts = {
+  helpful: 0, not_helpful: 0, outdated: 0, steps_failed: 0, hard_to_follow: 0, not_what_i_needed: 0, distinct_clients: 0,
+};
 
 function client(index: number) {
   return `198.51.100.${index}`;
@@ -57,7 +61,7 @@ describe("recordArticleFeedback", () => {
     expect(await recordArticleFeedback({ slug, helpful: false, reason: null }, client(3))).toBe("recorded");
     expect(await recordArticleFeedback({ slug, helpful: false, reason: "outdated" }, client(4))).toBe("recorded");
 
-    expect(await todaysCounts(slug)).toEqual({ ...none, helpful: 1, not_helpful: 3, steps_failed: 1, outdated: 1 });
+    expect(await todaysCounts(slug)).toEqual({ ...none, helpful: 1, not_helpful: 3, steps_failed: 1, outdated: 1, distinct_clients: 4 });
     const [{ count }] = await queryRows<{ count: number }>(
       "SELECT count(*)::integer AS count FROM article_feedback_daily WHERE article_slug = $1",
       [slug],
@@ -75,8 +79,9 @@ describe("recordArticleFeedback", () => {
     expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, client(2))).toBe("recorded");
     expect(await recordArticleFeedback({ slug: other, helpful: true, reason: null }, client(1))).toBe("recorded");
     const half = FEEDBACK_PER_ADDRESS_PER_ARTICLE / 2;
-    expect(await todaysCounts(slug)).toEqual({ ...none, helpful: half + 1, not_helpful: half });
-    expect(await todaysCounts(other)).toEqual({ ...none, helpful: 1 });
+    // Two readers: the address that answered ten times counts once.
+    expect(await todaysCounts(slug)).toEqual({ ...none, helpful: half + 1, not_helpful: half, distinct_clients: 2 });
+    expect(await todaysCounts(other)).toEqual({ ...none, helpful: 1, distinct_clients: 1 });
   });
 
   it("stores nothing that identifies the client", async () => {
@@ -87,7 +92,13 @@ describe("recordArticleFeedback", () => {
     );
     expect(columns.map(({ column_name }) => column_name)).toEqual([
       "article_slug", "day", "helpful", "not_helpful", "outdated", "steps_failed", "hard_to_follow", "not_what_i_needed",
+      "distinct_clients",
     ]);
+    const [{ distinct_clients }] = await queryRows<{ distinct_clients: number }>(
+      `SELECT distinct_clients FROM article_feedback_daily WHERE article_slug = $1`,
+      [slug],
+    );
+    expect(distinct_clients).toBe(1);
   });
 
   it("refuses unknown and unpublished articles, and lets the client answer once it is published", async () => {
@@ -100,16 +111,25 @@ describe("recordArticleFeedback", () => {
     expect(await recordArticleFeedback({ slug: draft, helpful: true, reason: null }, client(1))).toBe("recorded");
   });
 
-  it("stops counting an article for the day at the cap", async () => {
+  it("stops counting new readers of an article for the day at the cap, but keeps counting those already in", async () => {
     const { slug } = await createArticle();
     await queryRows(
-      `INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful)
-       VALUES ($1, ${today}, $2 - 1, 0)`,
-      [slug, FEEDBACK_DAILY_CAP_PER_ARTICLE],
+      `INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful, distinct_clients)
+       VALUES ($1, ${today}, $2 - 1, 0, $2 - 1)`,
+      [slug, FEEDBACK_DAILY_CLIENTS_PER_ARTICLE],
     );
     expect(await recordArticleFeedback({ slug, helpful: false, reason: "outdated" }, client(1))).toBe("recorded");
     expect(await recordArticleFeedback({ slug, helpful: false, reason: "outdated" }, client(2))).toBe("limited");
-    expect(await todaysCounts(slug)).toMatchObject({ helpful: FEEDBACK_DAILY_CAP_PER_ARTICLE - 1, not_helpful: 1, outdated: 1 });
+    // The address refused as a reader stays refused for the day.
+    expect(await recordArticleFeedback({ slug, helpful: false, reason: "outdated" }, client(2))).toBe("limited");
+    // The last reader let in can still send the rest of its answers.
+    expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, client(1))).toBe("recorded");
+    expect(await todaysCounts(slug)).toMatchObject({
+      helpful: FEEDBACK_DAILY_CLIENTS_PER_ARTICLE,
+      not_helpful: 1,
+      outdated: 1,
+      distinct_clients: FEEDBACK_DAILY_CLIENTS_PER_ARTICLE,
+    });
   });
 
   it("deletes counts older than 400 days", async () => {
@@ -140,6 +160,18 @@ describe("article_feedback_daily", () => {
     expect(await todaysCounts(renamed)).toBeUndefined();
   });
 
+  it("rejects more readers than answers", async () => {
+    const { slug } = await createArticle();
+    await expect(queryRows(
+      `INSERT INTO article_feedback_daily (article_slug, day, helpful, distinct_clients) VALUES ($1, ${today}, 1, 2)`,
+      [slug],
+    )).rejects.toThrow(/article_feedback_daily_clients_within_answers/);
+    await expect(queryRows(
+      `INSERT INTO article_feedback_daily (article_slug, day, distinct_clients) VALUES ($1, ${today}, -1)`,
+      [slug],
+    )).rejects.toThrow(/check constraint/);
+  });
+
   it("rejects negative counts and more reasons than answers of No", async () => {
     const { slug } = await createArticle();
     await expect(queryRows(
@@ -162,21 +194,26 @@ describe("listArticleFeedback", () => {
     const { slug: poor } = await createArticle({ title: "Poor article" });
     const { slug: good } = await createArticle({ title: "Good article" });
     const { slug: few } = await createArticle({ title: "Few answers", published: false });
+    const { slug: oneAddress } = await createArticle({ title: "One address" });
     await queryRows(
-      `INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful, outdated, steps_failed) VALUES
-         ($1, ${today}, 1, 3, 2, 0), ($1, ${today} - 29, 0, 2, 0, 1), ($1, ${today} - 30, 50, 0, 0, 0),
-         ($2, ${today}, 9, 1, 0, 0),
-         ($3, ${today}, 0, 4, 0, 0)`,
-      [poor, good, few],
+      `INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful, outdated, steps_failed, distinct_clients) VALUES
+         ($1, ${today}, 1, 3, 2, 0, 3), ($1, ${today} - 29, 0, 2, 0, 1, 2), ($1, ${today} - 30, 50, 0, 0, 0, 50),
+         ($2, ${today}, 9, 1, 0, 0, 10),
+         ($3, ${today}, 0, 4, 0, 0, 4),
+         ($4, ${today}, 0, $5, 0, 0, 1)`,
+      [poor, good, few, oneAddress, FEEDBACK_PER_ADDRESS_PER_ARTICLE],
     );
 
     const { articles, leastHelpful } = await listArticleFeedback();
-    expect(articles.map(({ slug, total, helpfulPercent }) => ({ slug, total, helpfulPercent }))).toEqual([
-      { slug: good, total: 10, helpfulPercent: 90 },
-      { slug: poor, total: 6, helpfulPercent: 17 },
-      { slug: few, total: 4, helpfulPercent: 0 },
+    expect(articles.map(({ slug, total, readers, helpfulPercent }) => ({ slug, total, readers, helpfulPercent }))).toEqual([
+      { slug: good, total: 10, readers: 10, helpfulPercent: 90 },
+      { slug: oneAddress, total: FEEDBACK_PER_ADDRESS_PER_ARTICLE, readers: 1, helpfulPercent: 0 },
+      { slug: poor, total: 6, readers: 5, helpfulPercent: 17 },
+      { slug: few, total: 4, readers: 4, helpfulPercent: 0 },
     ]);
-    expect(articles[2].published).toBe(false);
+    expect(articles[3].published).toBe(false);
+    // Readers, not answers, decide who is listed: one address's ten Nos aren't enough.
+    expect(FEEDBACK_MIN_SAMPLE).toBe(5);
     expect(leastHelpful.map(({ slug }) => slug)).toEqual([poor, good]);
     expect(leastHelpful[0]).toMatchObject({
       title: "Poor article",

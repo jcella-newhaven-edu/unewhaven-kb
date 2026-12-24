@@ -24,9 +24,10 @@ function ActionError({ state, retry }: { state: { error?: string }; retry: strin
 }
 
 /**
- * Ends an active alert now. New page loads stop showing it at once; pages already open drop it
- * within about a minute, once the visitor moves to another page or returns to the tab (see
- * components/LiveSiteAlerts.tsx).
+ * Ends an active alert now. New page loads stop showing it at once. A page already open drops it
+ * at its next check, which runs when the visitor moves to another page, changes a search or returns
+ * to the tab, or, if that happens within 30 seconds of the page's last check, when the 30 seconds
+ * are up. A page left alone doesn't check (see components/LiveSiteAlerts.tsx).
  */
 export function EndAlert({ id, message }: { id: string; message: string }) {
   const [result, end, pending] = useActionState(takeDown, {});
@@ -57,7 +58,7 @@ export function DeleteAlert({ id, message }: { id: string; message: string }) {
                 <form action={submit} aria-busy={pending}>
                   <input type="hidden" name="id" value={id} />
                   <AlertDialog.Body>
-                    <p><strong>{message}</strong> will be permanently deleted. If it is showing, it comes down for visitors within about a minute, as they move to another page or return to the tab.</p>
+                    <p><strong>{message}</strong> will be permanently deleted. If it is showing, new page loads stop showing it at once. Pages already open drop it the next time the visitor moves to another page, changes a search or returns to the tab, at most 30 seconds after that.</p>
                     <ActionError state={result} retry="delete again" />
                   </AlertDialog.Body>
                   <AlertDialog.Footer>

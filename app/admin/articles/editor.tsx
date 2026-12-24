@@ -27,7 +27,13 @@ import {
   EditorArticleTabs,
 } from "./editor-nodes";
 import FormattingToolbar from "./formatting-toolbar";
-import { imageIgnoredMessage, imageRequest as requestImage, transferredFiles, type ImageRequest } from "./image-files";
+import {
+  imageIgnoredMessage,
+  imageRequest as requestImage,
+  transferredFiles,
+  type ImageRequest,
+  type UploadNotice,
+} from "./image-files";
 import PublishReview from "./publish-review";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "./unsaved-changes";
@@ -148,12 +154,13 @@ export default function AdminArticleForm({
   const [uploading, setUploading] = useState(false);
   // The paste and drop handlers below are kept from the editor's first render, so they read this.
   const uploadingNow = useRef(false);
-  // A paste or drop came in while an image was uploading and was ignored.
-  const [imageIgnored, setImageIgnored] = useState(false);
+  // How many pastes and drops came in while an image was uploading and were ignored. Each one
+  // gives the notice a new id, so screen readers announce it again.
+  const [imagesIgnored, setImagesIgnored] = useState(0);
   const changeUploading = useCallback((value: boolean) => {
     uploadingNow.current = value;
     setUploading(value);
-    if (!value) setImageIgnored(false);
+    if (!value) setImagesIgnored(0);
   }, []);
   const [imageRequest, setImageRequest] = useState<ImageRequest | null>(null);
   const [body, setBody] = useState<JSONContent | null>(() => article ? null : emptyDocument);
@@ -180,7 +187,7 @@ export default function AdminArticleForm({
         const files = transferredFiles(event.clipboardData);
         if (!files) return false;
         if (uploadingNow.current) {
-          setImageIgnored(true);
+          setImagesIgnored((count) => count + 1);
           return true;
         }
         setImageRequest(requestImage(files, view.state.selection.to, "paste"));
@@ -190,7 +197,7 @@ export default function AdminArticleForm({
         const files = moved ? null : transferredFiles(event.dataTransfer);
         if (!files) return false;
         if (uploadingNow.current) {
-          setImageIgnored(true);
+          setImagesIgnored((count) => count + 1);
           return true;
         }
         const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.to;
@@ -301,7 +308,7 @@ export default function AdminArticleForm({
             imageRequest={imageRequest}
             onImageRequestDone={() => setImageRequest(null)}
             onUploadChange={changeUploading}
-            uploadNotice={imageIgnored ? imageIgnoredMessage : undefined}
+            uploadNotice={imagesIgnored ? { id: imagesIgnored, message: imageIgnoredMessage } : undefined}
           />
         </div>
 
@@ -525,7 +532,7 @@ function BodyField({
   imageRequest: ImageRequest | null;
   onImageRequestDone: () => void;
   onUploadChange: (uploading: boolean) => void;
-  uploadNotice?: string;
+  uploadNotice?: UploadNotice;
 }) {
   const helpId = `${labelId}-help`;
   const errorId = `${labelId}-error`;

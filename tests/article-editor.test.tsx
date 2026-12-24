@@ -421,15 +421,25 @@ describe("AdminArticleForm", () => {
     await user.click(screen.getAllByRole("button", { name: "Insert image" }).find((button) => !toolbar.contains(button))!);
     expect(fetch).toHaveBeenCalledOnce();
     const panel = screen.getByRole("group", { name: "Image source" }).parentElement!;
-    expect(within(panel).getByRole("status").textContent).toBe("Uploading the image…");
+    const status = within(panel).getByRole("status");
+    expect(status.textContent).toBe("Uploading the image…");
+    expect(status.className).toContain("sr-only");
 
-    // Neither replaces the panel, which would cancel the upload.
+    // Neither replaces the panel, which would cancel the upload. The notice shows next to the
+    // buttons, and each ignored image puts a new copy in the live region, so it is announced again.
     expect(paste("second.png")).toBe(true);
+    expect(status.textContent).toBe("Wait for the current image to finish uploading.");
+    expect(status.className).not.toContain("sr-only");
+    const firstNotice = status.firstElementChild;
+    expect(firstNotice?.textContent).toBe("Wait for the current image to finish uploading.");
     expect(drop("third.png")).toBe(true);
     expect(screen.getByText(/first\.png \(/)).toBeTruthy();
     expect(screen.queryByText(/(second|third)\.png/)).toBeNull();
     expect((fetch.mock.calls[0][1].signal as AbortSignal).aborted).toBe(false);
-    expect(within(panel).getByRole("status").textContent).toBe("Wait for the current image to finish uploading.");
+    expect(within(panel).getByRole("status")).toBe(status);
+    expect(status.textContent).toBe("Wait for the current image to finish uploading.");
+    expect(status.firstElementChild).not.toBe(firstNotice);
+    expect(firstNotice?.isConnected).toBe(false);
 
     await act(async () => { finishUpload(Response.json({ src: "/api/article-images/0b5f2a7c-1d2e-4f30-9a8b-112233445566" })); });
     await waitFor(() => expect(screen.queryByText(/^Pasted image:/)).toBeNull());

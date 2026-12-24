@@ -27,7 +27,8 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/app/search/actions", () => ({ submitSearch }));
-vi.mock("@/app/accessibility/last-reviewed", () => ({
+vi.mock("@/app/accessibility/last-reviewed", async (importOriginal) => ({
+  reviewDate: (await importOriginal<typeof import("@/app/accessibility/last-reviewed")>()).reviewDate,
   get LAST_REVIEWED() {
     return review.lastReviewed;
   },
@@ -236,6 +237,28 @@ describe("support, footer and static pages", () => {
     render(<AccessibilityPage />);
     expect(document.body.textContent).not.toMatch(/reviewed/i);
     expect(document.querySelector("time")).toBeNull();
+  });
+
+  it.each(["2026-02-31", "2027-02-29", "2026-04-31", "2026-13-01", "2026-00-10", "2026-1-05", "26-01-05"])(
+    "the accessibility statement leaves out an impossible review date such as %s",
+    (day) => {
+      review.lastReviewed = day;
+      try {
+        render(<AccessibilityPage />);
+        expect(document.body.textContent).not.toMatch(/reviewed/i);
+        expect(document.querySelector("time")).toBeNull();
+      } finally {
+        review.lastReviewed = null;
+      }
+    },
+  );
+
+  it("reads a review day as that UTC date, including a leap day", async () => {
+    const { reviewDate } = await vi.importActual<typeof import("@/app/accessibility/last-reviewed")>("@/app/accessibility/last-reviewed");
+    expect(reviewDate("2028-02-29")?.toISOString()).toBe("2028-02-29T12:00:00.000Z");
+    expect(reviewDate("2027-12-31")?.toISOString()).toBe("2027-12-31T12:00:00.000Z");
+    expect(reviewDate("2026-02-31")).toBeNull();
+    expect(reviewDate(null)).toBeNull();
   });
 
   it("the accessibility statement shows the review date once it is set", () => {

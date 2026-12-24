@@ -1,9 +1,10 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
 import { queryRows } from "@/lib/postgres";
 import type { SiteAlert } from "@/lib/site-alerts";
+import { throttledLog } from "@/lib/throttled-log";
 
 /** The cache tag the admin alert actions update. */
 export const SITE_ALERTS_TAG = "site-alerts";
@@ -11,21 +12,41 @@ export const SITE_ALERTS_TAG = "site-alerts";
 const fields = `id::text, severity, message, link_url AS "linkUrl", link_text AS "linkText",
   starts_at AS "startsAt", ends_at AS "endsAt"`;
 
+/** What getUpcomingSiteAlerts() returns: the alerts, or that they couldn't be read. */
+export type UpcomingSiteAlerts = { ok: true; alerts: SiteAlert[] } | { ok: false };
+
+/** How long a failed read is cached, in seconds, so an outage doesn't send every page to the database. */
+export const SITE_ALERTS_FAILURE_SECONDS = 5;
+
 /**
  * Alerts that haven't ended, for the public banner, which picks the ones active at render time
  * with activeSiteAlerts(). Scheduled alerts are included, so one that starts while this is cached
  * still shows on time. Admin changes update the tag at once; the short lifetime covers changes
  * made outside the app.
+ *
+ * A failed read returns { ok: false } instead of throwing, cached for a few seconds. Thrown, the
+ * error would cross the cache boundary as a generic error, and Next.js would print it with its
+ * stack on every request; returned, the real error is logged here, at most once a minute.
  */
-export async function getUpcomingSiteAlerts(): Promise<SiteAlert[]> {
+export async function getUpcomingSiteAlerts(): Promise<UpcomingSiteAlerts> {
   "use cache";
-  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
   cacheTag(SITE_ALERTS_TAG);
 
-  return queryRows<SiteAlert>(
-    `SELECT ${fields} FROM site_alerts WHERE ends_at > statement_timestamp()
-     ORDER BY starts_at, id LIMIT 50`,
-  );
+  try {
+    const alerts = await queryRows<SiteAlert>(
+      `SELECT ${fields} FROM site_alerts WHERE ends_at > statement_timestamp()
+       ORDER BY starts_at, id LIMIT 50`,
+    );
+    cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+    return { ok: true, alerts };
+  } catch (error) {
+    unstable_rethrow(error);
+    // Only one cacheLife() runs per call: Next.js would use the shortest of several.
+    cacheLife({ stale: SITE_ALERTS_FAILURE_SECONDS, revalidate: SITE_ALERTS_FAILURE_SECONDS, expire: SITE_ALERTS_FAILURE_SECONDS * 2 });
+    // Shared by the banner and GET /api/site-alerts: at most one line a minute per process.
+    throttledLog("error", "Service alerts could not be loaded.", { error });
+    return { ok: false };
+  }
 }
 
 export type ManagedSiteAlert = SiteAlert & {

@@ -79,12 +79,14 @@ describe("getUpcomingSiteAlerts", () => {
     const scheduled = await insertAlert({ message: "Scheduled", starts: "1 hour", ends: "2 hours" });
     await insertAlert({ message: "Ended", starts: "-2 hours", ends: "-1 hour" });
 
-    const alerts = await getUpcomingSiteAlerts();
+    const upcoming = await getUpcomingSiteAlerts();
+    if (!upcoming.ok) throw new Error("expected the alerts");
+    const { alerts } = upcoming;
     expect(alerts.map(({ id }) => id)).toEqual([active, scheduled]);
     expect(alerts[0]).toMatchObject({ severity: "info", message: "Active", linkUrl: null, linkText: null });
     expect(alerts[0].startsAt).toBeInstanceOf(Date);
     expect(cacheTag).toHaveBeenCalledWith("site-alerts");
-    expect(cacheLife).toHaveBeenCalledWith({ stale: 30, revalidate: 60, expire: 300 });
+    expect(cacheLife).toHaveBeenCalledExactlyOnceWith({ stale: 30, revalidate: 60, expire: 300 });
   });
 });
 
@@ -149,7 +151,7 @@ describe("alert actions", () => {
     expect(edited).toMatchObject({ severity: "warning", message: "Email is slow.", linkUrl: null, linkText: null });
 
     await expect(endSiteAlert({}, form({ id: created.id }))).rejects.toThrow("redirect /admin/alerts?saved=ended");
-    expect(await getUpcomingSiteAlerts()).toEqual([]);
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: true, alerts: [] });
     expect(await endSiteAlert({}, form({ id: created.id }))).toEqual({ error: expect.stringMatching(/showing now/) });
 
     await expect(deleteSiteAlert({}, form({ id: created.id }))).rejects.toThrow("redirect /admin/alerts?saved=deleted");

@@ -65,12 +65,15 @@ export type BannerAlert = Pick<SiteAlert, "id" | "severity" | "message" | "linkU
 /**
  * The alerts the banner shows at `now`, as activeSiteAlerts() picks and orders them, with only the
  * fields the banner needs. The server render and GET /api/site-alerts both use this, so neither
- * can show a scheduled or ended alert, or send more than the banner displays.
+ * can show a scheduled or ended alert, or send more than the banner displays. A link that
+ * validAlertLink() refuses, which the table's looser check can let in, is left out with its text,
+ * so the alert still shows, the same way in the page and in the browser's later checks.
  */
 export function bannerAlerts(alerts: SiteAlert[], now: Date): BannerAlert[] {
-  return activeSiteAlerts(alerts, now).map(({ id, severity, message, linkUrl, linkText }) => ({
-    id, severity, message, linkUrl, linkText,
-  }));
+  return activeSiteAlerts(alerts, now).map(({ id, severity, message, linkUrl, linkText }) => {
+    const link = linkUrl === null ? null : validAlertLink(linkUrl);
+    return { id, severity, message, linkUrl: link, linkText: link ? linkText : null };
+  });
 }
 
 function isBannerAlert(value: unknown): value is BannerAlert {
@@ -81,11 +84,16 @@ function isBannerAlert(value: unknown): value is BannerAlert {
     && (linkText === null || typeof linkText === "string");
 }
 
-/** The alerts in a GET /api/site-alerts response, or null if it isn't one. */
+/**
+ * The alerts in a GET /api/site-alerts response, or null if it isn't one. An entry that isn't a
+ * valid alert, such as one with a link that isn't https://, is left out; the others still show.
+ */
 export function parseBannerAlerts(body: unknown): BannerAlert[] | null {
   const alerts = typeof body === "object" && body !== null ? (body as { alerts?: unknown }).alerts : undefined;
-  if (!Array.isArray(alerts) || alerts.length > ALERT_MAX_SHOWN || !alerts.every(isBannerAlert)) return null;
-  return alerts.map(({ id, severity, message, linkUrl, linkText }) => ({ id, severity, message, linkUrl, linkText }));
+  if (!Array.isArray(alerts) || alerts.length > ALERT_MAX_SHOWN) return null;
+  return alerts.filter(isBannerAlert).map(({ id, severity, message, linkUrl, linkText }) => ({
+    id, severity, message, linkUrl, linkText,
+  }));
 }
 
 export type AlertStatus = "active" | "scheduled" | "ended";

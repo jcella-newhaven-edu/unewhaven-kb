@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Breadcrumbs } from "@heroui/react";
 import { browseStyles as styles } from "../browse-styles";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
-import { LAST_REVIEWED } from "./last-reviewed";
+import { LAST_REVIEWED, reviewDate } from "./last-reviewed";
 
 export const metadata: Metadata = {
   title: "Accessibility",
@@ -13,9 +13,8 @@ export const metadata: Metadata = {
 const reviewedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 
 function LastReviewed({ day }: { day: string | null }) {
-  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  const date = new Date(`${day}T12:00:00Z`);
-  if (Number.isNaN(date.getTime())) return null;
+  const date = reviewDate(day);
+  if (!day || !date) return null;
   return (
     <p className="mt-9 text-sm">
       Last reviewed <time dateTime={day}>{reviewedDate.format(date)}</time>.

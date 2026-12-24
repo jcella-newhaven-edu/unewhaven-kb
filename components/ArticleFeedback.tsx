@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { HandThumbDownIcon, HandThumbUpIcon } from "@heroicons/react/20/solid";
 import { submitArticleFeedback } from "@/app/articles/feedback-actions";
 import { feedbackReasons, type ArticleFeedbackResult, type FeedbackReason } from "@/lib/article-feedback";
@@ -43,12 +43,6 @@ function rememberAnswer(slug: string) {
   }
 }
 
-// An answer in another tab shows up here too.
-function subscribeToStorage(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  return () => window.removeEventListener("storage", onChange);
-}
-
 /**
  * "Was this article helpful?" under an article. The page around it is cached, so this sends the
  * answer with a server action and keeps everything else in the browser. A "No" offers fixed
@@ -62,13 +56,27 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
   const [sending, setSending] = useState(false);
   const [thanksMessage, setThanksMessage] = useState("");
   const [error, setError] = useState("");
-  // False on the server and during hydration, so the server HTML and the first client render
-  // match; the stored answer is read right after.
-  const alreadyAnswered = useSyncExternalStore(subscribeToStorage, () => answeredToday(slug), () => false);
   const noRef = useRef<HTMLButtonElement>(null);
+  const askRef = useRef<HTMLDivElement>(null);
   const reasonsRef = useRef<HTMLFieldSetElement>(null);
   const thanksRef = useRef<HTMLParagraphElement>(null);
   const movedFocus = useRef(false);
+  // An answer sent from another tab removes the Yes and No buttons here; if one of them had focus,
+  // the thank-you that replaces them takes it.
+  const focusThanks = useRef(false);
+  const subscribeToStorage = useCallback((onChange: () => void) => {
+    const changed = () => {
+      focusThanks.current = !!askRef.current?.contains(document.activeElement);
+      onChange();
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
+  // False on the server and during hydration, so the server HTML and the first client render
+  // match; the stored answer is read right after. Only used while asking: someone choosing a
+  // reason or reading the thank-you here keeps it when another tab answers.
+  const answeredElsewhere = useSyncExternalStore(subscribeToStorage, () => answeredToday(slug), () => false);
+  const alreadyAnswered = step === "ask" && answeredElsewhere;
 
   // Keep keyboard and screen reader users where the content changed: on the reasons after
   // "No", back on "No" after Cancel, and on the thank-you once the buttons they used are gone.
@@ -77,10 +85,17 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
   useEffect(() => {
     if (!movedFocus.current) return;
     movedFocus.current = false;
-    if (step === "ask") noRef.current?.focus();
+    // After Cancel, the buttons may be gone if another tab answered meanwhile.
+    if (step === "ask") (noRef.current ?? thanksRef.current)?.focus();
     if (step === "reasons") reasonsRef.current?.focus();
     if (step === "done") thanksRef.current?.focus();
   }, [step]);
+
+  useEffect(() => {
+    if (!focusThanks.current || !alreadyAnswered) return;
+    focusThanks.current = false;
+    thanksRef.current?.focus();
+  }, [alreadyAnswered]);
 
   async function send(helpful: boolean, chosen: FeedbackReason | null) {
     setSending(true);
@@ -137,7 +152,7 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
       )}
 
       {finished === null && step === "ask" && (
-        <div role="group" aria-labelledby={headingId} className="mt-2.5 flex flex-wrap gap-2">
+        <div ref={askRef} role="group" aria-labelledby={headingId} className="mt-2.5 flex flex-wrap gap-2">
           <button type="button" className={button} disabled={sending} onClick={() => void send(true, null)}>
             <HandThumbUpIcon aria-hidden="true" className="size-4 flex-none" /> Yes
           </button>

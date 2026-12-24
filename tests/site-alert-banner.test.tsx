@@ -1,6 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LiveSiteAlerts, { ALERT_REFRESH_INTERVAL_MS } from "@/components/LiveSiteAlerts";
 import SiteAlertBanner from "@/components/SiteAlertBanner";
 import SiteAlerts from "@/components/SiteAlerts";
@@ -11,7 +11,7 @@ import { bannerAlerts, parseBannerAlerts, type BannerAlert, type SiteAlert } fro
 import { resetThrottledLogs } from "@/lib/throttled-log";
 import { axeViolations } from "./axe";
 
-const navigation = vi.hoisted(() => ({ pathname: "/" }));
+const navigation = vi.hoisted(() => ({ pathname: "/", search: "" }));
 
 vi.mock("@/lib/data/site-alerts", () => ({ getUpcomingSiteAlerts: vi.fn() }));
 vi.mock("@/lib/log", () => ({ log: vi.fn() }));
@@ -19,6 +19,7 @@ vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/navigation")>(),
   usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams(navigation.search),
 }));
 vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn(), isAdminAuthConfigured: vi.fn() }));
 vi.mock("@/app/admin/version", () => ({ AdminVersion: () => null }));
@@ -121,21 +122,51 @@ describe("SiteAlerts", () => {
   });
 
   it("shows the alerts active at request time", async () => {
-    vi.mocked(getUpcomingSiteAlerts).mockResolvedValue([
-      alert({ id: "now", startsAt: new Date(Date.now() - 60_000), endsAt: new Date(Date.now() + 60_000), message: "Showing" }),
-      alert({ id: "soon", startsAt: new Date(Date.now() + 60_000), endsAt: new Date(Date.now() + 120_000), message: "Scheduled" }),
-    ]);
+    vi.mocked(getUpcomingSiteAlerts).mockResolvedValue({
+      ok: true,
+      alerts: [
+        alert({ id: "now", startsAt: new Date(Date.now() - 60_000), endsAt: new Date(Date.now() + 60_000), message: "Showing" }),
+        alert({ id: "soon", startsAt: new Date(Date.now() + 60_000), endsAt: new Date(Date.now() + 120_000), message: "Scheduled" }),
+      ],
+    });
     render(await SiteAlerts());
     expect(banner().textContent).toBe("Notice: Showing");
   });
 
-  it("shows no banner and logs at most once a minute when the alerts can't be read", async () => {
+  it("shows no banner, and logs nothing more itself, when the alerts couldn't be read", async () => {
+    // getUpcomingSiteAlerts() logs the failure where it happens.
+    vi.mocked(getUpcomingSiteAlerts).mockResolvedValue({ ok: false });
+    const { container } = render(await SiteAlerts());
+    expect(container.innerHTML).toBe("");
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("shows no banner and logs at most once a minute if reading the alerts throws anyway", async () => {
     vi.mocked(getUpcomingSiteAlerts).mockRejectedValue(new Error("connection refused"));
     const { container } = render(await SiteAlerts());
     expect(container.innerHTML).toBe("");
     render(await SiteAlerts());
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith("error", "Service alerts could not be loaded.", { error: expect.any(Error) });
+    expect(log).toHaveBeenCalledExactlyOnceWith("error", "Service alerts could not be shown.", { error: expect.any(Error) });
+  });
+
+  it("leaves out a link the server-side check refuses, keeping the alert", async () => {
+    vi.mocked(getUpcomingSiteAlerts).mockResolvedValue({
+      ok: true,
+      alerts: [
+        alert({
+          id: "odd-link",
+          startsAt: new Date(Date.now() - 60_000),
+          endsAt: new Date(Date.now() + 60_000),
+          message: "Showing",
+          // The table only checks the prefix, so this can be stored.
+          linkUrl: "https://user:secret@status.example.edu/",
+          linkText: "Status",
+        }),
+      ],
+    });
+    render(await SiteAlerts());
+    expect(banner().textContent).toBe("Notice: Showing");
+    expect(within(banner()).queryByRole("link")).toBeNull();
   });
 
   it("lets Next.js handle its own control-flow errors", async () => {
@@ -154,15 +185,37 @@ describe("bannerAlerts and parseBannerAlerts", () => {
   });
 
   it.each([
+    ["a link without https", "http://status.example.edu/"],
+    ["a link with a user name", "https://admin:secret@status.example.edu/"],
+    ["a link that isn't an address", "https://exa mple.edu/"],
+    ["a script link", "javascript:alert(1)"],
+  ])("bannerAlerts drops %s and its text, keeping the alert", (_name, linkUrl) => {
+    expect(bannerAlerts([alert({ id: "a", linkUrl, linkText: "Status" })], now))
+      .toEqual([{ id: "a", severity: "info", message: "Message a", linkUrl: null, linkText: null }]);
+  });
+
+  it("bannerAlerts sends a valid link in normalized form, as the admin form saves it", () => {
+    expect(bannerAlerts([alert({ id: "a", linkUrl: "https://Status.Example.edu", linkText: "Status" })], now))
+      .toEqual([{ id: "a", severity: "info", message: "Message a", linkUrl: "https://status.example.edu/", linkText: "Status" }]);
+  });
+
+  it.each([
     ["no body", null],
     ["no list", {}],
     ["a list that isn't one", { alerts: "outage" }],
     ["more than three alerts", { alerts: ["a", "b", "c", "d"].map((id) => ({ id, severity: "info", message: id, linkUrl: null, linkText: null })) }],
-    ["an unknown severity", { alerts: [{ id: "a", severity: "critical", message: "x", linkUrl: null, linkText: null }] }],
-    ["a script link", { alerts: [{ id: "a", severity: "info", message: "x", linkUrl: "javascript:alert(1)", linkText: null }] }],
-    ["a missing message", { alerts: [{ id: "a", severity: "info", linkUrl: null, linkText: null }] }],
-  ])("refuses %s", (_name, body) => {
+  ])("parseBannerAlerts refuses %s", (_name, body) => {
     expect(parseBannerAlerts(body)).toBeNull();
+  });
+
+  it.each([
+    ["an unknown severity", { id: "a", severity: "critical", message: "x", linkUrl: null, linkText: null }],
+    ["a script link", { id: "a", severity: "info", message: "x", linkUrl: "javascript:alert(1)", linkText: null }],
+    ["a missing message", { id: "a", severity: "info", linkUrl: null, linkText: null }],
+    ["something that isn't an alert", "outage"],
+  ])("parseBannerAlerts drops only an entry with %s", (_name, entry) => {
+    const valid = { id: "b", severity: "warning", message: "VPN is slow.", linkUrl: null, linkText: null };
+    expect(parseBannerAlerts({ alerts: [entry, valid] })).toEqual([valid]);
   });
 });
 
@@ -204,8 +257,13 @@ describe("LiveSiteAlerts", () => {
 
   beforeEach(() => {
     navigation.pathname = "/";
+    navigation.search = "";
     clock = Date.parse("2026-12-24T15:00:00Z");
     vi.spyOn(Date, "now").mockImplementation(() => clock);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("shows the server's alerts first, without asking again on load", () => {
@@ -237,6 +295,76 @@ describe("LiveSiteAlerts", () => {
     expect(shownMessages()).toBe("Notice: Maintenance tonight.");
   });
 
+  it("checks after a change to the query string alone", async () => {
+    const fetch = respondWith([notice]);
+    const { rerender } = render(<LiveSiteAlerts initialAlerts={[outage]} />);
+    clock += ALERT_REFRESH_INTERVAL_MS;
+    navigation.search = "q=vpn";
+    await act(async () => rerender(<LiveSiteAlerts initialAlerts={[outage]} />));
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(shownMessages()).toBe("Notice: Maintenance tonight.");
+
+    // Rendering again with the same page and query doesn't check.
+    clock += ALERT_REFRESH_INTERVAL_MS;
+    await act(async () => rerender(<LiveSiteAlerts initialAlerts={[outage]} />));
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  describe("a check asked for within 30 seconds of the last", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], now: clock });
+    });
+
+    async function advance(ms: number) {
+      await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    }
+
+    it("runs once, when the 30 seconds are up, so an ended alert comes down", async () => {
+      const fetch = respondWith([], []);
+      const { rerender } = render(<LiveSiteAlerts initialAlerts={[outage]} />);
+      await advance(10_000);
+      await navigate("/articles/vpn", rerender, [outage]);
+      await navigate("/topics/accounts", rerender, [outage]);
+      await becomeVisible();
+      expect(fetch).not.toHaveBeenCalled();
+
+      await advance(ALERT_REFRESH_INTERVAL_MS - 10_000 - 1);
+      expect(fetch).not.toHaveBeenCalled();
+      await advance(1);
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(shownMessages()).toBe("");
+
+      // Nothing else was waiting.
+      await advance(5 * ALERT_REFRESH_INTERVAL_MS);
+      expect(fetch).toHaveBeenCalledOnce();
+    });
+
+    it("is replaced by a check that runs first", async () => {
+      const fetch = respondWith([notice], [notice]);
+      const { rerender } = render(<LiveSiteAlerts initialAlerts={[outage]} />);
+      await advance(10_000);
+      await navigate("/articles/vpn", rerender, [outage]);
+      await advance(ALERT_REFRESH_INTERVAL_MS - 10_000);
+      expect(fetch).toHaveBeenCalledOnce();
+
+      // A navigation after the interval checks at once and leaves nothing waiting.
+      await advance(ALERT_REFRESH_INTERVAL_MS);
+      await navigate("/search", rerender, [outage]);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      await advance(5 * ALERT_REFRESH_INTERVAL_MS);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("is cancelled when the banner goes away", async () => {
+      const fetch = respondWith([]);
+      const { rerender, unmount } = render(<LiveSiteAlerts initialAlerts={[outage]} />);
+      await navigate("/articles/vpn", rerender, [outage]);
+      unmount();
+      await advance(5 * ALERT_REFRESH_INTERVAL_MS);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  });
+
   it("checks again when the tab becomes visible, with the same limit", async () => {
     const fetch = respondWith([outage, notice]);
     render(<LiveSiteAlerts initialAlerts={[]} />);
@@ -253,7 +381,8 @@ describe("LiveSiteAlerts", () => {
   it("keeps the alerts it has when a check fails or returns something else", async () => {
     const fetch = respondWith(new Error("offline"), 503);
     vi.stubGlobal("fetch", fetch);
-    fetch.mockResolvedValueOnce(Response.json({ alerts: [{ id: "x", severity: "info", message: "x", linkUrl: "javascript:alert(1)", linkText: null }] }));
+    // An invalid entry is dropped and the rest still count.
+    fetch.mockResolvedValueOnce(Response.json({ alerts: [outage, { id: "x", severity: "info", message: "x", linkUrl: "javascript:alert(1)", linkText: null }] }));
     fetch.mockResolvedValueOnce(new Response("<html>", { headers: { "Content-Type": "text/html" } }));
     const { rerender } = render(<LiveSiteAlerts initialAlerts={[outage]} />);
     for (const pathname of ["/a", "/b", "/c", "/d"]) {

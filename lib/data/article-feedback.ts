@@ -12,16 +12,25 @@ const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
 export const FEEDBACK_RETENTION_DAYS = 400;
 /** Days the admin report covers, today included. */
 export const FEEDBACK_REPORT_DAYS = 30;
-/** Answers counted per article per day, whoever sends them, so a flood can't skew an article for long. */
-export const FEEDBACK_DAILY_CAP_PER_ARTICLE = 500;
-/** Articles need this many answers in the report period to appear in the least helpful list. */
+/**
+ * Client addresses counted per article per day. An address that answers first after this many is
+ * dropped for the day; addresses already counted keep counting up to their own cap. So a flood
+ * needs this many addresses to keep new readers out, and one day adds at most
+ * FEEDBACK_DAILY_CLIENTS_PER_ARTICLE * FEEDBACK_PER_ADDRESS_PER_ARTICLE answers to an article.
+ */
+export const FEEDBACK_DAILY_CLIENTS_PER_ARTICLE = 200;
+/**
+ * Articles need answers from this many readers (client addresses per day, added up over the
+ * report period) to appear in the least helpful list, so one address can't put an article there.
+ */
 export const FEEDBACK_MIN_SAMPLE = 5;
 /**
  * Answers counted per client address per article per day. Readers on campus can share one NAT
- * address, so this is only a coarse cap on one address flooding an article; each browser
- * remembers on its own that it already answered (see components/ArticleFeedback.tsx).
+ * address, so this is only a coarse cap on one address flooding an article, and a busy NAT
+ * address past it is undercounted without notice; each browser remembers on its own that it
+ * already answered (see components/ArticleFeedback.tsx).
  */
-export const FEEDBACK_PER_ADDRESS_PER_ARTICLE = 20;
+export const FEEDBACK_PER_ADDRESS_PER_ARTICLE = 10;
 /** Address and article pairs remembered for today. Past this, further answers today are dropped. */
 const MAX_REMEMBERED_ANSWERS = 100_000;
 const LEAST_HELPFUL_LIMIT = 10;
@@ -41,15 +50,26 @@ export function parseArticleFeedback(input: unknown): Required<ArticleFeedbackIn
 }
 
 // How many answers each client address sent for each article today, keyed by keyed hash (see
-// lib/client-hash.ts). Kept only in this process: the database never holds anything that could
-// tell answers apart. A restart forgets it, which at most lets an address send more that day.
+// lib/client-hash.ts). Kept only in this process: the database only counts how many addresses
+// answered, and never holds anything that could tell answers apart. A restart forgets it, which at
+// most lets an address send more that day and be counted as one more reader.
 const answered = { day: "", counts: new Map<string, number>() };
 
 function utcDay(now: Date) {
   return now.toISOString().slice(0, 10);
 }
 
-type Claim = { status: "claimed"; release: () => void } | { status: "limited" };
+type Claim =
+  | {
+    status: "claimed";
+    /** The address's first answer for the article today, which makes it one more reader. */
+    first: boolean;
+    /** Gives the answer back, when nothing was counted. */
+    release: () => void;
+    /** Uses up the address's answers for the article today, when the article refused it as a reader. */
+    exhaust: () => void;
+  }
+  | { status: "limited" };
 
 /**
  * Reserves one of this address's answers for the article today, or "limited" past
@@ -69,15 +89,21 @@ export function claimFeedbackSlot(slug: string, forwardedFor: string | null, now
   if (count === 0 && answered.counts.size >= MAX_REMEMBERED_ANSWERS) return { status: "limited" };
   const counts = answered.counts;
   counts.set(key, count + 1);
-  let released = false;
+  let settled = false;
   return {
     status: "claimed",
+    first: count === 0,
     release: () => {
-      if (released) return;
-      released = true;
+      if (settled) return;
+      settled = true;
       const current = counts.get(key) ?? 0;
       if (current <= 1) counts.delete(key);
       else counts.set(key, current - 1);
+    },
+    exhaust: () => {
+      if (settled) return;
+      settled = true;
+      counts.set(key, FEEDBACK_PER_ADDRESS_PER_ARTICLE);
     },
   };
 }
@@ -90,7 +116,8 @@ export function resetFeedbackSlots() {
 
 /**
  * - "recorded": counted.
- * - "limited": dropped by a daily cap (per article, per address) or the in-memory limit.
+ * - "limited": dropped by a daily cap (readers per article, answers per address) or the in-memory
+ *   limit.
  * - "not-found": no published article has this slug.
  */
 export type FeedbackOutcome = "recorded" | "limited" | "not-found";
@@ -102,12 +129,19 @@ export async function recordArticleFeedback(
   const claim = claimFeedbackSlot(slug, forwardedFor);
   if (claim.status !== "claimed") return "limited";
 
-  const counts = [helpful ? 1 : 0, helpful ? 0 : 1, ...feedbackReasons.map(({ id }) => (reason === id ? 1 : 0))];
-  const columns = ["helpful", "not_helpful", ...feedbackReasons.map(({ id }) => id)];
+  const counts = [
+    helpful ? 1 : 0,
+    helpful ? 0 : 1,
+    ...feedbackReasons.map(({ id }) => (reason === id ? 1 : 0)),
+    claim.first ? 1 : 0,
+  ];
+  const columns = ["helpful", "not_helpful", ...feedbackReasons.map(({ id }) => id), "distinct_clients"];
   let row: { found: boolean; counted: boolean } | undefined;
   try {
-    // One statement: only a published article counts, and a day stops counting at the cap.
-    // Concurrent answers can pass the cap by a few, which doesn't matter for a bound on abuse.
+    // One statement: only a published article counts, and a new reader counts only while the day
+    // has fewer than FEEDBACK_DAILY_CLIENTS_PER_ARTICLE. An address already counted today keeps
+    // counting up to its own cap. Concurrent answers can pass the cap by a few, which doesn't
+    // matter for a bound on abuse.
     [row] = await queryRows<{ found: boolean; counted: boolean }>(
       `WITH retired AS (${retired}),
        target AS (SELECT slug FROM articles WHERE slug = $1 AND published),
@@ -116,11 +150,11 @@ export async function recordArticleFeedback(
          SELECT slug, ${today}, ${columns.map((_, index) => `$${index + 2}::integer`).join(", ")} FROM target
          ON CONFLICT (article_slug, day) DO UPDATE
          SET ${columns.map((column) => `${column} = f.${column} + EXCLUDED.${column}`).join(", ")}
-         WHERE f.helpful + f.not_helpful < $${columns.length + 2}
+         WHERE EXCLUDED.distinct_clients = 0 OR f.distinct_clients < $${columns.length + 2}
          RETURNING 1
        )
        SELECT EXISTS (SELECT 1 FROM target) AS found, EXISTS (SELECT 1 FROM counted) AS counted`,
-      [slug, ...counts, FEEDBACK_DAILY_CAP_PER_ARTICLE],
+      [slug, ...counts, FEEDBACK_DAILY_CLIENTS_PER_ARTICLE],
     );
   } catch (error) {
     // Nothing was counted, so give the address its answer back.
@@ -131,7 +165,11 @@ export async function recordArticleFeedback(
     claim.release();
     return "not-found";
   }
-  return row.counted ? "recorded" : "limited";
+  if (row.counted) return "recorded";
+  // The article already has its readers for today. Later answers from this address would no
+  // longer be its first, so they would skip that check: refuse them here instead.
+  claim.exhaust();
+  return "limited";
 }
 
 export type ArticleFeedbackSummary = {
@@ -141,6 +179,8 @@ export type ArticleFeedbackSummary = {
   helpful: number;
   notHelpful: number;
   total: number;
+  /** Client addresses that answered, counted once per day and added up over the period. */
+  readers: number;
   /** Rounded to a whole percent. */
   helpfulPercent: number;
   reasons: Record<FeedbackReason, number>;
@@ -148,7 +188,10 @@ export type ArticleFeedbackSummary = {
 
 type FeedbackRow = Omit<ArticleFeedbackSummary, "total" | "helpfulPercent" | "reasons"> & Record<FeedbackReason, number>;
 
-/** Orders articles by answers, then picks the least helpful of those with enough answers. */
+/**
+ * Orders articles by answers, then picks the least helpful of those with answers from at least
+ * FEEDBACK_MIN_SAMPLE readers, so a few answers from one address can't put an article there.
+ */
 export function summarizeArticleFeedback(rows: FeedbackRow[]) {
   const articles = rows.map((row): ArticleFeedbackSummary => {
     const total = row.helpful + row.notHelpful;
@@ -159,13 +202,14 @@ export function summarizeArticleFeedback(rows: FeedbackRow[]) {
       helpful: row.helpful,
       notHelpful: row.notHelpful,
       total,
+      readers: row.readers,
       helpfulPercent: total ? Math.round((row.helpful / total) * 100) : 0,
       reasons: Object.fromEntries(feedbackReasons.map(({ id }) => [id, row[id]])) as Record<FeedbackReason, number>,
     };
   }).sort((left, right) => right.total - left.total || left.title.localeCompare(right.title));
 
   const leastHelpful = articles
-    .filter(({ total, notHelpful }) => total >= FEEDBACK_MIN_SAMPLE && notHelpful > 0)
+    .filter(({ readers, notHelpful }) => readers >= FEEDBACK_MIN_SAMPLE && notHelpful > 0)
     // Exact ratios, so rounding never ties two different scores.
     .sort((left, right) => left.helpful / left.total - right.helpful / right.total
       || right.notHelpful - left.notHelpful || left.title.localeCompare(right.title))
@@ -183,6 +227,7 @@ export async function listArticleFeedback() {
   const rows = await queryRows<FeedbackRow>(
     `SELECT f.article_slug AS slug, a.title, a.published,
             sum(f.helpful)::integer AS helpful, sum(f.not_helpful)::integer AS "notHelpful",
+            sum(f.distinct_clients)::integer AS readers,
             ${feedbackReasons.map(({ id }) => `sum(f.${id})::integer AS ${id}`).join(", ")}
      FROM article_feedback_daily f JOIN articles a ON a.slug = f.article_slug
      WHERE f.day >= ${today} - ${FEEDBACK_REPORT_DAYS - 1}

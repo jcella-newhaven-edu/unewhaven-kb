@@ -2,6 +2,7 @@ import Link from "next/link";
 import { feedbackReasons } from "@/lib/article-feedback";
 import {
   FEEDBACK_MIN_SAMPLE,
+  FEEDBACK_PER_ADDRESS_PER_ARTICLE,
   FEEDBACK_REPORT_DAYS,
   type ArticleFeedbackSummary,
 } from "@/lib/data/article-feedback";
@@ -27,6 +28,10 @@ function ArticleLink({ article }: { article: ArticleFeedbackSummary }) {
 
 function answers(count: number) {
   return `${count} ${count === 1 ? "answer" : "answers"}`;
+}
+
+function readers(count: number) {
+  return `${count} ${count === 1 ? "reader" : "readers"}`;
 }
 
 /** Reasons given with "No", most common first; answers without a reason are counted too. */
@@ -60,8 +65,10 @@ export default function ArticleFeedbackReport({
       <div className="grid gap-1">
         <h2 id="article-feedback-report" className="text-xl font-[720] tracking-[-0.03em] text-kb-heading">Reader feedback</h2>
         <p className="max-w-3xl text-sm text-kb-muted">
-          Answers to “Was this article helpful?” in the last {FEEDBACK_REPORT_DAYS} days. Each visitor can answer once per
-          article per day. No names, addresses or comments are collected.
+          Answers to “Was this article helpful?” in the last {FEEDBACK_REPORT_DAYS} days. Each browser can answer once per
+          article per day. Readers counts the network addresses that answered, once per day: people who share a campus
+          address count as one reader, and one address can add up to {FEEDBACK_PER_ADDRESS_PER_ARTICLE} answers a day. No
+          names, addresses or comments are collected.
         </p>
       </div>
 
@@ -88,7 +95,9 @@ export default function ArticleFeedbackReport({
                       <th scope="row" className={adminTable.name}><ArticleLink article={article} /></th>
                       <td data-label="Helpful" className={adminTable.cell}>
                         {article.helpfulPercent}%
-                        <span className={adminStyles.rowDetail}>{article.helpful} of {answers(article.total)}</span>
+                        <span className={adminStyles.rowDetail}>
+                          {article.helpful} of {answers(article.total)} from {readers(article.readers)}
+                        </span>
                       </td>
                       <td data-label="Why not" className={adminTable.cell}><ReasonBreakdown article={article} /></td>
                     </tr>
@@ -97,7 +106,7 @@ export default function ArticleFeedbackReport({
               </table>
             ) : (
               <p className={adminStyles.emptyResults}>
-                No article has at least {FEEDBACK_MIN_SAMPLE} answers including a “No” yet.
+                No article has answers from at least {FEEDBACK_MIN_SAMPLE} readers including a “No” yet.
               </p>
             )}
           </div>
@@ -107,10 +116,11 @@ export default function ArticleFeedbackReport({
             <table className={adminTable.table} aria-label="Reader feedback by article">
               <thead className={adminTable.head}>
                 <tr>
-                  <th scope="col" className={`${adminTable.column} w-[46%]`}>Article</th>
+                  <th scope="col" className={`${adminTable.column} w-[40%]`}>Article</th>
                   <th scope="col" className={adminTable.column}>Helpful</th>
                   <th scope="col" className={adminTable.column}>Yes</th>
                   <th scope="col" className={adminTable.column}>No</th>
+                  <th scope="col" className={adminTable.column}>Readers</th>
                 </tr>
               </thead>
               <tbody className={adminTable.body}>
@@ -120,6 +130,7 @@ export default function ArticleFeedbackReport({
                     <td data-label="Helpful" className={adminTable.cell}>{article.helpfulPercent}%</td>
                     <td data-label="Yes" className={adminTable.cell}>{article.helpful}</td>
                     <td data-label="No" className={adminTable.cell}>{article.notHelpful}</td>
+                    <td data-label="Readers" className={adminTable.cell}>{article.readers}</td>
                   </tr>
                 ))}
               </tbody>

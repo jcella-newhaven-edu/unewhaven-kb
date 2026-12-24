@@ -10,7 +10,14 @@ import {
   validArticleImageSrc,
 } from "@/lib/article-media";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
-import { blockInsertPosition, imageFileMessage, imageLimitMiB, validImageFile, type ImageRequest } from "./image-files";
+import {
+  blockInsertPosition,
+  imageFileMessage,
+  imageLimitMiB,
+  validImageFile,
+  type ImageRequest,
+  type UploadNotice,
+} from "./image-files";
 
 const sizeFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const imageFieldLabel = "text-[0.8125rem] font-[650] text-kb-heading";
@@ -52,8 +59,11 @@ export default function ImagePanel({
   request?: ImageRequest | null;
   onClose: () => void;
   onUploadChange: (uploading: boolean) => void;
-  /** Replaces "Uploading the image…" in the status while uploading, such as why a paste was ignored. */
-  uploadNotice?: string;
+  /**
+   * Shown next to the buttons while uploading, such as why a paste was ignored, in place of the
+   * screen-reader-only "Uploading the image…". A new id announces the same message again.
+   */
+  uploadNotice?: UploadNotice;
 }) {
   const formId = useId();
   const [mode, setMode] = useState<"url" | "upload">(request ? "upload" : "url");
@@ -272,7 +282,6 @@ export default function ImagePanel({
           if (altError) setError(null);
         }}
       />
-      <p role="status" className="sr-only">{uploading ? uploadNotice ?? "Uploading the image…" : ""}</p>
       {error && (
         <AdminFeedback id={errorId} status="danger">
           {error.message}
@@ -285,6 +294,10 @@ export default function ImagePanel({
         </Button>
         <Button size="sm" type="button" variant="ghost" onPress={onClose}>Cancel</Button>
       </div>
+      {/* Always rendered, so a change in it is announced. A notice is a new element each time. */}
+      <p role="status" className={uploading && uploadNotice ? "text-[0.8125rem] leading-normal font-[650] text-kb-heading" : "sr-only"}>
+        {uploading ? uploadNotice ? <span key={uploadNotice.id}>{uploadNotice.message}</span> : "Uploading the image…" : ""}
+      </p>
     </div>
   );
 }

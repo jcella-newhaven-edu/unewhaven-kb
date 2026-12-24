@@ -27,7 +27,7 @@ import { articleTableMaxColumns, validHref } from "@/lib/admin/validation";
 import AdminFeedback from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 import { articlePanel, type ArticlePanelGroup } from "./editor-nodes";
-import type { ImageRequest } from "./image-files";
+import type { ImageRequest, UploadNotice } from "./image-files";
 import ImagePanel from "./image-panel";
 
 const textStyles = [
@@ -88,8 +88,8 @@ export default function FormattingToolbar({
   imageRequest?: ImageRequest | null;
   onImageRequestDone?: () => void;
   onUploadChange: (uploading: boolean) => void;
-  /** Announced by the image panel while it uploads, such as why another image was ignored. */
-  uploadNotice?: string;
+  /** Shown and announced by the image panel while it uploads, such as why another image was ignored. */
+  uploadNotice?: UploadNotice;
 }) {
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);

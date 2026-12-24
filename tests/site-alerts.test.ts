@@ -13,14 +13,19 @@ import {
   wallTimeToDate,
   type SiteAlert,
 } from "@/lib/site-alerts";
-import { updateTag } from "next/cache";
-import { redirect } from "next/navigation";
+import { cacheLife, cacheTag, updateTag } from "next/cache";
+import { notFound, redirect } from "next/navigation";
+import { getUpcomingSiteAlerts, SITE_ALERTS_FAILURE_SECONDS } from "@/lib/data/site-alerts";
+import { log } from "@/lib/log";
+import { resetThrottledLogs } from "@/lib/throttled-log";
 
 vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn(), getAdminSession: vi.fn() }));
 vi.mock("@/lib/postgres", () => ({ queryRows: vi.fn() }));
 vi.mock("@/lib/log", () => ({ log: vi.fn() }));
 vi.mock("next/cache", () => ({ updateTag: vi.fn(), cacheLife: vi.fn(), cacheTag: vi.fn() }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async (importOriginal) => ({
+  notFound: (await importOriginal<typeof import("next/navigation")>()).notFound,
+  unstable_rethrow: (await importOriginal<typeof import("next/navigation")>()).unstable_rethrow,
   redirect: vi.fn((location: string) => {
     throw new Error(`redirect ${location}`);
   }),
@@ -159,6 +164,46 @@ describe("activeSiteAlerts", () => {
       alert("outage", "outage", "2026-12-24T09:00:00Z", "2026-12-25T00:00:00Z"),
     ];
     expect(activeSiteAlerts(alerts, now).map(({ id }) => id)).toEqual(["outage", "warning", "new-info"]);
+  });
+});
+
+describe("getUpcomingSiteAlerts", () => {
+  beforeEach(() => {
+    vi.mocked(queryRows).mockReset();
+    vi.mocked(cacheLife).mockReset();
+    vi.mocked(cacheTag).mockReset();
+    vi.mocked(log).mockReset();
+    resetThrottledLogs();
+  });
+
+  it("returns the alerts, cached under the site-alerts tag with one lifetime", async () => {
+    vi.mocked(queryRows).mockResolvedValue([]);
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: true, alerts: [] });
+    expect(cacheTag).toHaveBeenCalledWith("site-alerts");
+    expect(cacheLife).toHaveBeenCalledExactlyOnceWith({ stale: 30, revalidate: 60, expire: 300 });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("returns a failure instead of throwing, cached for a few seconds, and logs the real error at most once a minute", async () => {
+    vi.mocked(queryRows).mockRejectedValue(new Error("connect ECONNREFUSED 10.0.0.5:5432"));
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: false });
+    expect(await getUpcomingSiteAlerts()).toEqual({ ok: false });
+    expect(SITE_ALERTS_FAILURE_SECONDS).toBeLessThanOrEqual(10);
+    expect(cacheLife).toHaveBeenCalledTimes(2);
+    expect(cacheLife).toHaveBeenCalledWith({
+      stale: SITE_ALERTS_FAILURE_SECONDS,
+      revalidate: SITE_ALERTS_FAILURE_SECONDS,
+      expire: SITE_ALERTS_FAILURE_SECONDS * 2,
+    });
+    expect(log).toHaveBeenCalledExactlyOnceWith("error", "Service alerts could not be loaded.", {
+      error: expect.objectContaining({ message: "connect ECONNREFUSED 10.0.0.5:5432" }),
+    });
+  });
+
+  it("lets Next.js handle its own control-flow errors", async () => {
+    vi.mocked(queryRows).mockImplementation(async () => notFound());
+    await expect(getUpcomingSiteAlerts()).rejects.toThrow();
+    expect(log).not.toHaveBeenCalled();
   });
 });
 
