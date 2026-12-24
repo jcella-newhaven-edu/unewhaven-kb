@@ -47,19 +47,22 @@ async function TopicContent({ params }: Pick<PageProps<"/topics/[topic]">, "para
         <Breadcrumbs.Item>{topic.title}</Breadcrumbs.Item>
       </Breadcrumbs>
 
-      <header className="mt-5 flex flex-wrap items-start gap-4 rounded-3xl border border-kb-line bg-linear-to-br from-kb-panel to-background p-5 sm:gap-5 sm:p-8">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-kb-highlight text-link sm:size-14">
-          <TopicIcon icon={topic.icon} className="size-6 sm:size-7" />
+      {/* The icon stays beside the title on phones, so the first article shows on the first screen. */}
+      <header className="mt-5 flex items-start gap-3 rounded-2xl border border-kb-line bg-linear-to-br from-kb-panel to-background p-4 sm:gap-5 sm:rounded-3xl sm:p-8">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-kb-highlight text-link sm:size-14 sm:rounded-2xl">
+          <TopicIcon icon={topic.icon} className="size-5 sm:size-7" />
         </span>
-        <div className="min-w-0 basis-full flex-1 sm:basis-0">
-          <h1 className="text-[clamp(1.875rem,4vw,2.75rem)] leading-[1.1] font-[750] tracking-[-0.045em] text-kb-heading wrap-anywhere">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[clamp(1.625rem,4vw,2.75rem)] leading-[1.1] font-[750] tracking-[-0.045em] text-kb-heading wrap-anywhere">
             {topic.title}
           </h1>
-          {topic.description && <p className="mt-2 max-w-2xl text-base leading-relaxed text-kb-muted wrap-anywhere">{topic.description}</p>}
+          {topic.description && (
+            <p className="mt-1.5 max-w-2xl text-[0.9375rem] leading-relaxed text-kb-muted wrap-anywhere sm:mt-2 sm:text-base">{topic.description}</p>
+          )}
+          <p className="mt-1.5 text-sm text-kb-muted sm:mt-2">
+            {articles.length} {articles.length === 1 ? "article" : "articles"}
+          </p>
         </div>
-        <p className="self-start rounded-full border border-kb-line bg-background px-3 py-1 text-sm font-medium whitespace-nowrap text-kb-muted">
-          {articles.length} {articles.length === 1 ? "article" : "articles"}
-        </p>
       </header>
 
       <div className="mt-8 flex flex-col gap-8 sm:mt-10 sm:gap-10">

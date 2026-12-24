@@ -13,7 +13,7 @@ function subscribe(onChange: () => void) {
 const getSnapshot = () => document.documentElement.classList.contains("dark");
 const getServerSnapshot = () => false;
 
-export default function ThemeToggle() {
+export default function ThemeToggle({ className = "" }: { className?: string }) {
   const isDark = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   function toggle() {
@@ -35,7 +35,7 @@ export default function ThemeToggle() {
       aria-label="Dark mode"
       aria-checked={isDark}
       onClick={toggle}
-      className="group relative flex h-8 w-12 shrink-0 cursor-pointer items-center rounded-full bg-kb-panel ring-1 ring-kb-muted/40 ring-inset hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-9 sm:w-14"
+      className={`group relative flex h-8 w-12 shrink-0 cursor-pointer items-center rounded-full bg-kb-panel ring-1 ring-kb-muted/40 ring-inset hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-9 sm:w-14 ${className}`}
     >
       <MoonIcon
         aria-hidden="true"

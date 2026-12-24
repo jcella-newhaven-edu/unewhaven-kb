@@ -58,7 +58,7 @@ function HeroArtwork() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 end-0 grid w-[25.3125rem] place-items-center bg-[radial-gradient(circle_at_58%_35%,#46628c7a_0,#27426722_51%,transparent_73%)] before:absolute before:inset-0 before:bg-[radial-gradient(circle,#ccdefc36_1px,transparent_1.5px)] before:bg-size-[17px_17px] before:[mask-image:linear-gradient(90deg,transparent,#000_37%)] before:content-[''] max-[66.875rem]:-end-13 max-[66.875rem]:scale-90 max-[49.375rem]:hidden"
+      className="pointer-events-none absolute inset-y-0 end-0 grid w-[25.3125rem] place-items-center bg-[radial-gradient(circle_at_58%_35%,#46628c7a_0,#27426722_51%,transparent_73%)] before:absolute before:inset-0 before:bg-[radial-gradient(circle,#ccdefc36_1px,transparent_1.5px)] before:bg-size-[17px_17px] before:[mask-image:linear-gradient(90deg,transparent,#000_37%)] before:content-[''] max-[66.875rem]:hidden"
     >
       <div className="absolute aspect-square w-58.5 rounded-full border border-[#b9d1fa4a] after:absolute after:inset-6 after:rounded-[inherit] after:border after:border-[#b9d1fa36] after:content-['']" />
       <div className={`${heroSheet} translate-x-5.25 translate-y-1 rotate-11 opacity-76`} />
@@ -89,30 +89,30 @@ async function TopicCards() {
   if (!topics) return <p className="mt-1 text-sm leading-[1.48] text-kb-muted">Topics can’t be shown right now.</p>;
 
   return topics.length ? (
-    <ul className="grid grid-cols-2 gap-3.25 max-[33.125rem]:gap-2.25">
+    // Phones get one column of compact rows (icon, title, one line of description, arrow);
+    // wider screens get two columns of cards with the arrow beside the icon.
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3.25">
       {topics.map((topic) => (
         <li
           key={topic.slug}
           className="nth-[3n+2]:[--topic-icon-bg:light-dark(#fff4d6,#4c3e20)] nth-[3n+2]:[--topic-icon-color:light-dark(#725316,#ffe290)] nth-[3n]:[--topic-icon-bg:light-dark(#e7f5f2,#1d413e)] nth-[3n]:[--topic-icon-color:light-dark(#285b51,#b1e6d7)]"
         >
           <Link href={`/topics/${encodeURIComponent(topic.slug)}`} className={`group/topic block h-full rounded-2xl ${linkFocus}`}>
-            <Card className="grid h-full min-h-29.5 content-start gap-2.5 rounded-[inherit] border border-kb-line bg-background px-4.75 py-4.25 shadow-none wrap-anywhere group-hover/topic:border-[color:color-mix(in_srgb,var(--kb-line),var(--link)_35%)] group-hover/topic:bg-kb-hover max-[33.125rem]:min-h-33 max-[33.125rem]:p-3">
-              <div className="flex items-center justify-between">
-                <span className="grid size-8.75 place-items-center rounded-[0.625rem] [background-color:var(--topic-icon-bg,light-dark(#eaf1fd,#263d5f))] [color:var(--topic-icon-color,light-dark(#294d81,#a9c7f8))]">
-                  <TopicIcon icon={topic.icon} className="size-5" />
-                </span>
-                <ArrowRightIcon className="size-4 flex-none text-kb-muted" aria-hidden="true" />
-              </div>
-              <div>
-                <Card.Title className="text-[1.0625rem] leading-[1.18] font-bold tracking-[-0.04em] text-kb-heading max-[33.125rem]:text-[0.9375rem]">
+            <Card className="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[inherit] border border-kb-line bg-background px-3.5 py-3 shadow-none wrap-anywhere group-hover/topic:border-[color:color-mix(in_srgb,var(--kb-line),var(--link)_35%)] group-hover/topic:bg-kb-hover sm:min-h-29.5 sm:grid-cols-[auto_minmax(0,1fr)] sm:content-start sm:items-start sm:gap-y-2.5 sm:px-4.75 sm:py-4.25">
+              <span className="grid size-8.75 place-items-center rounded-[0.625rem] [background-color:var(--topic-icon-bg,light-dark(#eaf1fd,#263d5f))] [color:var(--topic-icon-color,light-dark(#294d81,#a9c7f8))]">
+                <TopicIcon icon={topic.icon} className="size-5" />
+              </span>
+              <div className="min-w-0 sm:col-span-2 sm:row-start-2">
+                <Card.Title className="text-[0.9375rem] leading-[1.18] font-bold tracking-[-0.04em] text-kb-heading sm:text-[1.0625rem]">
                   {topic.title}
                 </Card.Title>
                 {topic.description && (
-                  <Card.Description className="mt-1 text-sm leading-[1.48] text-kb-muted max-[33.125rem]:text-[0.8125rem]">
+                  <Card.Description className="mt-0.5 line-clamp-1 text-[0.8125rem] leading-[1.48] text-kb-muted sm:mt-1 sm:line-clamp-none sm:text-sm">
                     {topic.description}
                   </Card.Description>
                 )}
               </div>
+              <ArrowRightIcon className="size-4 flex-none text-kb-muted sm:col-start-2 sm:row-start-1 sm:justify-self-end sm:self-center" aria-hidden="true" />
             </Card>
           </Link>
         </li>
@@ -257,27 +257,28 @@ export default function Home() {
           </aside>
         </div>
 
+        <Suspense>
+          <RecentArticles />
+        </Suspense>
+
+        {/* A simple band, not NeedMoreHelp: the home page isn't what a visitor needs help with. */}
         <section
-          className="mt-7.25 flex items-center justify-between gap-4 rounded-[0.875rem] border [border-color:color-mix(in_srgb,var(--kb-line),var(--color-unh-secondary)_18%)] [background-color:color-mix(in_srgb,var(--background),var(--color-unh-secondary)_8%)] px-5.5 py-4.5 max-[33.125rem]:items-start max-[33.125rem]:p-3.5"
+          className="mt-8 flex items-center justify-between gap-4 rounded-[0.875rem] border [border-color:color-mix(in_srgb,var(--kb-line),var(--color-unh-secondary)_18%)] [background-color:color-mix(in_srgb,var(--background),var(--color-unh-secondary)_8%)] px-5.5 py-4.5 max-sm:flex-col max-sm:items-stretch max-sm:gap-3 max-sm:p-3.75"
           aria-labelledby="help-heading"
         >
           <div>
             <h2 id="help-heading" className="text-lg leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading">
               Still need help?
             </h2>
-            <p className="mt-1 text-sm leading-[1.45] text-kb-muted">Find the right support team for your University role.</p>
+            <p className="mt-1 text-sm leading-[1.45] text-kb-muted">Can’t find an answer? Submit a ticket to the Help Desk.</p>
           </div>
           <a
-            className={`inline-flex min-h-10.5 flex-none items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-[0.8125rem] font-[650] whitespace-nowrap text-kb-heading hover:border-link hover:bg-kb-hover ${linkFocus}`}
+            className={`inline-flex min-h-11 flex-none items-center justify-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-[650] whitespace-nowrap text-kb-heading hover:border-link hover:bg-kb-hover ${linkFocus}`}
             href={KACE_PORTAL_URL}
           >
-            Contact the Help Desk <ArrowUpRightIcon aria-hidden="true" className="size-4 flex-none" />
+            Submit a ticket <ArrowUpRightIcon aria-hidden="true" className="size-4 flex-none" />
           </a>
         </section>
-
-        <Suspense>
-          <RecentArticles />
-        </Suspense>
       </div>
     </main>
   );

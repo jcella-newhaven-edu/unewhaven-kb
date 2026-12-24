@@ -29,12 +29,18 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - Article text, including alerts, accordion sections and the accessibility statement, is now full size and full contrast, matching numbered steps and tables.
 - An article's breadcrumb no longer repeats the article title, which is already the page heading. On phones it is a single link back to the article's topic.
 - Breadcrumbs show the pages you can go back to in the link color and the current page in plain bold text, instead of the other way round.
+- The main navigation uses the same names everywhere: **Topics**, **All guides** and **Help Desk**. The desktop navigation now also links to **All guides**, marks the section you're in, and the **All articles** page is now called **All guides**. The phone menu shows the same links, with the external-link icon on **Help Desk**.
+- On phones, the header's search and menu buttons are larger (44 pixels), and the dark mode switch is in the menu.
+- The home page's **Still need help?** band now says what its button does, **Submit a ticket**, sits after **Recently updated**, and stacks on phones.
+- The home page's topics are one column of compact rows on phones.
+- A topic page's heading is more compact on phones, with the icon beside the title and the number of articles as plain text, so the first articles show on the first screen.
 
 ### Fixed
 
 - Code examples in articles that scroll sideways can now be reached and scrolled with the keyboard.
 - Each set of content tabs in an article has its own name for screen readers, taken from the heading before it, instead of every set being called "Article tabs".
 - Content tab labels in articles, such as "Chromebook", no longer break in the middle of a word; a row of tabs wider than the page scrolls sideways instead.
+- The home page artwork no longer overlaps the heading and search box on tablets; it is hidden below 1,070 pixels wide.
 
 ### Security
 
