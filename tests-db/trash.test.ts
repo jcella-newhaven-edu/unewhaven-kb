@@ -24,6 +24,7 @@ import { listManagedTopics } from "@/lib/admin/topics";
 import { listTrashedArticles, purgeExpiredTrash } from "@/lib/admin/trash";
 import { purgeArticle, restoreArticle } from "@/lib/admin/trash-actions";
 import { getManagedUser, listManagedUsers } from "@/lib/admin/users";
+import { articleImageIds } from "@/lib/article-media-server";
 import { listArticleFeedback, recordArticleFeedback } from "@/lib/data/article-feedback";
 import {
   getAllArticles,
@@ -140,6 +141,22 @@ async function storeImage(age = "0 hours") {
     [age],
   );
   return image.id;
+}
+
+/**
+ * The test files share one database, and tests-db/image-cleanup.test.ts empties article_images, so
+ * articles other files left behind can reference images that no longer exist, which makes an "all"
+ * export refuse. Puts those images back so the export depends only on this file's articles.
+ */
+async function restoreMissingImages() {
+  const rows = await queryRows<{ body: JSONContent }>("SELECT body FROM articles WHERE deleted_at IS NULL");
+  const ids = [...new Set(rows.flatMap(({ body }) => articleImageIds(body)))];
+  await queryRows(
+    `INSERT INTO article_images (id, content_type, content)
+     SELECT id, 'image/png', '\\x89504e47'::bytea FROM unnest($1::uuid[]) AS id
+     ON CONFLICT (id) DO NOTHING`,
+    [ids],
+  );
 }
 
 function withImage(text: string, id: string): JSONContent {
@@ -281,6 +298,7 @@ describe("a trashed article", () => {
 
     expect((await listArticleFeedback()).articles.map((article) => article.slug)).not.toContain(slug);
 
+    await restoreMissingImages();
     const exported = await exportContentTransfer("all", undefined, admin.id);
     if ("error" in exported) throw new Error(exported.error);
     const data = JSON.parse(exported.json) as { articles: { slug: string }[]; redirects: { articleSlug: string }[] };
