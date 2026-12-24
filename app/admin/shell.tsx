@@ -6,6 +6,7 @@ import { Button } from "@heroui/react";
 import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, DocumentTextIcon, PlusIcon, RectangleStackIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { adminStyles } from "./admin-styles";
+import { AdminBuildInfo } from "./build-info";
 
 type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
 type EditableSection = "articles" | "topics";
@@ -48,7 +49,14 @@ export async function AdminGate({
   }
 
   const session = await getAdminSession();
-  if (session) return render(session);
+  if (session) {
+    return (
+      <>
+        {await render(session)}
+        <AdminBuildInfo />
+      </>
+    );
+  }
 
   const { error } = (await searchParams) ?? {};
   const message = error === "access-denied"

@@ -34,6 +34,7 @@ trap cleanup EXIT
 export NEXT_TELEMETRY_DISABLED=1
 
 # Pages read PostgreSQL only at request time, so build before any database exists.
+# In GitHub Actions the build reads the commit it shows from GITHUB_SHA.
 env -u DATABASE_URL npm run build
 cp -a public .next/standalone/
 cp -a .next/static .next/standalone/.next/

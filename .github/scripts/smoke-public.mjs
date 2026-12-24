@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
 const [base, scenario] = process.argv.slice(2);
 const title = "Reset your development password";
+const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 const slug = "cloud-dev-reset-password";
 
 function request(path, init = {}) {
@@ -44,6 +46,12 @@ const homeResponse = await successfulResponse("/");
 assert.equal(homeResponse.headers.get("x-frame-options"), "DENY", "Pages should refuse framing.");
 const home = await homeResponse.text();
 assert.ok(home.includes(title), "The homepage should show the seeded article.");
+const buildLabel = home.match(/v(\d+\.\d+\.\d+\S*) · build \d{8}\.\d{4}(?: \(([0-9a-f]{7})\))?/);
+assert.ok(buildLabel, "The footer should show the version and build number.");
+assert.equal(buildLabel[1], version, "The footer should show the version from package.json.");
+if (process.env.GITHUB_SHA) {
+  assert.equal(buildLabel[2], process.env.GITHUB_SHA.slice(0, 7), "The footer should show the commit that CI built.");
+}
 const stylesheet = home.match(/href="(\/_next\/static\/[^"]+\.css)"/)?.[1];
 assert.ok(stylesheet, "The homepage should reference a compiled stylesheet.");
 const css = await successfulResponse(stylesheet);
@@ -72,4 +80,4 @@ if (scenario === "upgrade") {
   assert.ok(legacyTopic.includes(title), "The secondary topic assignment should survive the upgrade.");
 }
 
-console.log(`Production smoke passed for ${scenario}: health, homepage, CSS, topic, article, redirects, 404s, and search.`);
+console.log(`Production smoke passed for ${scenario}: health, homepage, build label, CSS, topic, article, redirects, 404s, and search.`);

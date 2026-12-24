@@ -1,16 +1,21 @@
 import Link from "next/link";
 import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
+import { buildLabel, getBuildInfo } from "@/lib/build-info";
 import { IT_SUPPORT_URL } from "@/lib/site-links";
 
 export default function Footer() {
   return (
     <footer className="border-t border-kb-line bg-kb-panel/55 text-sm text-kb-muted">
       <div className="kb-shell flex min-h-17 flex-wrap items-center justify-between gap-x-5 gap-y-2 py-4">
-        <p>
-          University of New Haven
-          <span aria-hidden="true" className="px-2">/</span>
-          Office of Information Technology
-        </p>
+        <div className="grid gap-1">
+          <p>
+            University of New Haven
+            <span aria-hidden="true" className="px-2">/</span>
+            Office of Information Technology
+          </p>
+          {/* Set at build time; see "Version and build number" in the README. */}
+          <p className="text-xs tabular-nums wrap-anywhere">{buildLabel(getBuildInfo())}</p>
+        </div>
         <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <a
             href={IT_SUPPORT_URL}

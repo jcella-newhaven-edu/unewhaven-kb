@@ -12,6 +12,8 @@ export default defineConfig({
     ],
   },
   test: {
+    // A zone other than UTC, so tests catch code that uses local time where it should use UTC.
+    env: { TZ: "America/New_York" },
     // Each project inherits the aliases above and keeps its own environment.
     projects: [
       {

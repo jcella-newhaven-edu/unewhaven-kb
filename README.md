@@ -74,8 +74,30 @@ To move content from another knowledge base, convert it to the JSON format in [B
 | `APP_PORT` | Compose | Host port for the app. Defaults to `3080`. |
 | `APP_BIND` | Compose | Host address for `APP_PORT`. Defaults to `127.0.0.1`, so only the Docker host can reach it. |
 | `POSTGRES_SEED_FILE` | Compose database build | Seed SQL for a new volume. Defaults to `./db/dev-seed.sql`. |
+| `BUILD_COMMIT` | App build | Commit hash (7 to 40 hex characters) the site shows. See [Version and build number](#version-and-build-number). |
+| `BUILD_TIME` | `npm run build` | Overrides the build time, as an ISO 8601 time such as `2026-12-23T15:42:00Z`. Defaults to when the build runs. Not passed to Docker builds. |
 
 Admin sign-in stays off until `ADMIN_ORIGIN` and all three `ENTRA_*` variables are set. The public site works without them.
+
+### Version and build number
+
+The footer on every page shows the version and build number, such as `v0.1.0 · build 20261223.1542 (b849198)`. Signed-in editors also see a line at the end of each admin page with the build time and the full commit, linked to GitHub.
+
+- The version is `version` in `package.json`.
+- The build number is the time `next build` ran, in UTC, as `YYYYMMDD.HHMM`. Set `BUILD_TIME` to use a fixed time instead (`npm run build` only; Docker builds ignore it). The build fails if `BUILD_TIME` is not a valid ISO 8601 time.
+- The commit in parentheses is the first 7 characters of `BUILD_COMMIT`, or else `GITHUB_SHA`, or else `git rev-parse HEAD` when the build runs in a Git checkout. If the first of these that is set is not 7 to 40 hex characters, the build prints a warning and shows no commit; it does not try the next one. Without a commit, the footer leaves out the part in parentheses.
+
+All three are fixed when the app is built. Setting these variables on a running container changes nothing; rebuild instead. `npm run dev` shows `v0.1.0 · development` instead of a build number.
+
+Docker builds don't include `.git`, so pass the commit in. Compose passes `BUILD_COMMIT` to the image build:
+
+```bash
+BUILD_COMMIT=$(git rev-parse HEAD) docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
+```
+
+When a tool such as Dockhand deploys the stack from its own environment variables, add a `BUILD_COMMIT=<commit>` line there or to the stack's environment file, and update it with each deploy. Without it, the footer shows the version and build time only.
+
+To release a new version, run `npm version patch --no-git-tag-version` (or `minor`), which updates `version` in `package.json` and `package-lock.json`, and commit both files. Editing `version` in `package.json` by hand also works. The next build shows it.
 
 ## Docker
 
@@ -215,7 +237,7 @@ By default, Nginx Proxy Manager accepts an `X-Real-IP` header from any private a
 To build and run the production image without Compose, export `DATABASE_URL` for an initialized database. The build does not need it. The address must be reachable from inside the container, so use a hostname or IP other than `localhost`. Export `ADMIN_ORIGIN` and the `ENTRA_*` variables to enable admin sign-in.
 
 ```bash
-docker build -t unewhaven-kb .
+docker build --build-arg BUILD_COMMIT="$(git rev-parse HEAD)" -t unewhaven-kb .
 docker run --rm --init -p 127.0.0.1:3080:3000 \
   --env DATABASE_URL \
   --env ADMIN_ORIGIN --env ENTRA_TENANT_ID --env ENTRA_CLIENT_ID --env ENTRA_CLIENT_SECRET \
@@ -325,4 +347,4 @@ docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait unew
 docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
 ```
 
-GitHub Actions runs lint and the type check, builds the app without a database, and checks its public routes, redirects, and health check against both a fresh PostgreSQL database and an upgraded database with existing content. It also builds both Docker images and starts the Compose stack. These checks run on pushes and pull requests to `dev` and `main`.
+GitHub Actions runs lint and the type check, builds the app without a database, and checks its public routes, the footer's version and commit, redirects, and health check against both a fresh PostgreSQL database and an upgraded database with existing content. It also builds both Docker images and starts the Compose stack. These checks run on pushes and pull requests to `dev` and `main`.

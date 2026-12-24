@@ -103,4 +103,7 @@ jobs:
         with:
           node-version: "26"
       - name: Build the images and smoke-test the stack
+        env:
+          # Docker builds can't see .git, so pass the commit for the footer.
+          BUILD_COMMIT: ${{ github.sha }}
         run: bash .github/scripts/compose-smoke.sh

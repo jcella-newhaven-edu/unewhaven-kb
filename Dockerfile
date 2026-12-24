@@ -24,6 +24,9 @@ COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node . .
 
 USER node
+# The commit the site shows. Docker builds can't see .git, so pass it in with
+# --build-arg BUILD_COMMIT=$(git rev-parse HEAD); see "Version and build number" in the README.
+ARG BUILD_COMMIT=
 RUN npm run build
 
 # Production image

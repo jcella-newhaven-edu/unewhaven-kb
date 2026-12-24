@@ -31,6 +31,9 @@ services:
       context: .
       dockerfile: Dockerfile
       target: runner
+      args:
+        # The commit the site shows; set it in the shell or the stack's .env file.
+        BUILD_COMMIT: ${BUILD_COMMIT:-}
     restart: unless-stopped
     # Forward stop signals to the Node.js server.
     init: true
