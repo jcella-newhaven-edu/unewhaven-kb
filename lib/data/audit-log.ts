@@ -5,9 +5,12 @@ import {
   AUDIT_DRAFT_MERGE_SPAN_MINUTES,
   AUDIT_PAGE_SIZE,
   AUDIT_RETENTION_DAYS,
+  untitledAuditTopics,
+  withAuditTopicTitles,
   type ActivityFilters,
   type AuditDetails,
 } from "@/lib/audit-events";
+import { topicTitles } from "@/lib/admin/audit";
 import { log } from "@/lib/log";
 import { queryRows } from "@/lib/postgres";
 import { wallTimeToDate } from "@/lib/site-alerts";
@@ -209,8 +212,13 @@ export async function listActivity(filters: ActivityFilters): Promise<ActivityPa
     ),
   ]);
 
-  const events = rows.slice(0, AUDIT_PAGE_SIZE).map(({ linkId, ...event }) => ({
+  const shown = rows.slice(0, AUDIT_PAGE_SIZE);
+  // Events recorded before topic titles were stored name topics by slug: show their current
+  // titles, or the slug for a topic that no longer exists.
+  const titles = await topicTitles(queryRows, [...new Set(shown.flatMap(({ details }) => untitledAuditTopics(details)))]);
+  const events = shown.map(({ linkId, ...event }) => ({
     ...event,
+    details: titles.size ? withAuditTopicTitles(event.details, titles) : event.details,
     href: linkFor(event.entityType, linkId),
     articleSlug: event.entityType === "article" ? linkId : null,
   }));

@@ -9,6 +9,8 @@ import {
   mergeDraftSaveDetails,
   sanitizeAuditDetails,
   scrubAuditText,
+  untitledAuditTopics,
+  withAuditTopicTitles,
   type AuditAction,
   type AuditDetails,
 } from "@/lib/audit-events";
@@ -51,6 +53,36 @@ export function auditPersonName(displayName: string | null | undefined) {
   return /[\p{L}\p{N}]/u.test(name.replaceAll("[email]", "")) ? name : UNNAMED_ACCOUNT;
 }
 
+type TopicRow = { slug: string; title: string };
+
+/**
+ * The current titles of `slugs`, read with `query`: a transaction's client or the pool. Topics that
+ * no longer exist are left out.
+ */
+export async function topicTitles(
+  query: (sql: string, values: unknown[]) => Promise<TopicRow[]>,
+  slugs: string[],
+): Promise<Map<string, string>> {
+  if (!slugs.length) return new Map();
+  const rows = await query("SELECT slug, title FROM topics WHERE slug = ANY($1::text[])", [slugs]);
+  return new Map(rows.map(({ slug, title }) => [slug, title]));
+}
+
+/**
+ * `details` with the titles of the topics it names, so the log reads "Wi-Fi & Network", not
+ * "wifi-network", even after a topic is renamed or deleted. If the titles would make the details
+ * too large to keep, they are left as slugs.
+ */
+async function withTopicTitles(client: PoolClient, details: AuditDetails): Promise<AuditDetails> {
+  const slugs = untitledAuditTopics(details);
+  if (!slugs.length) return details;
+  const titled = sanitizeAuditDetails(withAuditTopicTitles(details, await topicTitles(
+    async (sql, values) => (await client.query<TopicRow>(sql, values)).rows,
+    slugs,
+  )));
+  return "omitted" in titled && !("omitted" in details) ? details : titled;
+}
+
 type LatestRow = {
   id: string;
   action: string;
@@ -73,7 +105,7 @@ export async function recordAudit(client: PoolClient, actor: AuditActor, event: 
   const entityType = auditActions[event.action].entity;
   const entityId = event.entityId ?? null;
   const entityLabel = entityType === "account" ? auditPersonName(event.entityLabel) : label(event.entityLabel);
-  const details = sanitizeAuditDetails(event.details ?? {});
+  const details = await withTopicTitles(client, sanitizeAuditDetails(event.details ?? {}));
 
   if (event.action === "article.draft_saved" && entityId !== null && actor !== null) {
     // The article row is locked by the save, and by an import that changes it, so concurrent saves

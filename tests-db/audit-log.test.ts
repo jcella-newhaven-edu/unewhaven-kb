@@ -20,7 +20,7 @@ import { removeOrphanedImages } from "@/lib/admin/image-cleanup";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import { createTopic as createTopicAction, deleteTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { purgeArticle } from "@/lib/admin/trash-actions";
-import { AUDIT_RETENTION_DAYS, parseActivityFilters } from "@/lib/audit-events";
+import { AUDIT_RETENTION_DAYS, describeAuditEvent, parseActivityFilters } from "@/lib/audit-events";
 import { listActivity } from "@/lib/data/audit-log";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { dateToWallTime, wallTimeToDate } from "@/lib/site-alerts";
@@ -46,6 +46,9 @@ vi.mock("next/server", async (importOriginal) => ({
 }));
 
 type Session = AdminSession & { role: "admin" | "editor" };
+
+/** A topic made by createTopic() as events store it. */
+const titled = (slug: string) => ({ slug, title: `Topic ${slug}` });
 
 async function signInAs(role: "admin" | "editor" = "editor", name = role === "admin" ? "Audit Admin" : "Audit Editor") {
   const id = await createEditor(name, role);
@@ -264,7 +267,12 @@ describe("article actions", () => {
     const rows = await byActor(editor.id);
     expect(rows.map(({ action, entityId, details }) => ({ action, entityId, details }))).toEqual([
       { action: "article.slug_changed", entityId: renamed, details: { slug: { from: slug, to: renamed } } },
-      { action: "article.topics_changed", entityId: renamed, details: { topics: { from: [first], to: [second, first] } } },
+      // With each topic's title at the time, so the log can name it after a rename or deletion.
+      {
+        action: "article.topics_changed",
+        entityId: renamed,
+        details: { topics: { from: [titled(first)], to: [titled(second), titled(first)] } },
+      },
       { action: "article.draft_saved", entityId: renamed, details: { changed: [], revisionId: expect.any(String) } },
     ]);
   });
@@ -558,7 +566,7 @@ describe("content transfer, images and sign-in", () => {
           slugsListed: true,
         }),
       },
-      { action: "content.exported", entityType: "content", details: { scope: "topic", topic: topicSlug, topics: 1, articles: 1, images: 0 } },
+      { action: "content.exported", entityType: "content", details: { scope: "topic", topic: titled(topicSlug), topics: 1, articles: 1, images: 0 } },
     ]);
     expect(JSON.stringify(rows)).not.toContain("Imported body");
   });
@@ -672,6 +680,49 @@ describe("listActivity", () => {
     const today = dateToWallTime(new Date()).slice(0, 10);
     expect((await listActivity(parseActivityFilters({ actor: admin.id, from: today, to: today }))).events).toHaveLength(2);
     expect((await listActivity(parseActivityFilters({ actor: admin.id, to: "2020-01-01" }))).events).toHaveLength(0);
+  });
+
+  it("names topics by title: as recorded for new events, and as they are now for older ones", async () => {
+    const admin = await signInAs("admin");
+    const [first, second, gone] = [await createTopic(), await createTopic(), uniqueSlug("gone")];
+    const article = uniqueSlug("topics");
+    // An event recorded before titles were stored names its topics by slug only.
+    await queryRows(
+      `INSERT INTO audit_events (actor_id, actor_name, actor_role, action, entity_type, entity_id, entity_label, details)
+       VALUES ($1, 'Audit Admin', 'admin', 'article.topics_changed', 'article', $2, 'Old event', $3::jsonb)`,
+      [admin.id, article, JSON.stringify({ topics: { from: [first, gone], to: [second] } })],
+    );
+    await withTransaction((client) => recordAudit(client, admin, {
+      action: "article.topics_changed", entityId: article, entityLabel: "New event",
+      details: { topics: { from: [second], to: [first, gone] } },
+    }));
+    await queryRows("UPDATE topics SET title = 'Renamed topic' WHERE slug = $1", [first]);
+
+    const { events } = await listActivity(parseActivityFilters({ actor: admin.id }));
+    const summaries = events.map((event) => describeAuditEvent(event).summary);
+    expect(summaries).toEqual([
+      // Recorded with the titles at the time; the gone topic never had one, so it shows its slug.
+      `Changed the topics of “New event” from Topic ${second} to Topic ${first}, ${gone}`,
+      // Recorded with slugs: the current titles, and the slug of a topic that no longer exists.
+      `Changed the topics of “Old event” from Renamed topic, ${gone} to Topic ${second}`,
+    ]);
+    // The stored details are unchanged by reading them.
+    const [stored] = await queryRows<{ details: unknown }>(
+      "SELECT details FROM audit_events WHERE entity_id = $1 AND entity_label = 'Old event'", [article],
+    );
+    expect(stored.details).toEqual({ topics: { from: [first, gone], to: [second] } });
+  });
+
+  it("names a topic's parent topic by title", async () => {
+    const admin = await signInAs("admin");
+    const [parent, slug] = [await createTopic(), uniqueSlug("child")];
+    await run(createTopicAction({}, formOf({ slug, title: "Child", description: "", sortOrder: "0", parentSlug: "" })));
+    const [{ xmin }] = await queryRows<{ xmin: string }>("SELECT xmin::text FROM topics WHERE slug = $1", [slug]);
+    await run(updateTopic({}, formOf({ slug, updatedToken: xmin, title: "Child", description: "", sortOrder: "0", parentSlug: parent })));
+
+    const { events } = await listActivity(parseActivityFilters({ actor: admin.id, action: "topic.updated" }));
+    expect(events[0].details).toMatchObject({ parentSlug: { from: null, to: titled(parent) } });
+    expect(describeAuditEvent(events[0]).detail).toBe(`Changed parent topic from top level to Topic ${parent}.`);
   });
 
   it("lists only people in the administrator's own tenant", async () => {

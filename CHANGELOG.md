@@ -45,6 +45,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - Each set of content tabs in an article has its own name for screen readers, taken from the heading before it, instead of every set being called "Article tabs".
 - Content tab labels in articles, such as "Chromebook", no longer break in the middle of a word; a row of tabs wider than the page scrolls sideways instead.
 - The home page artwork no longer overlaps the heading and search box on tablets; it is hidden below 1,070 pixels wide.
+- **Activity** names topics by title instead of URL slug, such as "from Software to Wi-Fi & Network". New events keep each topic's title at the time; older events show the topic's current title, or its slug if the topic was deleted.
 
 ### Security
 

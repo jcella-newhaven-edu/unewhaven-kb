@@ -182,6 +182,74 @@ function stringList(value: AuditValue | undefined) {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
+// Topic names ---------------------------------------------------------------------------------------
+
+/**
+ * Events name topics by slug. New events store a topic as { slug, title }, with its title when the
+ * event was recorded; older ones store the slug alone, and the Activity page looks up its current
+ * title, showing the slug if the topic no longer exists. This covers the topic lists of a topics
+ * change, a topic's parent topic, and an export's topic.
+ */
+function titledTopic(value: AuditValue | undefined): value is { slug: string; title?: AuditValue } {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && typeof value.slug === "string";
+}
+
+/** The slug of a topic stored either way, so a renamed topic still compares equal. */
+function topicSlug(value: AuditValue): AuditValue {
+  return titledTopic(value) ? value.slug : value;
+}
+
+function topicName(value: AuditValue | undefined) {
+  if (titledTopic(value)) return typeof value.title === "string" && value.title ? value.title : value.slug;
+  return typeof value === "string" ? value : "";
+}
+
+/** Topic slugs in `details` stored without a title. */
+export function untitledAuditTopics(details: AuditDetails): string[] {
+  const slugs = new Set<string>();
+  const add = (value: AuditValue | undefined) => {
+    if (typeof value === "string" && value) slugs.add(value);
+  };
+  const topics = details.topics;
+  if (isChange(topics)) {
+    for (const side of [topics.from, topics.to]) if (Array.isArray(side)) side.forEach(add);
+  }
+  const parent = details.parentSlug;
+  if (isChange(parent)) {
+    add(parent.from);
+    add(parent.to);
+  }
+  add(details.topic);
+  return [...slugs];
+}
+
+/** `details` with each topic slug stored without a title given its title from `titles`, if it has one. */
+export function withAuditTopicTitles(details: AuditDetails, titles: ReadonlyMap<string, string>): AuditDetails {
+  const titled = (value: AuditValue): AuditValue => {
+    const title = typeof value === "string" ? titles.get(value) : undefined;
+    return title === undefined ? value : { slug: value as string, title };
+  };
+  const result = { ...details };
+  const topics = details.topics;
+  if (isChange(topics)) {
+    result.topics = {
+      from: Array.isArray(topics.from) ? topics.from.map(titled) : topics.from,
+      to: Array.isArray(topics.to) ? topics.to.map(titled) : topics.to,
+    };
+  }
+  const parent = details.parentSlug;
+  if (isChange(parent)) result.parentSlug = { from: titled(parent.from), to: titled(parent.to) };
+  if (typeof details.topic === "string") result.topic = titled(details.topic);
+  return result;
+}
+
+/** A change's value with topics reduced to their slugs, to tell whether it changed at all. */
+function comparable(key: string, value: AuditValue) {
+  if (key === "topics" && Array.isArray(value)) return JSON.stringify(value.map(topicSlug));
+  if (key === "parentSlug") return JSON.stringify(topicSlug(value));
+  return JSON.stringify(value);
+}
+
 /**
  * The details of a merged draft save: every field either save changed, each changed field going
  * from its value before the first save to its value after the latest, and the latest revision.
@@ -196,7 +264,7 @@ export function mergeDraftSaveDetails(previous: AuditDetails, next: AuditDetails
     if (!isChange(before) && !isChange(after)) continue;
     const from = isChange(before) ? before.from : (after as Change).from;
     const to = isChange(after) ? after.to : (before as Change).to;
-    if (JSON.stringify(from) === JSON.stringify(to)) {
+    if (comparable(key, from) === comparable(key, to)) {
       delete merged[key];
       const index = changed.indexOf(key);
       if (index >= 0) changed.splice(index, 1);
@@ -252,6 +320,7 @@ function formatValue(key: string, value: AuditValue | undefined): string {
     return "none";
   }
   if (Array.isArray(value)) return value.length ? value.map((item) => formatValue(key, item)).join(", ") : "none";
+  if (titledTopic(value)) return topicName(value);
   if (typeof value === "string") {
     if (key === "reviewDueOn" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return shortDate.format(new Date(value));
     if ((key === "startsAt" || key === "endsAt") && !Number.isNaN(Date.parse(value))) return formatSiteTime(new Date(value));
@@ -405,7 +474,7 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
     }
     case "content.exported": {
       const what = details.scope === "topics" ? "topics only"
-        : details.scope === "topic" ? `topic ${quoted(details.topic) || "a topic"}` : "all content";
+        : details.scope === "topic" ? `topic ${quoted(topicName(details.topic)) || "a topic"}` : "all content";
       const counts = [
         typeof details.articles === "number" ? plural(details.articles, "article") : null,
         typeof details.topics === "number" ? plural(details.topics, "topic") : null,

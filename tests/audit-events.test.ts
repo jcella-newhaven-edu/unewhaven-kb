@@ -13,6 +13,8 @@ import {
   mergeDraftSaveDetails,
   parseActivityFilters,
   sanitizeAuditDetails,
+  untitledAuditTopics,
+  withAuditTopicTitles,
   type AuditDetails,
 } from "@/lib/audit-events";
 
@@ -129,6 +131,61 @@ describe("merging draft saves", () => {
     const first: AuditDetails = { changed: ["title", "content"], title: { from: "A", to: "B" } };
     const second: AuditDetails = { changed: ["title"], title: { from: "B", to: "A" } };
     expect(mergeDraftSaveDetails(first, second)).toEqual({ changed: ["content"] });
+  });
+});
+
+describe("topic names in events", () => {
+  const wifi = { slug: "wifi-network", title: "Wi-Fi & Network" };
+  const software = { slug: "software", title: "Software" };
+  const describeTopics = (topics: AuditDetails["topics"]) =>
+    describeAuditEvent({ action: "article.topics_changed", details: { topics }, entityLabel: "VPN setup", entityId: "vpn", repeatCount: 1 });
+
+  it("shows the titles stored with an event instead of slugs", () => {
+    expect(describeTopics({ from: [software], to: [wifi, software] }).summary)
+      .toBe("Changed the topics of “VPN setup” from Software to Wi-Fi & Network, Software");
+    expect(describeAuditEvent({
+      action: "topic.updated", entityLabel: "VPN", entityId: "vpn", repeatCount: 1,
+      details: { changed: ["parentSlug"], parentSlug: { from: null, to: wifi } },
+    }).detail).toBe("Changed parent topic from top level to Wi-Fi & Network.");
+    expect(describeAuditEvent({
+      action: "content.exported", entityLabel: null, entityId: null, repeatCount: 1,
+      details: { scope: "topic", topic: wifi, articles: 1 },
+    }).summary).toBe("Exported topic “Wi-Fi & Network”");
+    expect(describeAuditEvent({
+      action: "article.draft_saved", entityLabel: "VPN setup", entityId: "vpn", repeatCount: 1,
+      details: { changed: ["topics"], topics: { from: [software], to: [wifi] } },
+    }).detail).toBe("Changed topics from Software to Wi-Fi & Network.");
+  });
+
+  it("falls back to the slug for a topic without a title", () => {
+    expect(describeTopics({ from: ["software"], to: [{ slug: "gone" }, wifi] }).summary)
+      .toBe("Changed the topics of “VPN setup” from software to gone, Wi-Fi & Network");
+  });
+
+  it("finds the topic slugs still without titles, and adds the titles it knows", () => {
+    const details: AuditDetails = {
+      topics: { from: ["software", wifi], to: ["software", "gone"] },
+      parentSlug: { from: "software", to: null },
+      topic: "software",
+      changed: ["topics"],
+    };
+    expect(untitledAuditTopics(details).sort()).toEqual(["gone", "software"]);
+    // Plain lists, such as an article's topics when it was created, are left alone.
+    expect(untitledAuditTopics({ topics: ["software"] })).toEqual([]);
+    expect(untitledAuditTopics({ topics: { created: 1, updated: 0 } })).toEqual([]);
+
+    expect(withAuditTopicTitles(details, new Map([["software", "Software"], ["wifi-network", "Renamed"]]))).toEqual({
+      topics: { from: [software, wifi], to: [software, "gone"] },
+      parentSlug: { from: software, to: null },
+      topic: software,
+      changed: ["topics"],
+    });
+  });
+
+  it("treats a merged save that only renamed a topic in between as no topic change", () => {
+    const first: AuditDetails = { changed: ["topics"], topics: { from: [wifi], to: [software] } };
+    const second: AuditDetails = { changed: ["topics"], topics: { from: [software], to: [{ slug: "wifi-network", title: "Wireless" }] } };
+    expect(mergeDraftSaveDetails(first, second)).toEqual({ changed: [] });
   });
 });
 
