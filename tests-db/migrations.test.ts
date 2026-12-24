@@ -68,7 +68,7 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 
 // Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
 // a database as it was before those migrations, which the migrations must bring back exactly.
-const tablesAddedByMigrations = ["article_feedback_daily"];
+const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts"];
 
 const sampleSlug = "cloud-dev-reset-password";
 const sampleTopic = "cloud-dev-it";
@@ -88,7 +88,8 @@ describe("db/schema.sql and migrations", () => {
                 to_regclass('public.search_no_result_clients')::text AS clients,
                 to_regclass('public.articles_image_sources')::text AS "imageIndex",
                 to_regclass('public.article_topic_memberships')::text AS memberships,
-                to_regclass('public.article_feedback_daily')::text AS feedback`,
+                to_regclass('public.article_feedback_daily')::text AS feedback,
+                to_regclass('public.site_alerts')::text AS alerts`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
@@ -96,6 +97,7 @@ describe("db/schema.sql and migrations", () => {
         imageIndex: "articles_image_sources",
         memberships: "article_topic_memberships",
         feedback: "article_feedback_daily",
+        alerts: "site_alerts",
       });
 
       // A top-level topic has a NULL parent, never an empty one.

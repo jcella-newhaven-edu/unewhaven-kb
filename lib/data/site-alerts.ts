@@ -1,0 +1,74 @@
+import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { getAdminSession } from "@/lib/admin/auth";
+import { queryRows } from "@/lib/postgres";
+import type { SiteAlert } from "@/lib/site-alerts";
+
+/** The cache tag the admin alert actions update. */
+export const SITE_ALERTS_TAG = "site-alerts";
+
+const fields = `id::text, severity, message, link_url AS "linkUrl", link_text AS "linkText",
+  starts_at AS "startsAt", ends_at AS "endsAt"`;
+
+/**
+ * Alerts that haven't ended, for the public banner, which picks the ones active at render time
+ * with activeSiteAlerts(). Scheduled alerts are included, so one that starts while this is cached
+ * still shows on time. Admin changes update the tag at once; the short lifetime covers changes
+ * made outside the app.
+ */
+export async function getUpcomingSiteAlerts(): Promise<SiteAlert[]> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 300 });
+  cacheTag(SITE_ALERTS_TAG);
+
+  return queryRows<SiteAlert>(
+    `SELECT ${fields} FROM site_alerts WHERE ends_at > statement_timestamp()
+     ORDER BY starts_at, id LIMIT 50`,
+  );
+}
+
+export type ManagedSiteAlert = SiteAlert & {
+  updatedToken: string;
+  createdByName: string | null;
+  updatedByName: string | null;
+  updatedAt: Date;
+};
+
+const managedFields = `s.id::text, s.severity, s.message, s.link_url AS "linkUrl", s.link_text AS "linkText",
+  s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.xmin::text AS "updatedToken", s.updated_at AS "updatedAt",
+  creator.display_name AS "createdByName", updater.display_name AS "updatedByName"`;
+
+const managedFrom = `site_alerts s
+  LEFT JOIN admin_accounts creator ON creator.id = s.created_by
+  LEFT JOIN admin_accounts updater ON updater.id = s.updated_by`;
+
+// Only administrators manage alerts; editors and student workers can't post a site-wide banner.
+async function requireAdministrator() {
+  const session = await getAdminSession();
+  if (session?.role !== "admin") redirect("/admin");
+}
+
+/** Every alert that hasn't ended, plus the 20 that ended most recently. For the admin pages. */
+export async function listManagedSiteAlerts(): Promise<ManagedSiteAlert[]> {
+  await requireAdministrator();
+  return queryRows<ManagedSiteAlert>(
+    `(SELECT ${managedFields} FROM ${managedFrom} WHERE s.ends_at > statement_timestamp())
+     UNION ALL
+     (SELECT ${managedFields} FROM ${managedFrom} WHERE s.ends_at <= statement_timestamp()
+      ORDER BY s.ends_at DESC LIMIT 20)`,
+  );
+}
+
+const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
+
+export function isAlertId(value: unknown): value is string {
+  return typeof value === "string" && uuidPattern.test(value);
+}
+
+export async function getManagedSiteAlert(id: string): Promise<ManagedSiteAlert | null> {
+  await requireAdministrator();
+  if (!isAlertId(id)) return null;
+  const [alert] = await queryRows<ManagedSiteAlert>(`SELECT ${managedFields} FROM ${managedFrom} WHERE s.id = $1`, [id]);
+  return alert ?? null;
+}

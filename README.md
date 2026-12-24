@@ -38,7 +38,7 @@ TEST_DATABASE_URL='postgresql://<user>:<password>@localhost:5432/postgres' npm r
 
 `npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, the sign-in cookie and sign-out, the admin actions' expired-session replies, the export and import route, which requests run the slug check in `proxy.ts`, the security headers, the server log format and what it redacts, the request error log, the health check's time limit, and that `package.json` lists every imported package. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, the **Still need help?** panel and its copy button, axe accessibility checks and focus after a search, how article bodies and their outlines are prepared, the unsaved-changes warning, revision history, the theme toggle, table sorting, pasting images and links, pasting and dropping image files, editing tables, the import preview, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
 
-`npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, any migrations and `db/dev-seed.sql`, and drop the database when they finish. They cover the schema and migrations, revision merging, slug redirects, image cleanup and the public image lookup, article saves, search insights, article feedback counts and limits, content import and export, what article, topic and search results are cached, and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
+`npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, any migrations and `db/dev-seed.sql`, and drop the database when they finish. They cover the schema and migrations, revision merging, slug redirects, image cleanup and the public image lookup, article saves, search insights, article feedback counts and limits, service alerts, content import and export, what article, topic and search results are cached, and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
 
 The test databases are named `kb_test_` followed by random letters and digits. A run that is stopped partway, for example with Ctrl-C, can leave some behind. To list them, connect with the same role and run `SELECT datname FROM pg_database WHERE datname LIKE 'kb\_test\_%';`. Drop each one with `DROP DATABASE "<name>" WITH (FORCE);` once no test run is using it.
 
@@ -301,7 +301,7 @@ What the public pages do:
 - After a search from the search page's form or **See all results** in the search dialog, focus moves to the result count, a heading such as "3 articles match “vpn”", so screen readers read it. Opening a search link directly doesn't move focus.
 - The error and not-found pages use the same `kb-*` colors as the rest of the site in both themes. The measured contrast ratios are in `app/error-styles.ts`.
 
-`tests/accessibility.test.tsx` runs [axe-core](https://github.com/dequelabs/axe-core) (pinned in `devDependencies`) on article bodies with code, tabs, accordions, alerts, images, lists, tables and links, on the search dialog with results and with no matches, on the **Still need help?** panel, the **Was this article helpful?** widget (`tests/article-feedback.test.tsx`), the footer, the not-found page and the accessibility statement. jsdom has no layout or styles, so these checks skip color contrast, and they can't tell whether something scrolls or is visible. Check contrast, zoom to 400% and screen reader output by hand when the design changes.
+`tests/accessibility.test.tsx` runs [axe-core](https://github.com/dequelabs/axe-core) (pinned in `devDependencies`) on article bodies with code, tabs, accordions, alerts, images, lists, tables and links, on the search dialog with results and with no matches, on the **Still need help?** panel, the **Was this article helpful?** widget (`tests/article-feedback.test.tsx`), the service alert banner (`tests/site-alert-banner.test.tsx`), the footer, the not-found page and the accessibility statement. jsdom has no layout or styles, so these checks skip color contrast, and they can't tell whether something scrolls or is visible. Check contrast, zoom to 400% and screen reader output by hand when the design changes.
 
 ## Knowledge base administration
 
@@ -310,7 +310,7 @@ Open `/admin` to sign in with Microsoft. The knowledge base creates or updates t
 | Entra app role value | Permissions |
 | --- | --- |
 | `KB.Editor` | Create and edit articles and topics, change article URLs, save drafts, publish and unpublish |
-| `KB.Admin` | All editor permissions plus delete articles and topics, view users and article attribution |
+| `KB.Admin` | All editor permissions plus delete articles and topics, view users and article attribution, see search insights, post service alerts |
 
 Article URLs are set in the editor. When the URL of a published article changes, its previous URL redirects permanently to the new one. Still update links that used the previous URL. Use **Topics** in the admin navigation to manage topics and subtopics. Before deleting a topic, reassign its articles and move or delete its subtopics.
 
@@ -339,6 +339,16 @@ Each published article ends with **Was this article helpful?** and **Yes** / **N
 The **Articles** page in the admin area (the dashboard) ends with **Reader feedback** for the last 30 days, for editors and administrators: a **Least helpful** list of up to 10 articles with at least 5 answers and at least one **No**, with the reasons given, and the helpful percentage and counts of the 50 articles with the most answers. Article titles link to the editor. If the counts can't be loaded, the report says so and the article list still works.
 
 Each visitor can answer once per article per day, and each article counts at most 500 answers a day, so one person or a script can't swing an article's score for long. Answers past either limit are dropped, but the visitor still sees the thank-you. The limits are in `lib/data/article-feedback.ts`.
+
+### Service alerts
+
+Administrators can open **Admin → Service alerts** to post a banner that shows at the top of every page, such as a planned outage or a service that is down. Editors, including student workers with the editor role, don't see this section, and its pages and actions refuse them.
+
+Each alert has a severity (**Outage**, **Warning** or **Notice**), a plain-text message of up to 300 characters, an optional link that must start with `https://` with optional link text ("More information" by default), and start and end times. Times are entered and shown in Eastern Time (`SITE_TIME_ZONE` in `lib/site-alerts.ts`); an empty start means now, and the end must be after the start, in the future, and within 366 days. The list groups alerts as **Showing now**, **Scheduled** and **Ended recently** (the last 20). **End now** takes an active alert down at once by moving its end time to now; **Delete** removes an alert entirely. A scheduled alert can be edited or deleted but not ended.
+
+The banner shows alerts whose start has passed and whose end hasn't, at most three, outages first. Messages are shown as text, never HTML. An outage uses `role="alert"`, so screen readers announce it; warnings and notices use `role="status"`, which waits for a pause. There is no dismiss button: an alert stays until it ends. The banner also shows on the admin pages, so administrators see what visitors see.
+
+The banner is rendered per request inside `<Suspense>` from a cached list of alerts that haven't ended, so the build needs no database. Saving, ending or deleting an alert updates the cache at once; the list also refreshes within about a minute if the table is changed outside the app. Whether an alert is showing is decided at each request, so scheduled alerts appear and expire on time. If the alerts can't be read, pages show no banner and the error is logged.
 
 ### Bulk import and export
 

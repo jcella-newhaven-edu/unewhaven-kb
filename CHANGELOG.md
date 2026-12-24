@@ -15,6 +15,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - Paste or drop a screenshot into the article editor to add it: the editor asks for alt text, then uploads the image and inserts it where it was pasted or dropped.
 - Tables in articles, with a header row, added and edited from the editor toolbar. Articles show them in a region that can be scrolled sideways with the keyboard, and their text is included in search.
 - **Was this article helpful?** under every article. After **No**, visitors can pick one of four fixed reasons; there is no text box. Editors and administrators see the last 30 days on the admin dashboard, with a **Least helpful** list and the reasons given. Each visitor counts once per article per day, and only daily counts are stored, for up to 400 days.
+- Service alerts: administrators can post a banner, such as a planned outage, that shows at the top of every page between its start and end times. Each alert is an outage, warning or notice with a short plain-text message and an optional `https://` link. Outages are announced to screen readers; at most three alerts show at once.
 
 ### Changed
 

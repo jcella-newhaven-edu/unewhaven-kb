@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Button } from "@heroui/react";
-import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, DocumentTextIcon, PlusIcon, RectangleStackIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, DocumentTextIcon, MegaphoneIcon, PlusIcon, RectangleStackIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { adminStyles } from "./admin-styles";
 import { AdminVersion } from "./version";
@@ -11,7 +11,7 @@ import { AdminVersion } from "./version";
 type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
 type EditableSection = "articles" | "topics";
 // "versions" has no navigation item; the version line at the end of each page links to it.
-type AdminSection = EditableSection | "content-transfer" | "users" | "search-insights" | "versions";
+type AdminSection = EditableSection | "content-transfer" | "users" | "search-insights" | "alerts" | "versions";
 
 const sections = [
   { id: "articles", label: "Articles", href: "/admin", icon: DocumentTextIcon },
@@ -19,7 +19,11 @@ const sections = [
   { id: "content-transfer", label: "Import / Export", href: "/admin/content-transfer", icon: ArrowsRightLeftIcon },
   { id: "users", label: "Users", href: "/admin/users", icon: UsersIcon },
   { id: "search-insights", label: "Search insights", href: "/admin/search-insights", icon: ChartBarIcon },
+  { id: "alerts", label: "Service alerts", href: "/admin/alerts", icon: MegaphoneIcon },
 ] as const;
+
+// Sections only administrators see. Their pages and actions check the role too.
+const adminOnlySections: ReadonlySet<AdminSection> = new Set(["users", "search-insights", "alerts"]);
 
 const heading = "m-0 text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.1] font-[740] tracking-[-0.045em] text-kb-heading";
 
@@ -104,7 +108,7 @@ export function AdminHeader({
     <>
       <div className="mb-[clamp(1.25rem,3vw,2rem)] flex flex-wrap items-center justify-between gap-3 rounded-xl border border-kb-line bg-kb-panel px-3 py-[0.55rem]">
         <nav aria-label="Administration" className="flex flex-wrap items-center gap-1.5">
-          {sections.filter(({ id }) => (id !== "users" && id !== "search-insights") || session.role === "admin").map(({ id, label, href, icon: Icon }) => (
+          {sections.filter(({ id }) => !adminOnlySections.has(id) || session.role === "admin").map(({ id, label, href, icon: Icon }) => (
             <Link
               key={id}
               href={href}
@@ -138,8 +142,8 @@ export function AdminHeader({
   );
 }
 
-export function AdminBackLink({ section }: { section: EditableSection }) {
-  const { href, label } = section === "articles" ? sections[0] : sections[1];
+export function AdminBackLink({ section }: { section: EditableSection | "alerts" }) {
+  const { href, label } = sections.find(({ id }) => id === section) ?? sections[0];
   return (
     <Link href={href} className="inline-flex items-center justify-self-start gap-[0.35rem] text-sm font-semibold text-link hover:underline hover:underline-offset-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" prefetch={false}>
       <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
