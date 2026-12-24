@@ -351,6 +351,8 @@ async function grantAdminSession(
   }
 
   const email = optionalText(claims.email) ?? optionalText(claims.preferred_username);
+  // Without a name claim the account shows its email address in the admin area. The audit log
+  // never stores it: recordAudit() records such a person as "Unnamed account" (auditPersonName()).
   const displayName = optionalText(claims.name) ?? email ?? "Knowledge base editor";
   const token = randomBytes(32).toString("base64url");
   const previousToken = request.cookies.get(cookieName(settings, "session"))?.value;

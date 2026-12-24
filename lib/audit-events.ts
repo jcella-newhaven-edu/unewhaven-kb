@@ -15,6 +15,11 @@ export const AUDIT_RETENTION_DAYS = 730;
  * this recent and nothing else happened to the article since.
  */
 export const AUDIT_DRAFT_MERGE_MINUTES = 30;
+/**
+ * A merged draft save covers at most this many minutes, from its first save to its last, like a
+ * merged revision. Date filters rely on it to find merged saves with an index.
+ */
+export const AUDIT_DRAFT_MERGE_SPAN_MINUTES = 60;
 /** Events per Activity page. */
 export const AUDIT_PAGE_SIZE = 50;
 /** The last page the Activity page shows; narrower filters reach anything older. */
@@ -138,19 +143,31 @@ export function sanitizeAuditDetails(details: unknown): AuditDetails {
 
 // Merging draft saves --------------------------------------------------------------------------------
 
-export type LatestAuditEvent = { action: string; actorId: string | null; lastOccurredAt: Date };
+export type LatestAuditEvent = {
+  action: string;
+  actorId: string | null;
+  /** The event's first save. */
+  occurredAt: Date;
+  /** The event's last save: occurredAt, unless saves were merged into it. */
+  lastOccurredAt: Date;
+  /** Whether an import that changed the article, or didn't list all it changed, came after the last save. */
+  importedSince: boolean;
+};
 
 /**
  * Whether a draft save by `actorId` updates `latest`, the article's most recent event, instead of
  * adding a row: `latest` is a draft save by the same person whose last save was at most
- * AUDIT_DRAFT_MERGE_MINUTES before `now`. Because `latest` is the article's newest event, a publish,
- * someone else's save or any other change in between stops the merge.
+ * AUDIT_DRAFT_MERGE_MINUTES before `now` and whose first save was at most
+ * AUDIT_DRAFT_MERGE_SPAN_MINUTES before it. Because `latest` is the article's newest event, a publish,
+ * someone else's save or any other change in between stops the merge. An import is recorded as a
+ * content event, not an article event, so `importedSince` stops it too.
  */
 export function canMergeDraftSave(latest: LatestAuditEvent | undefined, actorId: string | null, now: Date) {
-  if (!latest || actorId === null) return false;
-  const age = now.getTime() - latest.lastOccurredAt.getTime();
+  if (!latest || actorId === null || latest.importedSince) return false;
+  const sinceLast = now.getTime() - latest.lastOccurredAt.getTime();
+  const sinceFirst = now.getTime() - latest.occurredAt.getTime();
   return latest.action === "article.draft_saved" && latest.actorId === actorId
-    && age <= AUDIT_DRAFT_MERGE_MINUTES * 60_000;
+    && sinceLast <= AUDIT_DRAFT_MERGE_MINUTES * 60_000 && sinceFirst <= AUDIT_DRAFT_MERGE_SPAN_MINUTES * 60_000;
 }
 
 type Change = { from: AuditValue; to: AuditValue };
@@ -420,6 +437,8 @@ export type ActivityFilters = {
   actor: string | null;
   action: AuditAction | null;
   article: string | null;
+  /** An article URL slug that was typed but isn't valid, so it can be shown back with a notice. */
+  invalidArticle: string | null;
   topic: string | null;
   alert: string | null;
   from: string | null;
@@ -446,11 +465,15 @@ export function validActivityDate(value: string | null) {
   return year >= 2000 && year <= 2999 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null;
 }
 
-/** The Activity page's filters from its query string. Anything invalid is ignored. */
+/**
+ * The Activity page's filters from its query string. Anything invalid is ignored, but an invalid
+ * article URL slug is kept in invalidArticle so the page can say why it shows all activity.
+ */
 export function parseActivityFilters(query: Record<string, SearchValue>): ActivityFilters {
   const actor = single(query.actor);
   const action = single(query.action);
   const article = single(query.article);
+  const typedArticle = typeof query.article === "string" ? query.article.trim().toWellFormed() : "";
   const topic = single(query.topic);
   const alert = single(query.alert);
   const page = Number(single(query.page) ?? "1");
@@ -461,6 +484,7 @@ export function parseActivityFilters(query: Record<string, SearchValue>): Activi
     actor: actor === "system" || (actor && uuidPattern.test(actor)) ? actor.toLowerCase() : null,
     action: isAuditAction(action) ? action : null,
     article: article && isArticleSlug(article) ? article : null,
+    invalidArticle: typedArticle && !(article && isArticleSlug(article)) ? typedArticle.slice(0, 200).toWellFormed() : null,
     topic: topic && isArticleSlug(topic) ? topic : null,
     alert: alert && uuidPattern.test(alert) ? alert.toLowerCase() : null,
     from,

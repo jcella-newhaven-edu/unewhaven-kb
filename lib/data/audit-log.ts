@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
 import {
+  AUDIT_DRAFT_MERGE_SPAN_MINUTES,
   AUDIT_PAGE_SIZE,
   AUDIT_RETENTION_DAYS,
   type ActivityFilters,
@@ -127,7 +128,7 @@ function linkFor(entityType: string, id: string | null) {
  * it first deletes events past the retention period.
  */
 export async function listActivity(filters: ActivityFilters): Promise<ActivityPage> {
-  await requireAdministrator();
+  const session = await requireAdministrator();
   await purgeExpiredEvents();
 
   const values: unknown[] = [];
@@ -158,7 +159,14 @@ export async function listActivity(filters: ActivityFilters): Promise<ActivityPa
   if (filters.action) conditions.push(`e.action = ${parameter(filters.action)}`);
   const from = filters.from && wallTimeToDate(`${filters.from}T00:00`);
   const to = filters.to && wallTimeToDate(`${nextDay(filters.to)}T00:00`);
-  if (from) conditions.push(`e.occurred_at >= ${parameter(from)}`);
+  // An event matches when its time, or for merged draft saves the span from its first save to its
+  // last, overlaps the dates. That span is at most AUDIT_DRAFT_MERGE_SPAN_MINUTES, so the first
+  // condition bounds the index scan on occurred_at.
+  if (from) {
+    const since = parameter(from);
+    conditions.push(`e.occurred_at >= ${since}::timestamptz - make_interval(mins => ${parameter(AUDIT_DRAFT_MERGE_SPAN_MINUTES)})`);
+    conditions.push(`COALESCE(e.last_occurred_at, e.occurred_at) >= ${since}`);
+  }
   if (to) conditions.push(`e.occurred_at < ${parameter(to)}`);
 
   const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -191,8 +199,13 @@ export async function listActivity(filters: ActivityFilters): Promise<ActivityPa
        ORDER BY e.occurred_at DESC, e.id DESC`,
       values,
     ),
+    // Only accounts in the administrator's own tenant, like the users pages.
     queryRows<ActivityPerson>(
-      "SELECT id::text, display_name AS name FROM admin_accounts ORDER BY lower(display_name), id",
+      `SELECT account.id::text, account.display_name AS name
+       FROM admin_accounts account
+       JOIN admin_accounts viewer ON viewer.id = $1 AND viewer.role = 'admin' AND viewer.tenant_id = account.tenant_id
+       ORDER BY lower(account.display_name), account.id`,
+      [session.id],
     ),
   ]);
 

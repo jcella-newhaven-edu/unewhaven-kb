@@ -71,7 +71,7 @@ function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; peo
         </div>
         <div className={adminStyles.field}>
           <label htmlFor="activity-article">Article URL slug</label>
-          <input id="activity-article" name="article" type="text" className={input} defaultValue={filters.article ?? ""} maxLength={200} autoComplete="off" spellCheck={false} />
+          <input id="activity-article" name="article" type="text" className={input} defaultValue={filters.article ?? filters.invalidArticle ?? ""} maxLength={200} autoComplete="off" spellCheck={false} />
         </div>
         <div className={adminStyles.field}>
           <label htmlFor="activity-from">From</label>
@@ -153,6 +153,11 @@ export function ActivityView({
       {scope && (
         <p className={adminStyles.notice} role="status">
           Showing activity for {scope}. <Link href={activityHref({ ...filters, topic: null, alert: null, page: 1 })} className="text-link underline underline-offset-4" prefetch={false}>Show all activity</Link>
+        </p>
+      )}
+      {filters.invalidArticle !== null && (
+        <p className={adminStyles.notice} role="status">
+          That article URL slug isn’t valid, so showing all activity.
         </p>
       )}
       <div className={adminStyles.directory}>

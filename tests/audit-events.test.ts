@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleChanges, articleTopicList } from "@/lib/admin/audit";
+import { articleChanges, articleTopicList, auditPersonName } from "@/lib/admin/audit";
 import {
   activityHref,
   AUDIT_ACTION_PATTERN,
@@ -87,7 +87,9 @@ describe("sanitizeAuditDetails", () => {
 describe("merging draft saves", () => {
   const now = new Date("2026-12-24T15:00:00Z");
   const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
-  const latest = { action: "article.draft_saved", actorId: "pat", lastOccurredAt: minutesAgo(10) };
+  const latest = {
+    action: "article.draft_saved", actorId: "pat", occurredAt: minutesAgo(20), lastOccurredAt: minutesAgo(10), importedSince: false,
+  };
 
   it("merges the same person's save within 30 minutes of their last one", () => {
     expect(canMergeDraftSave(latest, "pat", now)).toBe(true);
@@ -100,6 +102,15 @@ describe("merging draft saves", () => {
     expect(canMergeDraftSave({ ...latest, action: "article.published" }, "pat", now)).toBe(false);
     expect(canMergeDraftSave(undefined, "pat", now)).toBe(false);
     expect(canMergeDraftSave({ ...latest, actorId: null }, null, now)).toBe(false);
+  });
+
+  it("merges into an event for at most an hour from its first save", () => {
+    expect(canMergeDraftSave({ ...latest, occurredAt: minutesAgo(60) }, "pat", now)).toBe(true);
+    expect(canMergeDraftSave({ ...latest, occurredAt: minutesAgo(61) }, "pat", now)).toBe(false);
+  });
+
+  it("doesn't merge after an import that changed the article", () => {
+    expect(canMergeDraftSave({ ...latest, importedSince: true }, "pat", now)).toBe(false);
   });
 
   it("keeps every changed field, from its first value to its latest, and the latest revision", () => {
@@ -208,13 +219,21 @@ describe("parseActivityFilters", () => {
     expect(parseActivityFilters({
       actor: id, action: "article.published", article: "vpn-setup", from: "2026-12-01", to: "2026-12-24", page: "3",
     })).toEqual({
-      actor: id.toLowerCase(), action: "article.published", article: "vpn-setup", topic: null, alert: null,
+      actor: id.toLowerCase(), action: "article.published", article: "vpn-setup", invalidArticle: null, topic: null, alert: null,
       from: "2026-12-01", to: "2026-12-24", page: 3,
     });
     expect(parseActivityFilters({
       actor: "pat", action: "toString", article: "a/b", topic: ["one", "two"], alert: "not-an-id", from: "2026-02-30", to: "yesterday", page: "-1",
-    })).toEqual({ actor: null, action: null, article: null, topic: null, alert: null, from: null, to: null, page: 1 });
+    })).toEqual({ actor: null, action: null, article: null, invalidArticle: "a/b", topic: null, alert: null, from: null, to: null, page: 1 });
     expect(parseActivityFilters({ actor: "system" }).actor).toBe("system");
+  });
+
+  it("keeps an invalid article slug as typed, so the page can say it was ignored", () => {
+    expect(parseActivityFilters({ article: " a/b " })).toMatchObject({ article: null, invalidArticle: "a/b" });
+    expect(parseActivityFilters({ article: "x".repeat(201) })).toMatchObject({ article: null, invalidArticle: "x".repeat(200) });
+    expect(parseActivityFilters({ article: "vpn" })).toMatchObject({ article: "vpn", invalidArticle: null });
+    expect(parseActivityFilters({ article: "  " })).toMatchObject({ article: null, invalidArticle: null });
+    expect(parseActivityFilters({})).toMatchObject({ article: null, invalidArticle: null });
   });
 
   it("puts dates in order and caps the page", () => {
@@ -229,6 +248,17 @@ describe("parseActivityFilters", () => {
     expect(href).toBe("/admin/activity?actor=system&article=vpn+setup+%26+more&page=2");
     expect(parseActivityFilters(Object.fromEntries(new URL(href, "https://kb.example.edu").searchParams))).toEqual(filters);
     expect(activityHref(parseActivityFilters({}))).toBe("/admin/activity");
+  });
+});
+
+describe("auditPersonName", () => {
+  it("keeps a name but never stores an email address in its place", () => {
+    expect(auditPersonName("  Pat   Admin ")).toBe("Pat Admin");
+    expect(auditPersonName("pat.admin@newhaven.edu")).toBe("Unnamed account");
+    expect(auditPersonName(" pat@newhaven.edu; sam@newhaven.edu ")).toBe("Unnamed account");
+    expect(auditPersonName("")).toBe("Unnamed account");
+    expect(auditPersonName(null)).toBe("Unnamed account");
+    expect(auditPersonName("Pat (pat@newhaven.edu)")).toBe("Pat ([email])");
   });
 });
 

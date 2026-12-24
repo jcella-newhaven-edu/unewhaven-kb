@@ -23,7 +23,7 @@ import { purgeArticle } from "@/lib/admin/trash-actions";
 import { AUDIT_RETENTION_DAYS, parseActivityFilters } from "@/lib/audit-events";
 import { listActivity } from "@/lib/data/audit-log";
 import { queryRows, withTransaction } from "@/lib/postgres";
-import { dateToWallTime } from "@/lib/site-alerts";
+import { dateToWallTime, wallTimeToDate } from "@/lib/site-alerts";
 import { POST as uploadImage } from "@/app/api/admin/article-images/route";
 import { createArticle as insertArticle, createEditor, createTopic, paragraph, revisions, uniqueSlug } from "./fixtures";
 
@@ -412,6 +412,57 @@ describe("merging draft saves", () => {
       [first.id, 1], [first.id, 2], [second.id, 1], [second.id, 1],
     ]);
   });
+
+  it("starts a new event an hour after the event's first save, however often the person saves", async () => {
+    await signInAs();
+    const { slug, topicSlug } = await draftArticle();
+    await saveDraft(slug, topicSlug, "One");
+    await saveDraft(slug, topicSlug, "Two");
+    // The first save was 61 minutes ago and the last one 5 minutes ago.
+    await queryRows(
+      `UPDATE audit_events SET occurred_at = now() - interval '61 minutes', last_occurred_at = now() - interval '5 minutes'
+       WHERE entity_id = $1`,
+      [slug],
+    );
+    await saveDraft(slug, topicSlug, "Three");
+    expect((await draftSaves(slug)).map(({ repeatCount }) => repeatCount)).toEqual([2, 1]);
+
+    // Up to the hour, saves still merge, and the merged event never spans more than an hour.
+    await queryRows(
+      `UPDATE audit_events SET occurred_at = now() - interval '59 minutes', last_occurred_at = now() - interval '5 minutes'
+       WHERE id = (SELECT max(id) FROM audit_events WHERE entity_id = $1)`,
+      [slug],
+    );
+    await saveDraft(slug, topicSlug, "Four");
+    const [, merged] = await queryRows<{ repeatCount: number; withinHour: boolean }>(
+      `SELECT repeat_count AS "repeatCount", last_occurred_at - occurred_at <= interval '1 hour' AS "withinHour"
+       FROM audit_events WHERE entity_id = $1 AND action = 'article.draft_saved' ORDER BY id`,
+      [slug],
+    );
+    expect(merged).toEqual({ repeatCount: 2, withinHour: true });
+  });
+
+  it("starts a new event after an import that changed the article, or that couldn't list every slug it changed", async () => {
+    const editor = await signInAs();
+    const { slug, topicSlug } = await draftArticle();
+    const importEvent = (details: Record<string, unknown>) => recordAuditNow(editor, { action: "content.imported", details: { mode: "update", ...details } });
+
+    await saveDraft(slug, topicSlug, "One");
+    await importEvent({ articleSlugs: ["another-article"], topicSlugs: [], slugsListed: true });
+    await saveDraft(slug, topicSlug, "Two");
+    expect((await draftSaves(slug)).map(({ repeatCount }) => repeatCount)).toEqual([2]);
+
+    await importEvent({ articleSlugs: [slug], topicSlugs: [], slugsListed: true });
+    await saveDraft(slug, topicSlug, "Three");
+    expect((await draftSaves(slug)).map(({ repeatCount }) => repeatCount)).toEqual([2, 1]);
+
+    await importEvent({ articleSlugs: ["another-article"], topicSlugs: [], slugsListed: false });
+    await saveDraft(slug, topicSlug, "Four");
+    expect((await draftSaves(slug)).map(({ repeatCount }) => repeatCount)).toEqual([2, 1, 1]);
+
+    await saveDraft(slug, topicSlug, "Five");
+    expect((await draftSaves(slug)).map(({ repeatCount }) => repeatCount)).toEqual([2, 1, 2]);
+  });
 });
 
 describe("topic actions", () => {
@@ -537,7 +588,7 @@ describe("content transfer, images and sign-in", () => {
     const objectId = crypto.randomUUID();
     const signIn = (role: "admin" | "editor") => saveAdminSignIn({
       tenantId, objectId, displayName: "New Person", email: "new.person@example.edu", role,
-      tokenHash: Buffer.alloc(32, Math.random() * 255), previousTokenHash: null, expiresAt: new Date(Date.now() + 3_600_000),
+      tokenHash: crypto.getRandomValues(Buffer.alloc(32)), previousTokenHash: null, expiresAt: new Date(Date.now() + 3_600_000),
     });
     await signIn("editor");
     await signIn("editor");
@@ -552,6 +603,28 @@ describe("content transfer, images and sign-in", () => {
       { action: "account.role_changed", actorId: id, actorRole: "admin", entityLabel: "New Person", details: { role: { from: "editor", to: "admin" } } },
     ]);
     expect(JSON.stringify(rows)).not.toContain("example.edu");
+  });
+
+  it("records a person whose display name is their email address as an unnamed account", async () => {
+    const tenantId = crypto.randomUUID();
+    const objectId = crypto.randomUUID();
+    await saveAdminSignIn({
+      tenantId, objectId, displayName: "no.name@example.edu", email: "no.name@example.edu", role: "editor",
+      tokenHash: crypto.getRandomValues(Buffer.alloc(32)), previousTokenHash: null, expiresAt: new Date(Date.now() + 3_600_000),
+    });
+    const [{ id }] = await queryRows<{ id: string }>(
+      "SELECT id::text FROM admin_accounts WHERE tenant_id = $1 AND object_id = $2", [tenantId, objectId],
+    );
+    const session: Session = { id, displayName: "no.name@example.edu", email: "no.name@example.edu", role: "editor" };
+    await recordAuditNow(session, { action: "topic.created", entityId: uniqueSlug("topic"), entityLabel: "Topic" });
+
+    const rows = await byActor(id);
+    expect(rows.map(({ action, actorName, entityLabel }) => [action, actorName, entityLabel])).toEqual([
+      ["account.created", "Unnamed account", "Unnamed account"],
+      ["topic.created", "Unnamed account", "Topic"],
+    ]);
+    expect(JSON.stringify(rows)).not.toContain("example.edu");
+    expect(JSON.stringify(rows)).not.toContain("[email]");
   });
 });
 
@@ -599,6 +672,38 @@ describe("listActivity", () => {
     const today = dateToWallTime(new Date()).slice(0, 10);
     expect((await listActivity(parseActivityFilters({ actor: admin.id, from: today, to: today }))).events).toHaveLength(2);
     expect((await listActivity(parseActivityFilters({ actor: admin.id, to: "2020-01-01" }))).events).toHaveLength(0);
+  });
+
+  it("lists only people in the administrator's own tenant", async () => {
+    const admin = await signInAs("admin");
+    const [colleague] = await queryRows<{ id: string }>(
+      `INSERT INTO admin_accounts (tenant_id, object_id, display_name, role)
+       SELECT tenant_id, gen_random_uuid(), 'Same Tenant', 'editor' FROM admin_accounts WHERE id = $1 RETURNING id::text`,
+      [admin.id],
+    );
+    const outsider = await createEditor("Other Tenant");
+    const { people } = await listActivity(parseActivityFilters({}));
+    expect(people.map(({ id }) => id).sort()).toEqual([admin.id, colleague.id].sort());
+    expect(people.map(({ id }) => id)).not.toContain(outsider);
+  });
+
+  it("finds a merged draft save by any time from its first save to its last", async () => {
+    const admin = await signInAs("admin");
+    const at = (wallTime: string) => wallTimeToDate(wallTime) as Date;
+    await queryRows(
+      `INSERT INTO audit_events (occurred_at, last_occurred_at, repeat_count, actor_id, actor_name, actor_role, action, entity_type, entity_id)
+       VALUES ($1, $2, 3, $5, 'Audit Admin', 'admin', 'article.draft_saved', 'article', 'span-across-midnight'),
+              ($3, $4, 2, $5, 'Audit Admin', 'admin', 'article.draft_saved', 'article', 'span-before-midnight')`,
+      [at("2026-03-10T23:40"), at("2026-03-11T00:30"), at("2026-03-10T22:00"), at("2026-03-10T22:45"), admin.id],
+    );
+    const ids = async (from: string | undefined, to: string | undefined) =>
+      (await listActivity(parseActivityFilters({ actor: admin.id, from, to }))).events.map(({ entityId }) => entityId);
+
+    expect(await ids("2026-03-11", "2026-03-11")).toEqual(["span-across-midnight"]);
+    expect(await ids("2026-03-11", undefined)).toEqual(["span-across-midnight"]);
+    expect(await ids("2026-03-10", "2026-03-10")).toEqual(["span-across-midnight", "span-before-midnight"]);
+    expect(await ids("2026-03-12", "2026-03-12")).toEqual([]);
+    expect(await ids(undefined, "2026-03-09")).toEqual([]);
   });
 
   it("shows an article's activity across its slug changes, but not another article's under a reused slug", async () => {

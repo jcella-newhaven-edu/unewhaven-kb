@@ -91,6 +91,19 @@ describe("ActivityView", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("says when the article URL slug isn't valid, keeps what was typed and shows all activity", async () => {
+    const filters = parseActivityFilters({ article: "help/vpn" });
+    const { container, rerender } = render(<ActivityView filters={filters} events={events} hasMore={false} people={people} />);
+
+    expect(screen.getByRole("status").textContent).toBe("That article URL slug isn’t valid, so showing all activity.");
+    expect((screen.getByLabelText("Article URL slug") as HTMLInputElement).value).toBe("help/vpn");
+    expect(within(screen.getByRole("table", { name: "Activity, newest first, page 1" })).getAllByRole("row")).toHaveLength(5);
+    expect(await axeViolations(container)).toEqual([]);
+
+    rerender(<ActivityView filters={parseActivityFilters({ article: "vpn" })} events={events} hasMore={false} people={people} />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("links to newer and older pages, keeping the filters, and says when the last page is reached", () => {
     const filters = parseActivityFilters({ actor: "system", page: "2" });
     const { rerender } = render(<ActivityView filters={filters} events={[event({})]} hasMore people={people} />);
