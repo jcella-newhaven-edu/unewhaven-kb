@@ -15,10 +15,7 @@ import AdminArticleForm from "../editor";
 import { DeleteArticle } from "../delete";
 import ArticleRevisions from "../revision-history";
 import { adminStyles as styles } from "../../admin-styles";
-
-const historyDate = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
-});
+import { dateTime } from "@/lib/date-format";
 
 function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAttribution }: {
   article: AdminArticle;
@@ -44,13 +41,13 @@ function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAtt
           <dt>First published</dt>
           <dd>
             {article.publishedAt
-              ? <time dateTime={article.publishedAt.toISOString()}>{historyDate.format(article.publishedAt)} UTC</time>
+              ? <time dateTime={article.publishedAt.toISOString()}>{dateTime.format(article.publishedAt)} UTC</time>
               : "Not recorded"}
           </dd>
         </div>
         <div>
           <dt>Last edited</dt>
-          <dd><time dateTime={edited.toISOString()}>{historyDate.format(edited)} UTC</time></dd>
+          <dd><time dateTime={edited.toISOString()}>{dateTime.format(edited)} UTC</time></dd>
         </div>
         {showAttribution && (
           <div>

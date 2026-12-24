@@ -44,21 +44,6 @@ CREATE TABLE IF NOT EXISTS article_revisions (
 CREATE INDEX IF NOT EXISTS article_revisions_history
     ON article_revisions (article_slug, created_at DESC, id DESC);
 
-INSERT INTO article_revisions (
-    article_slug, slug, title, summary, topic_slug, topic_slugs,
-    body, body_text, published, kind, created_at, editor_id
-)
-SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug,
-       ARRAY(
-           SELECT m.topic_slug
-           FROM article_topic_memberships m
-           WHERE m.article_slug = a.slug
-           ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug
-       ),
-       a.body, a.body_text, a.published, 'baseline', a.updated, a.last_editor_id
-FROM articles a
-WHERE NOT EXISTS (SELECT 1 FROM article_revisions r WHERE r.article_slug = a.slug);
-
 -- Writers which lock topic or article rows take this after topic locks and
 -- before article row locks. Triggers also cover ordinary SQL imports.
 CREATE OR REPLACE FUNCTION lock_article_slug_namespace()

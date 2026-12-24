@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Button, Chip, Dropdown, SearchField } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
+import { shortDate } from "@/lib/date-format";
 import AdminFeedback from "./admin-feedback";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
@@ -55,10 +56,6 @@ const sortValues: Record<ArticleSortKey, (article: AdminArticleSummary) => strin
   published: (article) => article.publishedAt?.getTime() ?? null,
   updated: (article) => latestArticleEdit(article).token,
 };
-
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
-});
 
 function isDefaultSort(sort: SortState<ArticleSortKey>) {
   return sort.key === defaultSort.key && sort.direction === defaultSort.direction;
@@ -247,12 +244,12 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                 {article.reviewDueOn && (
                                   <span className={adminStyles.rowDetail}>
                                     {article.reviewDue ? "Review due " : "Review on "}
-                                    <time dateTime={article.reviewDueOn}>{dateFormat.format(new Date(article.reviewDueOn))}</time>
+                                    <time dateTime={article.reviewDueOn}>{shortDate.format(new Date(article.reviewDueOn))}</time>
                                   </span>
                                 )}
                                 {article.lastReviewedAt && (
                                   <span className={adminStyles.rowDetail}>
-                                    Reviewed <time dateTime={article.lastReviewedAt.toISOString()}>{dateFormat.format(article.lastReviewedAt)}</time>
+                                    Reviewed <time dateTime={article.lastReviewedAt.toISOString()}>{shortDate.format(article.lastReviewedAt)}</time>
                                     {showAttribution && article.lastReviewerName && <span className="block">Reviewed by {article.lastReviewerName}</span>}
                                   </span>
                                 )}
@@ -270,11 +267,11 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                             )}
                             <td data-label="First published" className={adminTable.cell}>
                               {article.publishedAt
-                                ? <time dateTime={article.publishedAt.toISOString()}>{dateFormat.format(article.publishedAt)}</time>
+                                ? <time dateTime={article.publishedAt.toISOString()}>{shortDate.format(article.publishedAt)}</time>
                                 : <span className={adminStyles.rowDetail}>Not recorded</span>}
                             </td>
                             <td data-label="Last edited" className={adminTable.cell}>
-                              <time dateTime={edited.toISOString()}>{dateFormat.format(edited)}</time>
+                              <time dateTime={edited.toISOString()}>{shortDate.format(edited)}</time>
                               {showAttribution && (
                                 <span className={adminStyles.rowDetail}>{editorName ?? "Editor not recorded"}</span>
                               )}

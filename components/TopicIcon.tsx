@@ -4,5 +4,5 @@ export default function TopicIcon({ icon, className }: { icon?: string | null; c
   const name = isTopicIcon(icon) ? icon : defaultTopicIcon;
   const Icon = topicIcons[name].component;
 
-  return <Icon aria-hidden="true" className={className} data-topic-icon={name} />;
+  return <Icon aria-hidden="true" className={className} />;
 }

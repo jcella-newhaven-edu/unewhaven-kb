@@ -30,9 +30,6 @@ CREATE TABLE IF NOT EXISTS articles (
 CREATE INDEX IF NOT EXISTS article_search
     ON articles USING gin (search_document) WHERE published;
 
-CREATE INDEX IF NOT EXISTS articles_published_topic_title
-    ON articles (topic_slug, title) WHERE published;
-
 CREATE INDEX IF NOT EXISTS articles_published_updated
     ON articles (updated DESC) WHERE published;
 

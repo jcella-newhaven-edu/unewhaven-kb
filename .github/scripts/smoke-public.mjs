@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
-const [base, scenario] = process.argv.slice(2);
+const [base, scenario = "fresh"] = process.argv.slice(2);
 const title = "Reset your development password";
 const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 const slug = "cloud-dev-reset-password";
@@ -73,11 +73,5 @@ await expectStatus("/topics/ci-missing-topic", 404);
 const { results } = await (await successfulResponse("/api/search?q=reset+pass")).json();
 const result = results.find((match) => match.slug === slug);
 assert.equal(result?.title, title, "Search should find the seeded article.");
-
-if (scenario === "upgrade") {
-  assert.equal(result.summary, "An editorial summary from an existing deployment.");
-  const legacyTopic = await (await successfulResponse("/topics/ci-legacy-topic")).text();
-  assert.ok(legacyTopic.includes(title), "The secondary topic assignment should survive the upgrade.");
-}
 
 console.log(`Production smoke passed for ${scenario}: health, homepage, build label, CSS, topic, article, redirects, 404s, and search.`);

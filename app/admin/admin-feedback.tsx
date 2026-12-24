@@ -50,7 +50,7 @@ export default function AdminFeedback({
   className = "",
   id,
 }: {
-  status: "danger" | "success" | "warning" | "accent";
+  status: "danger" | "success" | "warning";
   children: ReactNode;
   className?: string;
   id?: string;

@@ -78,13 +78,6 @@ describe("public image lookup", () => {
       await client.end();
     }
   });
-
-  it("no longer has migration 003's whole-body index, which nothing could use", async () => {
-    const [row] = await queryRows<{ index: string | null }>(
-      "SELECT to_regclass('public.articles_published_image_paths')::text AS index",
-    );
-    expect(row.index).toBeNull();
-  });
 });
 
 describe("export with a missing upload", () => {

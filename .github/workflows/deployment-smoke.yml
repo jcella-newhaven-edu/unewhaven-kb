@@ -76,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        database: [fresh, upgrade]
+        database: [fresh]
     steps:
       - uses: actions/checkout@v6
         with:

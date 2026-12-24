@@ -1,3 +1,5 @@
+import { dateTime } from "@/lib/date-format";
+
 // next.config.ts sets these in `env`, and Next.js replaces each `process.env.KB_*` below with
 // the value from `next build`. Runtime environment variables cannot change them.
 export type BuildInfo = {
@@ -7,7 +9,7 @@ export type BuildInfo = {
   commit: string | null;
 };
 
-export const REPOSITORY_URL = "https://github.com/jcella-newhaven-edu/unewhaven-kb";
+const REPOSITORY_URL = "https://github.com/jcella-newhaven-edu/unewhaven-kb";
 
 export function getBuildInfo(): BuildInfo {
   // Keep each read as a literal process.env.KB_* so Next.js can inline it.
@@ -32,15 +34,9 @@ export function commitUrl(commit: string): string {
   return `${REPOSITORY_URL}/commit/${commit}`;
 }
 
-const readableTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: "UTC",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
 // For example "Dec 23, 2026, 3:42 PM UTC".
 export function formatBuildTime(time: Date): string {
-  return `${readableTime.format(time)} UTC`;
+  return `${dateTime.format(time)} UTC`;
 }
 
 // For example "v0.1.0 · build 20261223.1542 (b849198)", or "v0.1.0 · development".

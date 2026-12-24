@@ -1,7 +1,7 @@
 BEGIN;
 
--- Seed only an empty knowledge base, so re-running setup never brings back renamed or deleted
--- sample content. This uses only db/schema.sql objects and works before or after the migrations.
+-- Runs after the schema and migrations, and seeds only an empty knowledge base, so re-running
+-- setup never brings back renamed or deleted sample content.
 WITH empty AS (
     SELECT WHERE NOT EXISTS (SELECT 1 FROM topics) AND NOT EXISTS (SELECT 1 FROM articles)
 ),

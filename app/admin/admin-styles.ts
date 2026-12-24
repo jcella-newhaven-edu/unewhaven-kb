@@ -1,9 +1,10 @@
-const focusOutline = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+import { browseFocus } from "../browse-styles";
+
+const focusOutline = browseFocus;
 
 export const adminStyles = {
   primaryLink: `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-center text-sm font-semibold text-accent-foreground hover:bg-accent/90 [&_svg]:size-4 [&_svg]:shrink-0 ${focusOutline}`,
   backLink: `justify-self-start text-sm font-semibold text-link underline underline-offset-4 ${focusOutline}`,
-  empty: "rounded-xl border border-kb-line bg-kb-panel p-5 text-kb-muted",
   emptyResults: "grid gap-2 px-4 py-6 text-kb-muted",
   notice: "mb-5 max-w-3xl rounded-lg border border-kb-line bg-kb-highlight px-3.5 py-3 text-sm font-semibold text-kb-heading",
   directory: "rounded-xl border border-kb-line bg-background",

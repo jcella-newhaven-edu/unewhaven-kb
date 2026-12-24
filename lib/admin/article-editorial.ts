@@ -137,7 +137,7 @@ export async function recordRevision(
   );
 }
 
-/** SQL imports can add canonical rows after the migration's initial baseline capture. */
+/** Seed files and other SQL loads add articles with no revision; capture one before the first change. */
 export async function recordBaseline(client: PoolClient, article: LockedArticle) {
   await client.query(
     `INSERT INTO article_revisions

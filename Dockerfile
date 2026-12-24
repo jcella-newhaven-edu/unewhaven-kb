@@ -43,7 +43,6 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
 USER node
-RUN mkdir -p .next/cache
 
 EXPOSE 3000
 

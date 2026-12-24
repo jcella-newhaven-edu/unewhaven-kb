@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { notCached } from "@/lib/data/cache";
 import { queryRows } from "@/lib/postgres";
 
 // A subtopic is a topic whose parentSlug names its parent topic.
@@ -13,15 +14,12 @@ export type Topic = {
   parentSlug: string | null; // null for a top-level topic
 };
 
-export type TopicWithCount = Topic & { articleCount: number };
+type TopicWithCount = Topic & { articleCount: number };
 
 /** A top-level topic with its subtopics. articleCount includes the subtopics' articles. */
 export type TopicTree = TopicWithCount & { subtopics: TopicWithCount[] };
 
 const topicFields = `slug, title, icon, description, sort_order AS "order", NULLIF(parent_slug, '') AS "parentSlug"`;
-
-// An entry that expires at once is not stored, so it adds nothing to the in-memory cache.
-const notCached = { revalidate: 0, expire: 0 };
 
 /** One topic or subtopic, or null if it doesn't exist. */
 export async function getTopic(slug: string) {

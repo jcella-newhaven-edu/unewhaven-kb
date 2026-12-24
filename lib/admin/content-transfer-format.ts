@@ -13,7 +13,7 @@ import {
   type TransferRedirect,
   type TransferTopic,
 } from "./content-transfer-types";
-import { isArticleSlug, validateArticle } from "./validation";
+import { isArticleSlug, isRecord, validateArticle } from "./validation";
 
 export type ValidatedTransfer = {
   topics: TransferTopic[];
@@ -26,10 +26,6 @@ const issueLimit = 20;
 const maxEncodedImageLength = Math.ceil(articleImageMaxBytes / 3) * 4;
 const slugError = "Use a valid URL slug without #, ?, or %. The slug “new” is reserved.";
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function validTransferSlug(value: unknown): value is string {
   // Next.js escapes these delimiters in dynamic params, so they can't round-trip as slugs.
   return typeof value === "string" && isArticleSlug(value) && value !== "new" && !/[#?%]/.test(value);
@@ -40,7 +36,7 @@ function textField(value: unknown, maxLength: number): value is string {
 }
 
 function parseTopic(value: unknown): TransferTopic | string {
-  if (!isObject(value)) return "Expected a topic object.";
+  if (!isRecord(value)) return "Expected a topic object.";
 
   const { slug, title, description = "", sortOrder = 0, parentSlug = null, icon = defaultTopicIcon } = value;
   if (!validTransferSlug(slug)) return slugError;
@@ -71,7 +67,7 @@ export function paragraphsFromText(value: string): JSONContent {
 }
 
 function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | string {
-  if (!isObject(value)) return "Expected an article object.";
+  if (!isRecord(value)) return "Expected an article object.";
   const { slug, title, summary = "", topicSlug, additionalTopicSlugs = [], published = false, body, bodyText } = value;
   if (!validTransferSlug(slug)) return slugError;
   if (typeof title !== "string") return "Enter a title.";
@@ -81,7 +77,7 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
     return "Use an array of up to 99 valid additional topic slugs.";
   }
   if (typeof published !== "boolean") return "Use true or false for published.";
-  if (body === undefined ? !textField(bodyText, 200_000) : !isObject(body)) {
+  if (body === undefined ? !textField(bodyText, 200_000) : !isRecord(body)) {
     return "Provide a rich-text body or plain bodyText.";
   }
 
@@ -116,7 +112,7 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
 }
 
 function parseImage(value: unknown): ValidatedTransfer["images"][number] | string {
-  if (!isObject(value)) return "Expected an image object.";
+  if (!isRecord(value)) return "Expected an image object.";
   const { id, contentType, data } = value;
   if (!isArticleImageId(id)) return "Use a lowercase UUID for the image ID.";
   if (typeof contentType !== "string") return "Specify an image content type.";
@@ -136,7 +132,7 @@ function parseImage(value: unknown): ValidatedTransfer["images"][number] | strin
 }
 
 function parseRedirect(value: unknown): TransferRedirect | string {
-  if (!isObject(value)) return "Expected a redirect object.";
+  if (!isRecord(value)) return "Expected a redirect object.";
   const { oldSlug, articleSlug } = value;
   if (!validTransferSlug(oldSlug)) return `Old slug: ${slugError}`;
   if (!validTransferSlug(articleSlug)) return "Enter a valid article slug.";
@@ -196,7 +192,7 @@ export function parseContentTransfer(raw: string): { data: ValidatedTransfer } |
   } catch {
     return { issues: ["Choose a valid JSON file."] };
   }
-  if (!isObject(document) || document.format !== transferFormat || document.version !== transferVersion) {
+  if (!isRecord(document) || document.format !== transferFormat || document.version !== transferVersion) {
     return { issues: [`Use a ${transferFormat} version ${transferVersion} content file.`] };
   }
 

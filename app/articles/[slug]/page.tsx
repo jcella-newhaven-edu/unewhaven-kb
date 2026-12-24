@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Breadcrumbs } from "@heroui/react";
 import { getArticle, readingMinutes } from "@/lib/data/articles";
 import { getTopicTrail } from "@/lib/data/topics";
+import { shortDate } from "@/lib/date-format";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, OutlineLinks } from "@/components/ArticlePresentation";
 import TopicSidebar from "@/components/TopicSidebar";
@@ -18,10 +19,6 @@ export async function generateMetadata({ params }: PageProps<"/articles/[slug]">
   if (article && article.slug !== slug) permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
   return article ? { title: article.title, description: article.summary } : {};
 }
-
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
-});
 
 // Inside Suspense so the page shell stays static. These checks are a fallback for proxy.ts:
 // once streaming starts they give a client-side redirect or a not-found page with noindex.
@@ -56,7 +53,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
         <article className="min-w-0 max-w-[49rem] pb-[2.375rem] wrap-anywhere [grid-area:article] min-[791px]:pe-3">
           <ArticleHeader title={article.title} summary={article.summary}>
             <p className="mt-3 flex flex-wrap gap-[0.45rem] text-xs text-kb-muted">
-              <span>Updated <time dateTime={article.updated.toISOString()}>{dateFormat.format(article.updated)}</time></span>
+              <span>Updated <time dateTime={article.updated.toISOString()}>{shortDate.format(article.updated)}</time></span>
               <span aria-hidden="true">·</span>
               <span>{readingMinutes(article.bodyText)} min read</span>
             </p>

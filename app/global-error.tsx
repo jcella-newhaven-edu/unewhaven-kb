@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import "./globals.css";
 import { THEME_STORAGE_KEY, themeScript } from "@/lib/theme";
+import { errorPageStyles } from "./error-styles";
 
 // Replaces the root layout when it fails, so it brings its own document, styles and theme.
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
@@ -31,13 +32,13 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         <title>Something went wrong | IT Knowledge Base</title>
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-16 sm:px-6 sm:py-24">
-          <p className="text-xl font-semibold uppercase tracking-wider text-unh-tertiary dark:text-unh-tertiary-light">
+          <p className={errorPageStyles.eyebrow}>
             Error
           </p>
-          <h1 className="mt-2 font-serif text-4xl tracking-tight text-unh-primary sm:text-5xl dark:text-white">
+          <h1 className={errorPageStyles.title}>
             Something went wrong
           </h1>
-          <p className="mt-4 text-lg text-slate-600 dark:text-slate-300">
+          <p className={errorPageStyles.lead}>
             The IT Knowledge Base couldn’t be loaded right now. Try again in a moment.
           </p>
           {digest && <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Reference: {digest}</p>}
@@ -46,13 +47,13 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
             <button
               type="button"
               onClick={() => retry()}
-              className="rounded-md bg-unh-primary px-5 py-3 font-semibold text-white transition-colors hover:bg-unh-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus dark:bg-unh-secondary dark:text-unh-primary dark:hover:bg-unh-secondary-dark"
+              className={errorPageStyles.primary}
             >
               Try again
             </button>
             <Link
               href="/"
-              className="rounded-md border border-slate-300 px-5 py-3 font-semibold text-unh-primary transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus dark:border-slate-600 dark:text-white dark:hover:bg-white/5"
+              className={errorPageStyles.secondary}
             >
               Go to the home page
             </Link>

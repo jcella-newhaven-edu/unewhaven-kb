@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
+import { notCached } from "@/lib/data/cache";
 import { queryRows } from "@/lib/postgres";
 import type { JSONContent } from "@tiptap/core";
 
@@ -21,9 +22,6 @@ export type ArticleSummary = Omit<Article, "body" | "bodyText" | "published">;
 const summaryFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", a.updated,
   ARRAY(SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
         ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug) AS "topicSlugs"`;
-
-// An entry that expires at once is not stored, so it adds nothing to the in-memory cache.
-const notCached = { revalidate: 0, expire: 0 };
 
 /** One published article by its current slug or a historical URL. */
 export async function getArticle(slug: string) {
@@ -94,7 +92,7 @@ export async function getAllArticles() {
 }
 
 /** The most recently updated published articles. */
-export async function getRecentArticles(limit = 5) {
+export async function getRecentArticles(limit: number) {
   "use cache";
   cacheLife("days");
   cacheTag("articles");
@@ -105,7 +103,9 @@ export async function getRecentArticles(limit = 5) {
   );
 }
 
-export function readingMinutes(text:string, wordsPerMinute = 200) {
+const WORDS_PER_MINUTE = 200;
+
+export function readingMinutes(text: string) {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / wordsPerMinute));
+  return Math.max(1, Math.round(words / WORDS_PER_MINUTE));
 }

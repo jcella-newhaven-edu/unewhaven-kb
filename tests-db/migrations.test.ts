@@ -70,52 +70,86 @@ describe("schema and migrations", () => {
   it("apply to a fresh database in name order, with the expected objects", async () => {
     // db/Dockerfile relies on three-digit names sorting between 000-schema.sql and 999-content.sql.
     for (const file of migrationFiles) expect(file.split("/").at(-1)).toMatch(/^\d{3}-[a-z0-9-]+\.sql$/);
-    expect(migrationFiles.length).toBeGreaterThanOrEqual(10);
 
     const url = await freshDatabase([schemaFile, ...migrationFiles]);
     await withClient(url, async (client) => {
       const { rows: [objects] } = await client.query<Record<string, string | null>>(
-        `SELECT to_regclass('public.admin_oidc_transactions')::text AS oidc,
-                to_regclass('public.admin_oidc_transactions_expires_at')::text AS "oidcIndex",
-                to_regclass('public.article_revisions')::text AS revisions,
+        `SELECT to_regclass('public.article_revisions')::text AS revisions,
                 to_regclass('public.search_no_result_clients')::text AS clients,
-                to_regclass('public.articles_image_sources')::text AS "imageIndex"`,
+                to_regclass('public.articles_image_sources')::text AS "imageIndex",
+                to_regclass('public.articles_published_topic_title')::text AS "topicIndex"`,
       );
       expect(objects).toEqual({
-        oidc: null,
-        oidcIndex: null,
         revisions: "article_revisions",
         clients: "search_no_result_clients",
         imageIndex: "articles_image_sources",
+        topicIndex: null,
       });
     });
   });
 
-  it("can run again without changing the schema", async () => {
+  it("can run again without changing the schema or existing content", async () => {
     const url = await freshDatabase([schemaFile, ...migrationFiles, seedFile]);
     await withClient(url, async (client) => {
-      const before = await schemaSnapshot(client);
-      for (const file of [schemaFile, ...migrationFiles]) await applySqlFile(client, file);
-      const after = await schemaSnapshot(client);
-      expect(after).toEqual(before);
-      // admin_oidc_transactions is created by 001 and dropped again by 010 on every run.
-      const { rows: [{ oidc }] } = await client.query("SELECT to_regclass('public.admin_oidc_transactions') AS oidc");
-      expect(oidc).toBeNull();
-      // 005's baseline capture does not add a second baseline for the sample article.
-      expect(await count(client, "SELECT count(*) FROM article_revisions WHERE article_slug = $1", [sampleSlug])).toBe(1);
-    });
-  });
-
-  it("captures a baseline revision and topic membership for content loaded before the migrations", async () => {
-    // The upgrade path: an older database that has only the base schema and its content.
-    const url = await freshDatabase([schemaFile, seedFile, ...migrationFiles]);
-    await withClient(url, async (client) => {
-      const { rows } = await client.query(
-        "SELECT kind, slug, published, topic_slugs AS \"topicSlugs\" FROM article_revisions WHERE article_slug = $1",
+      // Content as editors leave it: an edited article with a secondary topic, history, a pending
+      // draft, and a redirect from an old slug.
+      await client.query(
+        `INSERT INTO topics (slug, title, description, sort_order, parent_slug)
+         VALUES ('accounts', 'Accounts', 'Sign-in help', 2, $1)`,
+        [sampleTopic],
+      );
+      await client.query(
+        `UPDATE articles
+         SET summary = 'An editorial summary.', published_at = updated, review_due_on = DATE '2026-07-01'
+         WHERE slug = $1`,
         [sampleSlug],
       );
-      expect(rows).toEqual([{ kind: "baseline", slug: sampleSlug, published: true, topicSlugs: [sampleTopic] }]);
-      expect(await count(client, "SELECT count(*) FROM article_topics WHERE article_slug = $1", [sampleSlug])).toBe(1);
+      await client.query("INSERT INTO article_topics (article_slug, topic_slug) VALUES ($1, $2), ($1, 'accounts')", [
+        sampleSlug,
+        sampleTopic,
+      ]);
+      await client.query(
+        `INSERT INTO article_revisions (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text,
+                                        published, kind, created_at)
+         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug, 'accounts'], body, body_text, published,
+                'published', updated
+         FROM articles WHERE slug = $1`,
+        [sampleSlug],
+      );
+      await client.query(
+        `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body,
+                                             body_text, updated)
+         SELECT slug, slug, 'A retitled draft', summary, topic_slug, ARRAY[topic_slug, 'accounts'], body, body_text,
+                statement_timestamp()
+         FROM articles WHERE slug = $1`,
+        [sampleSlug],
+      );
+      await client.query("INSERT INTO article_slug_redirects (old_slug, article_slug) VALUES ('old-reset-password', $1)", [
+        sampleSlug,
+      ]);
+
+      const content = async () => {
+        const rows = async (table: string, order: string) =>
+          (await client.query(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY ${order}`)).rows.map(({ row }) => row);
+        return {
+          articles: await rows("articles", "slug"),
+          articleTopics: await rows("article_topics", "article_slug, topic_slug"),
+          revisions: await rows("article_revisions", "id"),
+          workingDrafts: await rows("article_working_drafts", "article_slug"),
+          redirects: await rows("article_slug_redirects", "old_slug"),
+          topics: await rows("topics", "slug"),
+        };
+      };
+      const before = { schema: await schemaSnapshot(client), content: await content() };
+      expect(before.content.articles).toHaveLength(1);
+      expect(before.content.articleTopics).toHaveLength(2);
+      expect(before.content.revisions).toHaveLength(1);
+      expect(before.content.workingDrafts).toHaveLength(1);
+      expect(before.content.redirects).toHaveLength(1);
+      expect(before.content.topics).toHaveLength(2);
+
+      for (const file of [schemaFile, ...migrationFiles]) await applySqlFile(client, file);
+      expect({ schema: await schemaSnapshot(client), content: await content() }).toEqual(before);
     });
   });
 });

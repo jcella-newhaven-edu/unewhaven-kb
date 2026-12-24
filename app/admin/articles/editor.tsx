@@ -11,6 +11,7 @@ import { createArticle, updateArticle } from "@/lib/admin/actions";
 import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/articles";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { validHref } from "@/lib/admin/validation";
+import { dateTime } from "@/lib/date-format";
 import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
@@ -43,7 +44,6 @@ const saveMessages = new Map([
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
-const draftDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const fieldHint = "text-[.8125rem] leading-[1.5] text-kb-muted";
 const editorSurface = [
   "[&_.tiptap]:min-h-60 min-[58rem]:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-[1.65] [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
@@ -388,7 +388,7 @@ export default function AdminArticleForm({
             {workingDraft ? (
               <div className="grid min-w-0 gap-0.5 text-sm">
                 <span className="font-semibold text-kb-heading">Editing the working draft</span>
-                <span className={fieldHint}>Saved <time dateTime={workingDraft.updated.toISOString()}>{draftDate.format(workingDraft.updated)} UTC</time></span>
+                <span className={fieldHint}>Saved <time dateTime={workingDraft.updated.toISOString()}>{dateTime.format(workingDraft.updated)} UTC</time></span>
               </div>
             ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
             {saveError && (

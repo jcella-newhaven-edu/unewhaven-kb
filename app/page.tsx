@@ -16,6 +16,7 @@ import { SearchTrigger } from "@/components/SearchDialog";
 import TopicIcon from "@/components/TopicIcon";
 import { getRecentArticles, resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { getAllTopics, getTopics } from "@/lib/data/topics";
+import { shortDate } from "@/lib/date-format";
 
 const commonTasks = [
   {
@@ -73,13 +74,6 @@ function HeroArtwork() {
     </div>
   );
 }
-
-const dateFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 // The database sections render at request time inside <Suspense>, so the build needs no
 // database and the rest of the page stays in the static shell. Each section handles its own
@@ -186,7 +180,7 @@ async function RecentArticles() {
               <span className="text-[0.8125rem] text-kb-muted">
                 {topicTitles.get(article.topicSlug) ?? article.topicSlug}
                 <span aria-hidden="true"> · </span>
-                <time dateTime={article.updated.toISOString()}>{dateFormat.format(article.updated)}</time>
+                <time dateTime={article.updated.toISOString()}>{shortDate.format(article.updated)}</time>
               </span>
             </Link>
           </li>

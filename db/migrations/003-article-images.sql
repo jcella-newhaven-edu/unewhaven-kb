@@ -7,7 +7,4 @@ CREATE TABLE IF NOT EXISTS article_images (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS articles_published_image_paths
-    ON articles USING gin (body) WHERE published;
-
 COMMIT;

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRightIcon, DocumentTextIcon } from "@heroicons/react/24/outline";
 import { Card } from "@heroui/react";
 import { browseFocus } from "./browse-styles";
+import { shortDate } from "@/lib/date-format";
 
 type ArticleCard = {
   slug: string;
@@ -11,13 +12,6 @@ type ArticleCard = {
   topicSlug?: string;
   topicTitle?: string;
 };
-
-const updatedDate = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
 
 export default function ArticleCardList({
   articles,
@@ -47,7 +41,7 @@ export default function ArticleCardList({
                 {summary && <p className="mt-1 text-sm leading-relaxed text-kb-muted wrap-anywhere">{summary}</p>}
                 {updated && (
                   <p className="mt-auto pt-3 text-xs leading-normal text-kb-muted">
-                    Updated <time dateTime={updated.toISOString()}>{updatedDate.format(updated)}</time>
+                    Updated <time dateTime={updated.toISOString()}>{shortDate.format(updated)}</time>
                   </p>
                 )}
               </div>

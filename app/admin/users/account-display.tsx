@@ -1,11 +1,6 @@
 import { Chip } from "@heroui/react";
 import type { ManagedUser } from "@/lib/admin/users";
-
-const dateTime = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
+import { dateTime } from "@/lib/date-format";
 
 export function UserRole({ role }: { role: ManagedUser["role"] }) {
   return (

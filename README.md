@@ -165,8 +165,6 @@ Attach Nginx Proxy Manager to the same external `proxy` Docker network as the ap
 
 Use `<project>-app` for other project names. Configure public HTTPS in the Proxy Host's SSL tab. If Nginx Proxy Manager runs on a separate Docker host, set `APP_BIND` to an address on the app host that only the proxy host can reach, such as a private interface, and allow only the proxy host to that port in the firewall. Then use that address and the stack's `APP_PORT` instead. Docker's published ports bypass some host firewalls such as `ufw`, so filter in the `DOCKER-USER` chain or a network firewall. [Docker packet filtering](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
 
-Earlier versions published `APP_PORT` on every host address. Before redeploying an existing stack, check that each proxy host forwards to `<project>-app` port `3000`. If one forwards to the app host's IP and `APP_PORT`, set `APP_BIND` first, or the proxy gets connection refused and returns 502. Anyone who opens `http://<host>:3080` directly also loses access.
-
 The app starts in a few seconds once PostgreSQL is healthy. The `--wait` option waits for the Compose health checks to pass. The app's health check fails while it cannot reach PostgreSQL. If 502 persists, check the application logs and confirm the proxy can reach the upstream. Set `NPM_CONTAINER` to the name of your Nginx Proxy Manager container.
 
 ```bash
@@ -255,7 +253,7 @@ Open `/admin` to sign in with Microsoft. The knowledge base creates or updates t
 
 Article URLs are set in the editor. When the URL of a published article changes, its previous URL redirects permanently to the new one. Still update links that used the previous URL. Use **Topics** in the admin navigation to manage topics and subtopics. Before deleting a topic, reassign its articles and move or delete its subtopics.
 
-On each topic or subtopic, choose an icon for its public listing. Existing topics use the open-book icon until an editor or administrator chooses another.
+On each topic or subtopic, choose an icon for its public listing. Topics use the open-book icon until an editor or administrator chooses another.
 
 An article has one primary topic for its breadcrumb and can also appear under additional topics or subtopics. The editor supports labeled content tabs, HTTPS image links, and PNG, JPEG, GIF, and WebP uploads up to 5 MiB. Uploads are stored in PostgreSQL and become public when used in a published article. An upload that no article, working draft, or revision uses is removed after 24 hours, so save the article after uploading an image. If an upload was removed while the editor was open, the save says so; remove the image and upload it again.
 
@@ -322,7 +320,7 @@ Admin sign-in keeps its in-progress state in an encrypted cookie, so sign-in req
 
 Search insights count each client once per term per day, and each client can add at most 10 terms a day. The client is the last `X-Forwarded-For` address, which the reverse proxy appends. Keep the app reachable only through the reverse proxy, since a client that reaches it directly can set that header itself. That includes every container on the shared `proxy` Docker network (see [Docker](#docker)). Compose publishes `APP_PORT` on `127.0.0.1` for this reason; if you change `APP_BIND`, firewall the port as described in [Nginx Proxy Manager](#nginx-proxy-manager). With Nginx Proxy Manager, also add the `set_real_ip_from` line from [Rate limits](#rate-limits), or a client on a private network can choose the address the proxy appends. Search terms can include personal names, and are kept for 30 days.
 
-Apply the migrations to an existing database before starting a new version of the app. They can be run again safely, in name order. The app fails to save revisions until `008-revision-merging-and-image-cleanup.sql` has been applied, and records no search insights until `009-search-insight-clients.sql` has been applied. `010-drop-oidc-transactions.sql` drops a table that sign-in no longer uses. App versions from before sign-in moved to an encrypted cookie still write to that table and cannot sign anyone in once it is gone, so apply 010 as part of the usual migrate-then-redeploy steps. `011-drop-published-image-paths-index.sql` drops an index the image route no longer uses; it can be applied at any time. The article workflow migration adds a baseline revision for each existing article using its saved content, topic assignments, and publication status.
+Apply new migrations to an existing database before starting a new version of the app. They run in name order and can be run again safely.
 
 ```bash
 (
@@ -347,4 +345,4 @@ docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait unew
 docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
 ```
 
-GitHub Actions runs lint and the type check, builds the app without a database, and checks its public routes, the footer's version and commit, redirects, and health check against both a fresh PostgreSQL database and an upgraded database with existing content. It also builds both Docker images and starts the Compose stack. These checks run on pushes and pull requests to `dev` and `main`.
+GitHub Actions runs lint and the type check, builds the app without a database, and checks its public routes, the footer's version and commit, redirects, and health check against a fresh PostgreSQL database. It also builds both Docker images and starts the Compose stack. These checks run on pushes and pull requests to `dev` and `main`.

@@ -10,18 +10,14 @@
    Use as bg-unh-primary, text-unh-tertiary, border-unh-secondary, hover:bg-unh-secondary-dark, etc.
    Contrast (WCAG AA needs 4.5:1 for text):
      gold, light blue  dark backgrounds only (1.5:1 and 3.0:1 on white)
-     blue (tertiary)   light backgrounds only (2.8:1 on navy, 3.4:1 on deep)
-     orange (hover)    white backgrounds only, 4.5:1 */
+     blue (tertiary)   light backgrounds only (2.8:1 on navy, 3.4:1 on deep) */
 @theme static {
   --color-unh-primary: #1c2b48;         /* navy: header menu, footer, hero, headings */
   --color-unh-secondary: #ffcc33;       /* gold: borders, buttons, links on navy */
   --color-unh-secondary-dark: #ffae00;
   --color-unh-tertiary: #0c6dcf;        /* blue: body links, highlight buttons */
-  --color-unh-tertiary-dark: #005b80;
   --color-unh-tertiary-light: #00a0d5;  /* light blue: links and dividers on navy */
-  --color-unh-hover: #d14900;           /* orange: link hover/focus on white only */
   --color-unh-text: #333333;
-  --color-unh-light-gray: #f2f2f2;
   --color-unh-border: #d4d4d4;
   --color-unh-deep: #171719;            /* dark-mode page background (newhaven.edu has no dark mode) */
 }

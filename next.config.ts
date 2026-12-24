@@ -8,7 +8,7 @@ const imagePolicy = "default-src 'none'; sandbox; frame-ancestors 'none'";
 
 export default function nextConfig(phase: string): NextConfig {
   // Only `next build` stamps a build. `next dev` shows a development marker instead, and other
-  // commands, such as `next start`, use the values already inlined by the build.
+  // commands, such as running the standalone server, use the values already inlined by the build.
   const isBuild = phase === PHASE_PRODUCTION_BUILD;
   const buildInfo = resolveBuildInfo({ version: packageJson.version, development: !isBuild });
   if (isBuild) {
