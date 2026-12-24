@@ -27,14 +27,37 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  db-image:
+    name: Read the PostgreSQL image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.read.outputs.image }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: db/Dockerfile
+          sparse-checkout-cone-mode: false
+      - id: read
+        name: Read the FROM line in db/Dockerfile
+        run: |
+          image="$(awk '$1 == "FROM" { print $2; exit }' db/Dockerfile)"
+          if [[ ! "$image" =~ ^postgres:[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error file=db/Dockerfile::Expected a pinned postgres image on the first FROM line, found '$image'."
+            exit 1
+          fi
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
   database-tests:
     name: Database tests
+    needs: db-image
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
       postgres:
-        # Keep in step with the FROM line in db/Dockerfile; the first step checks it.
-        image: postgres:19-bookworm@sha256:4c736732289da844c2ab892451adc1a6e376e7d0ac54ca9571a2e1cfd14176a1
+        # The same image as db/Dockerfile, so a digest update there applies here too.
+        image: ${{ needs.db-image.outputs.image }}
         env:
           POSTGRES_USER: kb_test
           POSTGRES_PASSWORD: test-only
@@ -50,15 +73,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Check the service uses the image from db/Dockerfile
-        env:
-          SERVICE_IMAGE: postgres:19-bookworm@sha256:4c736732289da844c2ab892451adc1a6e376e7d0ac54ca9571a2e1cfd14176a1
-        run: |
-          dockerfile_image="$(awk '$1 == "FROM" { print $2; exit }' db/Dockerfile)"
-          if [[ "$dockerfile_image" != "$SERVICE_IMAGE" ]]; then
-            echo "::error file=.github/workflows/deployment-smoke.yml::Set the postgres service image to $dockerfile_image to match db/Dockerfile."
-            exit 1
-          fi
       - uses: actions/setup-node@v6
         with:
           node-version: "26"

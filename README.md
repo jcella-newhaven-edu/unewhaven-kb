@@ -4,7 +4,7 @@ A Next.js knowledge base backed by PostgreSQL, with a Microsoft sign-in admin ar
 
 ## Getting Started
 
-Use Node.js 26 and PostgreSQL 19. Create a local PostgreSQL database, then apply the schema, the migrations, and the sample content before starting the development server.
+Use Node.js 26 and PostgreSQL 19. Create a local PostgreSQL database, then apply the schema, any migrations, and the sample content before starting the development server.
 
 ```bash
 npm ci
@@ -12,14 +12,14 @@ export DATABASE_URL='postgresql://<user>:<password>@localhost:5432/<database>'
 (
   set -e
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/schema.sql
-  for migration in db/migrations/*.sql; do
+  for migration in $(find db/migrations -maxdepth 1 -name '*.sql' | LC_ALL=C sort); do
     psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
   done
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/dev-seed.sql
 ) && npm run dev
 ```
 
-You can run the same block again, for example after pulling new migrations. The schema and migrations can be applied more than once, and `db/dev-seed.sql` only adds its sample topic and article to an empty knowledge base, so it never brings back sample content you renamed or deleted.
+`db/schema.sql` is the full schema, and `db/migrations` holds any schema changes made after it. The loop lists them with `find` rather than a glob, so it also works in zsh when there are none. You can run the same block again, for example after pulling new migrations. The schema and migrations can be applied more than once, and `db/dev-seed.sql` only adds its sample topic and article to an empty knowledge base, so it never brings back sample content you renamed or deleted.
 
 Next.js also reads `DATABASE_URL` and the [sign-in variables](#environment-variables) from `.env.local`. Use your actual connection string and keep the file out of version control.
 
@@ -38,7 +38,7 @@ TEST_DATABASE_URL='postgresql://<user>:<password>@localhost:5432/postgres' npm r
 
 `npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, the sign-in cookie and sign-out, the admin actions' expired-session replies, the export and import route, which requests run the slug check in `proxy.ts`, and that `package.json` lists every imported package. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, how article bodies and their outlines are prepared, the unsaved-changes warning, revision history, the theme toggle, table sorting, pasting images and links, the import preview, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
 
-`npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, every migration and `db/dev-seed.sql`, and drop the database when they finish. They cover migrations, revision merging, slug redirects, image cleanup and the public image lookup, article saves, search insights, content import and export, what article, topic and search results are cached, and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
+`npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, any migrations and `db/dev-seed.sql`, and drop the database when they finish. They cover the schema and migrations, revision merging, slug redirects, image cleanup and the public image lookup, article saves, search insights, content import and export, what article, topic and search results are cached, and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
 
 The test databases are named `kb_test_` followed by random letters and digits. A run that is stopped partway, for example with Ctrl-C, can leave some behind. To list them, connect with the same role and run `SELECT datname FROM pg_database WHERE datname LIKE 'kb\_test\_%';`. Drop each one with `DROP DATABASE "<name>" WITH (FORCE);` once no test run is using it.
 
@@ -46,7 +46,7 @@ The test databases are named `kb_test_` followed by random letters and digits. A
 
 `npm run build` does not connect to PostgreSQL. Pages read the database when a request arrives and keep the results in an in-memory cache, which each admin change refreshes. The cache starts empty whenever the server restarts, so a restart never serves content from an earlier build. Search results, and article and topic URLs that match nothing published, are not cached, so requests for made-up searches or slugs cannot push real pages out of the cache.
 
-The app needs `DATABASE_URL` only at runtime. Apply `db/schema.sql` and the migrations before starting a new version.
+The app needs `DATABASE_URL` only at runtime. Before starting a new version, apply any new migrations (see [Microsoft sign-in and database setup](#microsoft-sign-in-and-database-setup)).
 
 Requests for article and topic pages check the slug first. A previous URL of a published article returns a permanent `308` redirect to its current URL. Unknown or unpublished articles and unknown topics return `404`. The lookup uses its own two PostgreSQL connections, separate from the ones pages use, and PostgreSQL cancels it after 400 ms. If it fails or takes longer, the request continues and the page runs the same checks.
 
@@ -107,7 +107,7 @@ Each stack has its own private network for the app and PostgreSQL. The app also 
 docker network create proxy
 ```
 
-Give each stack a distinct Compose project name. On `proxy`, the app hostname is `<project>-app`, so a reverse proxy on that network can reach it at `<project>-app:3000`. On the stack's private network, the database hostname is `unewhaven-kb-db`. The older `<project>-db` hostname also still works there. Each project uses its own `<project>_postgres-19-data` volume, mounted at `/var/lib/postgresql`.
+Give each stack a distinct Compose project name. On `proxy`, the app hostname is `<project>-app`, so a reverse proxy on that network can reach it at `<project>-app:3000`. On the stack's private network, the database hostname is `unewhaven-kb-db`. Each project uses its own `<project>_postgres-19-data` volume, mounted at `/var/lib/postgresql`.
 
 Create `.env.dev` for development and `.env.prod` for production. Replace the password placeholders with distinct passwords. Set the raw password in `POSTGRES_PASSWORD` and percent-encode any reserved URL characters in the password portion of `DATABASE_URL`. Add `ADMIN_ORIGIN` and the `ENTRA_*` variables to enable admin sign-in. Keep both files out of version control.
 
@@ -136,9 +136,9 @@ ENTRA_CLIENT_ID=replace-with-client-id
 ENTRA_CLIENT_SECRET='replace-with-client-secret'
 ```
 
-Compose builds the PostgreSQL image from `db/Dockerfile`. When PostgreSQL initializes a fresh database volume, it runs `db/schema.sql`, then every file in `db/migrations` in name order, then the selected seed. It does not run them again on an existing volume.
+Compose builds the PostgreSQL image from `db/Dockerfile`. When PostgreSQL initializes a fresh database volume, it runs `db/schema.sql`, the full schema, then any `.sql` files in `db/migrations` in name order, then the selected seed. It does not run them again on an existing volume.
 
-For production, set `POSTGRES_SEED_FILE` to a SQL file that loads your initial topics and any articles you want to publish. The seed runs after the migrations, so it can use any table or column from `db/schema.sql` and `db/migrations`, such as topic icons and additional article topics. Give each article a rich-text `body`, a Tiptap document like the one in `db/dev-seed.sql`: pages and the editor show only the body, and `body_text` is the plain-text copy that search uses. A top-level topic has a NULL `parent_slug`. The article editor uses existing topics. Use a path relative to the repository root and include the file in the Docker build context. For Git-based deployments, include the file in the branch that the deployment checks out. The default seed is `./db/dev-seed.sql`. Instead of a seed, you can also start empty and use the admin JSON import.
+For production, set `POSTGRES_SEED_FILE` to a SQL file that loads your initial topics and any articles you want to publish. The seed runs last, so it can use any table or column from `db/schema.sql` and `db/migrations`, such as topic icons and additional article topics. Give each article a rich-text `body`, a Tiptap document like the one in `db/dev-seed.sql`: pages and the editor show only the body, and `body_text` is the plain-text copy that search uses. A top-level topic has a NULL `parent_slug`. The article editor uses existing topics. Use a path relative to the repository root and include the file in the Docker build context. For Git-based deployments, include the file in the branch that the deployment checks out. The default seed is `./db/dev-seed.sql`. Instead of a seed, you can also start empty and use the admin JSON import.
 
 If an initialization file fails, PostgreSQL leaves a partly initialized volume and skips initialization on later starts. For a new stack with no data yet, remove the volume with `docker compose --env-file .env.prod -p unewhaven-kb-prod down --volumes`, fix the file, and start again.
 
@@ -320,12 +320,12 @@ Admin sign-in keeps its in-progress state in an encrypted cookie, so sign-in req
 
 Search insights count each client once per term per day, and each client can add at most 10 terms a day. The client is the last `X-Forwarded-For` address, which the reverse proxy appends. Keep the app reachable only through the reverse proxy, since a client that reaches it directly can set that header itself. That includes every container on the shared `proxy` Docker network (see [Docker](#docker)). Compose publishes `APP_PORT` on `127.0.0.1` for this reason; if you change `APP_BIND`, firewall the port as described in [Nginx Proxy Manager](#nginx-proxy-manager). With Nginx Proxy Manager, also add the `set_real_ip_from` line from [Rate limits](#rate-limits), or a client on a private network can choose the address the proxy appends. Search terms can include personal names, and are kept for 30 days.
 
-Apply new migrations to an existing database before starting a new version of the app. They run in name order and can be run again safely.
+Apply new migrations to an existing database before starting a new version of the app. `db/schema.sql` is the full schema for new databases, and `db/migrations` holds only the schema changes made after it, so an existing database needs only those, and the loops below do nothing when there are none. Migrations run in name order and can be run again safely. To change the schema, follow [db/migrations/README.md](db/migrations/README.md).
 
 ```bash
 (
   set -e
-  for migration in db/migrations/*.sql; do
+  for migration in $(find db/migrations -maxdepth 1 -name '*.sql' | LC_ALL=C sort); do
     psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
   done
 )
@@ -337,7 +337,7 @@ For an existing Compose deployment, rebuild the database image, run the migratio
 docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait unewhaven-kb-db
 (
   set -e
-  for migration in db/migrations/*.sql; do
+  for migration in $(find db/migrations -maxdepth 1 -name '*.sql' | LC_ALL=C sort); do
     docker compose --env-file .env.dev -p unewhaven-kb-dev exec -T unewhaven-kb-db \
       sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$migration"
   done

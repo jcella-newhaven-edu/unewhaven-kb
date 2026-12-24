@@ -134,7 +134,7 @@ describe("unused image cleanup", () => {
     expect(await removeOrphanedImages()).toBe(5);
   });
 
-  it("can use the image-source indexes from migration 008 for each reference check", async () => {
+  it("can use the image-source indexes from db/schema.sql for each reference check", async () => {
     await createImage();
     const plan = await withTransaction(async (client) => {
       // With so few rows the planner would scan; take that option away to see whether the indexes apply.

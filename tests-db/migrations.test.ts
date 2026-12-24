@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import type { Client } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import {
@@ -6,6 +7,7 @@ import {
   createDatabase,
   dropDatabase,
   migrationFiles,
+  migrationsDirectory,
   schemaFile,
   seedFile,
   testDatabaseAdminUrl,
@@ -27,7 +29,7 @@ async function freshDatabase(files: string[]) {
   return database.url;
 }
 
-/** Everything the schema and migrations define, in a stable order. */
+/** Everything db/schema.sql and any migrations define, in a stable order. */
 async function schemaSnapshot(client: Client) {
   const query = async (sql: string) => (await client.query(sql)).rows;
   return {
@@ -66,10 +68,13 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 const sampleSlug = "cloud-dev-reset-password";
 const sampleTopic = "cloud-dev-it";
 
-describe("schema and migrations", () => {
+describe("db/schema.sql and migrations", () => {
   it("apply to a fresh database in name order, with the expected objects", async () => {
-    // db/Dockerfile relies on three-digit names sorting between 000-schema.sql and 999-content.sql.
-    for (const file of migrationFiles) expect(file.split("/").at(-1)).toMatch(/^\d{3}-[a-z0-9-]+\.sql$/);
+    // db/Dockerfile relies on three-digit names sorting between 000-schema.sql and 999-content.sql, and
+    // runs only *.sql files. There may be none, since db/schema.sql is the full schema.
+    for (const name of readdirSync(migrationsDirectory)) {
+      if (name !== "README.md" && !name.startsWith(".")) expect(name).toMatch(/^(?!000-|999-)\d{3}-[a-z0-9-]+\.sql$/);
+    }
 
     const url = await freshDatabase([schemaFile, ...migrationFiles]);
     await withClient(url, async (client) => {
@@ -77,14 +82,21 @@ describe("schema and migrations", () => {
         `SELECT to_regclass('public.article_revisions')::text AS revisions,
                 to_regclass('public.search_no_result_clients')::text AS clients,
                 to_regclass('public.articles_image_sources')::text AS "imageIndex",
-                to_regclass('public.articles_published_topic_title')::text AS "topicIndex"`,
+                to_regclass('public.article_topic_memberships')::text AS memberships`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
         clients: "search_no_result_clients",
         imageIndex: "articles_image_sources",
-        topicIndex: null,
+        memberships: "article_topic_memberships",
       });
+
+      // A top-level topic has a NULL parent, never an empty one.
+      await expect(client.query("INSERT INTO topics (slug, title, parent_slug) VALUES ('top', 'Top', '')"))
+        .rejects.toThrow(/topics_parent_slug_not_empty/);
+      await client.query("INSERT INTO topics (slug, title) VALUES ('top', 'Top')");
+      await expect(client.query("UPDATE topics SET parent_slug = '' WHERE slug = 'top'"))
+        .rejects.toThrow(/topics_parent_slug_not_empty/);
     });
   });
 
@@ -130,7 +142,8 @@ describe("schema and migrations", () => {
 
       const content = async () => {
         const rows = async (table: string, order: string) =>
-          (await client.query(`SELECT to_jsonb(t) AS row FROM ${table} t ORDER BY ${order}`)).rows.map(({ row }) => row);
+          // xmin changes if a row is rewritten, even with the same values.
+          (await client.query(`SELECT t.xmin::text AS xmin, to_jsonb(t) AS row FROM ${table} t ORDER BY ${order}`)).rows;
         return {
           articles: await rows("articles", "slug"),
           articleTopics: await rows("article_topics", "article_slug, topic_slug"),
@@ -150,111 +163,6 @@ describe("schema and migrations", () => {
 
       for (const file of [schemaFile, ...migrationFiles]) await applySqlFile(client, file);
       expect({ schema: await schemaSnapshot(client), content: await content() }).toEqual(before);
-    });
-  });
-});
-
-describe("013-normalize-legacy-content.sql", () => {
-  const before013 = migrationFiles.filter((file) => file.split("/").at(-1)! < "013");
-  const from013 = migrationFiles.filter((file) => !before013.includes(file));
-
-  const doc = (...lines: string[]) => ({
-    type: "doc",
-    content: lines.map((text) => ({ type: "paragraph", content: [{ type: "text", text }] })),
-  });
-  const realBody = doc("Real content");
-  const updated = "2024-03-04T05:06:07.123456Z";
-
-  /** Every row of the content tables, keyed so rows can be compared one by one. */
-  async function rows(client: Client) {
-    const read = async (table: string, key: string) => {
-      const { rows: found } = await client.query<{ key: string; row: Record<string, unknown> }>(
-        `SELECT ${key} AS key, to_jsonb(t) AS row FROM ${table} t`,
-      );
-      return Object.fromEntries(found.map(({ key: rowKey, row }) => [rowKey, row]));
-    };
-    return {
-      topics: await read("topics", "slug"),
-      articles: await read("articles", "slug"),
-      drafts: await read("article_working_drafts", "article_slug"),
-      revisions: await read("article_revisions", "title"),
-    };
-  }
-
-  it("gives text-only bodies a paragraph per line and top-level topics a NULL parent, once", async () => {
-    const url = await freshDatabase([schemaFile, ...before013]);
-    await withClient(url, async (client) => {
-      await client.query(
-        `INSERT INTO topics (slug, title, parent_slug) VALUES
-           ('legacy-top', 'Legacy top', ''), ('modern-top', 'Modern top', NULL),
-           ('legacy-child', 'Legacy child', 'legacy-top'), ('modern-child', 'Modern child', 'modern-top')`,
-      );
-      const article = (slug: string, body: unknown, bodyText: string, published: boolean) => client.query(
-        `INSERT INTO articles (slug, title, summary, topic_slug, body, body_text, published, updated, review_due_on)
-         VALUES ($1, $1, 'Summary', 'legacy-child', $2::jsonb, $3, $4, $5, DATE '2027-01-01')`,
-        [slug, JSON.stringify(body), bodyText, published, updated],
-      );
-      await article("text-only", {}, " First line \r\n\r\n\t Second\u00a0line  \n\nÜnïcode 😀\n", true);
-      await article("empty-doc", { type: "doc", content: [] }, "Only text", false);
-      await article("blank-paragraph", { type: "doc", content: [{ type: "paragraph" }] }, "Shown from body_text", true);
-      await article("hidden-node", { type: "doc", content: [{ type: "unknown", content: [{ type: "text", text: "x" }] }] }, "Fallback", true);
-      await article("paragraph-root", { type: "paragraph", content: [{ type: "text", text: "Root" }] }, "Root text", true);
-      await article("not-a-doc", "text", "", false);
-      await article("long-text", null, `${"word ".repeat(40_000)}\nend`, true);
-      await article("real", realBody, "Real content", true);
-      await article("empty-and-blank", { type: "doc", content: [{ type: "paragraph" }] }, "", false);
-      await client.query(
-        `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, updated)
-         VALUES ('text-only', 'text-only', 'Draft', '', 'legacy-child', ARRAY['legacy-child'], '[]', 'Draft line\n\n  indented  ', $1),
-                ('real', 'real', 'Real draft', '', 'legacy-child', ARRAY['legacy-child'], $2::jsonb, 'Real content', $1)`,
-        [updated, JSON.stringify(realBody)],
-      );
-      await client.query(
-        `INSERT INTO article_revisions (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, published, kind, created_at)
-         VALUES ('text-only', 'text-only', 'Old revision', '', 'legacy-child', ARRAY['legacy-child'], '{}', 'Revision one\nRevision two', true, 'published', $1),
-                ('real', 'real', 'Real revision', '', 'legacy-child', ARRAY['legacy-child'], $2::jsonb, 'Real content', true, 'baseline', $1)`,
-        [updated, JSON.stringify(realBody)],
-      );
-
-      const before = await rows(client);
-      for (const file of from013) await applySqlFile(client, file);
-      const after = await rows(client);
-
-      const converted = {
-        articles: {
-          "text-only": doc("First line", "Second\u00a0line", "Ünïcode 😀"),
-          "empty-doc": doc("Only text"),
-          "blank-paragraph": doc("Shown from body_text"),
-          "hidden-node": doc("Fallback"),
-          "paragraph-root": doc("Root text"),
-          "not-a-doc": { type: "doc", content: [{ type: "paragraph" }] },
-          "long-text": doc("word ".repeat(40_000).trim(), "end"),
-        },
-        drafts: { "text-only": doc("Draft line", "indented") },
-        revisions: { "Old revision": doc("Revision one", "Revision two") },
-      };
-
-      // Only the converted bodies and the empty parent changed: no timestamps, text, review state or new rows.
-      expect(after).toEqual({
-        topics: { ...before.topics, "legacy-top": { ...before.topics["legacy-top"], parent_slug: null } },
-        articles: Object.fromEntries(Object.entries(before.articles).map(([slug, row]) =>
-          [slug, slug in converted.articles ? { ...row, body: converted.articles[slug as keyof typeof converted.articles] } : row])),
-        drafts: { ...before.drafts, "text-only": { ...before.drafts["text-only"], body: converted.drafts["text-only"] } },
-        revisions: {
-          ...before.revisions,
-          "Old revision": { ...before.revisions["Old revision"], body: converted.revisions["Old revision"] },
-        },
-      });
-
-      expect(await count(client, "SELECT count(*) FROM article_revisions")).toBe(2);
-      await expect(client.query("UPDATE topics SET parent_slug = '' WHERE slug = 'modern-top'"))
-        .rejects.toThrow(/topics_parent_slug_not_empty/);
-
-      // A deploy runs everything again; nothing changes the second time.
-      const schema = await schemaSnapshot(client);
-      for (const file of [schemaFile, ...migrationFiles]) await applySqlFile(client, file);
-      expect(await rows(client)).toEqual(after);
-      expect(await schemaSnapshot(client)).toEqual(schema);
     });
   });
 });

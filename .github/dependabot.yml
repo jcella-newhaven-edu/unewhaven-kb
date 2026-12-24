@@ -1,8 +1,7 @@
 # Weekly pull requests for npm packages, base images and GitHub Actions, against dev.
 # Dependabot reads this file from the default branch, so it takes effect once it is on main.
-# The postgres digest in db/Dockerfile is repeated in .github/workflows/deployment-smoke.yml.
-# Dependabot updates only db/Dockerfile, so copy the new digest into the workflow's two
-# postgres lines in the same pull request; the "Database tests" job fails until they match.
+# The "Database tests" job reads its postgres image from db/Dockerfile, so a digest update
+# there needs no workflow change.
 version: 2
 updates:
   - package-ecosystem: npm

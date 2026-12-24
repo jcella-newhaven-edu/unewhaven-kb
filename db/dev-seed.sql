@@ -1,6 +1,6 @@
 BEGIN;
 
--- Runs after the schema and migrations, and seeds only an empty knowledge base, so re-running
+-- Runs after the schema and any migrations, and seeds only an empty knowledge base, so re-running
 -- setup never brings back renamed or deleted sample content.
 WITH empty AS (
     SELECT WHERE NOT EXISTS (SELECT 1 FROM topics) AND NOT EXISTS (SELECT 1 FROM articles)

@@ -1,16 +1,64 @@
+-- The complete database schema. A fresh database runs this file, then any files in db/migrations in
+-- name order, then a seed (see db/Dockerfile). Schema changes made after this file go in
+-- db/migrations, and into this file too, so fresh databases get them.
+--
+-- Every statement creates only what is missing, so running this again over a database that is up
+-- to date changes nothing. It does not upgrade an older database: CREATE TABLE IF NOT EXISTS skips
+-- a table that exists, even if it lacks newer columns. Use db/migrations for that.
 BEGIN;
 
+-- Admin accounts and sessions ----------------------------------------------------------------------
+
+-- One row per Microsoft Entra user who has signed in to the admin area.
+CREATE TABLE IF NOT EXISTS admin_accounts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tenant_id uuid NOT NULL,
+    object_id uuid NOT NULL,
+    display_name text NOT NULL,
+    email text,
+    role text NOT NULL CHECK (role IN ('admin', 'editor')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    last_login_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, object_id)
+);
+
+-- Sessions are found by a hash of the cookie token, so the table never holds a usable token.
+CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
+    account_id uuid NOT NULL REFERENCES admin_accounts(id) ON DELETE CASCADE,
+    role text NOT NULL CHECK (role IN ('admin', 'editor')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS admin_sessions_account_id
+    ON admin_sessions (account_id);
+
+CREATE INDEX IF NOT EXISTS admin_sessions_expires_at
+    ON admin_sessions (expires_at);
+
+-- Topics -------------------------------------------------------------------------------------------
+
+-- A top-level topic has a NULL parent_slug, never an empty one, so the app only has to treat NULL
+-- as top level.
 CREATE TABLE IF NOT EXISTS topics (
     slug text PRIMARY KEY,
     title text NOT NULL,
     description text NOT NULL DEFAULT '',
     sort_order integer NOT NULL DEFAULT 0,
-    parent_slug text
+    parent_slug text,
+    icon text NOT NULL DEFAULT 'book-open',
+    CONSTRAINT topics_parent_slug_not_empty CHECK (parent_slug <> '')
 );
 
 CREATE INDEX IF NOT EXISTS topics_parent_order
     ON topics (parent_slug, sort_order, title);
 
+-- Articles -----------------------------------------------------------------------------------------
+
+-- topic_slug is the primary topic; article_topics holds every topic an article is listed under.
+-- body is the Tiptap document that pages and the editor show, and body_text its plain-text copy
+-- for search.
 CREATE TABLE IF NOT EXISTS articles (
     slug text PRIMARY KEY,
     title text NOT NULL,
@@ -24,7 +72,17 @@ CREATE TABLE IF NOT EXISTS articles (
         setweight(to_tsvector('english', title), 'A') ||
         setweight(to_tsvector('english', summary), 'B') ||
         setweight(to_tsvector('english', body_text), 'C')
-    ) STORED
+    ) STORED,
+    author_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    last_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    published_at timestamptz,
+    owner_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    review_due_on date,
+    last_reviewed_at timestamptz,
+    last_reviewer_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    -- Advanced by a trigger below whenever the review fields change, so a stale review form can't
+    -- overwrite a newer one.
+    review_version bigint NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS article_search
@@ -32,5 +90,232 @@ CREATE INDEX IF NOT EXISTS article_search
 
 CREATE INDEX IF NOT EXISTS articles_published_updated
     ON articles (updated DESC) WHERE published;
+
+-- No index on topic_slug: topic pages find their articles through article_topic_memberships, which
+-- an index on articles can't serve.
+
+-- Image cleanup and the public image route check every body that could still show an uploaded
+-- image. The app's queries use this exact expression, so each check is an index probe.
+CREATE INDEX IF NOT EXISTS articles_image_sources
+    ON articles USING gin ((jsonb_path_query_array(body, '$.** ? (@.type == "image").attrs.src')) jsonb_path_ops);
+
+-- Every topic an article is listed under, the primary one included.
+CREATE TABLE IF NOT EXISTS article_topics (
+    article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    topic_slug text NOT NULL,
+    PRIMARY KEY (article_slug, topic_slug)
+);
+
+CREATE INDEX IF NOT EXISTS article_topics_by_topic ON article_topics (topic_slug, article_slug);
+
+-- Previous slugs of published articles, which redirect to the current one. A slug is either an
+-- article's or a redirect's, never both; the triggers below keep it that way.
+CREATE TABLE IF NOT EXISTS article_slug_redirects (
+    old_slug text PRIMARY KEY,
+    article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS article_slug_redirects_by_article
+    ON article_slug_redirects (article_slug);
+
+-- Unpublished changes to an article, at most one set per article.
+CREATE TABLE IF NOT EXISTS article_working_drafts (
+    article_slug text PRIMARY KEY REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    slug text NOT NULL,
+    title text NOT NULL,
+    summary text NOT NULL,
+    topic_slug text NOT NULL,
+    topic_slugs text[] NOT NULL,
+    body jsonb NOT NULL,
+    body_text text NOT NULL,
+    updated timestamptz NOT NULL,
+    last_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS article_working_drafts_image_sources
+    ON article_working_drafts USING gin ((jsonb_path_query_array(body, '$.** ? (@.type == "image").attrs.src')) jsonb_path_ops);
+
+-- Article history: each draft save, publish and restore.
+CREATE TABLE IF NOT EXISTS article_revisions (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    slug text NOT NULL,
+    title text NOT NULL,
+    summary text NOT NULL,
+    topic_slug text NOT NULL,
+    topic_slugs text[] NOT NULL,
+    body jsonb NOT NULL,
+    body_text text NOT NULL,
+    published boolean NOT NULL,
+    kind text NOT NULL CHECK (kind IN ('baseline', 'draft', 'published', 'restored')),
+    created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    -- Rapid draft saves by one editor update the latest mergeable revision instead of adding rows.
+    -- Only draft saves set it, so publishes, restores and imported history are never merged into.
+    mergeable boolean NOT NULL DEFAULT false,
+    -- When a merged revision got its first save, so merging stops after a bounded span.
+    merged_since timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS article_revisions_history
+    ON article_revisions (article_slug, created_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS article_revisions_image_sources
+    ON article_revisions USING gin ((jsonb_path_query_array(body, '$.** ? (@.type == "image").attrs.src')) jsonb_path_ops);
+
+-- Uploaded images, served from /api/article-images/<id>. Cleanup removes old ones no body uses.
+CREATE TABLE IF NOT EXISTS article_images (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    content_type text NOT NULL CHECK (content_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')),
+    content bytea NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 5242880),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS article_images_created
+    ON article_images (created_at);
+
+-- Search insights ----------------------------------------------------------------------------------
+
+-- Searches that found nothing, counted per day.
+CREATE TABLE IF NOT EXISTS search_no_result_daily (
+    query_date date NOT NULL,
+    query text NOT NULL CHECK (char_length(query) BETWEEN 2 AND 64),
+    hits integer NOT NULL DEFAULT 1 CHECK (hits BETWEEN 1 AND 1000000),
+    PRIMARY KEY (query_date, query)
+);
+
+-- Today's search-miss labels per client, so each client counts once per label and can add only a
+-- few labels a day. Client hashes use a key held only in app memory and are kept for one day.
+CREATE TABLE IF NOT EXISTS search_no_result_clients (
+    query_date date NOT NULL,
+    client_hash bytea NOT NULL CHECK (octet_length(client_hash) = 32),
+    query text NOT NULL CHECK (char_length(query) BETWEEN 2 AND 64),
+    PRIMARY KEY (query_date, client_hash, query)
+);
+
+-- Article slugs ------------------------------------------------------------------------------------
+
+-- Writers which lock topic or article rows take this after topic locks and
+-- before article row locks. Triggers also cover ordinary SQL imports.
+CREATE OR REPLACE FUNCTION lock_article_slug_namespace()
+RETURNS void
+LANGUAGE sql
+AS $lock$
+    SELECT pg_advisory_xact_lock(hashtextextended('unewhaven-kb:article-slugs', 0));
+$lock$;
+
+-- An article can't take a slug a redirect uses, except its own former slug, whose redirect goes.
+CREATE OR REPLACE FUNCTION guard_article_canonical_slug()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $guard$
+DECLARE
+    alias_owner text;
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF NEW.slug = OLD.slug THEN
+            RETURN NEW;
+        END IF;
+    END IF;
+
+    PERFORM lock_article_slug_namespace();
+    SELECT article_slug INTO alias_owner FROM article_slug_redirects WHERE old_slug = NEW.slug;
+
+    IF NOT FOUND THEN
+        RETURN NEW;
+    END IF;
+
+    IF TG_OP = 'UPDATE' THEN
+        IF alias_owner = OLD.slug THEN
+            DELETE FROM article_slug_redirects WHERE old_slug = NEW.slug;
+            RETURN NEW;
+        END IF;
+    END IF;
+
+    RAISE unique_violation USING
+        MESSAGE = 'An article redirect already uses this slug.',
+        TABLE = 'article_slug_redirects',
+        CONSTRAINT = 'article_slug_redirects_pkey';
+END;
+$guard$;
+
+-- A redirect can't take a slug an article uses.
+CREATE OR REPLACE FUNCTION guard_article_alias_slug()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $guard$
+BEGIN
+    PERFORM lock_article_slug_namespace();
+
+    IF EXISTS (SELECT 1 FROM articles WHERE slug = NEW.old_slug) THEN
+        RAISE unique_violation USING
+            MESSAGE = 'An article already uses this slug.',
+            TABLE = 'article_slug_redirects',
+            CONSTRAINT = 'article_slug_redirects_pkey';
+    END IF;
+
+    RETURN NEW;
+END;
+$guard$;
+
+-- A renamed article keeps a redirect from its old slug if that slug was ever public.
+CREATE OR REPLACE FUNCTION record_article_slug_redirect()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $redirect$
+BEGIN
+    IF OLD.published OR EXISTS (
+        SELECT 1 FROM article_revisions
+        WHERE article_slug IN (OLD.slug, NEW.slug) AND slug = OLD.slug AND published
+    ) THEN
+        INSERT INTO article_slug_redirects (old_slug, article_slug) VALUES (OLD.slug, NEW.slug);
+    END IF;
+    RETURN NEW;
+END;
+$redirect$;
+
+CREATE OR REPLACE TRIGGER guard_article_canonical_slug
+    BEFORE INSERT OR UPDATE OF slug ON articles
+    FOR EACH ROW EXECUTE FUNCTION guard_article_canonical_slug();
+
+CREATE OR REPLACE TRIGGER guard_article_alias_slug
+    BEFORE INSERT OR UPDATE OF old_slug, article_slug ON article_slug_redirects
+    FOR EACH ROW EXECUTE FUNCTION guard_article_alias_slug();
+
+CREATE OR REPLACE TRIGGER record_article_slug_redirect
+    AFTER UPDATE OF slug ON articles
+    FOR EACH ROW WHEN (OLD.slug IS DISTINCT FROM NEW.slug)
+    EXECUTE FUNCTION record_article_slug_redirect();
+
+-- Article reviews ----------------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION advance_article_review_version()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $review$
+BEGIN
+    NEW.review_version := OLD.review_version + 1;
+    RETURN NEW;
+END;
+$review$;
+
+CREATE OR REPLACE TRIGGER advance_article_review_version
+    BEFORE UPDATE OF owner_id, review_due_on, last_reviewed_at, last_reviewer_id ON articles
+    FOR EACH ROW WHEN (
+        (OLD.owner_id, OLD.review_due_on, OLD.last_reviewed_at, OLD.last_reviewer_id)
+        IS DISTINCT FROM
+        (NEW.owner_id, NEW.review_due_on, NEW.last_reviewed_at, NEW.last_reviewer_id)
+    )
+    EXECUTE FUNCTION advance_article_review_version();
+
+-- Topic memberships ------------------------------------------------------------------------------
+
+-- Every topic an article is listed under. Replacing the view locks it until COMMIT, so it comes
+-- last. Keeping articles.topic_slug in it keeps the primary assignment visible if an SQL import
+-- supplies only the article row.
+CREATE OR REPLACE VIEW article_topic_memberships AS
+SELECT slug AS article_slug, topic_slug FROM articles
+UNION
+SELECT article_slug, topic_slug FROM article_topics;
 
 COMMIT;

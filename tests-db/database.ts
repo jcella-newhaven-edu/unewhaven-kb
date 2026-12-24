@@ -8,11 +8,13 @@ const dbDirectory = fileURLToPath(new URL("../db/", import.meta.url));
 
 export const schemaFile = `${dbDirectory}schema.sql`;
 export const seedFile = `${dbDirectory}dev-seed.sql`;
-// Name order, as db/Dockerfile and the README's setup loop apply them.
-export const migrationFiles = readdirSync(`${dbDirectory}migrations`)
+// Schema changes made after db/schema.sql, if any, in name order, as db/Dockerfile and the README's
+// setup loop apply them. Only *.sql files run, so the README there is left out.
+export const migrationsDirectory = `${dbDirectory}migrations/`;
+export const migrationFiles = readdirSync(migrationsDirectory)
   .filter((name) => name.endsWith(".sql"))
   .sort()
-  .map((name) => `${dbDirectory}migrations/${name}`);
+  .map((name) => `${migrationsDirectory}${name}`);
 
 export function testDatabaseAdminUrl() {
   const url = process.env.TEST_DATABASE_URL;

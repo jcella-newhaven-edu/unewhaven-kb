@@ -15,7 +15,7 @@ declare module "vitest" {
   }
 }
 
-/** One fresh database for the run, set up the way a new Compose volume is: schema, migrations, seed. */
+/** One fresh database for the run, set up the way a new Compose volume is: schema, any migrations, seed. */
 export default async function setup(project: TestProject) {
   const adminUrl = testDatabaseAdminUrl();
   const database = await createDatabase(adminUrl);

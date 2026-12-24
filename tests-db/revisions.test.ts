@@ -121,7 +121,7 @@ describe("recordRevision draft merging", () => {
 
   it.each(["published", "restored", "baseline"])("never merges into a %s revision, even one marked mergeable", async (kind) => {
     const { slug, topicSlug, save, editor } = await setup();
-    // Neither the app nor the migrations mark these mergeable, but an SQL import could.
+    // Neither the app nor the schema marks these mergeable, but an SQL import could.
     await queryRows(
       `INSERT INTO article_revisions
          (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, published, kind, editor_id,

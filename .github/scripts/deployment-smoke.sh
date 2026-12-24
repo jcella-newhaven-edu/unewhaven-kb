@@ -43,8 +43,13 @@ cp -a .next/static .next/standalone/.next/
 docker build --file db/Dockerfile --iidfile "$scratch/db-image" .
 db_image="$(cat "$scratch/db-image")"
 
-# A fresh volume runs the schema, every migration in order, and then the seed.
-expected_init="$(printf '%s\n' 000-schema.sql; (cd db/migrations && printf '%s\n' *.sql); printf '%s\n' 999-content.sql)"
+# A fresh volume runs the schema, any migrations in name order, and then the seed.
+expected_init="$(
+  shopt -s nullglob
+  printf '%s\n' 000-schema.sql
+  for migration in db/migrations/*.sql; do printf '%s\n' "${migration##*/}"; done
+  printf '%s\n' 999-content.sql
+)"
 actual_init="$(docker run --rm --entrypoint bash "$db_image" -c 'cd /docker-entrypoint-initdb.d && printf "%s\n" *')"
 if [[ "$actual_init" != "$expected_init" ]]; then
   printf 'Unexpected database init order:\n%s\n' "$actual_init" >&2

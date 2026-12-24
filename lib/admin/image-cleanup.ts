@@ -1,7 +1,7 @@
 import "server-only";
 import { withTransaction } from "@/lib/postgres";
 
-// Matches the image-source indexes in db/migrations/008, so each lookup is an index probe.
+// Matches the image-source indexes in db/schema.sql, so each lookup is an index probe.
 function referencedBy(table: string) {
   return `EXISTS (
     SELECT 1 FROM ${table} source

@@ -49,7 +49,7 @@ describe("public image lookup", () => {
     expect(await lookUp("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")).toBeUndefined();
   });
 
-  it("uses the image-source index from migration 008 instead of reading every published body", async () => {
+  it("uses the articles_image_sources index instead of reading every published body", async () => {
     const id = await createImage();
     const topicSlug = await createTopic();
     const client = new Client({ connectionString: process.env.DATABASE_URL });

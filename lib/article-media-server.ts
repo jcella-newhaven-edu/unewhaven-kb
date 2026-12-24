@@ -16,7 +16,7 @@ export function detectArticleImageType(bytes: Buffer) {
 /**
  * Finds an uploaded image ($1) and whether a published article shows it. $2 is true when the browser
  * already has the bytes. The published check matches the articles_image_sources index from
- * db/migrations/008, so it is an index probe rather than a read of every published body, and it
+ * db/schema.sql, so it is an index probe rather than a read of every published body, and it
  * runs once per request.
  */
 export const articleImageLookupQuery = `WITH shown AS MATERIALIZED (
