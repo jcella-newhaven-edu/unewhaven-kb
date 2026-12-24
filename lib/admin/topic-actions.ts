@@ -7,6 +7,7 @@ import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { withTransaction } from "@/lib/postgres";
+import { topicUsedByTrash } from "@/lib/trash";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
 
 export type TopicActionState = {
@@ -33,7 +34,10 @@ type TopicVersion = {
   icon: string;
   parentSlug: string | null;
   hasChildren: boolean;
+  /** Articles not in the trash, or their working drafts, use the topic. */
   hasArticles: boolean;
+  /** Articles in the trash that use the topic, through the article or its working draft. */
+  trashedCount: number;
 };
 
 const signIn = { error: "Sign in with an editorial account to change topics.", signInRequired: true };
@@ -111,15 +115,19 @@ async function canUseParent(client: PoolClient, parentSlug: string | null) {
 
 async function currentTopic(client: PoolClient, slug: string) {
   const { rows } = await client.query<TopicVersion>(
-    `SELECT t.xmin::text AS "updatedToken", t.title, t.description, t.sort_order AS "sortOrder", t.icon,
+    `WITH uses AS (
+       SELECT a.slug AS article_slug, a.deleted_at IS NOT NULL AS trashed FROM articles a
+       WHERE EXISTS (SELECT 1 FROM article_topic_memberships m WHERE m.article_slug = a.slug AND m.topic_slug = $1)
+          OR EXISTS (
+            SELECT 1 FROM article_working_drafts d
+            WHERE d.article_slug = a.slug AND (d.topic_slug = $1 OR $1 = ANY(d.topic_slugs))
+          )
+     )
+     SELECT t.xmin::text AS "updatedToken", t.title, t.description, t.sort_order AS "sortOrder", t.icon,
             t.parent_slug AS "parentSlug",
             EXISTS (SELECT 1 FROM topics c WHERE c.parent_slug = t.slug) AS "hasChildren",
-            (
-              EXISTS (SELECT 1 FROM article_topic_memberships m WHERE m.topic_slug = t.slug)
-              OR EXISTS (
-                SELECT 1 FROM article_working_drafts d WHERE d.topic_slug = t.slug OR t.slug = ANY(d.topic_slugs)
-              )
-            ) AS "hasArticles"
+            EXISTS (SELECT 1 FROM uses WHERE NOT trashed) AS "hasArticles",
+            (SELECT count(DISTINCT article_slug) FROM uses WHERE trashed)::integer AS "trashedCount"
      FROM topics t WHERE t.slug = $1`,
     [slug],
   );
@@ -257,6 +265,7 @@ export async function deleteTopic(_previous: TopicActionState, form: FormData): 
       const current = await currentTopic(client, slug);
       if (current?.updatedToken !== updatedToken) return staleTopic;
       if (current.hasArticles) return { error: "Move this topic’s articles before deleting the topic." };
+      if (current.trashedCount) return { error: topicUsedByTrash(current.trashedCount) };
       if (current.hasChildren) return { error: "Move or delete this topic’s subtopics before deleting the topic." };
 
       await client.query("DELETE FROM topics WHERE slug = $1", [slug]);

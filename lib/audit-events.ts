@@ -6,6 +6,7 @@
 import { isArticleSlug } from "@/lib/admin/validation";
 import { shortDate } from "@/lib/date-format";
 import { formatAlertTime, isAlertSeverity, severityLabel } from "@/lib/site-alerts";
+import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 
 /** Events older than this many days are deleted when an administrator opens the Activity page. */
 export const AUDIT_RETENTION_DAYS = 730;
@@ -44,7 +45,9 @@ export const auditActions = {
   "article.topics_changed": { entity: "article", label: "Article topics changed" },
   "article.review_settings_changed": { entity: "article", label: "Review owner or date changed" },
   "article.reviewed": { entity: "article", label: "Article marked reviewed" },
-  "article.deleted": { entity: "article", label: "Article deleted" },
+  "article.trashed": { entity: "article", label: "Article moved to the trash" },
+  "article.restored": { entity: "article", label: "Article restored from the trash" },
+  "article.purged": { entity: "article", label: "Article deleted permanently" },
   "topic.created": { entity: "topic", label: "Topic created" },
   "topic.updated": { entity: "topic", label: "Topic changed" },
   "topic.deleted": { entity: "topic", label: "Topic deleted" },
@@ -337,8 +340,25 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
         detail: typeof next === "string" && next ? `Next review ${formatValue("reviewDueOn", next)}.` : "No next review date.",
       };
     }
-    case "article.deleted":
-      return { summary: `Deleted ${name}`, detail: details.published === true ? "It was published." : "It was a draft." };
+    case "article.trashed":
+      return {
+        summary: `Moved ${name} to the trash`,
+        detail: details.wasPublished === true ? "It was published and is now unpublished." : "It was a draft.",
+      };
+    case "article.restored":
+      return {
+        summary: `Restored ${name} from the trash`,
+        detail: details.wasPublished === true ? "It was published before; it comes back unpublished." : "It comes back as a draft.",
+      };
+    case "article.purged": {
+      const by = typeof details.deletedBy === "string" && details.deletedBy ? ` by ${details.deletedBy}` : "";
+      const when = typeof details.deletedAt === "string" && !Number.isNaN(Date.parse(details.deletedAt))
+        ? ` on ${formatAlertTime(new Date(details.deletedAt))}` : "";
+      return {
+        summary: details.automatic === true ? `Deleted ${name} permanently after ${TRASH_RETENTION_DAYS} days in the trash` : `Deleted ${name} permanently`,
+        detail: `Moved to the trash${by}${when}.${details.wasPublished === true ? " It had been published." : ""}`,
+      };
+    }
     case "topic.created":
       return { summary: `Created topic ${name}`, detail: null };
     case "topic.updated":

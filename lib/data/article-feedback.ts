@@ -253,7 +253,7 @@ export async function listArticleFeedback() {
             sum(f.helpful)::integer AS helpful, sum(f.not_helpful)::integer AS "notHelpful",
             sum(f.distinct_clients)::integer AS readers,
             ${feedbackReasons.map(({ id }) => `sum(f.${id})::integer AS ${id}`).join(", ")}
-     FROM article_feedback_daily f JOIN articles a ON a.slug = f.article_slug
+     FROM article_feedback_daily f JOIN articles a ON a.slug = f.article_slug AND a.deleted_at IS NULL
      WHERE f.day >= $1::date - ${FEEDBACK_REPORT_DAYS - 1}
      GROUP BY f.article_slug, a.title, a.published`,
     [day],

@@ -13,10 +13,12 @@ import {
 } from "@/lib/admin/articles";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import AdminArticleForm from "../editor";
-import { DeleteArticle } from "../delete";
+import { MoveToTrash } from "../move-to-trash";
 import ArticleRevisions from "../revision-history";
 import { adminStyles as styles } from "../../admin-styles";
 import { dateTime } from "@/lib/date-format";
+import { TRASH_RETENTION_DAYS } from "@/lib/trash";
+import AdminFeedback from "../../admin-feedback";
 
 function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAttribution }: {
   article: AdminArticle;
@@ -102,6 +104,28 @@ export default function EditAdminArticle({
           getAdminArticle(slug), listAdminTopics(), listArticleOwners(), listArticleRevisions(slug), searchParams,
         ]);
         if (!article) notFound();
+        if ("trashed" in article) {
+          // A trashed article can't be edited; every action refuses it too.
+          return (
+            <>
+              <AdminHeader title="Article in the trash" session={session}>
+                <AdminBackLink section="articles" />
+              </AdminHeader>
+              <AdminFeedback status="warning" className="max-w-3xl">
+                <strong>{article.title}</strong> is in the trash, so it can’t be edited.{" "}
+                {session.role === "admin" ? (
+                  <>
+                    Restore it from{" "}
+                    <Link href="/admin/trash" className={styles.backLink} prefetch={false}>Trash</Link>{" "}
+                    to edit it again. Articles are deleted permanently {TRASH_RETENTION_DAYS} days after they are moved there.
+                  </>
+                ) : (
+                  <>Ask an administrator to restore it from Trash. Articles are deleted permanently {TRASH_RETENTION_DAYS} days after they are moved there.</>
+                )}
+              </AdminFeedback>
+            </>
+          );
+        }
 
         return (
           <>
@@ -137,7 +161,7 @@ export default function EditAdminArticle({
               }
               saved={typeof query.saved === "string" ? query.saved : undefined}
               deletion={session.role === "admin" && (
-                <DeleteArticle slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />
+                <MoveToTrash slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />
               )}
             />
           </>

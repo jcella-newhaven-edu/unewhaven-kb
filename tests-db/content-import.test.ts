@@ -202,7 +202,7 @@ describe("content import", () => {
         error: "The file has references that cannot be imported.",
         issues: [
           `The file redirects “${oldSlug}” to “${renamed}”, but an article here still uses “${oldSlug}”. `
-          + `Rename that article to “${renamed}” or delete it, then import again.`,
+          + `Rename that article to “${renamed}”, or delete it and then delete it permanently from the trash, then import again.`,
         ],
       });
 

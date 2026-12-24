@@ -4,9 +4,9 @@ import type { JSONContent } from "@tiptap/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createArticle,
-  deleteArticle,
   discardWorkingDraft,
   restoreArticleRevision,
+  trashArticle,
   unpublishArticle,
   updateArticle,
 } from "@/lib/admin/actions";
@@ -19,6 +19,7 @@ import { planContentTransfer } from "@/lib/admin/content-transfer-import";
 import { removeOrphanedImages } from "@/lib/admin/image-cleanup";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import { createTopic as createTopicAction, deleteTopic, updateTopic } from "@/lib/admin/topic-actions";
+import { purgeArticle } from "@/lib/admin/trash-actions";
 import { AUDIT_RETENTION_DAYS, parseActivityFilters } from "@/lib/audit-events";
 import { listActivity } from "@/lib/data/audit-log";
 import { queryRows, withTransaction } from "@/lib/postgres";
@@ -204,7 +205,7 @@ describe("recordAudit", () => {
 });
 
 describe("article actions", () => {
-  it("records creating, saving, publishing, unpublishing and deleting an article", async () => {
+  it("records creating, saving, publishing, unpublishing and trashing an article", async () => {
     const editor = await signInAs("editor");
     const topicSlug = await createTopic();
     const slug = uniqueSlug("lifecycle");
@@ -221,8 +222,8 @@ describe("article actions", () => {
 
     const admin = await signInAs("admin");
     const tokens = await articleTokens(slug);
-    expect(await run(deleteArticle({}, formOf({ slug, updatedToken: tokens.updatedToken, draftToken: "" })))).toEqual({
-      redirectedTo: "/admin?deleted=1",
+    expect(await run(trashArticle({}, formOf({ slug, updatedToken: tokens.updatedToken, draftToken: "" })))).toEqual({
+      redirectedTo: "/admin?trashed=1",
     });
 
     const editorEvents = await byActor(editor.id);
@@ -242,11 +243,11 @@ describe("article actions", () => {
     expect(JSON.stringify(editorEvents)).not.toContain("Version 2");
 
     expect(await byActor(admin.id)).toEqual([expect.objectContaining({
-      action: "article.deleted",
+      action: "article.trashed",
       entityId: slug,
       entityLabel: "VPN setup guide",
       actorRole: "admin",
-      details: { published: false, topics: [topicSlug], workingDraft: false },
+      details: { wasPublished: false, topics: [topicSlug], workingDraft: false },
     })]);
   });
 
@@ -623,19 +624,31 @@ describe("listActivity", () => {
     expect(reused.events.map(({ action, entityLabel }) => [action, entityLabel])).toEqual([["article.created", "Second"]]);
   });
 
-  it("doesn't link a deleted article's events to a new article with the same slug", async () => {
+  it("doesn't link a permanently deleted article's events to a new article with the same slug", async () => {
     const admin = await signInAs("admin");
     const topicSlug = await createTopic();
     const slug = uniqueSlug("deleted");
     await run(createArticle({}, formOf({ slug, title: "Old", summary: "", topicSlug, published: "false", body: body("One") })));
     const tokens = await articleTokens(slug);
-    await run(deleteArticle({}, formOf({ slug, updatedToken: tokens.updatedToken, draftToken: "" })));
+    await run(trashArticle({}, formOf({ slug, updatedToken: tokens.updatedToken, draftToken: "" })));
+    // In the trash the article still exists, so its events link to it.
+    const trashed = await listActivity(parseActivityFilters({ actor: admin.id }));
+    expect(trashed.events.map(({ action, href }) => [action, href])).toEqual([
+      ["article.trashed", `/admin/articles/${slug}`],
+      ["article.created", `/admin/articles/${slug}`],
+    ]);
+    const [{ deletedToken }] = await queryRows<{ deletedToken: string }>(
+      `SELECT to_char(deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "deletedToken" FROM articles WHERE slug = $1`,
+      [slug],
+    );
+    await run(purgeArticle({}, formOf({ slug, deletedToken })));
     await run(createArticle({}, formOf({ slug, title: "New", summary: "", topicSlug, published: "false", body: body("Two") })));
 
     const { events: rows } = await listActivity(parseActivityFilters({ actor: admin.id }));
     expect(rows.map(({ action, entityLabel, href }) => [action, entityLabel, href])).toEqual([
       ["article.created", "New", `/admin/articles/${slug}`],
-      ["article.deleted", "Old", null],
+      ["article.purged", "Old", null],
+      ["article.trashed", "Old", null],
       ["article.created", "Old", null],
     ]);
   });

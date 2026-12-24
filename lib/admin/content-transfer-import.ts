@@ -14,11 +14,19 @@ type Article = ValidatedTransfer["articles"][number];
 type Image = ValidatedTransfer["images"][number];
 type Redirect = ValidatedTransfer["redirects"][number];
 type StoredTopic = { slug: string; parentSlug: string | null; revision: string };
-type StoredArticle = { slug: string; revision: string; draftRevision: string | null };
-type StoredRedirect = { oldSlug: string; articleSlug: string };
+type StoredArticle = { slug: string; revision: string; draftRevision: string | null; trashed: boolean };
+type StoredRedirect = { oldSlug: string; articleSlug: string; trashed: boolean };
 type StoredImage = { id: string; revision: string; contentType: string; digest: string | null };
 
-type OldSlugUse = { slug: string; articleSlug: string | null; revision: string | null };
+type OldSlugUse = {
+  slug: string;
+  /** The article an existing redirect from the slug leads to, and whether it is in the trash. */
+  articleSlug: string | null;
+  targetTrashed: boolean;
+  /** Set when an article here uses the slug, with whether it is in the trash. */
+  revision: string | null;
+  trashed: boolean;
+};
 
 type TransferPlan = {
   topics: Topic[];
@@ -63,22 +71,32 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
   );
   const articleSlugs = data.articles.map(({ slug }) => slug);
   const { rows: storedArticles } = await client.query<StoredArticle>(
-    `SELECT a.slug, a.xmin::text AS revision, d.xmin::text AS "draftRevision"
+    `SELECT a.slug, a.xmin::text AS revision, d.xmin::text AS "draftRevision", a.deleted_at IS NOT NULL AS trashed
      FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug
      WHERE a.slug = ANY($1::text[]) ORDER BY a.slug`,
     [articleSlugs],
   );
   const { rows: redirects } = await client.query<StoredRedirect>(
-    `SELECT old_slug AS "oldSlug", article_slug AS "articleSlug"
-     FROM article_slug_redirects WHERE old_slug = ANY($1::text[]) ORDER BY old_slug`,
+    `SELECT r.old_slug AS "oldSlug", r.article_slug AS "articleSlug", a.deleted_at IS NOT NULL AS trashed
+     FROM article_slug_redirects r JOIN articles a ON a.slug = r.article_slug
+     WHERE r.old_slug = ANY($1::text[]) ORDER BY r.old_slug`,
     [articleSlugs],
   );
 
   const topics = selectChanges(data.topics, storedTopics, mode);
   const articles = selectChanges(data.articles, storedArticles, mode);
-  const issues = redirects.slice(0, 20).map(({ oldSlug, articleSlug }) => (
-    `Article slug “${oldSlug}” is reserved by a redirect to “${articleSlug}”. Choose another slug.`
+  const issues = redirects.slice(0, 20).map(({ oldSlug, articleSlug, trashed }) => (trashed
+    ? `Article slug “${oldSlug}” is reserved by a redirect to “${articleSlug}”, which is in the trash. `
+      + "Restore that article and rename it, or delete it permanently, then import again."
+    : `Article slug “${oldSlug}” is reserved by a redirect to “${articleSlug}”. Choose another slug.`
   ));
+  // An article in the trash is never overwritten or brought back by an import, in either mode.
+  for (const { slug, trashed } of storedArticles) {
+    if (issues.length >= 20) break;
+    if (trashed) {
+      issues.push(`Article “${slug}” is in the trash here. Restore it or delete it permanently, then import again.`);
+    }
+  }
   const drafted = new Set(storedArticles.filter(({ draftRevision }) => draftRevision !== null).map(({ slug }) => slug));
   for (const { slug, published } of articles.changes) {
     if (issues.length >= 20) break;
@@ -113,9 +131,11 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
  */
 async function resolveRedirects(client: PoolClient, redirects: Redirect[], mode: TransferMode, issues: string[]) {
   const { rows: stored } = await client.query<OldSlugUse>(
-    `SELECT old.slug, r.article_slug AS "articleSlug", a.xmin::text AS revision
+    `SELECT old.slug, r.article_slug AS "articleSlug", COALESCE(target.deleted_at IS NOT NULL, false) AS "targetTrashed",
+            a.xmin::text AS revision, COALESCE(a.deleted_at IS NOT NULL, false) AS trashed
      FROM unnest($1::text[]) AS old(slug)
      LEFT JOIN article_slug_redirects r ON r.old_slug = old.slug
+     LEFT JOIN articles target ON target.slug = r.article_slug
      LEFT JOIN articles a ON a.slug = old.slug
      WHERE r.old_slug IS NOT NULL OR a.slug IS NOT NULL
      ORDER BY old.slug`,
@@ -130,15 +150,26 @@ async function resolveRedirects(client: PoolClient, redirects: Redirect[], mode:
     const use = existing.get(oldSlug);
     if (use?.revision) {
       if (issues.length < 20) {
-        issues.push(
-          `The file redirects “${oldSlug}” to “${articleSlug}”, but an article here still uses “${oldSlug}”. `
-          + `Rename that article to “${articleSlug}” or delete it, then import again.`,
-        );
+        issues.push(use.trashed
+          ? `The file redirects “${oldSlug}” to “${articleSlug}”, but an article in the trash here still uses “${oldSlug}”. `
+            + "Restore it and rename it, or delete it permanently, then import again."
+          : `The file redirects “${oldSlug}” to “${articleSlug}”, but an article here still uses “${oldSlug}”. `
+            + `Rename that article to “${articleSlug}”, or delete it and then delete it permanently from the trash, then import again.`);
       }
     } else if (!use) {
       changes.push(redirect);
       counts.created += 1;
     } else if (use.articleSlug !== articleSlug && mode === "update") {
+      if (use.targetTrashed) {
+        // Moving the redirect would take an old URL away from the trashed article for good.
+        if (issues.length < 20) {
+          issues.push(
+            `The file redirects “${oldSlug}” to “${articleSlug}”, but “${oldSlug}” redirects to “${use.articleSlug}”, which is in the trash here. `
+            + "Restore that article or delete it permanently, then import again.",
+          );
+        }
+        continue;
+      }
       changes.push(redirect);
       counts.updated += 1;
     } else {

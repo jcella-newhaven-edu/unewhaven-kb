@@ -144,10 +144,10 @@ describe("recordRevision draft merging", () => {
         [slug],
       )).rows;
       const article = await readLockedArticle(client, slug, token);
-      expect(article).not.toBeNull();
-      await recordBaseline(client, { ...article!, lastEditorId: editor });
+      if (!article || article === "trashed") throw new Error("The article should be locked.");
+      await recordBaseline(client, { ...article, lastEditorId: editor });
       // A second baseline is never added once history exists.
-      await recordBaseline(client, { ...article!, lastEditorId: editor });
+      await recordBaseline(client, { ...article, lastEditorId: editor });
     });
     // Make the baseline look like a mergeable draft by this editor in every other respect.
     await queryRows("UPDATE article_revisions SET created_at = statement_timestamp() WHERE article_slug = $1", [slug]);

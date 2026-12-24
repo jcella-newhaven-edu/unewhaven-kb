@@ -34,9 +34,12 @@ async function freshDatabase(files: string[]) {
 async function schemaSnapshot(client: Client) {
   const query = async (sql: string) => (await client.query(sql)).rows;
   return {
+    // Columns in order, numbered without the gaps dropped columns leave in ordinal_position, so a
+    // column a migration adds back at the end compares equal to the same column in db/schema.sql.
     columns: await query(
-      `SELECT table_name, column_name, ordinal_position, data_type, udt_name, is_nullable, column_default,
-              is_generated, generation_expression, is_identity
+      `SELECT table_name, column_name,
+              row_number() OVER (PARTITION BY table_name ORDER BY ordinal_position)::integer AS position,
+              data_type, udt_name, is_nullable, column_default, is_generated, generation_expression, is_identity
        FROM information_schema.columns WHERE table_schema = 'public'
        ORDER BY table_name, ordinal_position`,
     ),
@@ -69,6 +72,17 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 // Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
 // a database as it was before those migrations, which the migrations must bring back exactly.
 const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit_events"];
+// Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
+// drops its constraints and indexes too.
+const columnsAddedByMigrations = { articles: ["deleted_at", "deleted_by", "was_published"] };
+
+/** Takes a fresh schema back to before the migrations, so they can be applied to it. */
+async function dropMigratedObjects(client: Client) {
+  await client.query(`DROP TABLE ${tablesAddedByMigrations.join(", ")}`);
+  for (const [table, columns] of Object.entries(columnsAddedByMigrations)) {
+    await client.query(`ALTER TABLE ${table} ${columns.map((column) => `DROP COLUMN ${column}`).join(", ")}`);
+  }
+}
 
 const sampleSlug = "cloud-dev-reset-password";
 const sampleTopic = "cloud-dev-it";
@@ -94,7 +108,8 @@ describe("db/schema.sql and migrations", () => {
                 to_regclass('public.audit_events_recent')::text AS "auditRecent",
                 to_regclass('public.audit_events_entity')::text AS "auditEntity",
                 to_regclass('public.audit_events_actor')::text AS "auditActor",
-                to_regclass('public.audit_events_slug_changes')::text AS "auditSlugChanges"`,
+                to_regclass('public.audit_events_slug_changes')::text AS "auditSlugChanges",
+                to_regclass('public.articles_trash')::text AS "articlesTrash"`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
@@ -108,7 +123,29 @@ describe("db/schema.sql and migrations", () => {
         auditEntity: "audit_events_entity",
         auditActor: "audit_events_actor",
         auditSlugChanges: "audit_events_slug_changes",
+        articlesTrash: "articles_trash",
       });
+
+      // The trash fields go together, and a trashed article can never be published.
+      await client.query("INSERT INTO topics (slug, title) VALUES ('trash-topic', 'Trash topic')");
+      const article = (slug: string, published: boolean, trash: string) => client.query(
+        `INSERT INTO articles (slug, title, topic_slug, body, body_text, published, updated, deleted_at, deleted_by, was_published)
+         SELECT $1, 'Title', 'trash-topic', '{}'::jsonb, '', $2, now(), deleted_at, deleted_by, was_published
+         FROM (VALUES ${trash}) AS trash(deleted_at, deleted_by, was_published)`,
+        [slug, published],
+      );
+      await article("live", true, "(NULL::timestamptz, NULL::uuid, NULL::boolean)");
+      await article("trashed", false, "(now(), NULL::uuid, true)");
+      await expect(article("public-trash", true, "(now(), NULL::uuid, true)")).rejects.toThrow(/articles_trash_not_published/);
+      await expect(article("no-flag", false, "(now(), NULL::uuid, NULL::boolean)")).rejects.toThrow(/articles_trash_fields/);
+      await expect(article("half", false, "(NULL::timestamptz, NULL::uuid, false)")).rejects.toThrow(/articles_trash_fields/);
+      await expect(client.query("UPDATE articles SET published = true WHERE slug = 'trashed'"))
+        .rejects.toThrow(/articles_trash_not_published/);
+      await expect(client.query("UPDATE articles SET deleted_at = now(), was_published = true WHERE slug = 'live'"))
+        .rejects.toThrow(/articles_trash_not_published/);
+      await expect(client.query(
+        "UPDATE articles SET deleted_by = (SELECT gen_random_uuid()) WHERE slug = 'live'",
+      )).rejects.toThrow(/articles_trash_fields|articles_deleted_by_fkey/);
 
       // Action names have a fixed form, entity types a fixed list, and details are an object.
       const audit = (action: string, entityType = "article", details = "{}") => client.query(
@@ -134,7 +171,13 @@ describe("db/schema.sql and migrations", () => {
     const upgraded = await freshDatabase([schemaFile]);
     const expected = await withClient(fresh, schemaSnapshot);
     const actual = await withClient(upgraded, async (client) => {
-      await client.query(`DROP TABLE ${tablesAddedByMigrations.join(", ")}`);
+      await dropMigratedObjects(client);
+      const { rows: [before] } = await client.query<{ trash: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1 FROM information_schema.columns WHERE table_name = 'articles' AND column_name = 'deleted_at'
+         ) AS trash`,
+      );
+      expect(before.trash).toBe(false);
       for (const file of migrationFiles) await applySqlFile(client, file);
       return schemaSnapshot(client);
     });

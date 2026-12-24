@@ -37,7 +37,7 @@ const events = [
     lastOccurredAt: new Date("2026-12-24T15:25:00Z"),
     details: { changed: ["content"] },
   }),
-  event({ id: "3", action: "article.deleted", actorId: null, actorName: "Former Editor", actorRole: "editor", entityLabel: "Old page", entityId: "old", href: null, articleSlug: null, details: { published: false } }),
+  event({ id: "3", action: "article.purged", actorId: null, actorName: "Former Editor", actorRole: "editor", entityLabel: "Old page", entityId: "old", href: null, articleSlug: null, details: { wasPublished: false } }),
   event({ id: "4", action: "image.cleanup", actorId: null, actorName: null, actorRole: null, entityType: "image", entityId: null, entityLabel: null, href: null, articleSlug: null, details: { removed: 3 } }),
 ];
 

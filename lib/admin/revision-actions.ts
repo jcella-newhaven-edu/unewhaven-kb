@@ -21,7 +21,10 @@ export async function readArticleRevisionText(slug: unknown, id: unknown): Promi
     }
 
     const [revision] = await queryRows<{ bodyText: string }>(
-      'SELECT body_text AS "bodyText" FROM article_revisions WHERE article_slug = $1 AND id = $2',
+      // A trashed article's history stays hidden until it is restored.
+      `SELECT r.body_text AS "bodyText" FROM article_revisions r
+       JOIN articles a ON a.slug = r.article_slug AND a.deleted_at IS NULL
+       WHERE r.article_slug = $1 AND r.id = $2`,
       [slug, id],
     );
     return revision ?? { error: "This revision is no longer available. Reload the page." };

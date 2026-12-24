@@ -10,6 +10,7 @@ import {
   validReviewDate,
 } from "@/lib/admin/validation";
 import { withTransaction } from "@/lib/postgres";
+import { articleInTrash } from "@/lib/trash";
 
 const filters = ["status", "q", "review", "owner", "sort", "dir"];
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
@@ -37,16 +38,18 @@ export async function markArticleReviewed(
 
   const { slug, updatedToken } = version.data;
   try {
-    const recorded = await withTransaction(async (client) => {
+    const recorded = await withTransaction(async (client): Promise<boolean | "trashed"> => {
       // The previous due date, read under the row lock the update then takes over.
-      const { rows: [before] } = await client.query<{ title: string; reviewDueOn: string | null }>(
-        `SELECT title, to_char(review_due_on, 'YYYY-MM-DD') AS "reviewDueOn" FROM articles
-         WHERE slug = $1 AND to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $2
-           AND review_version = $3::bigint
+      const { rows: [before] } = await client.query<{ title: string; reviewDueOn: string | null; trashed: boolean; current: boolean }>(
+        `SELECT title, to_char(review_due_on, 'YYYY-MM-DD') AS "reviewDueOn", deleted_at IS NOT NULL AS trashed,
+                to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $2
+                  AND review_version = $3::bigint AS current
+         FROM articles WHERE slug = $1
          FOR UPDATE`,
         [slug, updatedToken, reviewToken],
       );
-      if (!before) return false;
+      if (before?.trashed) return "trashed";
+      if (!before?.current) return false;
       const { rowCount } = await client.query(
         `UPDATE articles a
          SET review_due_on = $4::date,
@@ -66,6 +69,7 @@ export async function markArticleReviewed(
       });
       return true;
     });
+    if (recorded === "trashed") return { error: articleInTrash };
     if (!recorded) return { error: "This article or its review schedule changed. Reload the page and try again." };
   } catch (error) {
     console.error("Recording the article review failed.", error);

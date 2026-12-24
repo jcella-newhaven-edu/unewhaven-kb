@@ -141,7 +141,21 @@ describe("describeAuditEvent", () => {
       .toBe("Changed the topics of “VPN setup” from it to network, it");
     expect(describe_("article.revision_restored", { revisionId: "12", workingDraft: true, changed: [] }).summary)
       .toBe("Restored revision 12 of “VPN setup” as a working draft");
-    expect(describe_("article.deleted", { published: true })).toEqual({ summary: "Deleted “VPN setup”", detail: "It was published." });
+    expect(describe_("article.trashed", { wasPublished: true }))
+      .toEqual({ summary: "Moved “VPN setup” to the trash", detail: "It was published and is now unpublished." });
+    expect(describe_("article.trashed", { wasPublished: false }).detail).toBe("It was a draft.");
+    expect(describe_("article.restored", { wasPublished: true }))
+      .toEqual({ summary: "Restored “VPN setup” from the trash", detail: "It was published before; it comes back unpublished." });
+    expect(describe_("article.purged", { automatic: false, deletedBy: "Pat Admin", deletedAt: "2026-12-01T15:00:00.000Z", wasPublished: true }))
+      .toEqual({
+        summary: "Deleted “VPN setup” permanently",
+        detail: "Moved to the trash by Pat Admin on Dec 1, 2026, 10:00 AM EST. It had been published.",
+      });
+    expect(describe_("article.purged", { automatic: true, deletedBy: null, deletedAt: "2026-12-01T15:00:00.000Z", wasPublished: false }))
+      .toEqual({
+        summary: "Deleted “VPN setup” permanently after 30 days in the trash",
+        detail: "Moved to the trash on Dec 1, 2026, 10:00 AM EST.",
+      });
   });
 
   it("formats owners, review dates, alert severities and Eastern times", () => {

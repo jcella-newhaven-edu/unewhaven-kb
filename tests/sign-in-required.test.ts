@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createArticle,
-  deleteArticle,
   discardWorkingDraft,
   restoreArticleRevision,
+  trashArticle,
   unpublishArticle,
   updateArticle,
 } from "@/lib/admin/actions";
@@ -11,6 +11,7 @@ import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import { readArticleRevisionText } from "@/lib/admin/revision-actions";
 import { createTopic, deleteTopic, updateTopic } from "@/lib/admin/topic-actions";
+import { purgeArticle, restoreArticle } from "@/lib/admin/trash-actions";
 import { queryRows, withTransaction } from "@/lib/postgres";
 
 vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn(), getAdminSession: vi.fn() }));
@@ -24,7 +25,9 @@ const formActions = {
   unpublishArticle,
   discardWorkingDraft,
   restoreArticleRevision,
-  deleteArticle,
+  trashArticle,
+  restoreArticle,
+  purgeArticle,
   markArticleReviewed,
   createTopic,
   updateTopic,
@@ -59,12 +62,18 @@ describe("an expired or missing session", () => {
     expect(result).toEqual({ error: "Your sign-in could not be checked. Try again." });
   });
 
-  it.each([["deleteArticle", deleteArticle], ["deleteTopic", deleteTopic]] as const)(
+  it.each([
+    ["trashArticle", trashArticle, /^Only administrators can move articles to the trash/],
+    ["restoreArticle", restoreArticle, /^Only administrators can restore articles/],
+    ["purgeArticle", purgeArticle, /^Only administrators can delete articles permanently/],
+    ["deleteTopic", deleteTopic, /^Only administrators can delete/],
+  ] as const)(
     "%s keeps its administrator message for a signed-in editor",
-    async (_name, action) => {
+    async (_name, action, message) => {
       vi.mocked(readAdminSession).mockResolvedValue({ id: "editor", displayName: "Editor", email: null, role: "editor" });
       const result = await action({}, new FormData());
-      expect(result).toEqual({ error: expect.stringMatching(/^Only administrators can delete/) });
+      expect(result).toEqual({ error: expect.stringMatching(message) });
+      expect(withTransaction).not.toHaveBeenCalled();
     },
   );
 });

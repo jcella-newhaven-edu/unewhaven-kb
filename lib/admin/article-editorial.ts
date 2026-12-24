@@ -26,21 +26,33 @@ const snapshotFields = 'slug, title, summary, topic_slug AS "topicSlug", body, b
 const topicSlugsField = 'topic_slugs AS "topicSlugs"';
 const updatedVersion = `to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
-export async function readLockedArticle(client: PoolClient, slug: string, updatedToken: string) {
-  const { rows: [article] } = await client.query<Omit<LockedArticle, "topicSlugs">>(
+/**
+ * Locks an article for a change and returns it, or null if it is gone or `updatedToken` is out of
+ * date, or "trashed" if it is in the trash: every change refuses a trashed article, whatever the
+ * token, so the editor learns why.
+ */
+export async function readLockedArticle(
+  client: PoolClient,
+  slug: string,
+  updatedToken: string,
+): Promise<LockedArticle | "trashed" | null> {
+  const { rows: [article] } = await client.query<Omit<LockedArticle, "topicSlugs"> & { trashed: boolean }>(
     `SELECT ${snapshotFields}, ${updatedVersion} AS "updatedToken", review_version::text AS "reviewToken",
-            published, last_editor_id AS "lastEditorId"
-     FROM articles WHERE slug = $1 AND ${updatedVersion} = $2 FOR UPDATE`,
-    [slug, updatedToken],
+            published, last_editor_id AS "lastEditorId", deleted_at IS NOT NULL AS trashed
+     FROM articles WHERE slug = $1 FOR UPDATE`,
+    [slug],
   );
   if (!article) return null;
+  const { trashed, ...locked } = article;
+  if (trashed) return "trashed";
+  if (locked.updatedToken !== updatedToken) return null;
 
   const { rows } = await client.query<{ topicSlug: string }>(
     `SELECT topic_slug AS "topicSlug" FROM article_topic_memberships WHERE article_slug = $1
      ORDER BY (topic_slug = $2) DESC, topic_slug`,
-    [slug, article.topicSlug],
+    [slug, locked.topicSlug],
   );
-  return { ...article, topicSlugs: rows.map(({ topicSlug }) => topicSlug) };
+  return { ...locked, topicSlugs: rows.map(({ topicSlug }) => topicSlug) };
 }
 
 /** Read after locking the canonical row so the draft check sees any prior save. */

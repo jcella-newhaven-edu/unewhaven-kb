@@ -138,10 +138,11 @@ async function readExport(
     let budget = transferMaxBytes - bundleOverhead;
     let articles: TransferArticle[] = [];
     if (scope !== "topics") {
+      // Articles in the trash are left out: they are deleted as far as the knowledge base is concerned.
       const selection = scope === "topic"
-        ? `WHERE EXISTS (SELECT 1 FROM article_topic_memberships m
+        ? `WHERE a.deleted_at IS NULL AND EXISTS (SELECT 1 FROM article_topic_memberships m
              WHERE m.article_slug = a.slug AND m.topic_slug = ANY($1::text[]))`
-        : "";
+        : "WHERE a.deleted_at IS NULL";
       const results = await readBoundedRows<TransferArticle>(
         client,
         `SELECT ${articleFields} FROM articles a ${selection} ORDER BY a.slug`,

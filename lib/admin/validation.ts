@@ -114,6 +114,13 @@ export function validateArticleEditVersion(
   return { data: { ...version.data, draftToken: draftToken || null } };
 }
 
+/** The slug and trash token from a Trash page form, or null if either is missing or malformed. */
+export function validateTrashVersion(form: FormData): { slug: string; deletedToken: string } | null {
+  const slug = formString(form, "slug") ?? "";
+  const deletedToken = formString(form, "deletedToken") ?? "";
+  return isArticleSlug(slug) && VERSION.test(deletedToken) ? { slug, deletedToken } : null;
+}
+
 function nonnegativeBigint(value: string | null) {
   return value !== null && /^(?:0|[1-9]\d{0,18})$/.test(value)
     && (value.length < 19 || value <= POSTGRES_BIGINT_MAX) ? value : null;

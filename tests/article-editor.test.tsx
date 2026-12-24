@@ -14,7 +14,7 @@ const actions = vi.hoisted(() => ({
   unpublishArticle: vi.fn<ArticleAction>(),
   discardWorkingDraft: vi.fn<ArticleAction>(),
   restoreArticleRevision: vi.fn<ArticleAction>(),
-  deleteArticle: vi.fn<ArticleAction>(),
+  trashArticle: vi.fn<ArticleAction>(),
 }));
 const router = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),

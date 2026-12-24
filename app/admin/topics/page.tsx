@@ -1,6 +1,7 @@
 import Link from "next/link";
 import TopicIcon from "@/components/TopicIcon";
 import { listManagedTopics, type ManagedTopic } from "@/lib/admin/topics";
+import { topicUsedByTrash } from "@/lib/trash";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import { adminStyles, adminTable } from "../admin-styles";
 import {
@@ -41,6 +42,7 @@ function topicDeleteBlocker(topic: ManagedTopic) {
   if (topic.articleCount && topic.childCount) return "Move or remove its articles and subtopics first.";
   if (topic.articleCount) return "Move or remove its articles first.";
   if (topic.childCount) return "Move or remove its subtopics first.";
+  if (topic.trashedCount) return topicUsedByTrash(topic.trashedCount);
   return undefined;
 }
 

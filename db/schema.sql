@@ -82,7 +82,18 @@ CREATE TABLE IF NOT EXISTS articles (
     last_reviewer_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
     -- Advanced by a trigger below whenever the review fields change, so a stale review form can't
     -- overwrite a newer one.
-    review_version bigint NOT NULL DEFAULT 0
+    review_version bigint NOT NULL DEFAULT 0,
+    -- The trash: deleting an article sets deleted_at, who did it, and whether it was published, and
+    -- unpublishes it. The app treats a trashed article as gone, restores it unpublished, and removes
+    -- it for good 30 days later. A trashed article can never be published.
+    deleted_at timestamptz,
+    deleted_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    was_published boolean,
+    CONSTRAINT articles_trash_fields CHECK (
+        (deleted_at IS NULL AND deleted_by IS NULL AND was_published IS NULL)
+        OR (deleted_at IS NOT NULL AND was_published IS NOT NULL)
+    ),
+    CONSTRAINT articles_trash_not_published CHECK (deleted_at IS NULL OR NOT published)
 );
 
 CREATE INDEX IF NOT EXISTS article_search
@@ -90,6 +101,10 @@ CREATE INDEX IF NOT EXISTS article_search
 
 CREATE INDEX IF NOT EXISTS articles_published_updated
     ON articles (updated DESC) WHERE published;
+
+-- The Trash page and the automatic purge read trashed articles by age.
+CREATE INDEX IF NOT EXISTS articles_trash
+    ON articles (deleted_at) WHERE deleted_at IS NOT NULL;
 
 -- No index on topic_slug: topic pages find their articles through article_topic_memberships, which
 -- an index on articles can't serve.

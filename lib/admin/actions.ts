@@ -31,7 +31,10 @@ import {
   validateArticleEditVersion,
   validateArticleRevisionId,
 } from "@/lib/admin/validation";
+import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
+import { articleInTrash, slugInTrash } from "@/lib/trash";
+import { purgeExpiredTrash } from "@/lib/admin/trash";
 
 export type { ArticleActionState } from "@/lib/admin/validation";
 
@@ -43,6 +46,8 @@ const staleReview = {
   fieldErrors: { reviewToken: "Undo your review changes to save your other edits, then set them again after the page reloads." },
 };
 const slugConflict = { fieldErrors: { slug: "An article or its URL redirect already uses this slug." } };
+const slugTrashConflict = { fieldErrors: { slug: slugInTrash } };
+const inTrash = { error: articleInTrash };
 const signIn = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
 const saveFailed = { error: "The article could not be saved. Try again." };
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
@@ -60,14 +65,24 @@ async function lockSelectedTopics(client: PoolClient, topicSlugs: string[]): Pro
     : { fieldErrors: { topicSlug: "Choose an existing primary topic." } };
 }
 
-async function slugAvailable(client: PoolClient, slug: string, currentSlug: string | null) {
-  const { rows: [result] } = await client.query<{ taken: boolean }>(
-    `SELECT EXISTS (SELECT 1 FROM articles WHERE slug = $1 AND slug IS DISTINCT FROM $2)
-         OR EXISTS (SELECT 1 FROM article_slug_redirects WHERE old_slug = $1 AND article_slug IS DISTINCT FROM $2)
-           AS taken`,
+/**
+ * Whether another article, or a redirect to one, uses `slug`: "free", "taken", or "trash" when the
+ * article using it is in the trash, so the editor can be told to restore or purge it first.
+ */
+async function slugUse(client: PoolClient, slug: string, currentSlug: string | null): Promise<"free" | "taken" | "trash"> {
+  const { rows: [owner] } = await client.query<{ trashed: boolean }>(
+    `SELECT a.deleted_at IS NOT NULL AS trashed FROM articles a
+     WHERE a.slug IS DISTINCT FROM $2 AND (
+       a.slug = $1 OR a.slug = (SELECT article_slug FROM article_slug_redirects WHERE old_slug = $1)
+     )
+     ORDER BY trashed LIMIT 1`,
     [slug, currentSlug],
   );
-  return !result.taken;
+  return !owner ? "free" : owner.trashed ? "trash" : "taken";
+}
+
+function slugFailure(use: "taken" | "trash") {
+  return use === "trash" ? slugTrashConflict : slugConflict;
 }
 
 // Call after the article locks. This locks the body's images until commit, so cleanup can't remove them.
@@ -272,6 +287,8 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       const failure = await lockSelectedTopics(client, topicSlugs);
       if (failure) return { failure };
       await client.query("SELECT lock_article_slug_namespace()");
+      const use = await slugUse(client, slug, null);
+      if (use !== "free") return { failure: slugFailure(use) };
       const ownershipFailure = await validateOwner(client, ownerId, session.id);
       if (ownershipFailure) return { failure: ownershipFailure };
       if (await hasMissingImage(client, content.body)) return { failure: missingImage };
@@ -331,6 +348,7 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (failure) return { failure };
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, originalSlug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, originalSlug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
@@ -338,7 +356,8 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (prior.published && intent === "apply" && !published) {
         return { failure: { error: "Use Unpublish to remove this article from the public knowledge base." } };
       }
-      if (!await slugAvailable(client, slug, originalSlug)) return { failure: slugConflict };
+      const use = await slugUse(client, slug, originalSlug);
+      if (use !== "free") return { failure: slugFailure(use) };
       const ownershipFailure = await validateOwner(client, ownerId, session.id);
       if (ownershipFailure) return { failure: ownershipFailure };
 
@@ -421,6 +440,7 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
       // Take the same lock as bulk imports before locking the article row.
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
@@ -467,6 +487,7 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
     change = await withTransaction(async (client) => {
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if (draft?.updatedToken !== draftToken) return { failure: { error: staleArticle } };
@@ -505,6 +526,7 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
       if (failure) return { failure: { error: "This revision refers to a topic that has been removed." } };
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
@@ -513,7 +535,7 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
         return { failure: { error: "This revision uses an uploaded image that is no longer available." } };
       }
 
-      const restoredSlug = await slugAvailable(client, revision.slug, slug) ? revision.slug : slug;
+      const restoredSlug = await slugUse(client, revision.slug, slug) === "free" ? revision.slug : slug;
       const snapshot = { ...revision, slug: restoredSlug };
       const restoreWorkingDraft = prior.published || draft !== null;
       if (restoreWorkingDraft) {
@@ -546,11 +568,16 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
   return finishChange(change);
 }
 
-export async function deleteArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
+/**
+ * Moves an article to the trash: it is unpublished at once and treated as gone everywhere, with its
+ * history, working draft, redirects, topics, feedback and images kept, so an administrator can
+ * restore it for TRASH_RETENTION_DAYS days. Administrators only.
+ */
+export async function trashArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
   if (session === null) return signIn;
-  if (session.role !== "admin") return { error: "Only administrators can delete articles." };
+  if (session.role !== "admin") return { error: "Only administrators can move articles to the trash." };
 
   const version = validateArticleEditVersion(form, "slug");
   if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
@@ -562,28 +589,43 @@ export async function deleteArticle(_previous: ArticleActionState, form: FormDat
       // Bulk imports take the namespace lock before locking the article table.
       await client.query("SELECT lock_article_slug_namespace()");
       const prior = await readLockedArticle(client, slug, updatedToken);
+      if (prior === "trashed") return { failure: { error: "This article is already in the trash." } };
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
       const aliases = await articleAliases(client, slug);
-      await client.query("DELETE FROM articles WHERE slug = $1", [slug]);
+      await client.query(
+        `UPDATE articles
+         SET was_published = published, published = false, deleted_at = statement_timestamp(), deleted_by = $2
+         WHERE slug = $1`,
+        [slug, session.id],
+      );
       await recordAudit(client, auditActor(session), {
-        action: "article.deleted",
+        action: "article.trashed",
         entityId: slug,
         entityLabel: prior.title,
-        details: { published: prior.published, topics: articleTopicList(prior), workingDraft: draft !== null },
+        details: { wasPublished: prior.published, topics: articleTopicList(prior), workingDraft: draft !== null },
       });
-      return { slug, notice: "deleted", aliases, publicTopics: await affectedTopicRoutes(client, prior.topicSlugs) };
+      return { slug, notice: "trashed", aliases, publicTopics: await affectedTopicRoutes(client, prior.topicSlugs) };
     });
   } catch (error) {
-    console.error("Article deletion failed.", error);
-    return { error: "The article could not be deleted. Try again." };
+    console.error("Moving the article to the trash failed.", error);
+    return { error: "The article could not be moved to the trash. Try again." };
   }
   if ("failure" in change) return change.failure;
+
+  // Trashing is a good moment to remove articles whose time in the trash is up. It is best effort:
+  // the article is already in the trash, and the next visit to Trash tries again.
+  try {
+    await purgeExpiredTrash();
+  } catch (error) {
+    log("error", "Expired articles in the trash could not be deleted.", { error });
+  }
 
   if (change.publicTopics) refreshArticle(slug, change.publicTopics, change.aliases ?? []);
   revalidatePath("/admin");
   revalidatePath("/admin/topics");
   revalidatePath("/admin/users");
-  redirect("/admin?deleted=1");
+  revalidatePath("/admin/trash");
+  redirect("/admin?trashed=1");
 }

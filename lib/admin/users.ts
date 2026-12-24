@@ -54,11 +54,12 @@ export async function listManagedUsers(): Promise<ManagedUser[]> {
      ${accountsVisibleToAdministrator}
      LEFT JOIN (
        SELECT author_id, count(*)::integer AS total
-       FROM articles WHERE author_id IS NOT NULL GROUP BY author_id
+       FROM articles WHERE author_id IS NOT NULL AND deleted_at IS NULL GROUP BY author_id
      ) authored ON authored.author_id = account.id
      LEFT JOIN (
        SELECT (${lastEditor}) AS editor_id, count(*)::integer AS total
        FROM articles a LEFT JOIN article_working_drafts draft ON draft.article_slug = a.slug
+       WHERE a.deleted_at IS NULL
        GROUP BY editor_id
      ) last_edited ON last_edited.editor_id = account.id
      ORDER BY lower(account.display_name), account.id`,
@@ -83,7 +84,7 @@ export async function getManagedUser(id: string): Promise<{ user: ManagedUser; a
               COALESCE(a.author_id = $1, false) AS "isAuthor",
               COALESCE((${lastEditor}) = $1, false) AS "isLastEditor"
        FROM articles a LEFT JOIN article_working_drafts draft ON draft.article_slug = a.slug
-       WHERE a.author_id = $1 OR (${lastEditor}) = $1
+       WHERE (a.author_id = $1 OR (${lastEditor}) = $1) AND a.deleted_at IS NULL
        ORDER BY updated DESC, a.slug`,
       [account.id],
     );

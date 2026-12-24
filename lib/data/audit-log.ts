@@ -92,7 +92,7 @@ const articleNames = (slug: string) => `names AS (
 
 /**
  * Where the article an event is about went next: forward through its URL slug changes after the
- * event to its latest slug, and whether it was deleted there. So an old event links to the article
+ * event to its latest slug, and whether it was deleted permanently there. So an old event links to the article
  * it was about, not to another article that later took the same slug.
  */
 const articleNow = `WITH RECURSIVE moves(slug, at, depth) AS (
@@ -108,7 +108,7 @@ const articleNow = `WITH RECURSIVE moves(slug, at, depth) AS (
   )
   SELECT latest.slug, EXISTS (
     SELECT 1 FROM audit_events d
-    WHERE d.entity_type = 'article' AND d.entity_id = latest.slug AND d.action = 'article.deleted' AND d.occurred_at >= latest.at
+    WHERE d.entity_type = 'article' AND d.entity_id = latest.slug AND d.action = 'article.purged' AND d.occurred_at >= latest.at
   ) AS deleted
   FROM (SELECT slug, at FROM moves ORDER BY depth DESC LIMIT 1) latest`;
 
