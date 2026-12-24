@@ -404,15 +404,19 @@ describe("AdminArticleForm", () => {
       expect(screen.getByRole("button", { name }).hasAttribute("disabled"), name).toBe(true);
     }
 
-    await user.click(options());
-    await user.click(await screen.findByRole("menuitem", { name: "Add row below" }));
-    expect(within(body).getAllByRole("row")).toHaveLength(4);
-    await user.click(options());
-    await user.click(await screen.findByRole("menuitem", { name: "Add column right" }));
-    expect(within(body).getAllByRole("columnheader")).toHaveLength(4);
-    await user.click(options());
-    await user.click(await screen.findByRole("menuitem", { name: "Delete table" }));
-    expect(within(body).queryByRole("table")).toBeNull();
+    // Wait for the previous menu to finish closing before reopening it; under
+    // full-suite load the exit transition can outlast the default 1 s timeout.
+    const chooseTableOption = async (name: string) => {
+      await waitFor(() => expect(screen.queryByRole("menu", { name: "Table options" })).toBeNull(), { timeout: 3000 });
+      await user.click(options());
+      await user.click(await screen.findByRole("menuitem", { name }, { timeout: 3000 }));
+    };
+    await chooseTableOption("Add row below");
+    await waitFor(() => expect(within(body).getAllByRole("row")).toHaveLength(4));
+    await chooseTableOption("Add column right");
+    await waitFor(() => expect(within(body).getAllByRole("columnheader")).toHaveLength(4));
+    await chooseTableOption("Delete table");
+    await waitFor(() => expect(within(body).queryByRole("table")).toBeNull());
   });
 
   it("flags an image whose alt text is empty", async () => {
