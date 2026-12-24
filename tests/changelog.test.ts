@@ -214,9 +214,15 @@ describe("CHANGELOG.md", () => {
     expect(packageJson.version).toBe(latestRelease(parseChangelog(source)).version);
   });
 
-  it("has a link definition for every version", () => {
-    for (const { version } of parseChangelog(source)) {
+  // Versions from before the changelog have no tags, so only Unreleased and the newest release
+  // must be linked; any other link must still point at this repository.
+  it("links Unreleased and the newest release, and every link points at this repository", () => {
+    const releases = parseChangelog(source);
+    for (const version of ["Unreleased", latestRelease(releases).version]) {
       expect(source).toMatch(new RegExp(`^\\[${version.replace(/\./g, "\\.")}\\]: https://github\\.com/jcella-newhaven-edu/unewhaven-kb/`, "m"));
+    }
+    for (const [, , url] of source.matchAll(/^\[([^\]]+)\]: (\S+)$/gm)) {
+      expect(url).toMatch(/^https:\/\/github\.com\/jcella-newhaven-edu\/unewhaven-kb\//);
     }
   });
 });

@@ -26,9 +26,6 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 - Pages refuse framing, uploaded images are served with a restrictive content security policy, and links in articles are limited to safe address types.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.1.0
-
 ## [0.1.7] - 2026-12-23
 ### Added
 - Component, unit, and DB tests for GitHub.
@@ -46,8 +43,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - Updated dependencies.
 
 ## [0.1.5] - 2026-11-29
-### Change
-- Impoved article publishing, review, and search.
+### Changed
+- Improved article publishing, review, and search.
 
 ## [0.1.4] - 2026-11-27
 ### Added
@@ -85,5 +82,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [0.0.1] - 2026-10-06
 
-### Created
+### Added
 - Initial application using nextjs 16.
+
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.2.1
