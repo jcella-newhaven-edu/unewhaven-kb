@@ -36,7 +36,7 @@ TEST_DATABASE_URL='postgresql://<user>:<password>@localhost:5432/postgres' npm r
 
 `npm run typecheck` generates the route types and runs `tsc6`, the TypeScript 6 compiler that `next build` also uses. The `typescript` dependency is the TypeScript 6 package because the ESLint TypeScript rules need its compiler API. Use the script rather than `npx tsc`.
 
-`npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, the sign-in cookie and sign-out, the admin actions' expired-session replies, the export and import route, which requests run the slug check in `proxy.ts`, and that `package.json` lists every imported package. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, how article bodies and their outlines are prepared, the unsaved-changes warning, revision history, the theme toggle, table sorting, pasting images and links, the import preview, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
+`npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, the sign-in cookie and sign-out, the admin actions' expired-session replies, the export and import route, which requests run the slug check in `proxy.ts`, the security headers, and that `package.json` lists every imported package. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, how article bodies and their outlines are prepared, the unsaved-changes warning, revision history, the theme toggle, table sorting, pasting images and links, the import preview, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
 
 `npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, any migrations and `db/dev-seed.sql`, and drop the database when they finish. They cover the schema and migrations, revision merging, slug redirects, image cleanup and the public image lookup, article saves, search insights, content import and export, what article, topic and search results are cached, and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
 
@@ -56,7 +56,7 @@ While PostgreSQL is unavailable, `/api/search` and article images also return `5
 
 The app limits each PostgreSQL statement to 30 seconds, each lock wait to 10 seconds, and an idle open transaction to 60 seconds. If an article save waits more than 10 seconds behind a content import, the editor shows an error and can try again. Imports and exports allow each statement up to 5 minutes.
 
-The app sends `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` on every response, so other sites, including other subdomains, cannot show it in a frame.
+The app sends `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY` on every response, so other sites, including other subdomains, cannot show it in a frame. Every response also sends `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, so other sites see only the origin and never an article path or search, and a `Permissions-Policy` that turns off the camera, microphone, location and other browser features the app does not use. The sign-in routes keep `Referrer-Policy: no-referrer`, and article images keep their sandbox policy. `next.config.ts` sets these headers, and they take precedence over the same headers set by a route. Set `Strict-Transport-Security` (HSTS) in the reverse proxy instead; see [Nginx Proxy Manager](#nginx-proxy-manager).
 
 To move content from another knowledge base, convert it to the JSON format in [Bulk import and export](#bulk-import-and-export) and import it from the admin area.
 
@@ -73,7 +73,9 @@ To move content from another knowledge base, convert it to the JSON format in [B
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Compose database | Database name, user, and password for a new volume |
 | `APP_PORT` | Compose | Host port for the app. Defaults to `3080`. |
 | `APP_BIND` | Compose | Host address for `APP_PORT`. Defaults to `127.0.0.1`, so only the Docker host can reach it. |
-| `POSTGRES_SEED_FILE` | Compose database build | Seed SQL for a new volume. Defaults to `./db/dev-seed.sql`. |
+| `POSTGRES_SEED_FILE` | Compose database build | Seed SQL for a new volume. Defaults to `./db/dev-seed.sql`, which adds a sample topic and article. Use `./db/prod-seed.sql`, which adds nothing, for production. |
+| `APP_MEMORY_LIMIT`, `APP_CPUS` | Compose | Memory and CPU limits for the app container, such as `1g` and `1.0`. Default to `1g` and `1.0`. |
+| `DB_MEMORY_LIMIT`, `DB_CPUS` | Compose | Memory and CPU limits for the PostgreSQL container. Default to `1g` and `1.0`. |
 | `BUILD_NUMBER` | App build | Overrides the build number, a positive whole number. Defaults to the commit count from `.git`. See [Version and build number](#version-and-build-number). |
 | `BUILD_COMMIT` | App build | Overrides the commit (7 to 40 hex characters) shown on admin pages. Defaults to `GITHUB_SHA` or the commit from `.git`. |
 | `BUILD_TIME` | `npm run build` | Overrides the build time, as an ISO 8601 time such as `2026-12-23T15:42:00Z`. Defaults to when the build runs. Not passed to Docker builds. |
@@ -113,6 +115,8 @@ When the new version reaches `main`, the **Release** workflow (`.github/workflow
 
 ## Docker
 
+For the first production deployment, routine deploys, rollback and secret rotation, follow [deploy/RUNBOOK.md](deploy/RUNBOOK.md).
+
 Each stack has its own private network for the app and PostgreSQL. The app also joins the external `proxy` network so a reverse proxy can reach it. PostgreSQL is not on `proxy`, so other stacks cannot connect to it. Every container on `proxy` can reach the app directly at `<project>-app:3000`, without going through the reverse proxy and its rate limits, and can set its own `X-Forwarded-For` header. Treat every container on `proxy` as trusted as the reverse proxy itself: attach only Nginx Proxy Manager and stacks you run and trust, and give other services their own network. If `proxy` does not already exist, create it once.
 
 ```bash
@@ -150,7 +154,7 @@ ENTRA_CLIENT_SECRET='replace-with-client-secret'
 
 Compose builds the PostgreSQL image from `db/Dockerfile`. When PostgreSQL initializes a fresh database volume, it runs `db/schema.sql`, the full schema, then any `.sql` files in `db/migrations` in name order, then the selected seed. It does not run them again on an existing volume.
 
-For production, set `POSTGRES_SEED_FILE` to a SQL file that loads your initial topics and any articles you want to publish. The seed runs last, so it can use any table or column from `db/schema.sql` and `db/migrations`, such as topic icons and additional article topics. Give each article a rich-text `body`, a Tiptap document like the one in `db/dev-seed.sql`: pages and the editor show only the body, and `body_text` is the plain-text copy that search uses. A top-level topic has a NULL `parent_slug`. The article editor uses existing topics. Use a path relative to the repository root and include the file in the Docker build context. For Git-based deployments, include the file in the branch that the deployment checks out. The default seed is `./db/dev-seed.sql`. Instead of a seed, you can also start empty and use the admin JSON import.
+For production, set `POSTGRES_SEED_FILE=./db/prod-seed.sql`, as in the example above. That seed is empty on purpose: production starts with no topics or articles, and you load content afterwards with the admin JSON import, for example an export from dev (see [Bulk import and export](#bulk-import-and-export) and [deploy/RUNBOOK.md](deploy/RUNBOOK.md)). To start with content instead, point `POSTGRES_SEED_FILE` at your own SQL file that loads topics and articles. The seed runs last, so it can use any table or column from `db/schema.sql` and `db/migrations`, such as topic icons and additional article topics. Give each article a rich-text `body`, a Tiptap document like the one in `db/dev-seed.sql`: pages and the editor show only the body, and `body_text` is the plain-text copy that search uses. A top-level topic has a NULL `parent_slug`. The article editor uses existing topics. Use a path relative to the repository root and include the file in the Docker build context. For Git-based deployments, include the file in the branch that the deployment checks out. The default seed is `./db/dev-seed.sql`, whose sample article should not appear in production.
 
 If an initialization file fails, PostgreSQL leaves a partly initialized volume and skips initialization on later starts. For a new stack with no data yet, remove the volume with `docker compose --env-file .env.prod -p unewhaven-kb-prod down --volumes`, fix the file, and start again.
 
@@ -160,6 +164,8 @@ Start each stack with its matching environment file and project name. Run these 
 docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
 docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait
 ```
+
+Each container keeps its log in Docker's `json-file` format and rotates it at 10 MB, keeping 5 files, so `docker compose logs` still works and logs cannot fill the disk. Each container also has a memory and CPU limit, 1 GiB and one CPU by default; set `APP_MEMORY_LIMIT`, `APP_CPUS`, `DB_MEMORY_LIMIT` and `DB_CPUS` in the environment file to change them. `docker compose` applies these limits without Swarm. `cpus` cannot be more than the host has, so lower it on a one-CPU host. A container that runs out of memory is stopped and restarted, so raise the limit if `docker inspect --format '{{.State.OOMKilled}}' <container>` reports `true`.
 
 `--build` builds the app image once, without a database, using the `runner` target of `Dockerfile`. The container then runs only `node server.js`, so restarts do not rebuild. Run the same command again to deploy new code. The app also listens on host port `APP_PORT`, which defaults to 3080, on `127.0.0.1` only. Set `APP_BIND` to publish it on another address.
 
@@ -175,7 +181,7 @@ Attach Nginx Proxy Manager to the same external `proxy` Docker network as the ap
 | Forward Hostname / IP | `unewhaven-kb-dev-app` |
 | Forward Port | `3000` |
 
-Use `<project>-app` for other project names. Configure public HTTPS in the Proxy Host's SSL tab. If Nginx Proxy Manager runs on a separate Docker host, set `APP_BIND` to an address on the app host that only the proxy host can reach, such as a private interface, and allow only the proxy host to that port in the firewall. Then use that address and the stack's `APP_PORT` instead. Docker's published ports bypass some host firewalls such as `ufw`, so filter in the `DOCKER-USER` chain or a network firewall. [Docker packet filtering](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
+Use `<project>-app` for other project names. Configure public HTTPS in the Proxy Host's SSL tab. On the production proxy host, also turn on **Force SSL** and **HSTS Enabled** there once HTTPS works, so browsers use HTTPS for later visits. Leave **HSTS Subdomains** off unless every subdomain of the host serves HTTPS. If Nginx Proxy Manager runs on a separate Docker host, set `APP_BIND` to an address on the app host that only the proxy host can reach, such as a private interface, and allow only the proxy host to that port in the firewall. Then use that address and the stack's `APP_PORT` instead. Docker's published ports bypass some host firewalls such as `ufw`, so filter in the `DOCKER-USER` chain or a network firewall. [Docker packet filtering](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
 
 The app starts in a few seconds once PostgreSQL is healthy. The `--wait` option waits for the Compose health checks to pass. The app's health check fails while it cannot reach PostgreSQL. If 502 persists, check the application logs and confirm the proxy can reach the upstream. Set `NPM_CONTAINER` to the name of your Nginx Proxy Manager container.
 
@@ -198,7 +204,7 @@ The app does not rate-limit requests itself. `deploy/nginx-proxy-manager` has pe
 
 Server actions post to whichever page is open, so the last limit matches the request method on every path rather than one location. A search form submitted before JavaScript loads has no `Next-Action` header, so the header alone would miss it. Other `GET` requests, such as reading articles, are not limited.
 
-`http_top.conf` defines the limits and is shared by every proxy host. `advanced.conf` turns them on for one proxy host. Set them up in this order. If the Advanced settings refer to zones that do not exist yet, the configuration check fails and Nginx Proxy Manager takes the proxy host offline.
+`http_top.conf` defines the limits and is shared by every proxy host on one Nginx Proxy Manager instance. `advanced.conf` turns them on for one proxy host. Each Nginx Proxy Manager instance needs its own copy of `http_top.conf`: production runs on a separate host with its own Nginx Proxy Manager, so do the steps below on both instances. Set them up in this order. If the Advanced settings refer to zones that do not exist yet, the configuration check fails and Nginx Proxy Manager takes the proxy host offline.
 
 1. Add the contents of `http_top.conf` to `/data/nginx/custom/http_top.conf` in the Nginx Proxy Manager container. On the host, that is `nginx/custom/http_top.conf` under the folder or volume mounted at `/data`, often `./data` next to Nginx Proxy Manager's compose file. Other proxy hosts may already have lines in that file, so add to it rather than replace it. From a checkout on the same Docker host, first check whether the file exists and whether it already defines these zones:
 
@@ -228,7 +234,7 @@ Server actions post to whichever page is open, so the last limit matches the req
    docker exec "$NPM_CONTAINER" nginx -s reload
    ```
 
-3. As an Nginx Proxy Manager administrator, open the proxy host's **Edit → Advanced** tab, paste `advanced.conf` into **Custom Nginx Configuration**, and save. Saving reloads the proxy. Do this for each stack's proxy host. The dev and prod hosts share the zones, so a client's requests to both count together.
+3. As an Nginx Proxy Manager administrator, open the proxy host's **Edit → Advanced** tab, paste `advanced.conf` into **Custom Nginx Configuration**, and save. Saving reloads the proxy. Do this for each stack's proxy host. Proxy hosts on the same Nginx Proxy Manager instance share the zones, so a client's requests to all of them count together.
 
 To test, send more requests than the burst allows. The command below sends 120 searches, 20 at a time, so they arrive faster than the limit. Sent one after another over HTTPS, they would be too slow to reach it. Roughly 50 to 70 return `200` and the rest `429`. Nginx Proxy Manager logs each rejected request as `limiting requests` in `/data/logs/proxy-host-<id>_error.log`. The test briefly blocks searches from everyone who shares your address, so run it from somewhere other than a busy campus network.
 

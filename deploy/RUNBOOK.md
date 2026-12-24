@@ -1,0 +1,192 @@
+# Production runbook
+
+How to deploy the knowledge base to production for the first time, deploy later releases, roll back, rotate the Microsoft Entra client secret, and upgrade PostgreSQL. The [README](../README.md) explains each setting in detail; this file is the checklist.
+
+Production runs on its own Docker host, separate from dev, with its own Nginx Proxy Manager. The commands below use the project name `unewhaven-kb-prod`, the environment file `.env.prod`, and `kb.example.edu` as a placeholder for the production hostname. Replace the hostname with the real one everywhere, including the Entra redirect URI. Run the commands from a checkout of the release on the production host, in a shell without exported database or port settings (Compose gives shell variables precedence over the environment file).
+
+## First production deployment
+
+### 1. Microsoft Entra app registration
+
+Use a separate app registration for production, so dev's client secret and role assignments cannot sign anyone in to production.
+
+1. In the Microsoft Entra admin center, open **App registrations → New registration**. Choose **Accounts in this organizational directory only (single tenant)**.
+2. Under **Authentication**, add a **Web** redirect URI: `https://kb.example.edu/api/admin/auth/callback`. It must match `ADMIN_ORIGIN` exactly, including `https` and no trailing path.
+3. Under **App roles**, create two roles with **Users/Groups** as the allowed member type:
+
+   | Value | Who gets it |
+   | --- | --- |
+   | `KB.Admin` | People who manage the knowledge base. Admins can also delete articles and topics and see users and article attribution. |
+   | `KB.Editor` | Everyone else on the team who writes content, including student workers. Editors can create and edit articles and topics, change article URLs, save drafts, and publish and unpublish, but cannot delete anything. |
+
+   The values must be exactly `KB.Admin` and `KB.Editor`. Display names and descriptions can be anything.
+4. Under **Certificates & secrets**, create a client secret. Copy its **Value** (not its ID) into `ENTRA_CLIENT_SECRET`, and **write down the expiry date** where the team will see it, such as a shared calendar reminder a month before. See [Rotating the Entra client secret](#rotating-the-entra-client-secret).
+5. In **Enterprise applications**, open the same application, then **Users and groups → Add user/group**, and assign each person or group one role. Assigning groups needs Microsoft Entra ID P1 or P2; without it, assign people individually. Someone signed in without either role gets "access denied". Optionally set **Properties → Assignment required?** to **Yes** so only assigned people can start sign-in at all.
+6. Copy the **Directory (tenant) ID** and **Application (client) ID** from the registration's overview.
+
+### 2. Docker host and environment file
+
+1. Install Docker Engine with the Compose plugin on the production host, clone the repository with full history (`git clone` without `--depth`, so the build number is the commit count), and check out the release on `main`.
+2. Create the shared proxy network once: `docker network create proxy`.
+3. Create `.env.prod` next to `compose.yaml`, readable only by the deploying account (`chmod 600 .env.prod`), and keep it out of version control. Use a new, long, random database password. Set the raw password in `POSTGRES_PASSWORD` and percent-encode reserved URL characters in the password part of `DATABASE_URL`.
+
+   ```dotenv
+   POSTGRES_DB=knowledge_base_prod
+   POSTGRES_USER=kb_prod
+   POSTGRES_PASSWORD='replace-with-prod-password'
+   DATABASE_URL='postgresql://kb_prod:replace-with-prod-password@unewhaven-kb-db:5432/knowledge_base_prod'
+   POSTGRES_SEED_FILE=./db/prod-seed.sql
+   ADMIN_ORIGIN=https://kb.example.edu
+   ENTRA_TENANT_ID=replace-with-tenant-id
+   ENTRA_CLIENT_ID=replace-with-client-id
+   ENTRA_CLIENT_SECRET='replace-with-client-secret'
+   ```
+
+   `POSTGRES_SEED_FILE=./db/prod-seed.sql` matters: without it a new volume gets the dev sample topic and article. The production seed is empty, and content arrives in step 5. Optionally set `APP_MEMORY_LIMIT`, `APP_CPUS`, `DB_MEMORY_LIMIT` and `DB_CPUS` (each defaults to `1g` or `1.0`); keep the CPU values at or below the host's CPU count.
+
+### 3. Build and start
+
+```bash
+docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait
+docker compose --env-file .env.prod -p unewhaven-kb-prod ps
+```
+
+The first start initializes the database volume: the schema, any migrations, then the empty seed. If initialization fails, PostgreSQL leaves a partly initialized volume. With no data in it yet, remove it with `docker compose --env-file .env.prod -p unewhaven-kb-prod down --volumes`, fix the cause, and start again. Never run `down --volumes` once production has content.
+
+### 4. Nginx Proxy Manager
+
+The production Nginx Proxy Manager is a separate instance from dev's, so it needs its own copy of the rate-limit zones.
+
+1. Attach Nginx Proxy Manager to the `proxy` network.
+2. Add `deploy/nginx-proxy-manager/http_top.conf` to `/data/nginx/custom/http_top.conf` in its container, then run `nginx -t` and `nginx -s reload`, as in steps 1 and 2 of the README's [Rate limits](../README.md#rate-limits). Do this **before** step 5 below: a proxy host whose Advanced settings refer to missing zones goes offline.
+3. Create the proxy host for `kb.example.edu`: scheme `http`, forward host `unewhaven-kb-prod-app`, port `3000`.
+4. In its **SSL** tab, request or select the certificate, turn on **Force SSL**, and once HTTPS works, turn on **HSTS Enabled**. Leave **HSTS Subdomains** off unless every subdomain of the host serves HTTPS. Browsers remember HSTS, so a host that later drops HTTPS stays unreachable for them until the HSTS time runs out.
+5. In its **Advanced** tab, paste `deploy/nginx-proxy-manager/advanced.conf`. If a load balancer or CDN sits in front of Nginx Proxy Manager, replace the `set_real_ip_from` line with its addresses.
+6. Check from inside the proxy: `docker exec "$NPM_CONTAINER" curl --fail --max-time 5 http://unewhaven-kb-prod-app:3000/api/health` should print `{"status":"ok"}`.
+
+### 5. Check sign-in and load content
+
+1. Open `https://kb.example.edu/admin` and sign in with an account that has `KB.Admin`. The version line at the end of the admin page should show the release you deployed.
+2. On dev, open **Admin → Import / Export** and export **Entire knowledge base**. Exports include topics, articles (published and unpublished), their images and old-URL redirects. They leave out working drafts of published articles, revision history, and review owners and dates, so publish or discard working drafts on dev first, and set review owners again on production.
+3. On production, open **Admin → Import / Export**, choose the file, preview it, and apply. If the proxy answers `413`, raise its request size limit to 32 MiB for `/api/admin/content-transfer`, as the README's [Bulk import and export](../README.md#bulk-import-and-export) describes.
+4. Open the home page signed out and check a few articles, search, and an image.
+
+### 6. Before announcing
+
+- Read [Open items](#open-items): production has **no backups** yet.
+- Set up uptime monitoring.
+- Put the client secret's expiry date in the team calendar.
+
+## Routine deploy
+
+1. Read the release's `CHANGELOG.md` entry, and check whether it adds files to `db/migrations`.
+2. Optionally, on dev or production, export **Entire knowledge base** from the admin area. It is not a backup, but it keeps the published content if something goes wrong.
+3. Tag the running app image so you can return to it quickly:
+
+   ```bash
+   docker tag unewhaven-kb-prod-nextjs:latest unewhaven-kb-prod-nextjs:rollback
+   ```
+
+4. Check out the new release on `main` (`git fetch && git checkout <commit-or-tag>`; keep the full history).
+5. If the release adds migrations, rebuild the database image and apply them to the existing volume before starting the new app. Migrations can run more than once and do nothing when there are none:
+
+   ```bash
+   docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait unewhaven-kb-db
+   (
+     set -e
+     for migration in $(find db/migrations -maxdepth 1 -name '*.sql' | LC_ALL=C sort); do
+       docker compose --env-file .env.prod -p unewhaven-kb-prod exec -T unewhaven-kb-db \
+         sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$migration"
+     done
+   )
+   ```
+
+6. Build and start the new version, then check it:
+
+   ```bash
+   docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait
+   docker compose --env-file .env.prod -p unewhaven-kb-prod logs --tail 80 nextjs
+   ```
+
+   Sign in and confirm the version line shows the new version.
+
+## Rollback
+
+Roll back the app, not the database.
+
+- **Quick, with the image tagged in step 3 of the routine deploy:**
+
+  ```bash
+  docker tag unewhaven-kb-prod-nextjs:rollback unewhaven-kb-prod-nextjs:latest
+  docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --no-build --force-recreate --wait nextjs
+  ```
+
+- **From source:** check out the previous release's commit or tag and run `docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait nextjs`.
+
+Database changes are forward-only: migrations have no "down" scripts, and the rollback leaves the schema as the new release left it. Migrations should only add things, so the previous app keeps working with the newer schema. A release whose migration removes or changes something the previous version uses must say so in `CHANGELOG.md`; rolling it back would need a database restore, which is not possible until backups exist (see [Open items](#open-items)).
+
+## Rotating the Entra client secret
+
+Do this before the expiry date you wrote down. An expired secret stops all admin sign-in; the public site keeps working.
+
+1. In the app registration, open **Certificates & secrets** and create a new client secret. Note its expiry date.
+2. Replace `ENTRA_CLIENT_SECRET` in `.env.prod` with the new value.
+3. Recreate the app container so it reads the new value: `docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --wait nextjs`.
+4. Sign in to `/admin` to confirm it works. Sign-ins in progress during the change fail once and need to be started again; existing sessions are not affected.
+5. Delete the old secret in the app registration, and update the calendar reminder with the new expiry date.
+
+## Removing an editor
+
+Remove the person's role assignment in the enterprise application. They can no longer sign in, but a session they already have lasts up to an hour. To end it at once, delete their sessions (replace the email address):
+
+```bash
+docker compose --env-file .env.prod -p unewhaven-kb-prod exec -T unewhaven-kb-db \
+  sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+DELETE FROM admin_sessions s USING admin_accounts a
+ WHERE s.account_id = a.id AND lower(a.email) = lower('person@example.edu');
+SQL
+```
+
+## PostgreSQL major upgrade
+
+`db/Dockerfile` pins PostgreSQL 19, and a new major version cannot open the old data directory. This is an outline; rehearse it on dev first.
+
+1. Announce a pause in editing, and export **Entire knowledge base** from the admin area as an extra copy of the content.
+2. Dump the whole database from the running stack:
+
+   ```bash
+   docker compose --env-file .env.prod -p unewhaven-kb-prod exec -T unewhaven-kb-db \
+     sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > kb-prod-before-upgrade.dump
+   ```
+
+3. In a branch, change the `FROM` line in `db/Dockerfile` to the new major version (and its digest in `.github/workflows/deployment-smoke.yml`), and rename the `postgres-19-data` volume in `compose.yaml`, such as to `postgres-20-data`, so the new version starts on a new, empty volume. Let CI pass.
+4. Deploy that branch. The new volume initializes with the schema, migrations and the empty production seed.
+5. Restore the dump over it. `--clean --if-exists` replaces what initialization created with the dumped objects and data:
+
+   ```bash
+   docker compose --env-file .env.prod -p unewhaven-kb-prod exec -T unewhaven-kb-db \
+     sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --exit-on-error' < kb-prod-before-upgrade.dump
+   ```
+
+6. Restart the app, sign in, and check content, search and images. Keep the old volume and the dump until you are sure, then remove the old volume with `docker volume rm unewhaven-kb-prod_postgres-19-data`.
+
+## Open items
+
+- **Backups: none yet.** Backups are deferred. Until they exist, losing the production volume or host loses every article, image, revision, account and search insight. The admin JSON export is **not** a backup: it leaves out working drafts, revision history, review owners and dates, accounts and search insights, and it is taken by hand. Decide where encrypted copies can be stored off the host before production holds content people depend on.
+- **Uptime monitoring: not set up yet.** Nothing alerts anyone when the site or its certificate fails.
+- **Least-privilege database role (optional hardening).** The app connects as `POSTGRES_USER`, which owns the schema and is a PostgreSQL superuser in the official image. The app needs only to read and change rows, so a role with only those rights limits what a flaw in the app could do. Compose and the app are not set up for this; to adopt it, create the role, test on dev, then point `DATABASE_URL` (and only `DATABASE_URL`) at it while migrations keep running as `POSTGRES_USER`. Run as `POSTGRES_USER`, with a new password:
+
+  ```sql
+  CREATE ROLE kb_app LOGIN PASSWORD 'replace-with-a-new-password';
+  GRANT CONNECT ON DATABASE knowledge_base_prod TO kb_app;
+  GRANT USAGE ON SCHEMA public TO kb_app;
+  GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO kb_app;
+  GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO kb_app;
+  -- Tables and sequences that later migrations create as kb_prod get the same rights.
+  ALTER DEFAULT PRIVILEGES FOR ROLE kb_prod IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO kb_app;
+  ALTER DEFAULT PRIVILEGES FOR ROLE kb_prod IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO kb_app;
+  ```
+
+  These rights cover everything the app does, including the `LOCK TABLE` statements in imports and topic changes. Run the migrations loop as `POSTGRES_USER`, never as `kb_app`.

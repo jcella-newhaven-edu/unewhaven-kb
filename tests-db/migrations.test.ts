@@ -8,6 +8,7 @@ import {
   dropDatabase,
   migrationFiles,
   migrationsDirectory,
+  prodSeedFile,
   schemaFile,
   seedFile,
   testDatabaseAdminUrl,
@@ -210,6 +211,16 @@ describe("db/dev-seed.sql", () => {
       await applySqlFile(client, seedFile);
       expect(await count(client, "SELECT count(*) FROM articles")).toBe(0);
       expect((await client.query("SELECT slug FROM topics")).rows).toEqual([{ slug: "accounts" }]);
+    });
+  });
+});
+
+describe("db/prod-seed.sql", () => {
+  it("runs on a fresh database and leaves the knowledge base empty", async () => {
+    const url = await freshDatabase([schemaFile, ...migrationFiles, prodSeedFile]);
+    await withClient(url, async (client) => {
+      expect(await count(client, "SELECT count(*) FROM topics")).toBe(0);
+      expect(await count(client, "SELECT count(*) FROM articles")).toBe(0);
     });
   });
 });

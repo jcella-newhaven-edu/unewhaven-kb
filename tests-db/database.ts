@@ -8,6 +8,8 @@ const dbDirectory = fileURLToPath(new URL("../db/", import.meta.url));
 
 export const schemaFile = `${dbDirectory}schema.sql`;
 export const seedFile = `${dbDirectory}dev-seed.sql`;
+// The production seed adds nothing; production content arrives through the admin JSON import.
+export const prodSeedFile = `${dbDirectory}prod-seed.sql`;
 // Schema changes made after db/schema.sql, if any, in name order, as db/Dockerfile and the README's
 // setup loop apply them. Only *.sql files run, so the README there is left out.
 export const migrationsDirectory = `${dbDirectory}migrations/`;

@@ -4,6 +4,19 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- An empty production seed (`db/prod-seed.sql`), so a new production database starts with no sample content and is filled with the admin JSON import.
+- A production runbook (`deploy/RUNBOOK.md`) covering the first deployment, routine deploys, rollback, rotating the Microsoft sign-in secret, removing an editor and upgrading PostgreSQL, plus the open items before launch.
+
+### Changed
+
+- Docker Compose rotates each container's log at 10 MB, keeps 5 files, and limits each container's memory and CPU, 1 GiB and one CPU by default.
+
+### Security
+
+- Every response now tells browsers not to guess content types, sends only the site's origin as the referrer to other sites, and turns off browser features the knowledge base doesn't use, such as the camera, microphone and location.
+
 ## [0.2.1] - 2026-12-24
 
 ### Added
