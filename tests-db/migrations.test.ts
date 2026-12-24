@@ -66,6 +66,10 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
   return row.count;
 }
 
+// Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
+// a database as it was before those migrations, which the migrations must bring back exactly.
+const tablesAddedByMigrations = ["article_feedback_daily"];
+
 const sampleSlug = "cloud-dev-reset-password";
 const sampleTopic = "cloud-dev-it";
 
@@ -83,13 +87,15 @@ describe("db/schema.sql and migrations", () => {
         `SELECT to_regclass('public.article_revisions')::text AS revisions,
                 to_regclass('public.search_no_result_clients')::text AS clients,
                 to_regclass('public.articles_image_sources')::text AS "imageIndex",
-                to_regclass('public.article_topic_memberships')::text AS memberships`,
+                to_regclass('public.article_topic_memberships')::text AS memberships,
+                to_regclass('public.article_feedback_daily')::text AS feedback`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
         clients: "search_no_result_clients",
         imageIndex: "articles_image_sources",
         memberships: "article_topic_memberships",
+        feedback: "article_feedback_daily",
       });
 
       // A top-level topic has a NULL parent, never an empty one.
@@ -99,6 +105,18 @@ describe("db/schema.sql and migrations", () => {
       await expect(client.query("UPDATE topics SET parent_slug = '' WHERE slug = 'top'"))
         .rejects.toThrow(/topics_parent_slug_not_empty/);
     });
+  });
+
+  it("bring a database from before the migrations to the same schema as db/schema.sql", async () => {
+    const fresh = await freshDatabase([schemaFile, ...migrationFiles]);
+    const upgraded = await freshDatabase([schemaFile]);
+    const expected = await withClient(fresh, schemaSnapshot);
+    const actual = await withClient(upgraded, async (client) => {
+      await client.query(`DROP TABLE ${tablesAddedByMigrations.join(", ")}`);
+      for (const file of migrationFiles) await applySqlFile(client, file);
+      return schemaSnapshot(client);
+    });
+    expect(actual).toEqual(expected);
   });
 
   it("can run again without changing the schema or existing content", async () => {

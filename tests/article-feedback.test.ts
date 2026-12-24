@@ -1,0 +1,165 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { submitArticleFeedback } from "@/app/articles/feedback-actions";
+import { feedbackReasons, isFeedbackReason } from "@/lib/article-feedback";
+import {
+  claimFeedbackSlot,
+  FEEDBACK_MIN_SAMPLE,
+  parseArticleFeedback,
+  resetFeedbackSlots,
+  summarizeArticleFeedback,
+} from "@/lib/data/article-feedback";
+import { log } from "@/lib/log";
+import { queryRows } from "@/lib/postgres";
+
+const { forwardedFor } = vi.hoisted(() => ({ forwardedFor: { value: "198.51.100.7" as string | null } }));
+
+vi.mock("@/lib/postgres", () => ({ queryRows: vi.fn() }));
+vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn() }));
+vi.mock("@/lib/log", () => ({ log: vi.fn() }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(forwardedFor.value ? { "x-forwarded-for": forwardedFor.value } : {}),
+}));
+
+beforeEach(() => {
+  resetFeedbackSlots();
+  forwardedFor.value = "198.51.100.7";
+  vi.mocked(queryRows).mockReset();
+  vi.mocked(log).mockReset();
+});
+
+describe("parseArticleFeedback", () => {
+  it("accepts a yes, a no, and a no with one of the fixed reasons", () => {
+    expect(parseArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ slug: "vpn", helpful: true, reason: null });
+    expect(parseArticleFeedback({ slug: "vpn", helpful: false, reason: null })).toEqual({ slug: "vpn", helpful: false, reason: null });
+    for (const { id } of feedbackReasons) {
+      expect(parseArticleFeedback({ slug: "vpn", helpful: false, reason: id })).toEqual({ slug: "vpn", helpful: false, reason: id });
+    }
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["a string", "vpn"],
+    ["an array", ["vpn", true]],
+    ["no slug", { helpful: true }],
+    ["an empty slug", { slug: "", helpful: true }],
+    ["a slug with a slash", { slug: "a/b", helpful: true }],
+    ["a slug with a control character", { slug: "a\0b", helpful: true }],
+    ["a long slug", { slug: "a".repeat(201), helpful: true }],
+    ["a helpful that is not a boolean", { slug: "vpn", helpful: "yes" }],
+    ["an unknown reason", { slug: "vpn", helpful: false, reason: "too long" }],
+    ["free text as the reason", { slug: "vpn", helpful: false, reason: "my password is hunter2" }],
+    ["a reason with a yes", { slug: "vpn", helpful: true, reason: "outdated" }],
+  ])("rejects %s", (_name, input) => {
+    expect(parseArticleFeedback(input)).toBeNull();
+  });
+
+  it("knows the four reasons, which are also the table's column names", () => {
+    expect(feedbackReasons.map(({ id }) => id)).toEqual(["outdated", "steps_failed", "hard_to_follow", "not_what_i_needed"]);
+    expect(isFeedbackReason("outdated")).toBe(true);
+    expect(isFeedbackReason("helpful")).toBe(false);
+  });
+});
+
+describe("claimFeedbackSlot", () => {
+  const now = new Date("2026-12-24T15:00:00Z");
+
+  it("allows one answer per client per article per day", () => {
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("claimed");
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("duplicate");
+    // The proxy appends the address it saw, so only the last entry counts.
+    expect(claimFeedbackSlot("vpn", "203.0.113.9, 198.51.100.1", now).status).toBe("duplicate");
+    expect(claimFeedbackSlot("vpn", "198.51.100.2", now).status).toBe("claimed");
+    expect(claimFeedbackSlot("wifi", "198.51.100.1", now).status).toBe("claimed");
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", new Date("2026-12-25T00:00:01Z")).status).toBe("claimed");
+  });
+
+  it("frees the answer when it is released", () => {
+    const claim = claimFeedbackSlot("vpn", "198.51.100.1", now);
+    if (claim.status !== "claimed") throw new Error("expected a claim");
+    claim.release();
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("claimed");
+  });
+});
+
+describe("submitArticleFeedback", () => {
+  function databaseAnswers(found: boolean, counted: boolean) {
+    vi.mocked(queryRows).mockResolvedValue([{ found, counted }]);
+  }
+
+  it("records a valid answer with fixed counts and the slug as parameters", async () => {
+    databaseAnswers(true, true);
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: false, reason: "hard_to_follow" })).toEqual({ status: "recorded" });
+    const [sql, values] = vi.mocked(queryRows).mock.calls[0];
+    expect(values).toEqual(["vpn", 0, 1, 0, 0, 1, 0, 500]);
+    expect(sql).toContain("WHERE slug = $1 AND published");
+    expect(sql).not.toContain("vpn");
+  });
+
+  it("refuses invalid input without touching the database", async () => {
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true, reason: "outdated" })).toEqual({ status: "error" });
+    expect(await submitArticleFeedback("vpn")).toEqual({ status: "error" });
+    expect(queryRows).not.toHaveBeenCalled();
+  });
+
+  it("tells a client who already answered today, without counting again", async () => {
+    databaseAnswers(true, true);
+    await submitArticleFeedback({ slug: "vpn", helpful: true });
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: false })).toEqual({ status: "duplicate" });
+    expect(queryRows).toHaveBeenCalledTimes(1);
+  });
+
+  it("thanks the visitor when the article's daily cap drops the answer", async () => {
+    databaseAnswers(true, false);
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+  });
+
+  it("reports an unknown or unpublished article as an error and lets the client answer later", async () => {
+    databaseAnswers(false, false);
+    expect(await submitArticleFeedback({ slug: "draft", helpful: true })).toEqual({ status: "error" });
+    databaseAnswers(true, true);
+    expect(await submitArticleFeedback({ slug: "draft", helpful: true })).toEqual({ status: "recorded" });
+  });
+
+  it("logs a database failure, returns an error instead of throwing, and lets the client retry", async () => {
+    vi.mocked(queryRows).mockRejectedValueOnce(new Error("connection refused"));
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "error" });
+    expect(log).toHaveBeenCalledWith("error", "Article feedback could not be recorded.", expect.objectContaining({ slug: "vpn" }));
+
+    databaseAnswers(true, true);
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+  });
+
+  it("counts clients without a forwarded address as one client", async () => {
+    forwardedFor.value = null;
+    databaseAnswers(true, true);
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "recorded" });
+    expect(await submitArticleFeedback({ slug: "vpn", helpful: true })).toEqual({ status: "duplicate" });
+  });
+});
+
+describe("summarizeArticleFeedback", () => {
+  const row = (slug: string, helpful: number, notHelpful: number, reasons: Partial<Record<string, number>> = {}) => ({
+    slug,
+    title: slug.toUpperCase(),
+    published: true,
+    helpful,
+    notHelpful,
+    outdated: 0,
+    steps_failed: 0,
+    hard_to_follow: 0,
+    not_what_i_needed: 0,
+    ...reasons,
+  });
+
+  it("orders by answers and leaves small samples and all-yes articles out of the least helpful list", () => {
+    const { articles, leastHelpful } = summarizeArticleFeedback([
+      row("small", 0, FEEDBACK_MIN_SAMPLE - 1),
+      row("mixed", 2, 4, { outdated: 3 }),
+      row("worse", 1, 5),
+      row("loved", 20, 0),
+    ]);
+    expect(articles.map(({ slug }) => slug)).toEqual(["loved", "mixed", "worse", "small"]);
+    expect(articles.find(({ slug }) => slug === "mixed")).toMatchObject({ total: 6, helpfulPercent: 33, reasons: { outdated: 3 } });
+    expect(leastHelpful.map(({ slug }) => slug)).toEqual(["worse", "mixed"]);
+  });
+});

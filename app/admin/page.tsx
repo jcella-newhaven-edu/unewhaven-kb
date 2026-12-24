@@ -1,9 +1,13 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Button, Chip, Dropdown, SearchField } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
+import { listArticleFeedback } from "@/lib/data/article-feedback";
 import { shortDate } from "@/lib/date-format";
+import { log } from "@/lib/log";
 import AdminFeedback from "./admin-feedback";
+import ArticleFeedbackReport from "./article-feedback-report";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
 import { DeleteArticle } from "./articles/delete";
@@ -101,13 +105,25 @@ function matchesStatus(article: AdminArticleSummary, status: ArticleStatus) {
   }
 }
 
+// The article list matters more than the feedback counts, so a failed feedback query only
+// replaces the report with a message.
+async function readArticleFeedback() {
+  try {
+    return await listArticleFeedback();
+  } catch (error) {
+    unstable_rethrow(error);
+    log("error", "Reader feedback could not be loaded.", { error });
+    return null;
+  }
+}
+
 export default function AdminIndex({ searchParams }: { searchParams: Promise<AdminSearch> }) {
   return (
     <AdminPage>
       <AdminGate
         searchParams={searchParams}
         render={async (session) => {
-          const [query, articles] = await Promise.all([searchParams, listAdminArticles()]);
+          const [query, articles, feedback] = await Promise.all([searchParams, listAdminArticles(), readArticleFeedback()]);
           const showAttribution = session.role === "admin";
           const current = statuses.find(({ value }) => value === query.status)?.value ?? "all";
           const reviewDue = query.review === "due";
@@ -311,6 +327,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                   </div>
                 )}
               </div>
+              <ArticleFeedbackReport feedback={feedback} />
             </>
           );
         }}

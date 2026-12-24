@@ -8,6 +8,7 @@ import { getTopicTrail } from "@/lib/data/topics";
 import { shortDate } from "@/lib/date-format";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, OutlineLinks } from "@/components/ArticlePresentation";
+import ArticleFeedback from "@/components/ArticleFeedback";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import TopicSidebar from "@/components/TopicSidebar";
 
@@ -66,7 +67,8 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
             </details>
           )}
           <ArticleText body={content} />
-          <NeedMoreHelp className="mt-10" />
+          <ArticleFeedback key={article.slug} slug={article.slug} className="mt-10" />
+          <NeedMoreHelp className="mt-6" />
         </article>
 
         <TopicSidebar rootSlug={trail[0]?.slug} currentSlug={slug} />

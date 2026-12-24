@@ -1,7 +1,7 @@
 import "server-only";
-import { createHmac, randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
+import { clientAddress, clientHash } from "@/lib/client-hash";
 import { queryRows } from "@/lib/postgres";
 
 const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
@@ -20,33 +20,16 @@ export function searchMissLabel(query: string) {
   return label;
 }
 
-// Client hashes use a key that never leaves this process, so stored hashes can't be matched to
-// addresses. A restart starts new hashes, which at most lets a client count again that day.
-let clientHashKey: Buffer | undefined;
+// Client hashes are kept for one day; see lib/client-hash.ts.
 const labelsPerClient = 10;
 const labelsPerDay = 500;
 
-// Uses the last X-Forwarded-For entry, which the reverse proxy appends, or the socket address
-// Next.js adds when there is no proxy. IPv6 clients are grouped by /64 prefix.
-export function clientAddress(forwardedFor: string | null) {
-  const address = forwardedFor?.split(",").at(-1)?.trim().toLowerCase() ?? "";
-  const ipv4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/.exec(address);
-  if (ipv4) return ipv4[1];
-  if (!/^[\da-f:]+$/.test(address) || !address.includes(":")) return address;
-
-  const [head, tail] = address.split("::");
-  const front = head ? head.split(":") : [];
-  const back = tail ? tail.split(":") : [];
-  const zeros = Array.from({ length: Math.max(0, 8 - front.length - back.length) }, () => "0");
-  const groups = tail === undefined ? front : [...front, ...zeros, ...back];
-  return `${groups.slice(0, 4).map((group) => parseInt(group || "0", 16).toString(16)).join(":")}::/64`;
-}
+export { clientAddress };
 
 export async function recordSearchMiss(rawQuery: string, forwardedFor: string | null) {
   const label = searchMissLabel(rawQuery);
   if (!label) return;
-  clientHashKey ??= randomBytes(32);
-  const client = createHmac("sha256", clientHashKey).update(clientAddress(forwardedFor)).digest();
+  const client = clientHash(forwardedFor, "search-miss");
 
   // One statement, so no lock is needed; concurrent misses can pass the caps by a few rows.
   // Each client counts once per label a day and can add at most a few labels a day, so one

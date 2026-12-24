@@ -1,0 +1,188 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getAdminSession } from "@/lib/admin/auth";
+import {
+  FEEDBACK_DAILY_CAP_PER_ARTICLE,
+  listArticleFeedback,
+  recordArticleFeedback,
+  resetFeedbackSlots,
+} from "@/lib/data/article-feedback";
+import { queryRows } from "@/lib/postgres";
+import { createArticle, uniqueSlug } from "./fixtures";
+
+vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn((location: string) => {
+    throw new Error(`redirect ${location}`);
+  }),
+}));
+
+// The same day the app uses, so a test never depends on the machine's time zone.
+const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
+
+type Counts = {
+  helpful: number;
+  not_helpful: number;
+  outdated: number;
+  steps_failed: number;
+  hard_to_follow: number;
+  not_what_i_needed: number;
+};
+
+async function todaysCounts(slug: string) {
+  const [row] = await queryRows<Counts>(
+    `SELECT helpful, not_helpful, outdated, steps_failed, hard_to_follow, not_what_i_needed
+     FROM article_feedback_daily WHERE article_slug = $1 AND day = ${today}`,
+    [slug],
+  );
+  return row;
+}
+
+const none: Counts = { helpful: 0, not_helpful: 0, outdated: 0, steps_failed: 0, hard_to_follow: 0, not_what_i_needed: 0 };
+
+function client(index: number) {
+  return `198.51.100.${index}`;
+}
+
+beforeEach(() => {
+  resetFeedbackSlots();
+  vi.mocked(getAdminSession).mockResolvedValue({ id: "editor", displayName: "Editor", email: null, role: "editor" });
+});
+
+describe("recordArticleFeedback", () => {
+  it("adds answers to one row per article per day, with the reason", async () => {
+    const { slug } = await createArticle();
+    expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, client(1))).toBe("recorded");
+    expect(await recordArticleFeedback({ slug, helpful: false, reason: "steps_failed" }, client(2))).toBe("recorded");
+    expect(await recordArticleFeedback({ slug, helpful: false, reason: null }, client(3))).toBe("recorded");
+    expect(await recordArticleFeedback({ slug, helpful: false, reason: "outdated" }, client(4))).toBe("recorded");
+
+    expect(await todaysCounts(slug)).toEqual({ ...none, helpful: 1, not_helpful: 3, steps_failed: 1, outdated: 1 });
+    const [{ count }] = await queryRows<{ count: number }>(
+      "SELECT count(*)::integer AS count FROM article_feedback_daily WHERE article_slug = $1",
+      [slug],
+    );
+    expect(count).toBe(1);
+  });
+
+  it("counts one answer per client per article per day", async () => {
+    const { slug } = await createArticle();
+    const { slug: other } = await createArticle();
+    expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, client(1))).toBe("recorded");
+    expect(await recordArticleFeedback({ slug, helpful: false, reason: null }, `10.0.0.1, ${client(1)}`)).toBe("duplicate");
+    expect(await recordArticleFeedback({ slug: other, helpful: true, reason: null }, client(1))).toBe("recorded");
+    expect(await todaysCounts(slug)).toEqual({ ...none, helpful: 1 });
+    expect(await todaysCounts(other)).toEqual({ ...none, helpful: 1 });
+  });
+
+  it("stores nothing that identifies the client", async () => {
+    const { slug } = await createArticle();
+    await recordArticleFeedback({ slug, helpful: true, reason: null }, client(9));
+    const columns = await queryRows<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns WHERE table_name = 'article_feedback_daily' ORDER BY ordinal_position`,
+    );
+    expect(columns.map(({ column_name }) => column_name)).toEqual([
+      "article_slug", "day", "helpful", "not_helpful", "outdated", "steps_failed", "hard_to_follow", "not_what_i_needed",
+    ]);
+  });
+
+  it("refuses unknown and unpublished articles, and lets the client answer once it is published", async () => {
+    const { slug: draft } = await createArticle({ published: false });
+    expect(await recordArticleFeedback({ slug: uniqueSlug("missing"), helpful: true, reason: null }, client(1))).toBe("not-found");
+    expect(await recordArticleFeedback({ slug: draft, helpful: true, reason: null }, client(1))).toBe("not-found");
+    expect(await todaysCounts(draft)).toBeUndefined();
+
+    await queryRows("UPDATE articles SET published = true WHERE slug = $1", [draft]);
+    expect(await recordArticleFeedback({ slug: draft, helpful: true, reason: null }, client(1))).toBe("recorded");
+  });
+
+  it("stops counting an article for the day at the cap", async () => {
+    const { slug } = await createArticle();
+    await queryRows(
+      `INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful)
+       VALUES ($1, ${today}, $2 - 1, 0)`,
+      [slug, FEEDBACK_DAILY_CAP_PER_ARTICLE],
+    );
+    expect(await recordArticleFeedback({ slug, helpful: false, reason: "outdated" }, client(1))).toBe("recorded");
+    expect(await recordArticleFeedback({ slug, helpful: false, reason: "outdated" }, client(2))).toBe("limited");
+    expect(await todaysCounts(slug)).toMatchObject({ helpful: FEEDBACK_DAILY_CAP_PER_ARTICLE - 1, not_helpful: 1, outdated: 1 });
+  });
+
+  it("deletes counts older than 400 days", async () => {
+    const { slug } = await createArticle();
+    await queryRows(
+      `INSERT INTO article_feedback_daily (article_slug, day, helpful) VALUES
+         ($1, ${today} - 400, 1), ($1, ${today} - 399, 2)`,
+      [slug],
+    );
+    await recordArticleFeedback({ slug, helpful: true, reason: null }, client(1));
+    const rows = await queryRows<{ age: number; helpful: number }>(
+      `SELECT (${today} - day) AS age, helpful FROM article_feedback_daily WHERE article_slug = $1 ORDER BY day`,
+      [slug],
+    );
+    expect(rows).toEqual([{ age: 399, helpful: 2 }, { age: 0, helpful: 1 }]);
+  });
+});
+
+describe("article_feedback_daily", () => {
+  it("follows a renamed article and goes when it is deleted", async () => {
+    const { slug } = await createArticle();
+    await recordArticleFeedback({ slug, helpful: true, reason: null }, client(1));
+    const renamed = uniqueSlug("renamed");
+    await queryRows("UPDATE articles SET slug = $2 WHERE slug = $1", [slug, renamed]);
+    expect(await todaysCounts(renamed)).toMatchObject({ helpful: 1 });
+
+    await queryRows("DELETE FROM articles WHERE slug = $1", [renamed]);
+    expect(await todaysCounts(renamed)).toBeUndefined();
+  });
+
+  it("rejects negative counts and more reasons than answers of No", async () => {
+    const { slug } = await createArticle();
+    await expect(queryRows(
+      `INSERT INTO article_feedback_daily (article_slug, day, helpful) VALUES ($1, ${today}, -1)`,
+      [slug],
+    )).rejects.toThrow(/check constraint/);
+    await expect(queryRows(
+      `INSERT INTO article_feedback_daily (article_slug, day, not_helpful, outdated, steps_failed) VALUES ($1, ${today}, 1, 1, 1)`,
+      [slug],
+    )).rejects.toThrow(/article_feedback_daily_reasons_within_not_helpful/);
+  });
+});
+
+describe("listArticleFeedback", () => {
+  beforeEach(async () => {
+    await queryRows("TRUNCATE article_feedback_daily");
+  });
+
+  it("sums the last 30 days per article and lists the least helpful with enough answers", async () => {
+    const { slug: poor } = await createArticle({ title: "Poor article" });
+    const { slug: good } = await createArticle({ title: "Good article" });
+    const { slug: few } = await createArticle({ title: "Few answers", published: false });
+    await queryRows(
+      `INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful, outdated, steps_failed) VALUES
+         ($1, ${today}, 1, 3, 2, 0), ($1, ${today} - 29, 0, 2, 0, 1), ($1, ${today} - 30, 50, 0, 0, 0),
+         ($2, ${today}, 9, 1, 0, 0),
+         ($3, ${today}, 0, 4, 0, 0)`,
+      [poor, good, few],
+    );
+
+    const { articles, leastHelpful } = await listArticleFeedback();
+    expect(articles.map(({ slug, total, helpfulPercent }) => ({ slug, total, helpfulPercent }))).toEqual([
+      { slug: good, total: 10, helpfulPercent: 90 },
+      { slug: poor, total: 6, helpfulPercent: 17 },
+      { slug: few, total: 4, helpfulPercent: 0 },
+    ]);
+    expect(articles[2].published).toBe(false);
+    expect(leastHelpful.map(({ slug }) => slug)).toEqual([poor, good]);
+    expect(leastHelpful[0]).toMatchObject({
+      title: "Poor article",
+      helpful: 1,
+      notHelpful: 5,
+      reasons: { outdated: 2, steps_failed: 1, hard_to_follow: 0, not_what_i_needed: 0 },
+    });
+  });
+
+  it("is only for editors and administrators", async () => {
+    vi.mocked(getAdminSession).mockResolvedValue(null);
+    await expect(listArticleFeedback()).rejects.toThrow("redirect /admin");
+  });
+});

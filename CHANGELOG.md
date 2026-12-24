@@ -14,6 +14,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - An accessibility statement (`/accessibility`), linked from the footer, with how to report an accessibility barrier.
 - Paste or drop a screenshot into the article editor to add it: the editor asks for alt text, then uploads the image and inserts it where it was pasted or dropped.
 - Tables in articles, with a header row, added and edited from the editor toolbar. Articles show them in a region that can be scrolled sideways with the keyboard, and their text is included in search.
+- **Was this article helpful?** under every article. After **No**, visitors can pick one of four fixed reasons; there is no text box. Editors and administrators see the last 30 days on the admin dashboard, with a **Least helpful** list and the reasons given. Each visitor counts once per article per day, and only daily counts are stored, for up to 400 days.
 
 ### Changed
 
