@@ -10,6 +10,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - A production runbook (`deploy/RUNBOOK.md`) covering the first deployment, routine deploys, rollback, rotating the Microsoft sign-in secret, removing an editor and upgrading PostgreSQL, plus the open items before launch.
 - Server error logging: errors in pages, server actions and routes are logged as JSON lines with the version, build number and the error digest shown on the error page, and failed admin sign-ins log Microsoft's error code, such as an expired client secret. Logs leave out request bodies, cookies, tokens, search queries and email addresses.
 - An uptime monitoring guide (`deploy/monitoring/README.md`) listing what to check, how often and when to alert, with an example Uptime Kuma setup that alerts a Teams channel or email.
+- A **Still need help?** panel after every article, on the not-found page and when a search finds nothing, with links to submit a ticket in the KACE portal and to IT Support's contact information. Because a ticket can't be started from a link, it has a **Copy link to this page** button so the link can be pasted into the ticket.
 
 ### Changed
 

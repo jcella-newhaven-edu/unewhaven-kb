@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { getRecentArticles } from "@/lib/data/articles";
 import { errorPageStyles } from "./error-styles";
 
@@ -37,6 +38,8 @@ export default function NotFound() {
       <Suspense>
         <Suggestions />
       </Suspense>
+
+      <NeedMoreHelp className="mt-14" />
     </main>
   );
 }

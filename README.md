@@ -36,7 +36,7 @@ TEST_DATABASE_URL='postgresql://<user>:<password>@localhost:5432/postgres' npm r
 
 `npm run typecheck` generates the route types and runs `tsc6`, the TypeScript 6 compiler that `next build` also uses. The `typescript` dependency is the TypeScript 6 package because the ESLint TypeScript rules need its compiler API. Use the script rather than `npx tsc`.
 
-`npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, the sign-in cookie and sign-out, the admin actions' expired-session replies, the export and import route, which requests run the slug check in `proxy.ts`, the security headers, the server log format and what it redacts, the request error log, the health check's time limit, and that `package.json` lists every imported package. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, how article bodies and their outlines are prepared, the unsaved-changes warning, revision history, the theme toggle, table sorting, pasting images and links, the import preview, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
+`npm test` runs the tests in `tests/` with Vitest. The unit tests (`*.test.ts`) cover validation, slugs, the import and export format, image rules, search normalization, the sign-in cookie and sign-out, the admin actions' expired-session replies, the export and import route, which requests run the slug check in `proxy.ts`, the security headers, the server log format and what it redacts, the request error log, the health check's time limit, and that `package.json` lists every imported package. The component tests (`*.test.tsx`) run in jsdom and cover the search dialog, the **Still need help?** panel and its copy button, how article bodies and their outlines are prepared, the unsaved-changes warning, revision history, the theme toggle, table sorting, pasting images and links, the import preview, and saving the article editor. None of them need a database. To run one group, use `npx vitest run --project unit` or `npx vitest run --project components`. CI runs them with lint and typecheck on every push and pull request.
 
 `npm run test:db` runs the PostgreSQL tests in `tests-db/`. They create a new database with a random name, apply `db/schema.sql`, any migrations and `db/dev-seed.sql`, and drop the database when they finish. They cover the schema and migrations, revision merging, slug redirects, image cleanup and the public image lookup, article saves, search insights, content import and export, what article, topic and search results are cached, and the connection time limits. Set `TEST_DATABASE_URL` to a connection whose role can create databases, such as the `postgres` database on a local or dev PostgreSQL 19. The tests fail if `TEST_DATABASE_URL` is not set. CI runs them in the "Database tests" job on every push and pull request.
 
@@ -268,6 +268,23 @@ docker run --rm --init -p 127.0.0.1:3080:3000 \
   --env ADMIN_ORIGIN --env ENTRA_TENANT_ID --env ENTRA_CLIENT_ID --env ENTRA_CLIENT_SECRET \
   unewhaven-kb
 ```
+
+## Support links and "Still need help?"
+
+`lib/site-links.ts` holds every support channel the public pages link to, so change them there and not in the pages:
+
+| Constant | Used for |
+| --- | --- |
+| `KACE_PORTAL_URL` | The KACE service desk portal (`https://supportservices.newhaven.edu/`): **Submit a ticket** and the home page's **Contact the Help Desk** |
+| `IT_SUPPORT_URL` | The IT department's support page on newhaven.edu: **Help Desk** in the navigation and footer, and **IT Support contact information** |
+| `SUPPORT_PHONE` | The Help Desk phone number, shown as a `tel:` link. Empty for now |
+| `SUPPORT_HOURS` | The Help Desk hours, one line of text. Empty for now |
+
+**Fill in `SUPPORT_PHONE` and `SUPPORT_HOURS`** with the values from the IT support page, written as they should appear. While a value is empty, its line doesn't appear at all.
+
+The **Still need help?** panel (`components/NeedMoreHelp.tsx`) appears after every article, when a search on the results page or in the search dialog finds nothing, and on the not-found page. It links to the KACE portal and the IT support page, both opening in the same tab, and shows the phone and hours once they are set. KACE can't pre-fill a ticket from a link, so the panel has a **Copy link to this page** button and asks visitors to paste the link into their ticket. Without clipboard access, for example on an `http://` address, it shows the address in a box to copy by hand. The search dialog leaves the button out, since the page behind the dialog isn't what the visitor was looking for. The panel uses no database, so it renders in cached and prerendered pages.
+
+The home page's **Common tasks** link to `studentsupport.newhaven.edu` pages when no published article matches. Those are fallbacks for the articles, not support channels, so they stay in `app/page.tsx`.
 
 ## Knowledge base administration
 

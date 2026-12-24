@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs, Button } from "@heroui/react";
+import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { FULL_SEARCH_RESULT_LIMIT, searchArticles } from "@/lib/data/search";
 import ArticleCardList from "../article-card-list";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
@@ -30,7 +31,9 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
             ? `No articles match “${query}”.`
             : `${results.length} ${results.length === 1 ? "article matches" : "articles match"} “${query}”`}
       </p>
-      {results.length > 0 && <ArticleCardList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} className="mt-6" />}
+      {results.length > 0
+        ? <ArticleCardList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} className="mt-6" />
+        : <NeedMoreHelp className="mt-6 max-w-[50.625rem]" />}
     </>
   );
 }

@@ -17,6 +17,7 @@ import TopicIcon from "@/components/TopicIcon";
 import { getRecentArticles, resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { getAllTopics, getTopics } from "@/lib/data/topics";
 import { shortDate } from "@/lib/date-format";
+import { KACE_PORTAL_URL } from "@/lib/site-links";
 
 const commonTasks = [
   {
@@ -268,7 +269,7 @@ export default function Home() {
           </div>
           <a
             className={`inline-flex min-h-10.5 flex-none items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-[0.8125rem] font-[650] whitespace-nowrap text-kb-heading hover:border-link hover:bg-kb-hover ${linkFocus}`}
-            href="https://supportservices.newhaven.edu/"
+            href={KACE_PORTAL_URL}
           >
             Contact the Help Desk <ArrowUpRightIcon aria-hidden="true" className="size-4 flex-none" />
           </a>
