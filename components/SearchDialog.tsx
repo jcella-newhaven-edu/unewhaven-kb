@@ -6,8 +6,10 @@ import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
 import { submitSearch } from "@/app/search/actions";
+import { markSearchSubmitted } from "@/app/search/search-focus";
 import type { SearchResult } from "@/lib/data/search";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
+import NeedMoreHelp from "./NeedMoreHelp";
 
 // Mac shows ⌘K, everything else Ctrl K. Read from the browser; the server renders the Mac version.
 const noSubscribe = () => () => {};
@@ -177,6 +179,7 @@ function SearchDialog() {
   function seeAll(value: string) {
     onOpenChange(false);
     requestEditorNavigation(() => {
+      markSearchSubmitted();
       const form = new FormData();
       form.set("q", value);
       startTransition(async () => {
@@ -201,6 +204,7 @@ function SearchDialog() {
   const shownQuery = shown ? shown.request.query.trim() : trimmed;
   const results = shown?.results ?? [];
   const failed = shown?.results === null;
+  const noMatches = Boolean(shown && !failed && shownQuery && results.length === 0);
   const heading = shownQuery ? "Articles" : "Recently updated";
   const emptyMessage = !shown ? "Searching…"
     : failed ? "Could not load search results."
@@ -254,6 +258,7 @@ function SearchDialog() {
             <div className="min-w-0 px-5 py-8 text-center text-sm text-muted">
               <p className="wrap-anywhere">{emptyMessage}</p>
               {failed && <Button type="button" size="sm" variant="secondary" onPress={retrySearch} className="mt-3">Retry search</Button>}
+              {noMatches && <NeedMoreHelp headingId="search-dialog-help-heading" headingLevel={3} showCopyLink={false} className="mt-5" />}
             </div>
           )}
 

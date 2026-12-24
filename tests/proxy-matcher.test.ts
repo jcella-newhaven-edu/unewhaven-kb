@@ -15,6 +15,10 @@ describe("proxy matcher", () => {
     expect(runsProxy("/articles")).toBe(false);
   });
 
+  it("leaves the banner's alert refresh alone", () => {
+    expect(runsProxy("/api/site-alerts")).toBe(false);
+  });
+
   it("skips router prefetches", () => {
     for (const path of ["/articles/reset-password", "/topics/accounts"]) {
       expect(runsProxy(path, { rsc: "1", "next-router-prefetch": "1" }), path).toBe(false);

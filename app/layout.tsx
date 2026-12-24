@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import SiteAlerts from "@/components/SiteAlerts";
 import AppRouterProvider from "@/components/AppRouterProvider";
 import { SearchProvider } from "@/components/SearchDialog";
 import { themeScript } from "@/lib/theme";
@@ -42,6 +44,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AppRouterProvider>
           <SearchProvider>
             <Navbar />
+            {/* Request-time, so it never needs the database at build time. Empty while loading. */}
+            <Suspense fallback={null}>
+              <SiteAlerts />
+            </Suspense>
             <div id="kb-content" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
               {children}
             </div>

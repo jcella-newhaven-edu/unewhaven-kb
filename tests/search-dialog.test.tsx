@@ -173,6 +173,19 @@ describe("SearchDialog", () => {
     expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
   });
 
+  it("offers ways to get help only when a query matches nothing", async () => {
+    const { user, input, dialog } = await openWithSuggestions();
+    expect(within(dialog).queryByRole("region", { name: "Still need help?" })).toBeNull();
+
+    await search(user, input, "zzz", []);
+    expect(screen.getByText("No articles match “zzz”.", { ignore: visibleOnly })).toBeTruthy();
+    const help = within(dialog).getByRole("region", { name: "Still need help?" });
+    expect(within(help).getByRole("heading", { level: 3 })).toBeTruthy();
+    expect(within(help).getByRole("link", { name: "Submit a ticket" })).toBeTruthy();
+    // The page behind the dialog isn't what the visitor needs help with.
+    expect(within(help).queryByRole("button", { name: "Copy link to this page" })).toBeNull();
+  });
+
   it("drops the typed query's results when the query is cleared", async () => {
     const { user, input } = await openWithSuggestions([article("wifi", "Campus Wi-Fi")]);
     await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);

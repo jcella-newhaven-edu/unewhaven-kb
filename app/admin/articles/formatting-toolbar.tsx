@@ -17,15 +17,17 @@ import {
   QueueListIcon,
   RectangleStackIcon,
   StrikethroughIcon,
+  TableCellsIcon,
   UnderlineIcon,
 } from "@heroicons/react/24/outline";
 import { Button, Dropdown, Input, ToggleButton, Toolbar, Tooltip } from "@heroui/react";
 import type { JSONContent } from "@tiptap/core";
 import { useEditorState, type Editor } from "@tiptap/react";
-import { validHref } from "@/lib/admin/validation";
+import { articleTableMaxColumns, validHref } from "@/lib/admin/validation";
 import AdminFeedback from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 import { articlePanel, type ArticlePanelGroup } from "./editor-nodes";
+import type { ImageRequest, UploadNotice } from "./image-files";
 import ImagePanel from "./image-panel";
 
 const textStyles = [
@@ -41,8 +43,30 @@ type FormatCommand = {
   label: string;
   icon: typeof BoldIcon;
   pressed: boolean;
+  disabled?: boolean;
   run: () => boolean;
 };
+
+const tableActions = [
+  { id: "add-row-before", label: "Add row above" },
+  { id: "add-row-after", label: "Add row below" },
+  { id: "add-column-before", label: "Add column left" },
+  { id: "add-column-after", label: "Add column right" },
+  { id: "delete-row", label: "Delete row" },
+  { id: "delete-column", label: "Delete column" },
+  { id: "toggle-header-row", label: "Toggle header row" },
+  { id: "delete-table", label: "Delete table" },
+] as const;
+type TableAction = (typeof tableActions)[number]["id"];
+
+function tableColumns(editor: Editor) {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    const node = $from.node(depth);
+    if (node.type.name === "table") return node.firstChild?.childCount ?? 0;
+  }
+  return 0;
+}
 
 function selectionInside(editor: Editor, ...nodeTypes: string[]) {
   const { $to } = editor.state.selection;
@@ -54,10 +78,18 @@ function selectionInside(editor: Editor, ...nodeTypes: string[]) {
 
 export default function FormattingToolbar({
   editor,
+  imageRequest = null,
+  onImageRequestDone = () => {},
   onUploadChange,
+  uploadNotice,
 }: {
   editor: Editor;
+  /** An image pasted or dropped into the body, which opens the image panel for its alt text. */
+  imageRequest?: ImageRequest | null;
+  onImageRequestDone?: () => void;
   onUploadChange: (uploading: boolean) => void;
+  /** Shown and announced by the image panel while it uploads, such as why another image was ignored. */
+  uploadNotice?: UploadNotice;
 }) {
   const [link, setLink] = useState<string | null>(null);
   const [linkError, setLinkError] = useState(false);
@@ -66,6 +98,7 @@ export default function FormattingToolbar({
   const imagePanelId = `${linkId}-image`;
   const linkInput = useRef<HTMLInputElement>(null);
   const linkOpen = link !== null;
+  const imagePanelOpen = imageOpen || !!imageRequest;
 
   useEffect(() => {
     if (linkOpen) linkInput.current?.focus();
@@ -86,6 +119,12 @@ export default function FormattingToolbar({
       codeBlock: editor.isActive("codeBlock"),
       insidePanelGroup: selectionInside(editor, "articleTabs", "articleAccordion"),
       insideAlert: selectionInside(editor, "articleAlert"),
+      insideTable: selectionInside(editor, "table"),
+      tableColumns: tableColumns(editor),
+      canAddRow: editor.can().addRowAfter(),
+      canDeleteRow: editor.can().deleteRow(),
+      canDeleteColumn: editor.can().deleteColumn(),
+      canToggleHeaderRow: editor.can().toggleHeaderRow(),
       link: editor.isActive("link"),
       canUndo: editor.can().undo(),
       canRedo: editor.can().redo(),
@@ -99,12 +138,33 @@ export default function FormattingToolbar({
     { label: "Underline", icon: UnderlineIcon, pressed: active.underline, run: () => editor.chain().focus().toggleUnderline().run() },
     { label: "Strikethrough", icon: StrikethroughIcon, pressed: active.strike, run: () => editor.chain().focus().toggleStrike().run() },
   ];
+  // Table cells hold paragraphs only.
   const blocks: FormatCommand[] = [
-    { label: "Bulleted list", icon: ListBulletIcon, pressed: active.bulletList, run: () => editor.chain().focus().toggleBulletList().run() },
-    { label: "Numbered list", icon: NumberedListIcon, pressed: active.orderedList, run: () => editor.chain().focus().toggleOrderedList().run() },
-    { label: "Quote", icon: ChatBubbleBottomCenterTextIcon, pressed: active.blockquote, run: () => editor.chain().focus().toggleBlockquote().run() },
-    { label: "Code block", icon: CodeBracketIcon, pressed: active.codeBlock, run: () => editor.chain().focus().toggleCodeBlock().run() },
+    { label: "Bulleted list", icon: ListBulletIcon, pressed: active.bulletList, disabled: active.insideTable, run: () => editor.chain().focus().toggleBulletList().run() },
+    { label: "Numbered list", icon: NumberedListIcon, pressed: active.orderedList, disabled: active.insideTable, run: () => editor.chain().focus().toggleOrderedList().run() },
+    { label: "Quote", icon: ChatBubbleBottomCenterTextIcon, pressed: active.blockquote, disabled: active.insideTable, run: () => editor.chain().focus().toggleBlockquote().run() },
+    { label: "Code block", icon: CodeBracketIcon, pressed: active.codeBlock, disabled: active.insideTable, run: () => editor.chain().focus().toggleCodeBlock().run() },
   ];
+  const blockInsertDisabled = active.codeBlock || active.insideTable;
+  const canAddColumn = active.insideTable && active.tableColumns < articleTableMaxColumns;
+  const disabledTableActions = tableActions.map(({ id }) => id).filter((id) => {
+    switch (id) {
+      case "add-row-before":
+      case "add-row-after":
+        return !active.canAddRow;
+      case "add-column-before":
+      case "add-column-after":
+        return !canAddColumn;
+      case "delete-row":
+        return !active.canDeleteRow;
+      case "delete-column":
+        return !active.canDeleteColumn;
+      case "toggle-header-row":
+        return !active.canToggleHeaderRow;
+      case "delete-table":
+        return !active.insideTable;
+    }
+  });
   const linkLabel = active.link ? "Edit link" : "Add link";
 
   function changeTextStyle(key: React.Key) {
@@ -128,16 +188,58 @@ export default function FormattingToolbar({
     editor.commands.focus();
   }
 
-  function closeImagePanel() {
+  function hideImagePanel() {
     setImageOpen(false);
+    if (imageRequest) onImageRequestDone();
+  }
+
+  function closeImagePanel() {
+    hideImagePanel();
     editor.commands.focus();
   }
 
   function insertBlock(block: JSONContent) {
     setLink(null);
     setLinkError(false);
-    setImageOpen(false);
+    hideImagePanel();
     editor.chain().focus().insertContentAt(editor.state.selection.to, block).run();
+  }
+
+  function insertTable() {
+    setLink(null);
+    setLinkError(false);
+    hideImagePanel();
+    editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+  }
+
+  function runTableAction(key: React.Key) {
+    const chain = editor.chain().focus();
+    switch (key as TableAction) {
+      case "add-row-before":
+        chain.addRowBefore().run();
+        break;
+      case "add-row-after":
+        chain.addRowAfter().run();
+        break;
+      case "add-column-before":
+        chain.addColumnBefore().run();
+        break;
+      case "add-column-after":
+        chain.addColumnAfter().run();
+        break;
+      case "delete-row":
+        chain.deleteRow().run();
+        break;
+      case "delete-column":
+        chain.deleteColumn().run();
+        break;
+      case "toggle-header-row":
+        chain.toggleHeaderRow().run();
+        break;
+      case "delete-table":
+        chain.deleteTable().run();
+        break;
+    }
   }
 
   function insertPanelGroup(type: ArticlePanelGroup) {
@@ -211,7 +313,7 @@ export default function FormattingToolbar({
               onPress={() => {
                 if (linkOpen) closeLinkPanel();
                 else {
-                  setImageOpen(false);
+                  hideImagePanel();
                   setLink(editor.getAttributes("link").href ?? "");
                 }
               }}
@@ -226,12 +328,12 @@ export default function FormattingToolbar({
               size="sm"
               type="button"
               isIconOnly
-              isDisabled={active.codeBlock}
+              isDisabled={blockInsertDisabled}
               aria-label="Insert image"
-              aria-expanded={imageOpen}
-              aria-controls={imageOpen ? imagePanelId : undefined}
+              aria-expanded={imagePanelOpen}
+              aria-controls={imagePanelOpen ? imagePanelId : undefined}
               onPress={() => {
-                if (imageOpen) closeImagePanel();
+                if (imagePanelOpen) closeImagePanel();
                 else {
                   setLink(null);
                   setLinkError(false);
@@ -249,7 +351,7 @@ export default function FormattingToolbar({
               size="sm"
               type="button"
               isIconOnly
-              isDisabled={active.codeBlock || active.insideAlert}
+              isDisabled={blockInsertDisabled || active.insideAlert}
               aria-label="Insert alert"
               onPress={() => insertBlock({ type: "articleAlert", content: [{ type: "paragraph" }] })}
             >
@@ -263,7 +365,7 @@ export default function FormattingToolbar({
               size="sm"
               type="button"
               isIconOnly
-              isDisabled={active.codeBlock || active.insidePanelGroup}
+              isDisabled={blockInsertDisabled || active.insidePanelGroup}
               aria-label="Insert tabs"
               onPress={() => insertPanelGroup("articleTabs")}
             >
@@ -277,7 +379,7 @@ export default function FormattingToolbar({
               size="sm"
               type="button"
               isIconOnly
-              isDisabled={active.codeBlock || active.insidePanelGroup}
+              isDisabled={blockInsertDisabled || active.insidePanelGroup}
               aria-label="Insert accordion"
               onPress={() => insertPanelGroup("articleAccordion")}
             >
@@ -285,6 +387,41 @@ export default function FormattingToolbar({
             </Button>
             <Tooltip.Content>Insert accordion</Tooltip.Content>
           </Tooltip>
+          <Tooltip delay={300}>
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              isIconOnly
+              isDisabled={blockInsertDisabled}
+              aria-label="Insert table"
+              onPress={insertTable}
+            >
+              <TableCellsIcon aria-hidden="true" className="size-4 shrink-0" />
+            </Button>
+            <Tooltip.Content>Insert table</Tooltip.Content>
+          </Tooltip>
+        </div>
+        <div className={toolbarGroup}>
+          <Dropdown>
+            <Dropdown.Trigger
+              className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
+              type="button"
+              isDisabled={!active.insideTable}
+            >
+              Table options
+              <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
+            </Dropdown.Trigger>
+            <Dropdown.Popover placement="bottom start">
+              <Dropdown.Menu aria-label="Table options" disabledKeys={disabledTableActions} onAction={runTableAction}>
+                {tableActions.map(({ id, label }) => (
+                  <Dropdown.Item key={id} id={id} textValue={label} variant={id === "delete-table" ? "danger" : undefined}>
+                    {label}
+                  </Dropdown.Item>
+                ))}
+              </Dropdown.Menu>
+            </Dropdown.Popover>
+          </Dropdown>
         </div>
         <div className={toolbarGroup} role="group" aria-label="History">
           <Tooltip delay={300}>
@@ -318,8 +455,16 @@ export default function FormattingToolbar({
         </div>
       </Toolbar>
 
-      {imageOpen && (
-        <ImagePanel editor={editor} id={imagePanelId} onClose={closeImagePanel} onUploadChange={onUploadChange} />
+      {imagePanelOpen && (
+        <ImagePanel
+          key={imageRequest ? `request-${imageRequest.id}` : "toolbar"}
+          editor={editor}
+          id={imagePanelId}
+          request={imageRequest}
+          onClose={closeImagePanel}
+          onUploadChange={onUploadChange}
+          uploadNotice={uploadNotice}
+        />
       )}
       {link !== null && (
         <div id={`${linkId}-panel`} className={adminStyles.linkPanel}>
@@ -367,7 +512,7 @@ export default function FormattingToolbar({
 function ToggleGroup({ label, commands }: { label: string; commands: FormatCommand[] }) {
   return (
     <div className={toolbarGroup} role="group" aria-label={label}>
-      {commands.map(({ label, icon: Icon, pressed, run }) => (
+      {commands.map(({ label, icon: Icon, pressed, disabled = false, run }) => (
         <Tooltip key={label} delay={300}>
           <ToggleButton
             size="sm"
@@ -375,6 +520,7 @@ function ToggleGroup({ label, commands }: { label: string; commands: FormatComma
             variant="ghost"
             aria-label={label}
             isSelected={pressed}
+            isDisabled={disabled}
             onChange={run}
           >
             <Icon aria-hidden="true" className="size-4 shrink-0" />

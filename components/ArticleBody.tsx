@@ -47,11 +47,22 @@ const nodeMapping = {
       {children}
     </li>
   ),
-  codeBlock: ({ children }) => (
-    <pre className="my-4 overflow-x-auto rounded-lg bg-kb-panel px-4 py-3.5 text-sm text-kb-heading">
-      <code>{children}</code>
-    </pre>
-  ),
+  // Long lines scroll sideways, so the block takes keyboard focus to scroll with the arrow keys.
+  codeBlock: ({ node, children }) => {
+    const language = typeof node.attrs?.language === "string" && /^[\w+-]{1,40}$/.test(node.attrs.language)
+      ? node.attrs.language
+      : undefined;
+    return (
+      <pre
+        tabIndex={0}
+        role="region"
+        aria-label={language ? `Code example (${language})` : "Code example"}
+        className="my-4 overflow-x-auto rounded-lg bg-kb-panel px-4 py-3.5 text-sm text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <code>{children}</code>
+      </pre>
+    );
+  },
   blockquote: ({ children }) => <blockquote className="my-4 border-s-3 border-kb-line ps-4">{children}</blockquote>,
   hardBreak: () => <br />,
   horizontalRule: () => <hr className="my-[1.5625rem] border-kb-line" />,
@@ -59,6 +70,9 @@ const nodeMapping = {
     const { src, alt } = node.attrs ?? {};
     if (!validArticleImageSrc(src)) return null;
     // Images can come from editor-selected HTTPS hosts or the protected local media route.
+    // Articles don't store image sizes, so the page can't reserve the exact space. max-width and
+    // height: auto scale an image down without distorting it, and loading="lazy" loads it before
+    // it scrolls into view, so it takes its space below what the visitor is reading.
     // eslint-disable-next-line @next/next/no-img-element
     return <img className="my-5 block h-auto max-w-full rounded-[0.625rem]" src={src} alt={typeof alt === "string" ? alt : ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" />;
   },
@@ -69,10 +83,14 @@ const nodeMapping = {
       id: `tab-${index}`,
       label: typeof tab.attrs?.label === "string" ? tab.attrs.label : `Tab ${index + 1}`,
     }));
+    // prepareArticleBody names each tab set after the heading before it.
+    const label = typeof node.attrs?.accessibleLabel === "string" && node.attrs.accessibleLabel.trim()
+      ? node.attrs.accessibleLabel
+      : "Article tabs";
     return (
       <Tabs className="my-6 min-w-0 rounded-xl border border-kb-line bg-kb-panel" variant="secondary" defaultSelectedKey={tabs[0].id}>
         <Tabs.ListContainer className="overflow-x-auto px-3">
-          <Tabs.List aria-label="Article tabs">
+          <Tabs.List aria-label={label}>
             {tabs.map(({ id, label }) => (
               <Tabs.Tab id={id} key={id}>{label}<Tabs.Indicator /></Tabs.Tab>
             ))}
@@ -85,6 +103,36 @@ const nodeMapping = {
     );
   },
   articleTab: ({ children }) => <>{children}</>,
+  // Wide tables scroll sideways inside a named region that takes keyboard focus, like code blocks.
+  // Saved tables always start with a header row, which becomes the <thead>.
+  table: ({ node, children }) => {
+    const rows = Children.toArray(children);
+    if (!rows.length) return null;
+    const hasHeader = node.content?.[0]?.content?.every((cell) => cell.type === "tableHeader") ?? false;
+    const label = typeof node.attrs?.accessibleLabel === "string" && node.attrs.accessibleLabel.trim()
+      ? node.attrs.accessibleLabel
+      : "Table";
+    return (
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={label}
+        className="my-5 max-w-full overflow-x-auto rounded-lg border border-kb-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      >
+        <table className="w-full border-collapse text-left text-[0.9375rem] leading-normal [&_p]:my-0 [&_p]:max-w-none [&_p+p]:mt-1.5">
+          {hasHeader && <thead className="bg-kb-panel text-kb-heading">{rows[0]}</thead>}
+          <tbody>{hasHeader ? rows.slice(1) : rows}</tbody>
+        </table>
+      </div>
+    );
+  },
+  tableRow: ({ children }) => <tr className="border-b border-kb-line last:border-b-0">{children}</tr>,
+  tableHeader: ({ children }) => (
+    <th scope="col" className="min-w-32 px-3 py-2 align-bottom font-semibold [&+th]:border-s [&+th]:border-kb-line">{children}</th>
+  ),
+  tableCell: ({ children }) => (
+    <td className="min-w-32 px-3 py-2 align-top text-foreground [&+td]:border-s [&+td]:border-kb-line">{children}</td>
+  ),
   articleAccordion: ({ node, children }) => {
     if (!node.content?.length) return null;
     const panels = Children.toArray(children);
@@ -158,28 +206,57 @@ function headingId(title: string, ids: Set<string>, prefix: string) {
   return id;
 }
 
-/** Prepare a renderable document and use its heading IDs for both outlines. */
+/**
+ * Prepare a renderable document and use its heading IDs for both outlines. Each tab set and table
+ * gets an accessible name from the heading before it, such as "Install the app tabs" or "Install
+ * the app table", or "Article tabs 1" and "Article table 1" when no heading comes before it, so
+ * screen reader users can tell them apart.
+ */
 export function prepareArticleBody(body: JSONContent, headingPrefix = "section") {
   const headings: ArticleHeading[] = [];
   const ids = new Set<string>();
+  const regionLabels = new Set<string>();
+  const unnamed = { tabs: 0, table: 0 };
+  let previousHeading = "";
   let hasContent = false;
+
+  function regionLabel(kind: keyof typeof unnamed) {
+    if (!previousHeading) unnamed[kind] += 1;
+    const base = previousHeading ? `${previousHeading} ${kind}` : `Article ${kind} ${unnamed[kind]}`;
+    let label = base;
+    for (let suffix = 2; regionLabels.has(label); suffix += 1) label = `${base} ${suffix}`;
+    regionLabels.add(label);
+    return label;
+  }
 
   function prepare(node: JSONContent, inPanel = false): JSONContent | undefined {
     if (typeof node?.type !== "string" || !Object.hasOwn(nodeMapping, node.type)) return;
     const text = typeof node.text === "string" ? node.text : undefined;
     const hasPanels = node.type === "articleTabs" || node.type === "articleAccordion";
+    // Named before its panels are prepared, so a heading inside a tab doesn't name its own set.
+    const accessibleLabel = !node.content?.length ? undefined
+      : node.type === "articleTabs" ? regionLabel("tabs")
+        : node.type === "table" ? regionLabel("table") : undefined;
     if ((node.type === "text" && text?.trim()) || (node.type === "image" && validArticleImageSrc(node.attrs?.src))
       || ((hasPanels || node.type === "articleAlert") && node.content?.length)) hasContent = true;
     const content = Array.isArray(node.content)
-      ? node.content.map((child) => prepare(child, inPanel || hasPanels)).filter((child) => child !== undefined)
+      ? node.content.map((child) => {
+        // A heading inside a tab or accordion section only names tab sets in that same panel.
+        const outerHeading = previousHeading;
+        const preparedChild = prepare(child, inPanel || hasPanels);
+        if (hasPanels) previousHeading = outerHeading;
+        return preparedChild;
+      }).filter((child) => child !== undefined)
       : undefined;
     const marks = Array.isArray(node.marks)
       ? node.marks.filter((mark) => typeof mark?.type === "string" && Object.hasOwn(markMapping, mark.type))
       : undefined;
     const prepared = { ...node, text, content, marks };
-    if (node.type === "heading" && !inPanel) {
+    if (accessibleLabel) prepared.attrs = { ...node.attrs, accessibleLabel };
+    if (node.type === "heading") {
       const title = plainText(prepared).replace(/\s+/g, " ").trim();
-      if (title) {
+      if (title) previousHeading = title;
+      if (title && !inPanel) {
         const level = node.attrs?.level === 2 ? 2 : 3;
         const id = headingId(title, ids, headingPrefix);
         headings.push({ id, title, level });

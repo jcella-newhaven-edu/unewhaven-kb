@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } f
 import { cookies } from "next/headers";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import * as oidc from "openid-client";
+import { log, type LogFields } from "@/lib/log";
 import { queryRows } from "@/lib/postgres";
 
 export type AdminSession = {
@@ -149,7 +150,7 @@ export async function readAdminSession(): Promise<AdminSession | null | undefine
   try {
     return await getAdminSession();
   } catch (error) {
-    console.error("Admin session lookup failed.", error);
+    log("error", "Admin session lookup failed.", { error });
     return undefined;
   }
 }
@@ -180,6 +181,36 @@ function redirect(location: string): NextResponse {
 
 function signInRedirect(error?: "sign-in" | "access-denied"): NextResponse {
   return redirect(error ? `/admin?error=${error}` : "/admin");
+}
+
+/**
+ * What to log about a failed sign-in: the error class, OAuth error and Entra's description, which
+ * starts with an AADSTS code such as "AADSTS7000222: The provided client secret keys ... are
+ * expired", Entra's numeric error codes and trace and correlation IDs. Never the authorization
+ * response, tokens or claims; lib/log.ts also masks any email address in the description.
+ */
+export function signInErrorFields(error: unknown): LogFields {
+  if (!(error instanceof Error)) return { errorClass: typeof error };
+  const fields: LogFields = { errorClass: error.name };
+  const details = error as Error & { code?: unknown; error?: unknown; error_description?: unknown; status?: unknown };
+  if (typeof details.code === "string") fields.errorCode = details.code;
+  if (typeof details.error === "string") fields.oauthError = details.error;
+  if (typeof details.error_description === "string") fields.errorDescription = details.error_description;
+  if (typeof details.status === "number") fields.status = details.status;
+
+  if (error instanceof oidc.ResponseBodyError) {
+    // Entra's token endpoint error body. Pick the identifiers; leave the rest.
+    const { error_codes: codes, trace_id: traceId, correlation_id: correlationId } = error.cause;
+    if (Array.isArray(codes)) fields.entraErrorCodes = codes.filter((code) => typeof code === "number").slice(0, 10);
+    if (typeof traceId === "string" && idPattern.test(traceId)) fields.traceId = traceId;
+    if (typeof correlationId === "string" && idPattern.test(correlationId)) fields.correlationId = correlationId;
+  } else if (!(error instanceof oidc.AuthorizationResponseError)) {
+    // Other failures, such as discovery that could not reach Microsoft or an ID token check.
+    // An AuthorizationResponseError's message says nothing more than its error and description.
+    fields.errorMessage = error.message;
+    if (error.cause instanceof Error) fields.cause = error.cause;
+  }
+  return fields;
 }
 
 function clearCookie(
@@ -220,8 +251,8 @@ export async function startAdminSignIn(): Promise<NextResponse> {
       maxAge: transactionLifetime,
     });
     return response;
-  } catch {
-    console.warn("Could not start admin sign-in.");
+  } catch (error) {
+    log("warn", "Could not start admin sign-in.", signInErrorFields(error));
     return signInRedirect("sign-in");
   }
 }
@@ -254,14 +285,20 @@ export async function finishAdminSignIn(request: NextRequest): Promise<NextRespo
   const callback = new URL(settings.callbackUrl);
   callback.search = request.nextUrl.search;
   const transaction = openTransaction(settings, request.cookies.get(cookieName(settings, "sign-in"))?.value);
-  if (!transaction || callback.searchParams.get("state") !== transaction.state) return signInRedirect("sign-in");
+  if (!transaction || callback.searchParams.get("state") !== transaction.state) {
+    // Usually a sign-in that took longer than 10 minutes, or a callback opened twice.
+    log("warn", "Could not finish admin sign-in.", {
+      reason: transaction ? "The callback's state does not match the sign-in in progress." : "No sign-in in progress.",
+    });
+    return signInRedirect("sign-in");
+  }
 
   // Entra accepts each authorization code once, and the cookie is cleared either way.
   let response: NextResponse;
   try {
     response = await grantAdminSession(request, settings, callback, transaction);
-  } catch {
-    console.warn("Could not finish admin sign-in.");
+  } catch (error) {
+    log("warn", "Could not finish admin sign-in.", signInErrorFields(error));
     response = signInRedirect("sign-in");
   }
   clearCookie(response, settings, "sign-in");
@@ -290,16 +327,24 @@ async function grantAdminSession(
     typeof claims.oid !== "string" ||
     !idPattern.test(claims.oid)
   ) {
+    log("warn", "Could not finish admin sign-in.", {
+      reason: "The ID token's issuer, audience, tenant or object ID does not match this app.",
+    });
     return signInRedirect("sign-in");
   }
 
   const now = Date.now();
   const expiresAt = new Date(Math.min(now + sessionLifetime * 1000, claims.exp * 1000));
   const maxAge = Math.floor((expiresAt.getTime() - now) / 1000);
-  if (!Number.isSafeInteger(claims.exp) || !Number.isFinite(maxAge) || maxAge <= 0) return signInRedirect("sign-in");
+  if (!Number.isSafeInteger(claims.exp) || !Number.isFinite(maxAge) || maxAge <= 0) {
+    log("warn", "Could not finish admin sign-in.", { reason: "The ID token has expired or has no valid expiry." });
+    return signInRedirect("sign-in");
+  }
 
   const role = grantRole(claims.roles);
   if (!role) {
+    // Expected for people without a role assignment; logged so "access denied" reports can be confirmed.
+    log("info", "Admin sign-in denied: the account has neither the KB.Admin nor the KB.Editor app role.");
     await revokeAccountSessions(settings.tenantId, claims.oid);
     return signInRedirect("access-denied");
   }
@@ -357,7 +402,7 @@ export async function signOutAdmin(request: NextRequest): Promise<NextResponse> 
     try {
       await queryRows("DELETE FROM admin_sessions WHERE token_hash = $1", [digest(token)]);
     } catch (error) {
-      console.error("Admin session revocation failed.", error);
+      log("error", "Admin session revocation failed.", { error });
     }
   }
 

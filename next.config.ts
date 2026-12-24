@@ -5,6 +5,19 @@ import { readChangelog, resolveBuildInfo, resolveVersion } from "./lib/resolve-b
 
 // Headers set here take precedence over the same headers set by route handlers.
 const imagePolicy = "default-src 'none'; sandbox; frame-ancestors 'none'";
+// The app uses none of these browser features, so no page or embedded frame may ask for them.
+const permissionsPolicy = [
+  "camera=()",
+  "microphone=()",
+  "geolocation=()",
+  "payment=()",
+  "usb=()",
+  "serial=()",
+  "hid=()",
+  "midi=()",
+  "display-capture=()",
+  "browsing-topics=()",
+].join(", ");
 
 export default function nextConfig(phase: string): NextConfig {
   // Only `next build` stamps a build. `next dev` shows a development marker instead, and other
@@ -38,12 +51,24 @@ export default function nextConfig(phase: string): NextConfig {
     async headers() {
       return [
         {
-          // Stop other sites, including same-site subdomains, from framing the app.
+          // Every response. The first two stop other sites, including same-site subdomains, from
+          // framing the app.
           source: "/:path*",
           headers: [
             { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
             { key: "X-Frame-Options", value: "DENY" },
+            // Browsers use the declared Content-Type instead of guessing one.
+            { key: "X-Content-Type-Options", value: "nosniff" },
+            // Other sites see only the origin, never article paths or search terms.
+            { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+            { key: "Permissions-Policy", value: permissionsPolicy },
           ],
+        },
+        {
+          // Keep the stricter policy that the sign-in routes send: the callback URL holds the
+          // authorization code.
+          source: "/api/admin/auth/:path*",
+          headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
         },
         {
           // Keep the sandbox policy that the article image route sends.

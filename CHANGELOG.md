@@ -4,6 +4,35 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- An empty production seed (`db/prod-seed.sql`), so a new production database starts with no sample content and is filled with the admin JSON import.
+- A production runbook (`deploy/RUNBOOK.md`) covering the first deployment, routine deploys, rollback, rotating the Microsoft sign-in secret, removing an editor and upgrading PostgreSQL, plus the open items before launch.
+- Server error logging: errors in pages, server actions and routes are logged as JSON lines with the version, build number and the error digest shown on the error page, and failed admin sign-ins log Microsoft's error code, such as an expired client secret. Logs leave out request bodies, cookies, tokens, search queries and email addresses.
+- An uptime monitoring guide (`deploy/monitoring/README.md`) listing what to check, how often and when to alert, with an example Uptime Kuma setup that alerts a Teams channel or email.
+- A **Still need help?** panel after every article, on the not-found page and when a search finds nothing, with links to submit a ticket in the KACE portal and to IT Support's contact information. Because a ticket can't be started from a link, it has a **Copy link to this page** button so the link can be pasted into the ticket.
+- An accessibility statement (`/accessibility`), linked from the footer, with how to report an accessibility barrier.
+- Paste or drop a screenshot into the article editor to add it: the editor asks for alt text, then uploads the image and inserts it where it was pasted or dropped.
+- Tables in articles, with a header row, added and edited from the editor toolbar. Articles show them in a region that can be scrolled sideways with the keyboard, and their text is included in search.
+- **Was this article helpful?** under every article. After **No**, visitors can pick one of four fixed reasons; there is no text box. Editors and administrators see the last 30 days on the admin dashboard, with a **Least helpful** list and the reasons given. Each browser can answer once per article per day, remembered in the browser itself, so readers who share a campus network address can each answer; the server only caps answers per address and the number of addresses per article each day, and an article needs answers on at least 5 reader-days (different addresses each day, added up over the 30 days) to be listed as least helpful, which stops one address from listing it within a day; the list is a signal for editors, not proof. Only daily counts are stored, including how many addresses answered, for up to 400 days.
+- Service alerts: administrators can post a banner, such as a planned outage, that shows at the top of every page between its start and end times. Each alert is an outage, warning or notice with a short plain-text message and an optional `https://` link. If the database can't be reached, pages keep showing the alerts last read. Outages are announced to screen readers; at most three alerts show at once. Pages that are already open pick up new and ended alerts when the visitor moves to another page, searches or returns to the tab, at most every 30 seconds; a check asked for sooner runs when the 30 seconds are up.
+
+### Changed
+
+- Docker Compose rotates each container's log at 10 MB, keeps 5 files, and limits each container's memory and CPU, 1 GiB and one CPU by default.
+- The health check (`/api/health`) reports the database as unavailable after 2 seconds instead of waiting for it.
+- After a search, focus moves to the number of results so screen readers announce it.
+- The not-found and error pages use the site's colors in light and dark themes.
+
+### Fixed
+
+- Code examples in articles that scroll sideways can now be reached and scrolled with the keyboard.
+- Each set of content tabs in an article has its own name for screen readers, taken from the heading before it, instead of every set being called "Article tabs".
+
+### Security
+
+- Every response now tells browsers not to guess content types, sends only the site's origin as the referrer to other sites, and turns off browser features the knowledge base doesn't use, such as the camera, microphone and location.
+
 ## [0.2.1] - 2026-12-24
 
 ### Added

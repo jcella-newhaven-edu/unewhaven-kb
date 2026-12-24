@@ -44,6 +44,9 @@ assert.deepEqual(await health.json(), { status: "ok" });
 
 const homeResponse = await successfulResponse("/");
 assert.equal(homeResponse.headers.get("x-frame-options"), "DENY", "Pages should refuse framing.");
+assert.equal(homeResponse.headers.get("x-content-type-options"), "nosniff", "Pages should turn off content sniffing.");
+assert.equal(homeResponse.headers.get("referrer-policy"), "strict-origin-when-cross-origin", "Pages should limit the referrer.");
+assert.match(homeResponse.headers.get("permissions-policy") ?? "", /\bcamera=\(\)/, "Pages should send a permissions policy.");
 const home = await homeResponse.text();
 assert.ok(home.includes(title), "The homepage should show the seeded article.");
 // The version is shown only on signed-in admin pages; check-build-stamp.mjs checks the build's values.

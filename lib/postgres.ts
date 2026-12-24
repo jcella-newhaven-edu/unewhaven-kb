@@ -1,5 +1,6 @@
 import "server-only";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import { log } from "@/lib/log";
 
 // Reuse the pools across module reloads during development.
 const globalForPostgres = globalThis as typeof globalThis & {
@@ -30,7 +31,7 @@ function getPool(): Pool {
     idle_in_transaction_session_timeout: 60_000,
     allowExitOnIdle: true,
   });
-  pool.on("error", (error) => console.error("PostgreSQL idle connection error:", error.message));
+  pool.on("error", (error) => log("error", "PostgreSQL idle connection error.", { error }));
   globalForPostgres.knowledgeBasePool = pool;
   return pool;
 }
@@ -48,7 +49,7 @@ function getLookupPool(): Pool {
     statement_timeout: LOOKUP_TIMEOUT_MS,
     allowExitOnIdle: true,
   });
-  pool.on("error", (error) => console.error("PostgreSQL idle lookup connection error:", error.message));
+  pool.on("error", (error) => log("error", "PostgreSQL idle lookup connection error.", { error }));
   globalForPostgres.knowledgeBaseLookupPool = pool;
   return pool;
 }

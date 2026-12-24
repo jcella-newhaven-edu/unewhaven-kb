@@ -8,6 +8,7 @@ import {
   dropDatabase,
   migrationFiles,
   migrationsDirectory,
+  prodSeedFile,
   schemaFile,
   seedFile,
   testDatabaseAdminUrl,
@@ -65,6 +66,10 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
   return row.count;
 }
 
+// Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
+// a database as it was before those migrations, which the migrations must bring back exactly.
+const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts"];
+
 const sampleSlug = "cloud-dev-reset-password";
 const sampleTopic = "cloud-dev-it";
 
@@ -82,13 +87,17 @@ describe("db/schema.sql and migrations", () => {
         `SELECT to_regclass('public.article_revisions')::text AS revisions,
                 to_regclass('public.search_no_result_clients')::text AS clients,
                 to_regclass('public.articles_image_sources')::text AS "imageIndex",
-                to_regclass('public.article_topic_memberships')::text AS memberships`,
+                to_regclass('public.article_topic_memberships')::text AS memberships,
+                to_regclass('public.article_feedback_daily')::text AS feedback,
+                to_regclass('public.site_alerts')::text AS alerts`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
         clients: "search_no_result_clients",
         imageIndex: "articles_image_sources",
         memberships: "article_topic_memberships",
+        feedback: "article_feedback_daily",
+        alerts: "site_alerts",
       });
 
       // A top-level topic has a NULL parent, never an empty one.
@@ -98,6 +107,51 @@ describe("db/schema.sql and migrations", () => {
       await expect(client.query("UPDATE topics SET parent_slug = '' WHERE slug = 'top'"))
         .rejects.toThrow(/topics_parent_slug_not_empty/);
     });
+  });
+
+  it("bring a database from before the migrations to the same schema as db/schema.sql", async () => {
+    const fresh = await freshDatabase([schemaFile, ...migrationFiles]);
+    const upgraded = await freshDatabase([schemaFile]);
+    const expected = await withClient(fresh, schemaSnapshot);
+    const actual = await withClient(upgraded, async (client) => {
+      await client.query(`DROP TABLE ${tablesAddedByMigrations.join(", ")}`);
+      for (const file of migrationFiles) await applySqlFile(client, file);
+      return schemaSnapshot(client);
+    });
+    expect(actual).toEqual(expected);
+  });
+
+  it("add distinct_clients to an article_feedback_daily made by an earlier draft of 014, keeping its counts", async () => {
+    const fresh = await freshDatabase([schemaFile, ...migrationFiles]);
+    const upgraded = await freshDatabase([schemaFile, seedFile]);
+    const expected = await withClient(fresh, schemaSnapshot);
+    const actual = await withClient(upgraded, async (client) => {
+      await client.query("DROP TABLE article_feedback_daily");
+      await client.query(
+        `CREATE TABLE article_feedback_daily (
+           article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+           day date NOT NULL,
+           helpful integer NOT NULL DEFAULT 0 CHECK (helpful >= 0),
+           not_helpful integer NOT NULL DEFAULT 0 CHECK (not_helpful >= 0),
+           outdated integer NOT NULL DEFAULT 0 CHECK (outdated >= 0),
+           steps_failed integer NOT NULL DEFAULT 0 CHECK (steps_failed >= 0),
+           hard_to_follow integer NOT NULL DEFAULT 0 CHECK (hard_to_follow >= 0),
+           not_what_i_needed integer NOT NULL DEFAULT 0 CHECK (not_what_i_needed >= 0),
+           PRIMARY KEY (article_slug, day),
+           CONSTRAINT article_feedback_daily_reasons_within_not_helpful
+               CHECK (outdated + steps_failed + hard_to_follow + not_what_i_needed <= not_helpful)
+         )`,
+      );
+      await client.query(
+        "INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful) VALUES ($1, DATE '2026-12-01', 3, 1)",
+        [sampleSlug],
+      );
+      for (const file of migrationFiles) await applySqlFile(client, file);
+      const { rows } = await client.query("SELECT helpful, not_helpful, distinct_clients FROM article_feedback_daily");
+      expect(rows).toEqual([{ helpful: 3, not_helpful: 1, distinct_clients: 0 }]);
+      return schemaSnapshot(client);
+    });
+    expect(actual).toEqual(expected);
   });
 
   it("can run again without changing the schema or existing content", async () => {
@@ -210,6 +264,16 @@ describe("db/dev-seed.sql", () => {
       await applySqlFile(client, seedFile);
       expect(await count(client, "SELECT count(*) FROM articles")).toBe(0);
       expect((await client.query("SELECT slug FROM topics")).rows).toEqual([{ slug: "accounts" }]);
+    });
+  });
+});
+
+describe("db/prod-seed.sql", () => {
+  it("runs on a fresh database and leaves the knowledge base empty", async () => {
+    const url = await freshDatabase([schemaFile, ...migrationFiles, prodSeedFile]);
+    await withClient(url, async (client) => {
+      expect(await count(client, "SELECT count(*) FROM topics")).toBe(0);
+      expect(await count(client, "SELECT count(*) FROM articles")).toBe(0);
     });
   });
 });

@@ -193,6 +193,57 @@ CREATE TABLE IF NOT EXISTS search_no_result_clients (
     PRIMARY KEY (query_date, client_hash, query)
 );
 
+-- Article feedback ---------------------------------------------------------------------------------
+
+-- "Was this article helpful?" answers, counted per article per day. A "No" can carry one fixed
+-- reason; there is no free text. Nothing identifies who answered: distinct_clients counts the
+-- client addresses that answered that day, which the app tells apart in memory only. Rows older
+-- than 400 days are deleted by the app.
+CREATE TABLE IF NOT EXISTS article_feedback_daily (
+    article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    day date NOT NULL,
+    helpful integer NOT NULL DEFAULT 0 CHECK (helpful >= 0),
+    not_helpful integer NOT NULL DEFAULT 0 CHECK (not_helpful >= 0),
+    outdated integer NOT NULL DEFAULT 0 CHECK (outdated >= 0),
+    steps_failed integer NOT NULL DEFAULT 0 CHECK (steps_failed >= 0),
+    hard_to_follow integer NOT NULL DEFAULT 0 CHECK (hard_to_follow >= 0),
+    not_what_i_needed integer NOT NULL DEFAULT 0 CHECK (not_what_i_needed >= 0),
+    distinct_clients integer NOT NULL DEFAULT 0 CHECK (distinct_clients >= 0),
+    PRIMARY KEY (article_slug, day),
+    CONSTRAINT article_feedback_daily_reasons_within_not_helpful
+        CHECK (outdated + steps_failed + hard_to_follow + not_what_i_needed <= not_helpful),
+    CONSTRAINT article_feedback_daily_clients_within_answers
+        CHECK (distinct_clients <= helpful + not_helpful)
+);
+
+CREATE INDEX IF NOT EXISTS article_feedback_daily_day
+    ON article_feedback_daily (day);
+
+-- Service alerts ---------------------------------------------------------------------------------
+
+-- Service alerts shown in a banner on every page between starts_at and ends_at, such as a planned
+-- outage. Only administrators post them. The message is plain text, and the optional link must be
+-- an https:// address.
+CREATE TABLE IF NOT EXISTS site_alerts (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    severity text NOT NULL CHECK (severity IN ('info', 'warning', 'outage')),
+    message text NOT NULL CHECK (char_length(message) BETWEEN 1 AND 300 AND btrim(message) <> ''),
+    link_url text CHECK (link_url LIKE 'https://_%' AND char_length(link_url) <= 2000),
+    link_text text CHECK (char_length(link_text) BETWEEN 1 AND 80),
+    starts_at timestamptz NOT NULL DEFAULT now(),
+    ends_at timestamptz NOT NULL,
+    created_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    updated_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT site_alerts_ends_after_start CHECK (ends_at > starts_at),
+    CONSTRAINT site_alerts_link_text_needs_url CHECK (link_text IS NULL OR link_url IS NOT NULL)
+);
+
+-- The banner reads alerts that haven't ended yet.
+CREATE INDEX IF NOT EXISTS site_alerts_ends_at
+    ON site_alerts (ends_at);
+
 -- Article slugs ------------------------------------------------------------------------------------
 
 -- Writers which lock topic or article rows take this after topic locks and

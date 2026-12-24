@@ -1,0 +1,9 @@
+-- Production seed: intentionally empty.
+--
+-- A new production database starts with the schema and migrations only, and no topics or
+-- articles. Load content afterwards from the admin area: export it from another stack with
+-- Admin > Import / Export and import the JSON file here. See deploy/RUNBOOK.md.
+--
+-- Select this file with POSTGRES_SEED_FILE=./db/prod-seed.sql in the production stack's
+-- environment file. db/Dockerfile copies it in as the last initialization script, and
+-- PostgreSQL runs it only when it initializes a fresh volume.

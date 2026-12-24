@@ -59,6 +59,16 @@ if [[ "$app_binding" != "127.0.0.1:$app_port" ]]; then
   exit 1
 fi
 
+# Both containers rotate their logs and run with the default memory and CPU limits
+# (1 GiB and one CPU, in bytes and billionths of a CPU).
+for service in unewhaven-kb-db nextjs; do
+  limits="$(docker inspect --format '{{.HostConfig.LogConfig.Type}} {{index .HostConfig.LogConfig.Config "max-size"}} {{index .HostConfig.LogConfig.Config "max-file"}} {{.HostConfig.Memory}} {{.HostConfig.NanoCpus}}' "$(compose ps -q "$service")")"
+  if [[ "$limits" != "json-file 10m 5 1073741824 1000000000" ]]; then
+    echo "$service should rotate json-file logs (10m x 5) and use the default limits, not: $limits" >&2
+    exit 1
+  fi
+done
+
 # The builder stage read the build number and commit from .git. Check what it inlined, and that
 # the runner image has neither .git nor git.
 compose exec -T nextjs sh -c '! command -v git >/dev/null' || {

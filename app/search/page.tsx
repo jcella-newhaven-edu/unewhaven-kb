@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs, Button } from "@heroui/react";
+import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { FULL_SEARCH_RESULT_LIMIT, searchArticles } from "@/lib/data/search";
 import ArticleCardList from "../article-card-list";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
-import { submitSearch } from "./actions";
+import { ResultsHeading, SearchFormElement } from "./search-focus";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -23,14 +24,16 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
 
   return (
     <>
-      <p className={styles.status} role="status">
+      <ResultsHeading key={query} className={`${styles.status} rounded-sm font-normal ${browseFocus}`}>
         {hasMore
           ? `Showing the first ${FULL_SEARCH_RESULT_LIMIT} matches for “${query}”.`
           : results.length === 0
             ? `No articles match “${query}”.`
             : `${results.length} ${results.length === 1 ? "article matches" : "articles match"} “${query}”`}
-      </p>
-      {results.length > 0 && <ArticleCardList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} className="mt-6" />}
+      </ResultsHeading>
+      {results.length > 0
+        ? <ArticleCardList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} className="mt-6" />
+        : <NeedMoreHelp className="mt-6 max-w-[50.625rem]" />}
     </>
   );
 }
@@ -41,10 +44,10 @@ async function QueryBox({ searchParams }: Pick<PageProps<"/search">, "searchPara
   return <SearchForm defaultValue={(Array.isArray(q) ? q[0] : q) ?? ""} />;
 }
 
-// Server Action submission redirects to a shareable GET results page.
+// Server Action submission redirects to a shareable GET results page, which then focuses its result count.
 function SearchForm({ defaultValue }: { defaultValue: string }) {
   return (
-    <form action={submitSearch} role="search" className="mt-5.5 flex max-w-[35rem] items-stretch gap-2.5">
+    <SearchFormElement className="mt-5.5 flex max-w-[35rem] items-stretch gap-2.5">
       <label htmlFor="search-q" className="sr-only">
         Search articles
       </label>
@@ -67,7 +70,7 @@ function SearchForm({ defaultValue }: { defaultValue: string }) {
       >
         Search
       </Button>
-    </form>
+    </SearchFormElement>
   );
 }
 

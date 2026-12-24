@@ -6,46 +6,101 @@ import type { Editor } from "@tiptap/react";
 import {
   articleImageAccept,
   articleImageAltMaxLength,
-  articleImageMaxBytes,
   siteArticleImageSrc,
   validArticleImageSrc,
 } from "@/lib/article-media";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
+import {
+  blockInsertPosition,
+  imageFileMessage,
+  imageLimitMiB,
+  validImageFile,
+  type ImageRequest,
+  type UploadNotice,
+} from "./image-files";
 
-const imageTypes = articleImageAccept.split(",");
-const limitMiB = articleImageMaxBytes / (1024 * 1024);
+const sizeFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 const imageFieldLabel = "text-[0.8125rem] font-[650] text-kb-heading";
 
 type ImageError = { message: string; field?: "source" | "alt"; signInRequired?: boolean };
 
+function fileSize(bytes: number) {
+  return bytes < 1024 * 1024 ? `${sizeFormat.format(bytes / 1024)} KB` : `${sizeFormat.format(bytes / (1024 * 1024))} MB`;
+}
+
+/** Shows a pasted or dropped image so the editor can describe it. */
+function ImagePreview({ file }: { file: File }) {
+  const image = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const element = image.current;
+    if (!element || typeof URL.createObjectURL !== "function") return;
+    const url = URL.createObjectURL(file);
+    element.src = url;
+    return () => {
+      element.removeAttribute("src");
+      URL.revokeObjectURL(url);
+    };
+  }, [file]);
+  // eslint-disable-next-line @next/next/no-img-element -- A local preview of a file that isn't uploaded yet.
+  return <img ref={image} alt="" className="max-h-40 max-w-full justify-self-start rounded-md border border-kb-line object-contain" />;
+}
+
 export default function ImagePanel({
   editor,
   id,
+  request,
   onClose,
   onUploadChange,
+  uploadNotice,
 }: {
   editor: Editor;
   id: string;
+  /** An image pasted or dropped into the body: the panel asks for its alt text, then uploads it. */
+  request?: ImageRequest | null;
   onClose: () => void;
   onUploadChange: (uploading: boolean) => void;
+  /**
+   * Shown next to the buttons while uploading, such as why a paste was ignored, in place of the
+   * screen-reader-only "Uploading the image…". A new id announces the same message again.
+   */
+  uploadNotice?: UploadNotice;
 }) {
   const formId = useId();
-  const [mode, setMode] = useState<"url" | "upload">("url");
+  const [mode, setMode] = useState<"url" | "upload">(request ? "upload" : "url");
   const [src, setSrc] = useState("");
   const [alt, setAlt] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [error, setError] = useState<ImageError | null>(null);
+  const [file, setFile] = useState<File | null>(request?.file ?? null);
+  // A pasted or dropped file is shown instead of the file picker until the editor changes source.
+  const [transferred, setTransferred] = useState(!!request?.file);
+  const [error, setError] = useState<ImageError | null>(request?.error ? { field: "source", message: request.error } : null);
   const [uploading, setUploading] = useState(false);
   const sourceInput = useRef<HTMLInputElement>(null);
+  const altInput = useRef<HTMLInputElement>(null);
   const pending = useRef<AbortController | null>(null);
+  // Where a pasted or dropped image goes, kept in step with edits made while the panel is open.
+  const position = useRef(request?.position ?? null);
   const errorId = `${formId}-error`;
   const formatsId = `${formId}-formats`;
+  const transferredId = `${formId}-transferred`;
   const sourceError = error?.field === "source";
   const altError = error?.field === "alt";
+  const showTransferred = mode === "upload" && transferred && !!file;
 
   useEffect(() => {
-    sourceInput.current?.focus();
-  }, [mode]);
+    // A pasted or dropped image only needs its alt text, so that field takes focus.
+    (showTransferred ? altInput : sourceInput).current?.focus();
+  }, [mode, showTransferred]);
+
+  useEffect(() => {
+    if (position.current === null) return;
+    const follow = ({ transaction }: { transaction: Editor["state"]["tr"] }) => {
+      if (position.current !== null) position.current = transaction.mapping.map(position.current);
+    };
+    editor.on("transaction", follow);
+    return () => {
+      editor.off("transaction", follow);
+    };
+  }, [editor]);
 
   useEffect(() => () => {
     if (pending.current) {
@@ -56,7 +111,8 @@ export default function ImagePanel({
   }, [onUploadChange]);
 
   function insertImage(imageSrc: string) {
-    const inserted = editor.chain().focus().insertContentAt(editor.state.selection.to, {
+    const at = blockInsertPosition(editor.state, position.current ?? editor.state.selection.to);
+    const inserted = editor.chain().focus().insertContentAt(at, {
       type: "image",
       attrs: { src: imageSrc, alt: alt.trim() },
     }).run();
@@ -86,8 +142,8 @@ export default function ImagePanel({
       insertImage(imageSrc);
       return;
     }
-    if (!file || !imageTypes.includes(file.type) || file.size === 0 || file.size > articleImageMaxBytes) {
-      setError({ field: "source", message: `Choose a PNG, JPEG, GIF, or WebP image up to ${limitMiB} MiB.` });
+    if (!validImageFile(file)) {
+      setError({ field: "source", message: imageFileMessage });
       return;
     }
 
@@ -125,7 +181,10 @@ export default function ImagePanel({
   }
 
   function selectMode(next: typeof mode) {
-    if (next !== mode) setFile(null);
+    if (next !== mode) {
+      setFile(null);
+      setTransferred(false);
+    }
     setMode(next);
     setError(null);
   }
@@ -150,8 +209,31 @@ export default function ImagePanel({
         <Button type="button" size="sm" variant={mode === "url" ? "secondary" : "ghost"} aria-pressed={mode === "url"} onPress={() => selectMode("url")} isDisabled={uploading}>Use URL</Button>
         <Button type="button" size="sm" variant={mode === "upload" ? "secondary" : "ghost"} aria-pressed={mode === "upload"} onPress={() => selectMode("upload")} isDisabled={uploading}>Upload file</Button>
       </div>
-      <label htmlFor={`${formId}-source`} className={imageFieldLabel}>{mode === "url" ? "Image URL" : "Image file"}</label>
-      {mode === "url" ? (
+      {showTransferred ? (
+        <div className="grid gap-1.5">
+          <p id={transferredId} className="text-[0.8125rem] leading-normal text-kb-heading">
+            <span className="font-[650]">{request?.source === "drop" ? "Dropped image:" : "Pasted image:"}</span>
+            {` ${file.name || "image"} (${fileSize(file.size)}). Describe it in the alt text, then insert it.`}
+          </p>
+          <ImagePreview file={file} />
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="justify-self-start"
+            isDisabled={uploading}
+            onPress={() => {
+              setFile(null);
+              setTransferred(false);
+            }}
+          >
+            Choose a different file
+          </Button>
+        </div>
+      ) : (
+        <label htmlFor={`${formId}-source`} className={imageFieldLabel}>{mode === "url" ? "Image URL" : "Image file"}</label>
+      )}
+      {showTransferred ? null : mode === "url" ? (
         <Input
           ref={sourceInput}
           id={`${formId}-source`}
@@ -182,18 +264,19 @@ export default function ImagePanel({
               if (sourceError) setError(null);
             }}
           />
-          <p id={formatsId} className="text-[0.8125rem] leading-normal text-kb-muted">PNG, JPEG, GIF, or WebP. Maximum {limitMiB} MiB.</p>
+          <p id={formatsId} className="text-[0.8125rem] leading-normal text-kb-muted">PNG, JPEG, GIF, or WebP. Maximum {imageLimitMiB} MiB.</p>
         </>
       )}
       <label htmlFor={`${formId}-alt`} className={imageFieldLabel}>Alt text</label>
       <Input
+        ref={altInput}
         id={`${formId}-alt`}
         value={alt}
         maxLength={articleImageAltMaxLength}
         disabled={uploading}
         placeholder="Describe what the image shows"
         aria-invalid={altError || undefined}
-        aria-describedby={altError ? errorId : undefined}
+        aria-describedby={[showTransferred && transferredId, altError && errorId].filter(Boolean).join(" ") || undefined}
         onChange={(event) => {
           setAlt(event.target.value);
           if (altError) setError(null);
@@ -211,6 +294,10 @@ export default function ImagePanel({
         </Button>
         <Button size="sm" type="button" variant="ghost" onPress={onClose}>Cancel</Button>
       </div>
+      {/* Always rendered, so a change in it is announced. A notice is a new element each time. */}
+      <p role="status" className={uploading && uploadNotice ? "text-[0.8125rem] leading-normal font-[650] text-kb-heading" : "sr-only"}>
+        {uploading ? uploadNotice ? <span key={uploadNotice.id}>{uploadNotice.message}</span> : "Uploading the image…" : ""}
+      </p>
     </div>
   );
 }
