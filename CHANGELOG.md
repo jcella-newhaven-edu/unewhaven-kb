@@ -9,10 +9,12 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - An empty production seed (`db/prod-seed.sql`), so a new production database starts with no sample content and is filled with the admin JSON import.
 - A production runbook (`deploy/RUNBOOK.md`) covering the first deployment, routine deploys, rollback, rotating the Microsoft sign-in secret, removing an editor and upgrading PostgreSQL, plus the open items before launch.
 - Server error logging: errors in pages, server actions and routes are logged as JSON lines with the version, build number and the error digest shown on the error page, and failed admin sign-ins log Microsoft's error code, such as an expired client secret. Logs leave out request bodies, cookies, tokens, search queries and email addresses.
+- An uptime monitoring guide (`deploy/monitoring/README.md`) listing what to check, how often and when to alert, with an example Uptime Kuma setup that alerts a Teams channel or email.
 
 ### Changed
 
 - Docker Compose rotates each container's log at 10 MB, keeps 5 files, and limits each container's memory and CPU, 1 GiB and one CPU by default.
+- The health check (`/api/health`) reports the database as unavailable after 2 seconds instead of waiting for it.
 
 ### Security
 

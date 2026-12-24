@@ -3,7 +3,7 @@ import { log, withoutQuery, type LogFields } from "@/lib/log";
 
 // Next.js calls this for errors in pages, route handlers, server actions and proxy.ts, after
 // which the browser sees only the error page and its digest. Log one JSON line per error with
-// the digest, so an editor's report of "Error digest: 123" can be found in the logs.
+// the digest, which the error page shows as "Reference: <digest>", so a report can be matched.
 //
 // Only the request path (without its query string, which holds searches), method and route are
 // logged; never the headers, cookies or body.

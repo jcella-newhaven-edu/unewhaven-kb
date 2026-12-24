@@ -74,7 +74,7 @@ The production Nginx Proxy Manager is a separate instance from dev's, so it need
 ### 6. Before announcing
 
 - Read [Open items](#open-items): production has **no backups** yet.
-- Set up uptime monitoring.
+- Set up uptime monitoring, following [monitoring/README.md](monitoring/README.md).
 - Put the client secret's expiry date in the team calendar.
 
 ## Routine deploy
@@ -108,7 +108,7 @@ The production Nginx Proxy Manager is a separate instance from dev's, so it need
    docker compose --env-file .env.prod -p unewhaven-kb-prod logs --tail 80 nextjs
    ```
 
-   Sign in and confirm the version line shows the new version. Look for `"level":"error"` lines in the log; each `Request failed.` line names the route and the digest that readers see on the error page.
+   Sign in and confirm the version line shows the new version. Look for `"level":"error"` lines in the log; each `Request failed.` line names the route and the digest that readers see as **Reference** on the error page.
 
 ## Rollback
 
@@ -173,7 +173,7 @@ SQL
 ## Open items
 
 - **Backups: none yet.** Backups are deferred. Until they exist, losing the production volume or host loses every article, image, revision, account and search insight. The admin JSON export is **not** a backup: it leaves out working drafts, revision history, review owners and dates, accounts and search insights, and it is taken by hand. Decide where encrypted copies can be stored off the host before production holds content people depend on.
-- **Uptime monitoring: not set up yet.** Nothing alerts anyone when the site or its certificate fails.
+- **Uptime monitoring: not set up yet.** Nothing alerts anyone when the site or its certificate fails. Which monitoring system to use is undecided; [monitoring/README.md](monitoring/README.md) lists the checks (`/api/health`, the home page, a known article, the certificate and the admin sign-in page) and an example Uptime Kuma setup to run off the app host.
 - **Least-privilege database role (optional hardening).** The app connects as `POSTGRES_USER`, which owns the schema and is a PostgreSQL superuser in the official image. The app needs only to read and change rows, so a role with only those rights limits what a flaw in the app could do. Compose and the app are not set up for this; to adopt it, create the role, test on dev, then point `DATABASE_URL` (and only `DATABASE_URL`) at it while migrations keep running as `POSTGRES_USER`. Run as `POSTGRES_USER`, with a new password:
 
   ```sql
