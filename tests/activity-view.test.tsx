@@ -1,0 +1,111 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { ActivityView } from "@/app/admin/activity/activity-view";
+import { parseActivityFilters } from "@/lib/audit-events";
+import type { ActivityEvent } from "@/lib/data/audit-log";
+import { axeViolations } from "./axe";
+
+function event(overrides: Partial<ActivityEvent>): ActivityEvent {
+  return {
+    id: "1",
+    occurredAt: new Date("2026-12-24T15:00:00Z"),
+    lastOccurredAt: null,
+    repeatCount: 1,
+    actorId: "7f0c2a52-4d9b-4f39-8f5e-6f3bb0f0b0a1",
+    actorName: "Pat Admin",
+    actorRole: "admin",
+    action: "article.published",
+    entityType: "article",
+    entityId: "vpn",
+    entityLabel: "VPN setup",
+    details: { changed: [] },
+    href: "/admin/articles/vpn",
+    articleSlug: "vpn",
+    ...overrides,
+  };
+}
+
+const events = [
+  event({}),
+  event({
+    id: "2",
+    action: "article.draft_saved",
+    actorId: "2b8f2a52-4d9b-4f39-8f5e-6f3bb0f0b0a2",
+    actorName: "Sam Student",
+    actorRole: "editor",
+    repeatCount: 4,
+    lastOccurredAt: new Date("2026-12-24T15:25:00Z"),
+    details: { changed: ["content"] },
+  }),
+  event({ id: "3", action: "article.deleted", actorId: null, actorName: "Former Editor", actorRole: "editor", entityLabel: "Old page", entityId: "old", href: null, articleSlug: null, details: { published: false } }),
+  event({ id: "4", action: "image.cleanup", actorId: null, actorName: null, actorRole: null, entityType: "image", entityId: null, entityLabel: null, href: null, articleSlug: null, details: { removed: 3 } }),
+];
+
+const people = [{ id: "7f0c2a52-4d9b-4f39-8f5e-6f3bb0f0b0a1", name: "Pat Admin" }];
+
+describe("ActivityView", () => {
+  it("lists events newest first with when, who and what, in an accessible table", async () => {
+    const { container } = render(<ActivityView filters={parseActivityFilters({})} events={events} hasMore={false} people={people} />);
+
+    const table = screen.getByRole("table", { name: "Activity, newest first, page 1" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["When", "Who", "What"]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(4);
+
+    const [published, saved, deleted, cleanup] = rows;
+    expect(within(published).getByRole("rowheader")?.textContent).toContain("Published “VPN setup”");
+    expect(within(published).getByText("Dec 24, 2026, 10:00 AM EST").getAttribute("datetime")).toBe("2026-12-24T15:00:00.000Z");
+    expect(within(published).getByRole("link", { name: "Open article: VPN setup" }).getAttribute("href")).toBe("/admin/articles/vpn");
+    expect(within(published).getByRole("link", { name: "Only this article: VPN setup" }).getAttribute("href")).toBe("/admin/activity?article=vpn");
+    expect(published.querySelector('[data-label="Who"]')?.textContent).toContain("Pat AdminAdministrator");
+
+    expect(within(saved).getByRole("rowheader")?.textContent).toContain("Saved draft “VPN setup” (4 saves)");
+    expect(saved?.textContent).toContain("Last save Dec 24, 2026, 10:25 AM EST");
+    expect(saved.querySelector('[data-label="Who"]')?.textContent).toContain("Sam StudentEditor");
+
+    expect(deleted.querySelector('[data-label="Who"]')?.textContent).toContain("Former EditorEditor(account removed)");
+    expect(within(deleted).queryByRole("link")).toBeNull();
+
+    expect(cleanup.querySelector('[data-label="Who"]')?.textContent).toMatch(/^System/);
+    expect(within(cleanup).getByRole("rowheader")?.textContent).toContain("Removed 3 unused images");
+
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("offers labelled filters in a GET form that keep the current values", async () => {
+    const filters = parseActivityFilters({ actor: "system", action: "article.published", article: "vpn", from: "2026-12-01", to: "2026-12-24", topic: "it" });
+    const { container } = render(<ActivityView filters={filters} events={[]} hasMore={false} people={people} />);
+
+    const form = screen.getByRole("form", { name: "Filter activity" });
+    expect(form.getAttribute("method")).toBe("get");
+    expect(form.getAttribute("action")).toBe("/admin/activity");
+    expect((screen.getByLabelText("Person") as HTMLInputElement | null)?.value).toBe("system");
+    expect((screen.getByLabelText("Action") as HTMLInputElement | null)?.value).toBe("article.published");
+    expect((screen.getByLabelText("Article URL slug") as HTMLInputElement | null)?.value).toBe("vpn");
+    expect((screen.getByLabelText("From") as HTMLInputElement | null)?.value).toBe("2026-12-01");
+    expect((screen.getByLabelText("To") as HTMLInputElement | null)?.value).toBe("2026-12-24");
+    expect((container.querySelector('input[type="hidden"][name="topic"]') as HTMLInputElement | null)?.value).toBe("it");
+    expect(screen.getByRole("status")?.textContent).toContain("Showing activity for topic “it”.");
+    expect(screen.getByText("No activity matches these filters.")).toBeTruthy();
+
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("links to newer and older pages, keeping the filters, and says when the last page is reached", () => {
+    const filters = parseActivityFilters({ actor: "system", page: "2" });
+    const { rerender } = render(<ActivityView filters={filters} events={[event({})]} hasMore people={people} />);
+    const pages = screen.getByRole("navigation", { name: "Activity pages" });
+    expect(within(pages).getByRole("link", { name: "Newer activity" }).getAttribute("href")).toBe("/admin/activity?actor=system");
+    expect(within(pages).getByRole("link", { name: "Older activity" }).getAttribute("href")).toBe("/admin/activity?actor=system&page=3");
+
+    rerender(<ActivityView filters={parseActivityFilters({ page: "100" })} events={[event({})]} hasMore people={people} />);
+    expect(screen.queryByRole("link", { name: "Older activity" })).toBeNull();
+    expect(screen.getByText(/This is the last page shown/)).toBeTruthy();
+  });
+
+  it("says when nothing has been recorded", () => {
+    render(<ActivityView filters={parseActivityFilters({})} events={[]} hasMore={false} people={[]} />);
+    expect(screen.getByText("No activity has been recorded yet.")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Activity pages" })).toBeNull();
+  });
+});

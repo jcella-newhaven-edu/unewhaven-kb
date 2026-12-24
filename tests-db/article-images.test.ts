@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { articleImageLookupQuery } from "@/lib/article-media-server";
 import { queryRows } from "@/lib/postgres";
-import { createArticle, createTopic } from "./fixtures";
+import { createArticle, createEditor, createTopic } from "./fixtures";
 
 async function createImage() {
   const [{ id }] = await queryRows<{ id: string }>(
@@ -83,17 +83,18 @@ describe("public image lookup", () => {
 describe("export with a missing upload", () => {
   it("names the articles that use the missing image", async () => {
     const topicSlug = await createTopic();
+    const exporter = await createEditor("Exporter");
     const missing = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
     const present = await createImage();
     const { slug: broken } = await createArticle({ topicSlug, published: false, body: bodyWithImage(`/api/article-images/${missing}`) });
     await createArticle({ topicSlug, body: bodyWithImage(`/api/article-images/${present}`) });
 
-    expect(await exportContentTransfer("topic", topicSlug)).toEqual({
+    expect(await exportContentTransfer("topic", topicSlug, exporter)).toEqual({
       error: `Article “${broken}” references an uploaded image that could not be found. Remove the image or upload it again, then export again.`,
     });
 
     const { slug: second } = await createArticle({ topicSlug, body: bodyWithImage(`/api/article-images/${missing}`) });
-    const result = await exportContentTransfer("topic", topicSlug);
+    const result = await exportContentTransfer("topic", topicSlug, exporter);
     expect(result).toEqual({ error: expect.stringMatching(/^Articles “.+”, “.+” reference an uploaded image that could not be found\./) });
     expect("error" in result && result.error).toContain(`“${broken}”`);
     expect("error" in result && result.error).toContain(`“${second}”`);

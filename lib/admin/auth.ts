@@ -3,8 +3,9 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } f
 import { cookies } from "next/headers";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import * as oidc from "openid-client";
+import { recordAudit } from "@/lib/admin/audit";
 import { log, type LogFields } from "@/lib/log";
-import { queryRows } from "@/lib/postgres";
+import { queryRows, withTransaction } from "@/lib/postgres";
 
 export type AdminSession = {
   id: string;
@@ -354,32 +355,16 @@ async function grantAdminSession(
   const token = randomBytes(32).toString("base64url");
   const previousToken = request.cookies.get(cookieName(settings, "session"))?.value;
 
-  await queryRows(
-    `WITH account AS (
-       INSERT INTO admin_accounts (tenant_id, object_id, display_name, email, role)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (tenant_id, object_id) DO UPDATE SET
-         display_name = EXCLUDED.display_name, email = EXCLUDED.email, role = EXCLUDED.role, last_login_at = NOW()
-       RETURNING id
-     ), old_sessions AS (
-       DELETE FROM admin_sessions
-       WHERE expires_at <= NOW()
-          OR token_hash = $7
-          OR (account_id = (SELECT id FROM account) AND role <> $5)
-     )
-     INSERT INTO admin_sessions (token_hash, account_id, role, expires_at)
-     SELECT $6, id, $5, $8 FROM account`,
-    [
-      settings.tenantId,
-      claims.oid,
-      displayName,
-      email,
-      role,
-      digest(token),
-      validCookie(previousToken) ? digest(previousToken) : null,
-      expiresAt,
-    ],
-  );
+  await saveAdminSignIn({
+    tenantId: settings.tenantId,
+    objectId: claims.oid,
+    displayName,
+    email,
+    role,
+    tokenHash: digest(token),
+    previousTokenHash: validCookie(previousToken) ? digest(previousToken) : null,
+    expiresAt,
+  });
 
   const response = signInRedirect();
   response.cookies.set(cookieName(settings, "session"), token, {
@@ -388,6 +373,63 @@ async function grantAdminSession(
     maxAge: Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 1000)),
   });
   return response;
+}
+
+export type AdminSignIn = {
+  tenantId: string;
+  objectId: string;
+  displayName: string;
+  email: string | null;
+  role: AdminSession["role"];
+  tokenHash: Buffer;
+  previousTokenHash: Buffer | null;
+  expiresAt: Date;
+};
+
+/**
+ * Creates or updates the account and starts its session, ending its expired sessions, the
+ * browser's previous session and sessions granted under another role. A first sign-in and a role
+ * change from Entra are recorded in the audit log, without the email address.
+ */
+export async function saveAdminSignIn(signIn: AdminSignIn): Promise<void> {
+  const { tenantId, objectId, displayName, email, role, tokenHash, previousTokenHash, expiresAt } = signIn;
+  await withTransaction(async (client) => {
+    const { rows: [prior] } = await client.query<{ role: AdminSession["role"] }>(
+      "SELECT role FROM admin_accounts WHERE tenant_id = $1 AND object_id = $2 FOR UPDATE",
+      [tenantId, objectId],
+    );
+    const { rows: [account] } = await client.query<{ id: string; created: boolean }>(
+      `INSERT INTO admin_accounts (tenant_id, object_id, display_name, email, role)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (tenant_id, object_id) DO UPDATE SET
+         display_name = EXCLUDED.display_name, email = EXCLUDED.email, role = EXCLUDED.role, last_login_at = NOW()
+       RETURNING id::text, (xmax = 0) AS created`,
+      [tenantId, objectId, displayName, email, role],
+    );
+    await client.query(
+      `DELETE FROM admin_sessions
+       WHERE expires_at <= NOW() OR token_hash = $1 OR (account_id = $2 AND role <> $3)`,
+      [previousTokenHash, account.id, role],
+    );
+    await client.query(
+      "INSERT INTO admin_sessions (token_hash, account_id, role, expires_at) VALUES ($1, $2, $3, $4)",
+      [tokenHash, account.id, role, expiresAt],
+    );
+
+    const actor = { id: account.id, displayName, role };
+    if (account.created) {
+      await recordAudit(client, actor, {
+        action: "account.created", entityId: account.id, entityLabel: displayName, details: { role },
+      });
+    } else if (prior && prior.role !== role) {
+      await recordAudit(client, actor, {
+        action: "account.role_changed",
+        entityId: account.id,
+        entityLabel: displayName,
+        details: { role: { from: prior.role, to: role } },
+      });
+    }
+  });
 }
 
 export async function signOutAdmin(request: NextRequest): Promise<NextResponse> {

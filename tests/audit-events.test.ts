@@ -1,0 +1,249 @@
+import { describe, expect, it } from "vitest";
+import { articleChanges, articleTopicList } from "@/lib/admin/audit";
+import {
+  activityHref,
+  AUDIT_ACTION_PATTERN,
+  AUDIT_DETAILS_MAX_BYTES,
+  AUDIT_MAX_PAGE,
+  auditActions,
+  auditEntityTypes,
+  canMergeDraftSave,
+  describeAuditEvent,
+  isAuditAction,
+  mergeDraftSaveDetails,
+  parseActivityFilters,
+  sanitizeAuditDetails,
+  type AuditDetails,
+} from "@/lib/audit-events";
+
+describe("the action catalog", () => {
+  it("names every action in the form the database checks, with a known entity and a label", () => {
+    const labels = new Set<string>();
+    for (const [action, { entity, label }] of Object.entries(auditActions)) {
+      expect(action).toMatch(AUDIT_ACTION_PATTERN);
+      expect(action.length).toBeLessThanOrEqual(64);
+      expect(action.split(".")[0], action).toBe(entity);
+      expect(auditEntityTypes).toContain(entity);
+      expect(label.trim()).not.toBe("");
+      labels.add(label);
+    }
+    expect(labels.size).toBe(Object.keys(auditActions).length);
+  });
+
+  it("only accepts catalog names", () => {
+    expect(isAuditAction("article.published")).toBe(true);
+    for (const value of ["article.Published", "toString", "__proto__", "constructor", "", null, 1]) {
+      expect(isAuditAction(value), String(value)).toBe(false);
+    }
+  });
+});
+
+describe("sanitizeAuditDetails", () => {
+  it("drops keys that could hold secrets, personal data or article bodies", () => {
+    expect(sanitizeAuditDetails({
+      title: { from: "A", to: "B" },
+      token: "t", sessionId: "s", refresh_token: "r", clientSecret: "c", password: "p", cookie: "k",
+      email: "a@example.edu", userEmail: "b@example.edu", ip: "10.0.0.1", ipAddress: "10.0.0.1", forwardedFor: "10.0.0.2",
+      body: { type: "doc" }, bodyText: "All the steps", content: "Image bytes", authorization: "Bearer abc",
+      nested: { accessToken: "x", kept: 1 },
+      contentType: "image/png",
+    })).toEqual({ title: { from: "A", to: "B" }, nested: { kept: 1 }, contentType: "image/png" });
+  });
+
+  it("masks email addresses and tokens in text", () => {
+    expect(sanitizeAuditDetails({
+      owner: { from: "pat@newhaven.edu", to: "Pat" },
+      note: "Bearer abc.def and eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig",
+    })).toEqual({ owner: { from: "[email]", to: "Pat" }, note: "Bearer [redacted] and [token]" });
+  });
+
+  it("keeps plain JSON only, capping text, lists and depth", () => {
+    const cleaned = sanitizeAuditDetails({
+      long: "x".repeat(600),
+      list: Array.from({ length: 60 }, (_, index) => index),
+      when: new Date("2026-12-24T15:00:00Z"),
+      nan: Number.NaN,
+      big: BigInt(10),
+      map: new Map([["a", 1]]),
+      fn: () => 1,
+      deep: { a: { b: { c: { d: "too deep" } } } },
+      missing: undefined,
+      empty: null,
+    });
+    expect(cleaned.long).toBe(`${"x".repeat(499)}…`);
+    expect(cleaned.list).toHaveLength(50);
+    expect(cleaned).toMatchObject({ when: "2026-12-24T15:00:00.000Z", big: "10", empty: null, deep: { a: { b: { c: {} } } } });
+    for (const key of ["nan", "map", "fn", "missing"]) expect(cleaned).not.toHaveProperty(key);
+  });
+
+  it("returns an empty object for anything but an object, and a note for details too large to keep", () => {
+    for (const value of [null, "text", 1, ["a"]]) expect(sanitizeAuditDetails(value)).toEqual({});
+    const large = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`field${index}`, "x".repeat(500)]));
+    expect(JSON.stringify(large).length).toBeGreaterThan(AUDIT_DETAILS_MAX_BYTES);
+    expect(sanitizeAuditDetails(large)).toEqual({ omitted: "The details were too large to keep." });
+  });
+});
+
+describe("merging draft saves", () => {
+  const now = new Date("2026-12-24T15:00:00Z");
+  const minutesAgo = (minutes: number) => new Date(now.getTime() - minutes * 60_000);
+  const latest = { action: "article.draft_saved", actorId: "pat", lastOccurredAt: minutesAgo(10) };
+
+  it("merges the same person's save within 30 minutes of their last one", () => {
+    expect(canMergeDraftSave(latest, "pat", now)).toBe(true);
+    expect(canMergeDraftSave({ ...latest, lastOccurredAt: minutesAgo(30) }, "pat", now)).toBe(true);
+  });
+
+  it("doesn't merge after 30 minutes, for someone else, after another event, or with no person", () => {
+    expect(canMergeDraftSave({ ...latest, lastOccurredAt: minutesAgo(31) }, "pat", now)).toBe(false);
+    expect(canMergeDraftSave(latest, "sam", now)).toBe(false);
+    expect(canMergeDraftSave({ ...latest, action: "article.published" }, "pat", now)).toBe(false);
+    expect(canMergeDraftSave(undefined, "pat", now)).toBe(false);
+    expect(canMergeDraftSave({ ...latest, actorId: null }, null, now)).toBe(false);
+  });
+
+  it("keeps every changed field, from its first value to its latest, and the latest revision", () => {
+    const first: AuditDetails = { changed: ["title"], title: { from: "A", to: "B" }, revisionId: "1" };
+    const second: AuditDetails = { changed: ["title", "content"], title: { from: "B", to: "C" }, revisionId: "2" };
+    expect(mergeDraftSaveDetails(first, second)).toEqual({
+      changed: ["title", "content"], title: { from: "A", to: "C" }, revisionId: "2",
+    });
+    const third: AuditDetails = { changed: ["slug"], slug: { from: "old", to: "new" }, revisionId: "2" };
+    expect(mergeDraftSaveDetails(first, third)).toEqual({
+      changed: ["title", "slug"], title: { from: "A", to: "B" }, slug: { from: "old", to: "new" }, revisionId: "2",
+    });
+  });
+
+  it("leaves out a field that was changed and then changed back", () => {
+    const first: AuditDetails = { changed: ["title", "content"], title: { from: "A", to: "B" } };
+    const second: AuditDetails = { changed: ["title"], title: { from: "B", to: "A" } };
+    expect(mergeDraftSaveDetails(first, second)).toEqual({ changed: ["content"] });
+  });
+});
+
+describe("describeAuditEvent", () => {
+  const describe_ = (action: string, details: AuditDetails = {}, entityLabel: string | null = "VPN setup", repeatCount = 1) =>
+    describeAuditEvent({ action, details, entityLabel, entityId: "vpn", repeatCount });
+
+  it("describes article changes in plain English", () => {
+    expect(describe_("article.published", { changed: [] })).toEqual({ summary: "Published “VPN setup”", detail: null });
+    expect(describe_("article.published", { firstPublish: true, changed: ["content"] }))
+      .toEqual({ summary: "Published “VPN setup” for the first time", detail: "Changed content." });
+    expect(describe_("article.slug_changed", { slug: { from: "vpn", to: "vpn-setup" } }).summary)
+      .toBe("Changed the URL slug of “VPN setup” from vpn to vpn-setup");
+    expect(describe_("article.draft_saved", { changed: ["title", "content"], title: { from: "VPN", to: "VPN setup" } }, "VPN setup", 4))
+      .toEqual({ summary: "Saved draft “VPN setup” (4 saves)", detail: "Changed title from “VPN” to “VPN setup”; content." });
+    expect(describe_("article.draft_saved", { changed: ["content"], workingDraft: true }).summary)
+      .toBe("Saved a working draft of “VPN setup”");
+    expect(describe_("article.created", { published: true }).summary).toBe("Created and published “VPN setup”");
+    expect(describe_("article.created", { published: false }).summary).toBe("Created “VPN setup” as a draft");
+    expect(describe_("article.topics_changed", { topics: { from: ["it"], to: ["network", "it"] } }).summary)
+      .toBe("Changed the topics of “VPN setup” from it to network, it");
+    expect(describe_("article.revision_restored", { revisionId: "12", workingDraft: true, changed: [] }).summary)
+      .toBe("Restored revision 12 of “VPN setup” as a working draft");
+    expect(describe_("article.deleted", { published: true })).toEqual({ summary: "Deleted “VPN setup”", detail: "It was published." });
+  });
+
+  it("formats owners, review dates, alert severities and Eastern times", () => {
+    expect(describe_("article.review_settings_changed", {
+      changed: ["owner", "reviewDueOn"], owner: { from: null, to: "Pat" }, reviewDueOn: { from: "2027-01-15", to: null },
+    }).detail).toBe("Changed review owner from nobody to Pat; review date from Jan 15, 2027 to none.");
+    expect(describe_("article.reviewed", { reviewDueOn: { from: null, to: "2027-06-30" } }))
+      .toEqual({ summary: "Marked “VPN setup” reviewed", detail: "Next review Jun 30, 2027." });
+    expect(describe_("alert.updated", {
+      changed: ["severity", "endsAt"],
+      severity: { from: "info", to: "outage" },
+      endsAt: { from: "2026-12-24T17:00:00.000Z", to: "2026-07-01T16:00:00.000Z" },
+    }, "Wi-Fi is down").detail).toBe("Changed severity from Notice to Outage; end from Dec 24, 2026, 12:00 PM EST to Jul 1, 2026, 12:00 PM EDT.");
+    expect(describe_("alert.created", { severity: "outage" }, "Wi-Fi is down").summary).toBe("Posted outage alert “Wi-Fi is down”");
+    expect(describe_("topic.updated", { changed: ["sortOrder", "description"], sortOrder: { from: 3, to: 1 } }, "Printing").detail)
+      .toBe("Changed sort order from 3 to 1; description.");
+    expect(describe_("topic.updated", { changed: [] }, "Printing").detail).toBe("Saved with no changes.");
+  });
+
+  it("describes imports, exports, uploads, cleanup and account events", () => {
+    expect(describe_("content.imported", {
+      mode: "update",
+      articles: { created: 3, updated: 1, skipped: 0 },
+      topics: { created: 1, updated: 0, skipped: 2 },
+      images: { created: 2, reused: 0 },
+    }, null)).toEqual({
+      summary: "Imported content: 3 articles created, 1 article updated, 1 topic created, 2 images added",
+      detail: "Imported updating existing content.",
+    });
+    expect(describe_("content.exported", { scope: "topic", topic: "it", articles: 4, topics: 2, images: 1 }, null))
+      .toEqual({ summary: "Exported topic “it”", detail: "4 articles, 2 topics, 1 image." });
+    expect(describe_("content.exported", { scope: "all" }, null).summary).toBe("Exported all content");
+    expect(describe_("image.uploaded", { contentType: "image/png", bytes: 153_600 }, null).summary).toBe("Uploaded PNG image (150 KB)");
+    expect(describe_("image.cleanup", { removed: 1 }, null).summary).toBe("Removed 1 unused image");
+    expect(describe_("account.created", { role: "editor" }, "Pat").summary).toBe("Account created for “Pat” at first sign-in");
+    expect(describe_("account.role_changed", { role: { from: "editor", to: "admin" } }, "Pat").summary)
+      .toBe("Role of “Pat” changed from Editor to Administrator");
+  });
+
+  it("shows the name of an action it doesn't know", () => {
+    expect(describe_("article.archived", {}, "VPN setup")).toEqual({ summary: "article.archived “VPN setup”", detail: null });
+    expect(describe_("article.archived", {}, null)).toEqual({ summary: "article.archived", detail: null });
+  });
+});
+
+describe("parseActivityFilters", () => {
+  const id = "7F0C2A52-4D9B-4F39-8F5E-6F3BB0F0B0A1";
+
+  it("reads valid filters and ignores anything else", () => {
+    expect(parseActivityFilters({
+      actor: id, action: "article.published", article: "vpn-setup", from: "2026-12-01", to: "2026-12-24", page: "3",
+    })).toEqual({
+      actor: id.toLowerCase(), action: "article.published", article: "vpn-setup", topic: null, alert: null,
+      from: "2026-12-01", to: "2026-12-24", page: 3,
+    });
+    expect(parseActivityFilters({
+      actor: "pat", action: "toString", article: "a/b", topic: ["one", "two"], alert: "not-an-id", from: "2026-02-30", to: "yesterday", page: "-1",
+    })).toEqual({ actor: null, action: null, article: null, topic: null, alert: null, from: null, to: null, page: 1 });
+    expect(parseActivityFilters({ actor: "system" }).actor).toBe("system");
+  });
+
+  it("puts dates in order and caps the page", () => {
+    expect(parseActivityFilters({ from: "2026-12-24", to: "2026-12-01" })).toMatchObject({ from: "2026-12-01", to: "2026-12-24" });
+    expect(parseActivityFilters({ page: "100000" }).page).toBe(AUDIT_MAX_PAGE);
+    expect(parseActivityFilters({ page: "1.5" }).page).toBe(1);
+  });
+
+  it("builds links that read back as the same filters", () => {
+    const filters = parseActivityFilters({ actor: "system", article: "vpn setup & more", page: "2" });
+    const href = activityHref(filters);
+    expect(href).toBe("/admin/activity?actor=system&article=vpn+setup+%26+more&page=2");
+    expect(parseActivityFilters(Object.fromEntries(new URL(href, "https://kb.example.edu").searchParams))).toEqual(filters);
+    expect(activityHref(parseActivityFilters({}))).toBe("/admin/activity");
+  });
+});
+
+describe("articleChanges", () => {
+  const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const article = {
+    slug: "vpn", title: "VPN", summary: "Off campus", topicSlug: "it", topicSlugs: ["it", "remote", "network"],
+    body: paragraph("Steps"), bodyText: "Steps",
+  };
+
+  it("lists the primary topic first and the others in order", () => {
+    expect(articleTopicList(article)).toEqual(["it", "network", "remote"]);
+  });
+
+  it("names changed fields, copying only short values, never the summary or body", () => {
+    expect(articleChanges(article, { ...article, topicSlugs: ["it", "network", "remote"] }, { slug: true, topics: true }))
+      .toEqual({ changed: [] });
+    expect(articleChanges(article, {
+      ...article, slug: "vpn-setup", title: "VPN setup", summary: "New summary", topicSlug: "remote",
+      topicSlugs: ["remote", "it"], body: paragraph("New steps"), bodyText: "New steps",
+    }, { slug: true, topics: true })).toEqual({
+      changed: ["title", "slug", "summary", "topics", "content"],
+      title: { from: "VPN", to: "VPN setup" },
+      slug: { from: "vpn", to: "vpn-setup" },
+      topics: { from: ["it", "network", "remote"], to: ["remote", "it"] },
+    });
+    // Without the options, the slug and topics are left to their own events.
+    expect(articleChanges(article, { ...article, slug: "other", topicSlug: "remote" })).toEqual({ changed: [] });
+    // A body change that leaves the text alone, such as new alt text, still counts.
+    expect(articleChanges(article, { ...article, body: { ...paragraph("Steps"), attrs: { x: 1 } } }).changed).toEqual(["content"]);
+  });
+});

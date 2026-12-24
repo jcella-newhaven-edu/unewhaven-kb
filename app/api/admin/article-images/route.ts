@@ -1,9 +1,10 @@
 import { after } from "next/server";
+import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { getAdminSession, isAdminOrigin } from "@/lib/admin/auth";
 import { articleImageMaxBytes } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
 import { removeOrphanedImages } from "@/lib/admin/image-cleanup";
-import { queryRows } from "@/lib/postgres";
+import { withTransaction } from "@/lib/postgres";
 import { readBoundedBody } from "@/lib/request-body";
 
 const requestLimit = articleImageMaxBytes + 16 * 1024;
@@ -20,7 +21,8 @@ async function cleanUpImages() {
 export async function POST(request: Request) {
   const signIn = "Sign in with an editorial account to upload images.";
   if (!isAdminOrigin(request)) return Response.json({ error: signIn }, { status: 403 });
-  if (!await getAdminSession()) return Response.json({ error: signIn, signInRequired: true }, { status: 403 });
+  const session = await getAdminSession();
+  if (!session) return Response.json({ error: signIn, signInRequired: true }, { status: 403 });
 
   if (Number(request.headers.get("content-length")) > requestLimit) {
     return Response.json({ error: "Upload an image up to 5 MB." }, { status: 413 });
@@ -50,10 +52,19 @@ export async function POST(request: Request) {
 
   let saved: { id: string };
   try {
-    [saved] = await queryRows<{ id: string }>(
-      "INSERT INTO article_images (content_type, content) VALUES ($1, $2) RETURNING id",
-      [type, bytes],
-    );
+    saved = await withTransaction(async (client) => {
+      const { rows: [image] } = await client.query<{ id: string }>(
+        "INSERT INTO article_images (content_type, content) VALUES ($1, $2) RETURNING id::text",
+        [type, bytes],
+      );
+      // The type and size only, never the image or its file name.
+      await recordAudit(client, auditActor(session), {
+        action: "image.uploaded",
+        entityId: image.id,
+        details: { contentType: type, bytes: bytes.length },
+      });
+      return image;
+    });
   } catch (error) {
     console.error("Article image upload failed.", error);
     return Response.json({ error: "The image could not be uploaded. Try again." }, { status: 500 });

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   articleRevisionListLimit,
@@ -56,6 +57,18 @@ function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAtt
           </div>
         )}
       </dl>
+      {showAttribution && (
+        // The audit log is for administrators only, like the attribution above.
+        <p className="mt-3">
+          <Link
+            href={`/admin/activity?${new URLSearchParams({ article: article.slug })}`}
+            className={styles.backLink}
+            prefetch={false}
+          >
+            Activity for this article
+          </Link>
+        </p>
+      )}
       <ArticleRevisions
         current={{ slug, title, summary, topicSlug, topicSlugs, bodyText, published: article.published && !article.workingDraft }}
         revisions={revisions}

@@ -244,6 +244,44 @@ CREATE TABLE IF NOT EXISTS site_alerts (
 CREATE INDEX IF NOT EXISTS site_alerts_ends_at
     ON site_alerts (ends_at);
 
+-- Audit log ----------------------------------------------------------------------------------------
+
+-- Who changed what in the admin area, for the administrators' Activity page. Each row is written in
+-- the same transaction as the change it records. actor_name and actor_role are copied at the time,
+-- so history survives a removed account; both are NULL for changes the app makes itself. Details
+-- hold field names and short old and new values, never article bodies, email addresses or tokens.
+-- Repeated draft saves by one person update one row (repeat_count, last_occurred_at). The action
+-- names are listed in lib/audit-events.ts; the check only fixes their form. The app deletes rows
+-- older than 730 days.
+CREATE TABLE IF NOT EXISTS audit_events (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    occurred_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    actor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    actor_name text,
+    actor_role text CHECK (actor_role IN ('admin', 'editor')),
+    action text NOT NULL CHECK (action ~ '^[a-z_]+\.[a-z_]+$' AND char_length(action) <= 64),
+    entity_type text NOT NULL
+        CHECK (entity_type IN ('article', 'topic', 'alert', 'account', 'content', 'image', 'system')),
+    entity_id text,
+    entity_label text,
+    details jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(details) = 'object'),
+    repeat_count integer NOT NULL DEFAULT 1 CHECK (repeat_count >= 1),
+    last_occurred_at timestamptz
+);
+
+CREATE INDEX IF NOT EXISTS audit_events_recent
+    ON audit_events (occurred_at DESC, id DESC);
+
+CREATE INDEX IF NOT EXISTS audit_events_entity
+    ON audit_events (entity_type, entity_id, occurred_at DESC);
+
+CREATE INDEX IF NOT EXISTS audit_events_actor
+    ON audit_events (actor_id, occurred_at DESC);
+
+-- Follows an article from an old URL slug to the next one, to link old events to the article.
+CREATE INDEX IF NOT EXISTS audit_events_slug_changes
+    ON audit_events ((details->'slug'->>'from'), occurred_at) WHERE action = 'article.slug_changed';
+
 -- Article slugs ------------------------------------------------------------------------------------
 
 -- Writers which lock topic or article rows take this after topic locks and

@@ -2,8 +2,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { DatabaseError, type PoolClient } from "pg";
 import { articleImageIds } from "@/lib/article-media-server";
+import { AUDIT_IMPORT_SLUG_LIMIT } from "@/lib/audit-events";
 import { withTransaction } from "@/lib/postgres";
 import { recordBaselines } from "./article-editorial";
+import { auditActorById, recordAudit } from "./audit";
 import type { ValidatedTransfer } from "./content-transfer-format";
 import type { TransferMode, TransferResponse, TransferSummary } from "./content-transfer-types";
 
@@ -337,6 +339,19 @@ export async function planContentTransfer(
       if (previewToken === undefined) return { summary: plan.summary, token };
 
       await applyPlan(client, plan, actorId);
+      // Counts, and the first slugs changed; never article bodies or image data.
+      const articleSlugs = plan.articles.map(({ slug }) => slug);
+      const topicSlugs = plan.topics.map(({ slug }) => slug);
+      await recordAudit(client, await auditActorById(client, actorId), {
+        action: "content.imported",
+        details: {
+          mode,
+          ...plan.summary,
+          articleSlugs: articleSlugs.slice(0, AUDIT_IMPORT_SLUG_LIMIT),
+          topicSlugs: topicSlugs.slice(0, AUDIT_IMPORT_SLUG_LIMIT),
+          slugsListed: articleSlugs.length <= AUDIT_IMPORT_SLUG_LIMIT && topicSlugs.length <= AUDIT_IMPORT_SLUG_LIMIT,
+        },
+      });
       return { summary: plan.summary };
     });
   } catch (error) {

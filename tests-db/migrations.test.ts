@@ -68,7 +68,7 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 
 // Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
 // a database as it was before those migrations, which the migrations must bring back exactly.
-const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts"];
+const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit_events"];
 
 const sampleSlug = "cloud-dev-reset-password";
 const sampleTopic = "cloud-dev-it";
@@ -89,7 +89,12 @@ describe("db/schema.sql and migrations", () => {
                 to_regclass('public.articles_image_sources')::text AS "imageIndex",
                 to_regclass('public.article_topic_memberships')::text AS memberships,
                 to_regclass('public.article_feedback_daily')::text AS feedback,
-                to_regclass('public.site_alerts')::text AS alerts`,
+                to_regclass('public.site_alerts')::text AS alerts,
+                to_regclass('public.audit_events')::text AS audit,
+                to_regclass('public.audit_events_recent')::text AS "auditRecent",
+                to_regclass('public.audit_events_entity')::text AS "auditEntity",
+                to_regclass('public.audit_events_actor')::text AS "auditActor",
+                to_regclass('public.audit_events_slug_changes')::text AS "auditSlugChanges"`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
@@ -98,7 +103,22 @@ describe("db/schema.sql and migrations", () => {
         memberships: "article_topic_memberships",
         feedback: "article_feedback_daily",
         alerts: "site_alerts",
+        audit: "audit_events",
+        auditRecent: "audit_events_recent",
+        auditEntity: "audit_events_entity",
+        auditActor: "audit_events_actor",
+        auditSlugChanges: "audit_events_slug_changes",
       });
+
+      // Action names have a fixed form, entity types a fixed list, and details are an object.
+      const audit = (action: string, entityType = "article", details = "{}") => client.query(
+        "INSERT INTO audit_events (action, entity_type, details) VALUES ($1, $2, $3::jsonb)", [action, entityType, details],
+      );
+      await audit("article.published");
+      await expect(audit("Article.Published")).rejects.toThrow(/audit_events_action_check/);
+      await expect(audit("published")).rejects.toThrow(/audit_events_action_check/);
+      await expect(audit("article.published", "page")).rejects.toThrow(/audit_events_entity_type_check/);
+      await expect(audit("article.published", "article", "[]")).rejects.toThrow(/audit_events_details_check/);
 
       // A top-level topic has a NULL parent, never an empty one.
       await expect(client.query("INSERT INTO topics (slug, title, parent_slug) VALUES ('top', 'Top', '')"))
@@ -193,6 +213,11 @@ describe("db/schema.sql and migrations", () => {
       await client.query("INSERT INTO article_slug_redirects (old_slug, article_slug) VALUES ('old-reset-password', $1)", [
         sampleSlug,
       ]);
+      await client.query(
+        `INSERT INTO audit_events (actor_name, actor_role, action, entity_type, entity_id, entity_label, details)
+         VALUES ('Pat Editor', 'editor', 'article.draft_saved', 'article', $1, 'A retitled draft', '{"changed": ["title"]}')`,
+        [sampleSlug],
+      );
 
       const content = async () => {
         const rows = async (table: string, order: string) =>
@@ -205,6 +230,7 @@ describe("db/schema.sql and migrations", () => {
           workingDrafts: await rows("article_working_drafts", "article_slug"),
           redirects: await rows("article_slug_redirects", "old_slug"),
           topics: await rows("topics", "slug"),
+          audit: await rows("audit_events", "id"),
         };
       };
       const before = { schema: await schemaSnapshot(client), content: await content() };
@@ -214,6 +240,7 @@ describe("db/schema.sql and migrations", () => {
       expect(before.content.workingDrafts).toHaveLength(1);
       expect(before.content.redirects).toHaveLength(1);
       expect(before.content.topics).toHaveLength(2);
+      expect(before.content.audit).toHaveLength(1);
 
       for (const file of [schemaFile, ...migrationFiles]) await applySqlFile(client, file);
       expect({ schema: await schemaSnapshot(client), content: await content() }).toEqual(before);

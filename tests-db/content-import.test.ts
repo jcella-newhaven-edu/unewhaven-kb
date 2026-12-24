@@ -163,7 +163,7 @@ describe("content import", () => {
       const elsewhereOld = uniqueSlug("old");
       await queryRows("INSERT INTO article_slug_redirects (old_slug, article_slug) VALUES ($1, $2)", [elsewhereOld, elsewhere]);
 
-      const exported = await exportContentTransfer("topic", topicSlug);
+      const exported = await exportContentTransfer("topic", topicSlug, actor);
       if (!("json" in exported)) throw new Error(exported.error);
       const file = JSON.parse(exported.json);
       expect(file.redirects).toEqual([{ oldSlug: original, articleSlug: renamed }]);

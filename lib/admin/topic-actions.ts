@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
+import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { withTransaction } from "@/lib/postgres";
@@ -26,6 +27,10 @@ type TopicFields = {
 
 type TopicVersion = {
   updatedToken: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+  icon: string;
   parentSlug: string | null;
   hasChildren: boolean;
   hasArticles: boolean;
@@ -106,7 +111,8 @@ async function canUseParent(client: PoolClient, parentSlug: string | null) {
 
 async function currentTopic(client: PoolClient, slug: string) {
   const { rows } = await client.query<TopicVersion>(
-    `SELECT t.xmin::text AS "updatedToken", t.parent_slug AS "parentSlug",
+    `SELECT t.xmin::text AS "updatedToken", t.title, t.description, t.sort_order AS "sortOrder", t.icon,
+            t.parent_slug AS "parentSlug",
             EXISTS (SELECT 1 FROM topics c WHERE c.parent_slug = t.slug) AS "hasChildren",
             (
               EXISTS (SELECT 1 FROM article_topic_memberships m WHERE m.topic_slug = t.slug)
@@ -118,6 +124,20 @@ async function currentTopic(client: PoolClient, slug: string) {
     [slug],
   );
   return rows[0];
+}
+
+type TopicValues = Pick<TopicVersion, "title" | "description" | "sortOrder" | "parentSlug" | "icon">;
+
+/** Changed topic fields as audit details. The description is named but not copied. */
+function topicChanges(before: TopicValues, after: TopicValues) {
+  const changed: string[] = [];
+  const details: Record<string, unknown> = {};
+  for (const key of ["title", "description", "sortOrder", "parentSlug", "icon"] as const) {
+    if (before[key] === after[key]) continue;
+    changed.push(key);
+    if (key !== "description") details[key] = { from: before[key], to: after[key] };
+  }
+  return { changed, ...details };
 }
 
 function refreshTopics(...slugs: (string | null)[]) {
@@ -158,6 +178,12 @@ export async function createTopic(_previous: TopicActionState, form: FormData): 
         [slug, title, description, sortOrder, parentSlug, icon ?? defaultTopicIcon],
       );
       if (rowCount !== 1) return { fieldErrors: { slug: "A topic already uses this slug." } };
+      await recordAudit(client, auditActor(session), {
+        action: "topic.created",
+        entityId: slug,
+        entityLabel: title,
+        details: { parentSlug, sortOrder, icon: icon ?? defaultTopicIcon },
+      });
     });
     if (failure) return failure;
   } catch (error) {
@@ -196,6 +222,12 @@ export async function updateTopic(_previous: TopicActionState, form: FormData): 
                            icon = COALESCE($6, icon) WHERE slug = $1`,
         [slug, title, description, sortOrder, parentSlug, icon],
       );
+      await recordAudit(client, auditActor(session), {
+        action: "topic.updated",
+        entityId: slug,
+        entityLabel: title,
+        details: topicChanges(current, { title, description, sortOrder, parentSlug, icon: icon ?? current.icon }),
+      });
       return { priorParent: current.parentSlug };
     });
     if (!("priorParent" in outcome)) return outcome;
@@ -228,6 +260,20 @@ export async function deleteTopic(_previous: TopicActionState, form: FormData): 
       if (current.hasChildren) return { error: "Move or delete this topic’s subtopics before deleting the topic." };
 
       await client.query("DELETE FROM topics WHERE slug = $1", [slug]);
+      // Everything the topic had, so it can be recreated by hand.
+      await recordAudit(client, auditActor(session), {
+        action: "topic.deleted",
+        entityId: slug,
+        entityLabel: current.title,
+        details: {
+          slug,
+          title: current.title,
+          description: current.description,
+          sortOrder: current.sortOrder,
+          parentSlug: current.parentSlug,
+          icon: current.icon,
+        },
+      });
       return { parent: current.parentSlug };
     });
     if (!("parent" in outcome)) return outcome;

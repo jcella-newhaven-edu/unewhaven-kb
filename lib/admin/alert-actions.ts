@@ -2,11 +2,12 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { isAlertId, SITE_ALERTS_TAG } from "@/lib/data/site-alerts";
 import { log } from "@/lib/log";
-import { queryRows } from "@/lib/postgres";
-import { parseSiteAlertForm, type SiteAlertFieldErrors } from "@/lib/site-alerts";
+import { withTransaction } from "@/lib/postgres";
+import { parseSiteAlertForm, type SiteAlert, type SiteAlertFieldErrors } from "@/lib/site-alerts";
 
 export type AlertActionState = {
   error?: string;
@@ -34,6 +35,29 @@ function formValue(form: FormData, name: string) {
   return typeof value === "string" ? value : "";
 }
 
+type StoredAlert = Omit<SiteAlert, "id">;
+
+const storedFields = `severity, message, link_url AS "linkUrl", link_text AS "linkText", starts_at AS "startsAt", ends_at AS "endsAt"`;
+
+/** Changed alert fields as audit details: old and new severity and times; the message and link by name. */
+function alertChanges(before: StoredAlert, after: StoredAlert) {
+  const changed: string[] = [];
+  const details: Record<string, unknown> = {};
+  if (before.severity !== after.severity) {
+    changed.push("severity");
+    details.severity = { from: before.severity, to: after.severity };
+  }
+  if (before.message !== after.message) changed.push("message");
+  if (before.linkUrl !== after.linkUrl || before.linkText !== after.linkText) changed.push("link");
+  for (const key of ["startsAt", "endsAt"] as const) {
+    if (before[key].getTime() !== after[key].getTime()) {
+      changed.push(key);
+      details[key] = { from: before[key], to: after[key] };
+    }
+  }
+  return { changed, ...details };
+}
+
 // The banner caches alerts under this tag; updating it shows the change on the next request.
 function refreshBanner() {
   updateTag(SITE_ALERTS_TAG);
@@ -47,11 +71,19 @@ export async function createSiteAlert(_previous: AlertActionState, form: FormDat
   const { severity, message, linkUrl, linkText, startsAt, endsAt } = parsed.data;
 
   try {
-    await queryRows(
-      `INSERT INTO site_alerts (severity, message, link_url, link_text, starts_at, ends_at, created_by, updated_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $7)`,
-      [severity, message, linkUrl, linkText, startsAt, endsAt, access.session.id],
-    );
+    await withTransaction(async (client) => {
+      const { rows: [created] } = await client.query<{ id: string }>(
+        `INSERT INTO site_alerts (severity, message, link_url, link_text, starts_at, ends_at, created_by, updated_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $7) RETURNING id::text`,
+        [severity, message, linkUrl, linkText, startsAt, endsAt, access.session.id],
+      );
+      await recordAudit(client, auditActor(access.session), {
+        action: "alert.created",
+        entityId: created.id,
+        entityLabel: message,
+        details: { severity, startsAt, endsAt, link: linkUrl !== null },
+      });
+    });
   } catch (error) {
     log("error", "Service alert insert failed.", { error });
     return { error: "The alert could not be saved. Try again." };
@@ -72,15 +104,28 @@ export async function updateSiteAlert(_previous: AlertActionState, form: FormDat
   const { severity, message, linkUrl, linkText, startsAt, endsAt } = parsed.data;
 
   try {
-    const rows = await queryRows(
-      `UPDATE site_alerts
-       SET severity = $3, message = $4, link_url = $5, link_text = $6, starts_at = $7, ends_at = $8,
-           updated_by = $9, updated_at = statement_timestamp()
-       WHERE id = $1 AND xmin::text = $2
-       RETURNING 1`,
-      [id, updatedToken, severity, message, linkUrl, linkText, startsAt, endsAt, access.session.id],
-    );
-    if (rows.length !== 1) return staleAlert;
+    const saved = await withTransaction(async (client) => {
+      const { rows: [before] } = await client.query<StoredAlert>(
+        `SELECT ${storedFields} FROM site_alerts WHERE id = $1 AND xmin::text = $2 FOR UPDATE`,
+        [id, updatedToken],
+      );
+      if (!before) return false;
+      await client.query(
+        `UPDATE site_alerts
+         SET severity = $2, message = $3, link_url = $4, link_text = $5, starts_at = $6, ends_at = $7,
+             updated_by = $8, updated_at = statement_timestamp()
+         WHERE id = $1`,
+        [id, severity, message, linkUrl, linkText, startsAt, endsAt, access.session.id],
+      );
+      await recordAudit(client, auditActor(access.session), {
+        action: "alert.updated",
+        entityId: id,
+        entityLabel: message,
+        details: alertChanges(before, parsed.data),
+      });
+      return true;
+    });
+    if (!saved) return staleAlert;
   } catch (error) {
     log("error", "Service alert update failed.", { error });
     return { error: "The alert could not be saved. Try again." };
@@ -98,14 +143,30 @@ export async function endSiteAlert(_previous: AlertActionState, form: FormData):
   if (!isAlertId(id)) return staleAlert;
 
   try {
-    const rows = await queryRows(
-      `UPDATE site_alerts
-       SET ends_at = statement_timestamp(), updated_by = $2, updated_at = statement_timestamp()
-       WHERE id = $1 AND starts_at < statement_timestamp() AND ends_at > statement_timestamp()
-       RETURNING 1`,
-      [id, access.session.id],
-    );
-    if (rows.length !== 1) return { error: "This alert isn't showing now. Reload the page to see its current state." };
+    const ended = await withTransaction(async (client) => {
+      const { rows: [before] } = await client.query<StoredAlert>(
+        `SELECT ${storedFields} FROM site_alerts
+         WHERE id = $1 AND starts_at < statement_timestamp() AND ends_at > statement_timestamp() FOR UPDATE`,
+        [id],
+      );
+      if (!before) return false;
+      const { rows: [after] } = await client.query<{ endsAt: Date }>(
+        `UPDATE site_alerts
+         SET ends_at = statement_timestamp(), updated_by = $2, updated_at = statement_timestamp()
+         WHERE id = $1 AND starts_at < statement_timestamp() AND ends_at > statement_timestamp()
+         RETURNING ends_at AS "endsAt"`,
+        [id, access.session.id],
+      );
+      if (!after) return false;
+      await recordAudit(client, auditActor(access.session), {
+        action: "alert.ended",
+        entityId: id,
+        entityLabel: before.message,
+        details: { changed: ["endsAt"], endsAt: { from: before.endsAt, to: after.endsAt } },
+      });
+      return true;
+    });
+    if (!ended) return { error: "This alert isn't showing now. Reload the page to see its current state." };
   } catch (error) {
     log("error", "Ending a service alert failed.", { error });
     return { error: "The alert could not be ended. Try again." };
@@ -122,8 +183,23 @@ export async function deleteSiteAlert(_previous: AlertActionState, form: FormDat
   if (!isAlertId(id)) return staleAlert;
 
   try {
-    const rows = await queryRows("DELETE FROM site_alerts WHERE id = $1 RETURNING 1", [id]);
-    if (rows.length !== 1) return { error: "This alert was already deleted. Reload the page." };
+    const deleted = await withTransaction(async (client) => {
+      const { rows: [before] } = await client.query<StoredAlert>(
+        `DELETE FROM site_alerts WHERE id = $1
+         RETURNING severity, message, link_url AS "linkUrl", link_text AS "linkText", starts_at AS "startsAt", ends_at AS "endsAt"`,
+        [id],
+      );
+      if (!before) return false;
+      // Everything the alert showed, so it can be posted again by hand.
+      await recordAudit(client, auditActor(access.session), {
+        action: "alert.deleted",
+        entityId: id,
+        entityLabel: before.message,
+        details: { ...before },
+      });
+      return true;
+    });
+    if (!deleted) return { error: "This alert was already deleted. Reload the page." };
   } catch (error) {
     log("error", "Deleting a service alert failed.", { error });
     return { error: "The alert could not be deleted. Try again." };
