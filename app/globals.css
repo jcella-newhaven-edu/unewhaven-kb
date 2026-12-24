@@ -168,9 +168,10 @@
   }
 }
 
-/* The article editor's action bar covers the bottom of the window below 58rem. Keep fields that
-   get focus or are scrolled to clear of it. */
-@media (width < 58rem) {
+/* The article editor's action bar covers the bottom of the window below 58rem, and on windows
+   under 40rem tall, where the Publication card doesn't stick. Keep fields that get focus or are
+   scrolled to clear of it. */
+@media (width < 58rem), (height < 40rem) {
   html:has([data-kb-sticky-actions]) {
     scroll-padding-bottom: 6rem;
   }

@@ -53,8 +53,9 @@ const saveMessages = new Map([
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
 // From 58rem, on windows at least 40rem tall, the Publication card sticks under the site header.
-// The strip above it, outside its border, is in the page colour. Written out in full so Tailwind
-// finds the classes.
+// The strip above it, outside its border, is in the page colour. The bottom bar is hidden under
+// exactly the same condition, so one of the two is always in view. Written out in full so
+// Tailwind finds the classes.
 const stickyPublication = [
   "min-[58rem]:[@media(min-height:40rem)]:sticky",
   "min-[58rem]:[@media(min-height:40rem)]:top-[calc(var(--kb-header-height)+1rem)]",
@@ -64,6 +65,18 @@ const stickyPublication = [
   "min-[58rem]:[@media(min-height:40rem)]:before:bottom-[calc(100%+1px)]",
   "min-[58rem]:[@media(min-height:40rem)]:before:h-4",
   "min-[58rem]:[@media(min-height:40rem)]:before:bg-background",
+].join(" ");
+// While stuck, the card's contents are capped at the window height below the header, less a 1rem
+// gap above and below and its 2px of border, and scroll inside it. The card can be taller than
+// that: a long live title, a working draft with Discard and Unpublish, and a save error with
+// Sign in again together come to about 640px in the 15-19rem column. Tabbing to a button below
+// the fold then scrolls it into view inside the card, which a card that moves with the page
+// can't do. The scroll area is inside the card so the strip above it isn't clipped.
+const stuckPublicationContents = [
+  "min-[58rem]:[@media(min-height:40rem)]:max-h-[calc(100dvh-var(--kb-header-height)-2rem-2px)]",
+  "min-[58rem]:[@media(min-height:40rem)]:overflow-y-auto",
+  "min-[58rem]:[@media(min-height:40rem)]:overscroll-contain",
+  "min-[58rem]:[@media(min-height:40rem)]:rounded-[.8125rem]",
 ].join(" ");
 const fieldHint = "text-[.8125rem] leading-[1.5] text-kb-muted";
 const editorSurface = [
@@ -361,84 +374,86 @@ export default function AdminArticleForm({
         <aside className="grid min-w-0 content-start gap-4 min-[58rem]:self-stretch" aria-labelledby={settingsId} onFocus={revealFocusedSetting}>
           <section
             ref={publicationCard}
-            className={`grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5 ${stickyPublication}`}
+            className={`min-w-0 rounded-[.875rem] border border-kb-line bg-kb-panel ${stickyPublication}`}
             aria-labelledby={publicationId}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
-              <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
-                <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
-              </Chip>
+            <div data-kb-publication-contents="" className={`grid min-w-0 gap-3 p-4.5 ${stuckPublicationContents}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
+                <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
+                  <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
+                </Chip>
+              </div>
+              {live && (
+                <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
+                  <span className="font-semibold text-kb-heading">Live version</span>
+                  <span className="text-kb-muted">{live.title}</span>
+                  <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
+                </div>
+              )}
+              {workingDraft ? (
+                <div className="grid min-w-0 gap-0.5 text-sm">
+                  <span className="font-semibold text-kb-heading">Editing the working draft</span>
+                  <span className={fieldHint}>Saved <SiteTime date={workingDraft.updated} /></span>
+                </div>
+              ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
+              {saveError && (
+                <AdminFeedback status="danger">
+                  {saveError}
+                  <SignInAgain state={result} />
+                </AdminFeedback>
+              )}
+              {showSaved && <AdminFeedback status="success">{savedMessage}</AdminFeedback>}
+              <div className={styles.formActions}>
+                {saveButton}
+                <PublishReview
+                  formId={formId}
+                  current={publicationDetails}
+                  body={body ?? initialBody}
+                  live={live}
+                  changesLiveBody={changesLiveBody}
+                  topicOptions={topicOptions}
+                  disabled={actionsDisabled}
+                  saving={saving}
+                  error={saveError}
+                  signInRequired={needsSignIn(result)}
+                  isOpen={reviewOpen}
+                  onOpenChange={setReviewOpen}
+                />
+                <DraftPreview
+                  title={title}
+                  summary={summary}
+                  body={body ?? initialBody}
+                  isDisabled={!editor || saving || uploading}
+                />
+                <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
+              </div>
+              {(live || workingDraft) && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
+                  {article && workingDraft && (
+                    <DiscardDraft
+                      slug={article.slug}
+                      title={article.title}
+                      published={article.published}
+                      updatedToken={article.updatedToken}
+                      draftToken={workingDraft.updatedToken}
+                      hasUnsavedChanges={hasUnsavedChanges}
+                      disabled={saving || uploading}
+                    />
+                  )}
+                  {live && (
+                    <UnpublishArticle
+                      slug={live.slug}
+                      title={live.title}
+                      updatedToken={live.updatedToken}
+                      draftToken={workingDraft?.updatedToken ?? ""}
+                      hasUnsavedChanges={hasUnsavedChanges}
+                      disabled={actionsDisabled}
+                    />
+                  )}
+                </div>
+              )}
             </div>
-            {live && (
-              <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
-                <span className="font-semibold text-kb-heading">Live version</span>
-                <span className="text-kb-muted">{live.title}</span>
-                <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
-              </div>
-            )}
-            {workingDraft ? (
-              <div className="grid min-w-0 gap-0.5 text-sm">
-                <span className="font-semibold text-kb-heading">Editing the working draft</span>
-                <span className={fieldHint}>Saved <SiteTime date={workingDraft.updated} /></span>
-              </div>
-            ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
-            {saveError && (
-              <AdminFeedback status="danger">
-                {saveError}
-                <SignInAgain state={result} />
-              </AdminFeedback>
-            )}
-            {showSaved && <AdminFeedback status="success">{savedMessage}</AdminFeedback>}
-            <div className={styles.formActions}>
-              {saveButton}
-              <PublishReview
-                formId={formId}
-                current={publicationDetails}
-                body={body ?? initialBody}
-                live={live}
-                changesLiveBody={changesLiveBody}
-                topicOptions={topicOptions}
-                disabled={actionsDisabled}
-                saving={saving}
-                error={saveError}
-                signInRequired={needsSignIn(result)}
-                isOpen={reviewOpen}
-                onOpenChange={setReviewOpen}
-              />
-              <DraftPreview
-                title={title}
-                summary={summary}
-                body={body ?? initialBody}
-                isDisabled={!editor || saving || uploading}
-              />
-              <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
-            </div>
-            {(live || workingDraft) && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
-                {article && workingDraft && (
-                  <DiscardDraft
-                    slug={article.slug}
-                    title={article.title}
-                    published={article.published}
-                    updatedToken={article.updatedToken}
-                    draftToken={workingDraft.updatedToken}
-                    hasUnsavedChanges={hasUnsavedChanges}
-                    disabled={saving || uploading}
-                  />
-                )}
-                {live && (
-                  <UnpublishArticle
-                    slug={live.slug}
-                    title={live.title}
-                    updatedToken={live.updatedToken}
-                    draftToken={workingDraft?.updatedToken ?? ""}
-                    hasUnsavedChanges={hasUnsavedChanges}
-                    disabled={actionsDisabled}
-                  />
-                )}
-              </div>
-            )}
           </section>
           <div className="grid min-w-0 gap-4 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5">
             <h2 id={settingsId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Article settings</h2>
@@ -553,15 +568,16 @@ export default function AdminArticleForm({
           {deletion}
         </aside>
       </fieldset>
-      {/* Below 58rem the Publication card is below the body, so Save and Review and publish also
-          sit in a bar along the bottom of the window. It's last in the form, so once scrolled to
-          the end it takes its own space and covers nothing. The buttons are the same ones as in
+      {/* Below 58rem the Publication card is below the body, and on windows under 40rem tall it
+          doesn't stick, so Save and Review and publish also sit in a bar along the bottom of the
+          window. The bar is hidden only where the card sticks. It's last in the form, so once
+          scrolled to the end it takes its own space and covers nothing. The buttons are the same ones as in
           the Publication card: one submits the form, the other opens the same review dialog. */}
       <div
         role="group"
         aria-label="Save and publish"
         data-kb-sticky-actions=""
-        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] min-[58rem]:hidden"
+        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] min-[58rem]:[@media(min-height:40rem)]:hidden"
       >
         {barStatus && <p className={`basis-full text-[.8125rem] ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}
         {saveButton}

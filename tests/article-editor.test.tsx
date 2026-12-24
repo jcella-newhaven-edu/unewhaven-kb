@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import type { JSONContent } from "@tiptap/core";
 import type { Editor } from "@tiptap/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminArticleForm from "@/app/admin/articles/editor";
@@ -141,7 +143,7 @@ describe("AdminArticleForm", () => {
     // The bar comes after the fields, so it never covers the last one once scrolled to the end.
     expect(aside.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(bar.className).toContain("sticky");
-    expect(bar.className).toContain("min-[58rem]:hidden");
+    expect(bar.className).toContain("min-[58rem]:[@media(min-height:40rem)]:hidden");
     expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Save working draft", "Review and publish"]);
     expect(await axeViolations(document.body)).toEqual([]);
   });
@@ -160,6 +162,39 @@ describe("AdminArticleForm", () => {
     for (const section of aside.querySelectorAll("section")) {
       if (section !== publication()) expect(section.className).not.toContain("sticky");
     }
+  });
+
+  it("hides the bottom bar only where the Publication card sticks, so one of them is always in view", async () => {
+    renderForm({ ...vpnArticle, published: true });
+    await bodyEditor();
+
+    const classes = (element: Element) => element.className.split(/\s+/);
+    const stickyCondition = classes(publication()).find((name) => name.endsWith(":sticky"))?.slice(0, -"sticky".length);
+    expect(stickyCondition).toBe("min-[58rem]:[@media(min-height:40rem)]:");
+    const hidden = classes(actionBar()).filter((name) => name.endsWith(":hidden") || name === "hidden");
+    // On a window 58rem wide but under 40rem tall the card doesn't stick, so the bar must show.
+    expect(hidden).toEqual([`${stickyCondition}hidden`]);
+    // Fields that get focus keep clear of the bar wherever it shows.
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    expect(css).toMatch(/@media \(width < 58rem\), \(height < 40rem\) \{\s*html:has\(\[data-kb-sticky-actions\]\)/);
+  });
+
+  it("scrolls the stuck Publication card's contents inside it when they're taller than the window", async () => {
+    renderForm({ ...vpnArticle, published: true });
+    await bodyEditor();
+
+    const card = publication();
+    const contents = card.querySelector("[data-kb-publication-contents]")!;
+    expect(contents.parentElement).toBe(card);
+    // Every control in the card is inside the scroll area, so Tab scrolls it into view there.
+    expect(card.children).toHaveLength(1);
+    const condition = "min-[58rem]:[@media(min-height:40rem)]:";
+    expect(contents.className).toContain(`${condition}max-h-[calc(100dvh-var(--kb-header-height)-2rem-2px)]`);
+    expect(contents.className).toContain(`${condition}overflow-y-auto`);
+    expect(contents.className).toContain(`${condition}overscroll-contain`);
+    // The card itself doesn't clip, so the page-colour strip above it still shows.
+    expect(card.className).not.toMatch(/overflow|max-h-/);
+    expect(card.className).toContain(`${condition}before:bottom-[calc(100%+1px)]`);
   });
 
   it("scrolls a settings field out from under the stuck Publication card when it gets focus", async () => {
