@@ -29,7 +29,9 @@ services:
       dockerfile: Dockerfile
       target: runner
       args:
-        # The commit the site shows; set it in the shell or the stack's .env file.
+        # The build reads these from .git; set them in the shell or the stack's .env file only to
+        # override it, or when the checkout is shallow or has no .git.
+        BUILD_NUMBER: ${BUILD_NUMBER:-}
         BUILD_COMMIT: ${BUILD_COMMIT:-}
     restart: unless-stopped
     # Forward stop signals to the Node.js server.

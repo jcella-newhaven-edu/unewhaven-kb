@@ -59,6 +59,15 @@ if [[ "$app_binding" != "127.0.0.1:$app_port" ]]; then
   exit 1
 fi
 
+# The builder stage read the build number and commit from .git. Check what it inlined, and that
+# the runner image has neither .git nor git.
+compose exec -T nextjs sh -c '! command -v git >/dev/null' || {
+  echo "The app image should not include git." >&2
+  exit 1
+}
+compose cp nextjs:/app "$scratch/app" >/dev/null
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .github/scripts/check-build-stamp.mjs "$scratch/app"
+
 compose exec -T unewhaven-kb-db sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   < .github/scripts/smoke-fixture.sql
 node .github/scripts/smoke-public.mjs "http://127.0.0.1:$app_port" fresh

@@ -1,7 +1,7 @@
 node_modules
 .next
 
-.git
+# .git stays in the context: the builder stage reads the build number and commit from it.
 .github
 .gitignore
 

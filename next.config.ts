@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import packageJson from "./package.json";
-import { resolveBuildInfo } from "./lib/resolve-build-info";
+import { readChangelog, resolveBuildInfo, resolveVersion } from "./lib/resolve-build-info";
 
 // Headers set here take precedence over the same headers set by route handlers.
 const imagePolicy = "default-src 'none'; sandbox; frame-ancestors 'none'";
@@ -10,7 +10,10 @@ export default function nextConfig(phase: string): NextConfig {
   // Only `next build` stamps a build. `next dev` shows a development marker instead, and other
   // commands, such as running the standalone server, use the values already inlined by the build.
   const isBuild = phase === PHASE_PRODUCTION_BUILD;
-  const buildInfo = resolveBuildInfo({ version: packageJson.version, development: !isBuild });
+  // Throws, and so fails the build, if CHANGELOG.md is malformed.
+  const changelog = readChangelog();
+  const version = resolveVersion({ changelog, packageVersion: packageJson.version });
+  const buildInfo = resolveBuildInfo({ version, development: !isBuild });
   if (isBuild) {
     // Build workers load this file again; reuse the first time so every bundle gets the same stamp.
     process.env.BUILD_TIME = buildInfo.time;
@@ -22,11 +25,14 @@ export default function nextConfig(phase: string): NextConfig {
     output: "standalone",
 
     // Next.js replaces process.env.KB_* in the app code with these values at build time.
-    // lib/build-info.ts reads them.
+    // Only lib/build-info.ts, which is server-only, reads them, so they stay out of the
+    // browser bundles. Admin pages pass what the version dialog needs as props.
     env: {
       KB_VERSION: buildInfo.version,
+      KB_BUILD_NUMBER: buildInfo.number,
       KB_BUILD_TIME: buildInfo.time,
       KB_BUILD_COMMIT: buildInfo.commit,
+      KB_CHANGELOG: JSON.stringify(changelog),
     },
 
     async headers() {

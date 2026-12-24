@@ -1,0 +1,143 @@
+"use client";
+
+import { useState } from "react";
+import { Button, Link, Modal, Tooltip } from "@heroui/react";
+import { ChangelogGroups, linkClass } from "@/components/ChangelogNotes";
+import type { ChangelogRelease } from "@/lib/changelog";
+import {
+  buildLabel,
+  commitUrl,
+  formatBuildTime,
+  formatReleaseDate,
+  releaseUrl,
+  shortCommit,
+  VERSION_HISTORY_PATH,
+  versionAnchor,
+  type BuildInfo,
+} from "@/lib/build-label";
+
+// Plain values that can be passed from the server; the time is an ISO string.
+export type VersionDetails = {
+  version: string;
+  number: number | null;
+  time: string | null;
+  commit: string | null;
+};
+
+// The version line at the end of every signed-in admin page: a tooltip with the build details,
+// and a dialog with what changed in this version.
+export function VersionControl({
+  details,
+  release,
+  unreleased,
+}: {
+  details: VersionDetails;
+  // This version's changelog entry, or null if the changelog has none.
+  release: ChangelogRelease | null;
+  // Changes not in a released version yet, or null when there are none.
+  unreleased: ChangelogRelease | null;
+}) {
+  const [isOpen, setOpen] = useState(false);
+  const info: BuildInfo = { ...details, time: details.time ? new Date(details.time) : null };
+  const { version, number, time, commit } = info;
+  const label = buildLabel(info);
+
+  return (
+    <div className="mt-12 border-t border-kb-line pt-2">
+      <Tooltip delay={300}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-haspopup="dialog"
+          onPress={() => setOpen(true)}
+          className="h-auto min-h-0 px-1.5 py-1 text-xs font-normal text-kb-muted tabular-nums hover:text-kb-heading"
+        >
+          {label}
+        </Button>
+        <Tooltip.Content placement="top start" className="max-w-xs text-xs">
+          {time ? (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 tabular-nums">
+              {number !== null && (<><dt>Build</dt><dd>{number}</dd></>)}
+              <dt>Built</dt>
+              <dd>{formatBuildTime(time)}</dd>
+              {commit && (<><dt>Commit</dt><dd className="font-mono">{shortCommit(commit)}</dd></>)}
+            </dl>
+          ) : (
+            <p>Development server (next dev)</p>
+          )}
+          <p className="mt-1 opacity-80">Click for what&apos;s new</p>
+        </Tooltip.Content>
+      </Tooltip>
+
+      <Modal.Backdrop isOpen={isOpen} onOpenChange={setOpen}>
+        <Modal.Container scroll="inside" size="lg">
+          <Modal.Dialog className="border border-kb-line bg-background">
+            <Modal.Header className="border-b border-kb-line">
+              <Modal.Heading className="text-base font-semibold text-kb-heading">What&apos;s new in {version}</Modal.Heading>
+              <Modal.CloseTrigger aria-label="Close what's new" />
+            </Modal.Header>
+            <Modal.Body className="grid min-w-0 gap-6">
+              {unreleased && (
+                <section aria-labelledby="version-unreleased" className="grid gap-3 rounded-lg border border-dashed border-kb-line p-3.5">
+                  <div className="grid gap-0.5">
+                    <h3 id="version-unreleased" className="m-0 text-[0.9375rem] font-semibold text-kb-heading">Not released yet</h3>
+                    <p className="text-xs text-kb-muted">In this build, but not yet in a released version.</p>
+                  </div>
+                  <ChangelogGroups groups={unreleased.groups} headingLevel={4} />
+                </section>
+              )}
+
+              <section aria-labelledby="version-current" className="grid gap-3">
+                <div className="grid gap-0.5">
+                  <h3 id="version-current" className="m-0 text-[0.9375rem] font-semibold text-kb-heading">Version {version}</h3>
+                  {release?.date && (
+                    <p className="text-xs text-kb-muted">
+                      Released <time dateTime={release.date}>{formatReleaseDate(release.date)}</time>
+                    </p>
+                  )}
+                </div>
+                {release ? (
+                  <ChangelogGroups groups={release.groups} headingLevel={4} />
+                ) : (
+                  <p className="text-sm text-kb-muted">CHANGELOG.md has no notes for this version.</p>
+                )}
+              </section>
+
+              <section aria-labelledby="version-build" className="grid gap-2 border-t border-kb-line pt-4">
+                <h3 id="version-build" className="m-0 text-[0.9375rem] font-semibold text-kb-heading">Build details</h3>
+                {time ? (
+                  <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm [&_dd]:min-w-0 [&_dd]:wrap-anywhere [&_dd]:text-kb-heading [&_dt]:text-kb-muted">
+                    <dt>Build</dt>
+                    <dd className="tabular-nums">{number ?? "Not known"}</dd>
+                    <dt>Built</dt>
+                    <dd><time dateTime={time.toISOString()}>{formatBuildTime(time)}</time></dd>
+                    <dt>Commit</dt>
+                    <dd>
+                      {commit
+                        ? <Link href={commitUrl(commit)} className={`${linkClass} font-mono`}>{commit}</Link>
+                        : "Not known"}
+                    </dd>
+                    <dt>Release</dt>
+                    <dd><Link href={releaseUrl(version)} className={linkClass}>v{version} on GitHub</Link></dd>
+                  </dl>
+                ) : (
+                  <p className="text-sm text-kb-muted">Development server (next dev). Builds show their build number, time and commit here.</p>
+                )}
+              </section>
+            </Modal.Body>
+            <Modal.Footer className="flex-wrap justify-between border-t border-kb-line">
+              <Link
+                href={`${VERSION_HISTORY_PATH}#${versionAnchor(version)}`}
+                className={`${linkClass} text-sm`}
+                onPress={() => setOpen(false)}
+              >
+                Earlier versions
+              </Link>
+              <Button slot="close" variant="secondary">Close</Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </div>
+  );
+}

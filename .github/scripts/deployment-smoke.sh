@@ -35,10 +35,12 @@ trap cleanup EXIT
 export NEXT_TELEMETRY_DISABLED=1
 
 # Pages read PostgreSQL only at request time, so build before any database exists.
-# In GitHub Actions the build reads the commit it shows from GITHUB_SHA.
+# The build counts commits for the build number, so CI checks out the full history; in GitHub
+# Actions it reads the commit from GITHUB_SHA.
 env -u DATABASE_URL npm run build
 cp -a public .next/standalone/
 cp -a .next/static .next/standalone/.next/
+node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .github/scripts/check-build-stamp.mjs .next/standalone
 
 docker build --file db/Dockerfile --iidfile "$scratch/db-image" .
 db_image="$(cat "$scratch/db-image")"

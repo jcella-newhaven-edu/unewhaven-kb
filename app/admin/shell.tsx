@@ -6,11 +6,12 @@ import { Button } from "@heroui/react";
 import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, DocumentTextIcon, PlusIcon, RectangleStackIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { adminStyles } from "./admin-styles";
-import { AdminBuildInfo } from "./build-info";
+import { AdminVersion } from "./version";
 
 type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
 type EditableSection = "articles" | "topics";
-type AdminSection = EditableSection | "content-transfer" | "users" | "search-insights";
+// "versions" has no navigation item; the version line at the end of each page links to it.
+type AdminSection = EditableSection | "content-transfer" | "users" | "search-insights" | "versions";
 
 const sections = [
   { id: "articles", label: "Articles", href: "/admin", icon: DocumentTextIcon },
@@ -53,7 +54,7 @@ export async function AdminGate({
     return (
       <>
         {await render(session)}
-        <AdminBuildInfo />
+        <AdminVersion />
       </>
     );
   }

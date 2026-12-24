@@ -19,13 +19,20 @@ FROM base AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# The build reads the build number (the commit count) and the commit from .git, which only this
+# stage has. The runner copies just the build output, so neither git nor .git reaches it.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git \
+  && rm -rf /var/lib/apt/lists/*
+
 RUN chown node:node /app
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --chown=node:node . .
 
 USER node
-# The commit the site shows. Docker builds can't see .git, so pass it in with
-# --build-arg BUILD_COMMIT=$(git rev-parse HEAD); see "Version and build number" in the README.
+# Set these to override what git reports, or when the build context has no .git or only a
+# shallow clone; see "Version and build number" in the README.
+ARG BUILD_NUMBER=
 ARG BUILD_COMMIT=
 RUN npm run build
 

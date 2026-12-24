@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to the knowledge base are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). See "Version and build number" in the README for how to release a version.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-24
+
+### Added
+
+- Public knowledge base of articles and topics stored in PostgreSQL, with topic and subtopic listings, configurable topic icons, breadcrumbs, an "On this page" outline, and light and dark themes.
+- Search as you type and a search results page, plus **Search insights** for administrators, which lists popular searches that found nothing.
+- Admin area with Microsoft Entra ID sign-in. Editors create and edit articles and topics; administrators can also delete content and see users and article attribution.
+- Rich-text article editor with headings, lists, links, code, content tabs, accordions and alerts, and images by HTTPS address or upload, each with required alt text.
+- Drafts, working drafts of published articles, draft preview, revision history with restore, review before publishing, and review owners and due dates.
+- Permanent redirects from an article's previous URLs when its URL changes, and real 404 responses for unknown articles and topics.
+- Bulk import and export of topics, articles, their images and redirects as JSON, with a preview before applying.
+- Docker image and Docker Compose stacks for development and production, a PostgreSQL 19 image that sets up a new database, and a health check.
+- Rate limits for Nginx Proxy Manager on sign-in, search and form submissions.
+- Unit, component and PostgreSQL tests, and GitHub Actions checks that build the app without a database and smoke-test it.
+- A version line at the end of every signed-in admin page, such as `v0.1.0 (build 64)`, where the build number is the number of commits in the build's history. Hover over or focus it for the build time and commit; select it to see what changed in this version.
+- A **Version history** page in the admin area that lists the changes in every version, with a link to the releases on GitHub.
+- This changelog, which sets the version the app shows, and a GitHub workflow that tags and publishes a GitHub release when a new version reaches `main`.
+
+### Security
+
+- Pages refuse framing, uploaded images are served with a restrictive content security policy, and links in articles are limited to safe address types.
+
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.1.0

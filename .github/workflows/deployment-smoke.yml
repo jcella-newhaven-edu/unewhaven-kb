@@ -95,6 +95,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          # The full history, so the build number (the commit count) is real.
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: "26"
@@ -113,11 +115,13 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          # The image build reads the build number (the commit count) from .git.
+          fetch-depth: 0
       - uses: actions/setup-node@v6
         with:
           node-version: "26"
       - name: Build the images and smoke-test the stack
         env:
-          # Docker builds can't see .git, so pass the commit for the footer.
+          # The commit the build shows, passed explicitly as a Dockhand deployment can.
           BUILD_COMMIT: ${{ github.sha }}
         run: bash .github/scripts/compose-smoke.sh

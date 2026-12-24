@@ -74,30 +74,42 @@ To move content from another knowledge base, convert it to the JSON format in [B
 | `APP_PORT` | Compose | Host port for the app. Defaults to `3080`. |
 | `APP_BIND` | Compose | Host address for `APP_PORT`. Defaults to `127.0.0.1`, so only the Docker host can reach it. |
 | `POSTGRES_SEED_FILE` | Compose database build | Seed SQL for a new volume. Defaults to `./db/dev-seed.sql`. |
-| `BUILD_COMMIT` | App build | Commit hash (7 to 40 hex characters) the site shows. See [Version and build number](#version-and-build-number). |
+| `BUILD_NUMBER` | App build | Overrides the build number, a positive whole number. Defaults to the commit count from `.git`. See [Version and build number](#version-and-build-number). |
+| `BUILD_COMMIT` | App build | Overrides the commit (7 to 40 hex characters) shown on admin pages. Defaults to `GITHUB_SHA` or the commit from `.git`. |
 | `BUILD_TIME` | `npm run build` | Overrides the build time, as an ISO 8601 time such as `2026-12-23T15:42:00Z`. Defaults to when the build runs. Not passed to Docker builds. |
 
 Admin sign-in stays off until `ADMIN_ORIGIN` and all three `ENTRA_*` variables are set. The public site works without them.
 
 ### Version and build number
 
-The footer on every page shows the version and build number, such as `v0.1.0 · build 20261223.1542 (b849198)`. Signed-in editors also see a line at the end of each admin page with the build time and the full commit, linked to GitHub.
+Signed-in editors and administrators see one version line at the end of every admin page, such as `v0.1.0 (build 64)`. Hover over or focus it for the build number, build time and commit. Select it to open **What's new**, which lists this version's changes from `CHANGELOG.md`, any changes not released yet, and the build details with the full commit linked to GitHub. Its **Earlier versions** link opens **Version history** (`/admin/versions`), which lists every version in the changelog and links to the [GitHub releases](https://github.com/jcella-newhaven-edu/unewhaven-kb/releases). Public pages show no version.
 
-- The version is `version` in `package.json`.
-- The build number is the time `next build` ran, in UTC, as `YYYYMMDD.HHMM`. Set `BUILD_TIME` to use a fixed time instead (`npm run build` only; Docker builds ignore it). The build fails if `BUILD_TIME` is not a valid ISO 8601 time.
-- The commit in parentheses is the first 7 characters of `BUILD_COMMIT`, or else `GITHUB_SHA`, or else `git rev-parse HEAD` when the build runs in a Git checkout. If the first of these that is set is not 7 to 40 hex characters, the build prints a warning and shows no commit; it does not try the next one. Without a commit, the footer leaves out the part in parentheses.
+- **Version**: the newest released version in `CHANGELOG.md`, the first `## [x.y.z] - YYYY-MM-DD` heading below `## [Unreleased]`. `version` in `package.json` must match it. `npm test` and the release workflow fail when they differ; a build only prints a warning and uses the changelog's version, so a forgotten `package.json` change does not block a deployment.
+- **Build number**: the number of commits in the build's history (`git rev-list --count HEAD`). `BUILD_NUMBER` overrides it; if it is set but is not a positive whole number, the build prints a warning and counts commits instead. A shallow clone has only part of the history, so it gets no count, and neither does a build without `.git` or without git. The count belongs to the branch: `dev` and `main` can give the same code different numbers, and a rebase can lower it, so the commit in the version details is what identifies a build exactly.
+- **Commit**: `BUILD_COMMIT`, or else `GITHUB_SHA`, or else `git rev-parse HEAD` when the build runs in a Git checkout. If the first of these that is set is not 7 to 40 hex characters, the build prints a warning and shows no commit; it does not try the next one.
+- **Build time**: when `next build` ran. `BUILD_TIME` sets a fixed time instead (`npm run build` only; Docker builds ignore it). The build fails if `BUILD_TIME` is not a valid ISO 8601 time.
 
-All three are fixed when the app is built. Setting these variables on a running container changes nothing; rebuild instead. `npm run dev` shows `v0.1.0 · development` instead of a build number.
+Without a build number the line shows the short commit instead, such as `v0.1.0 (098fbd5)`, and with neither just `v0.1.0`. `npm run dev` shows `v0.1.0 (development)`.
 
-Docker builds don't include `.git`, so pass the commit in. Compose passes `BUILD_COMMIT` to the image build:
+All of these, and the changelog, are fixed when the app is built: `next.config.ts` reads them once and Next.js inlines them into the server code. Setting the variables on a running container changes nothing; rebuild instead. The build fails if `CHANGELOG.md` is malformed, for example a heading other than `## [x.y.z] - YYYY-MM-DD` or `### Added`/`Changed`/`Deprecated`/`Removed`/`Fixed`/`Security`, a date that isn't `YYYY-MM-DD`, versions out of order or repeated, or no released version. Entries are `- ` bullets, which may be nested by two spaces and use `` `code` ``, `**bold**`, `*italic*` and `[links](https://...)` to `http(s)` or relative addresses; other links show as plain text.
+
+Docker builds read `.git` from the build context: the builder stage installs git, and the image that runs the app gets neither git nor `.git`. A deployment from a full clone, such as `git clone` without `--depth`, therefore needs no extra settings. If the deployment tool, such as Dockhand, builds from a shallow clone or a context without `.git`, the line falls back to the commit or just the version. In that case compute `BUILD_NUMBER` and `BUILD_COMMIT` from the checkout for each deployment, as below; Compose passes both to the image build. Don't save fixed values in the stack's environment file: `BUILD_NUMBER` takes precedence over git, so every later build would show the same number.
 
 ```bash
-BUILD_COMMIT=$(git rev-parse HEAD) docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
+BUILD_NUMBER=$(git rev-list --count HEAD) BUILD_COMMIT=$(git rev-parse HEAD) \
+  docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
 ```
 
-When a tool such as Dockhand deploys the stack from its own environment variables, add a `BUILD_COMMIT=<commit>` line there or to the stack's environment file, and update it with each deploy. Without it, the footer shows the version and build time only.
+#### Releasing a version
 
-To release a new version, run `npm version patch --no-git-tag-version` (or `minor`), which updates `version` in `package.json` and `package-lock.json`, and commit both files. Editing `version` in `package.json` by hand also works. The next build shows it.
+Add each change to the `## [Unreleased]` section of `CHANGELOG.md` in the same pull request, under `### Added`, `### Changed`, `### Fixed`, `### Removed` or `### Security`. Builds from `dev` show these under **Not released yet**. To release:
+
+1. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [x.y.z] - YYYY-MM-DD` with today's date and add a new, empty `## [Unreleased]` above it. Use a minor version for new features and a patch version for fixes only.
+2. Update the links at the end: point `[Unreleased]` at `compare/vx.y.z...HEAD` and add `[x.y.z]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/vx.y.z`.
+3. Run `npm version x.y.z --no-git-tag-version`, which updates `version` in `package.json` and `package-lock.json`.
+4. Commit the three files and merge to `main`.
+
+When the new version reaches `main`, the **Release** workflow (`.github/workflows/release.yml`) checks `CHANGELOG.md` and `package.json`, creates the tag `vx.y.z` on that commit, and publishes a GitHub release titled `vx.y.z` with that version's notes. It does nothing when the tag already exists, so later pushes to `main` without a new version are safe, and you can rerun it from the Actions tab. It is the only workflow that can write to the repository (`contents: write`). Don't create the tag by hand: the workflow skips a version whose tag already exists, so that version would get no release.
 
 ## Docker
 
@@ -235,7 +247,7 @@ By default, Nginx Proxy Manager accepts an `X-Real-IP` header from any private a
 To build and run the production image without Compose, export `DATABASE_URL` for an initialized database. The build does not need it. The address must be reachable from inside the container, so use a hostname or IP other than `localhost`. Export `ADMIN_ORIGIN` and the `ENTRA_*` variables to enable admin sign-in.
 
 ```bash
-docker build --build-arg BUILD_COMMIT="$(git rev-parse HEAD)" -t unewhaven-kb .
+docker build -t unewhaven-kb .
 docker run --rm --init -p 127.0.0.1:3080:3000 \
   --env DATABASE_URL \
   --env ADMIN_ORIGIN --env ENTRA_TENANT_ID --env ENTRA_CLIENT_ID --env ENTRA_CLIENT_SECRET \
@@ -345,4 +357,4 @@ docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait unew
 docker compose --env-file .env.dev -p unewhaven-kb-dev up -d --build --wait
 ```
 
-GitHub Actions runs lint and the type check, builds the app without a database, and checks its public routes, the footer's version and commit, redirects, and health check against a fresh PostgreSQL database. It also builds both Docker images and starts the Compose stack. These checks run on pushes and pull requests to `dev` and `main`.
+GitHub Actions runs lint, the type check and the tests, builds the app without a database, and checks its public routes, redirects, and health check against a fresh PostgreSQL database. It checks that the build inlined the version, build number and commit into the server code only, and that no public page shows them. It also builds both Docker images, starts the Compose stack, and checks the same in the app image, which must contain neither git nor `.git`. These checks run on pushes and pull requests to `dev` and `main`. The separate **Release** workflow publishes releases from `main`; see [Releasing a version](#releasing-a-version).

@@ -1,0 +1,53 @@
+name: Release
+
+# When a new version reaches main, tag it and publish a GitHub release with its notes from
+# CHANGELOG.md. Does nothing when the tag for the newest version already exists.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Tag and publish the release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26"
+      - id: changelog
+        name: Read the version and its notes from CHANGELOG.md
+        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .github/scripts/release-notes.mjs "$RUNNER_TEMP/release-notes.md" >> "$GITHUB_OUTPUT"
+      - name: Create the tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.changelog.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          # Exit code 2 means the tag doesn't exist; any other failure stops the job.
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || status=$?
+          if [[ $status -eq 0 ]]; then
+            echo "$tag already exists, so there is nothing to release."
+            exit 0
+          elif [[ $status -ne 2 ]]; then
+            echo "::error::Could not check whether $tag exists (git ls-remote exit code $status)."
+            exit 1
+          fi
+          prerelease=()
+          [[ "$VERSION" == *-* ]] && prerelease=(--prerelease)
+          # Creates the tag on the pushed commit along with the release.
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" "${prerelease[@]}" --notes-file "$RUNNER_TEMP/release-notes.md"
+          echo "Published $tag."

@@ -1,51 +1,26 @@
-import { dateTime } from "@/lib/date-format";
+import "server-only";
+import type { ChangelogRelease } from "@/lib/changelog";
+import type { BuildInfo } from "@/lib/build-label";
 
 // next.config.ts sets these in `env`, and Next.js replaces each `process.env.KB_*` below with
-// the value from `next build`. Runtime environment variables cannot change them.
-export type BuildInfo = {
-  version: string;
-  // Null under `next dev`.
-  time: Date | null;
-  commit: string | null;
-};
-
-const REPOSITORY_URL = "https://github.com/jcella-newhaven-edu/unewhaven-kb";
-
+// the value from `next build`. Runtime environment variables cannot change them. This module is
+// server-only so the values are inlined into server code only, never into browser bundles.
 export function getBuildInfo(): BuildInfo {
   // Keep each read as a literal process.env.KB_* so Next.js can inline it.
   const version = process.env.KB_VERSION ?? "";
+  const number = Number(process.env.KB_BUILD_NUMBER || NaN);
   const time = process.env.KB_BUILD_TIME ? new Date(process.env.KB_BUILD_TIME) : null;
   const commit = process.env.KB_BUILD_COMMIT || null;
-  return { version, time: time && !Number.isNaN(time.getTime()) ? time : null, commit };
+  return {
+    version,
+    number: Number.isSafeInteger(number) && number > 0 ? number : null,
+    time: time && !Number.isNaN(time.getTime()) ? time : null,
+    commit,
+  };
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
-// YYYYMMDD.HHMM in UTC.
-export function buildNumber(time: Date): string {
-  return `${time.getUTCFullYear()}${pad(time.getUTCMonth() + 1)}${pad(time.getUTCDate())}.${pad(time.getUTCHours())}${pad(time.getUTCMinutes())}`;
-}
-
-export function shortCommit(commit: string): string {
-  return commit.slice(0, 7);
-}
-
-export function commitUrl(commit: string): string {
-  return `${REPOSITORY_URL}/commit/${commit}`;
-}
-
-// For example "Dec 23, 2026, 3:42 PM UTC".
-export function formatBuildTime(time: Date): string {
-  return `${dateTime.format(time)} UTC`;
-}
-
-// For example "v0.1.0 · build 20261223.1542 (b849198)", or "v0.1.0 · development".
-export function buildLabel({ version, time, commit }: BuildInfo): string {
-  const parts = version ? [`v${version}`] : [];
-  if (!time) {
-    parts.push("development");
-  } else {
-    parts.push(commit ? `build ${buildNumber(time)} (${shortCommit(commit)})` : `build ${buildNumber(time)}`);
-  }
-  return parts.join(" · ");
+// CHANGELOG.md as parsed and checked by next.config.ts at build time.
+export function getChangelog(): ChangelogRelease[] {
+  const json = process.env.KB_CHANGELOG;
+  return json ? (JSON.parse(json) as ChangelogRelease[]) : [];
 }
