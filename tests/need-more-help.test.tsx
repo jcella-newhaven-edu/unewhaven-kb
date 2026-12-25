@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import NeedMoreHelp from "@/components/NeedMoreHelp";
+import NeedMoreHelp, { HelpDeskBand } from "@/components/NeedMoreHelp";
+import { axeViolations } from "./axe";
 import { setClipboard } from "./clipboard";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL, SUPPORT_HOURS, SUPPORT_PHONE, telHref } from "@/lib/site-links";
 
@@ -42,6 +43,16 @@ describe("NeedMoreHelp", () => {
     render(<NeedMoreHelp phone="(000) 000-0000" hours="Weekdays" />);
     expect(within(panel()).getByRole("link", { name: "(000) 000-0000" })).toHaveProperty("href", "tel:0000000000");
     expect(panel().textContent).toContain("Weekdays");
+  });
+
+  it("says what to do in one line, then asks for the page's link when there's a copy button", () => {
+    const { unmount } = render(<NeedMoreHelp />);
+    expect(panel().querySelector("p")!.textContent).toBe(
+      "Can’t find an answer in the guides? Submit a ticket. Copy the link to this page first and paste it into the ticket, so they know which page you were on.",
+    );
+    unmount();
+    render(<NeedMoreHelp showCopyLink={false} />);
+    expect(panel().querySelector("p")!.textContent).toBe("Can’t find an answer in the guides? Submit a ticket.");
   });
 
   it("can use a level 3 heading and leave out the copy button", () => {
@@ -85,6 +96,24 @@ describe("NeedMoreHelp", () => {
     await user.click(screen.getByRole("button", { name: "Copy link to this page" }));
     expect(within(panel()).getByRole("status").textContent).toMatch(/Couldn’t copy the link/);
     expect(screen.getByRole("textbox", { name: "Link to this page" })).toHaveProperty("value", window.location.href);
+  });
+});
+
+describe("HelpDeskBand", () => {
+  it("has the panel's heading and first line, and one Submit a ticket button", () => {
+    render(<main><HelpDeskBand /></main>);
+    const band = panel();
+    expect(within(band).getByRole("heading", { level: 2 }).id).toBe(band.getAttribute("aria-labelledby"));
+    expect(band.querySelector("p")!.textContent).toBe("Can’t find an answer in the guides? Submit a ticket.");
+    expect(within(band).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Submit a ticket ", KACE_PORTAL_URL],
+    ]);
+    expect(within(band).queryByRole("button")).toBeNull();
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = render(<main><HelpDeskBand /></main>);
+    expect(await axeViolations(container)).toEqual([]);
   });
 });
 

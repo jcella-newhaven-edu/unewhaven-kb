@@ -1,6 +1,5 @@
 import {
   ArrowRightIcon,
-  ArrowUpRightIcon,
   ChevronRightIcon,
   LockClosedIcon,
   MagnifyingGlassIcon,
@@ -12,13 +11,13 @@ import { Card } from "@heroui/react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { HelpDeskBand } from "@/components/NeedMoreHelp";
 import { SearchTrigger } from "@/components/SearchDialog";
 import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords } from "@/components/text-wrap";
 import { getRecentArticles, resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { getAllTopics, getTopics } from "@/lib/data/topics";
 import { siteDate } from "@/lib/date-format";
-import { KACE_PORTAL_URL } from "@/lib/site-links";
 
 const commonTasks = [
   {
@@ -264,24 +263,7 @@ export default function Home() {
           <RecentArticles />
         </Suspense>
 
-        {/* A simple band, not NeedMoreHelp: the home page isn't what a visitor needs help with. */}
-        <section
-          className="mt-8 flex items-center justify-between gap-4 rounded-[0.875rem] border [border-color:color-mix(in_srgb,var(--kb-line),var(--color-unh-secondary)_18%)] [background-color:color-mix(in_srgb,var(--background),var(--color-unh-secondary)_8%)] px-5.5 py-4.5 max-sm:flex-col max-sm:items-stretch max-sm:gap-3 max-sm:p-3.75"
-          aria-labelledby="help-heading"
-        >
-          <div>
-            <h2 id="help-heading" className="text-lg leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading">
-              Still need help?
-            </h2>
-            <p className="mt-1 text-sm leading-[1.45] text-kb-muted">Can’t find an answer? Submit a ticket to the Help Desk.</p>
-          </div>
-          <a
-            className={`inline-flex min-h-11 flex-none items-center justify-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-[650] whitespace-nowrap text-kb-heading hover:border-link hover:bg-kb-hover ${linkFocus}`}
-            href={KACE_PORTAL_URL}
-          >
-            Submit a ticket <ArrowUpRightIcon aria-hidden="true" className="size-4 flex-none" />
-          </a>
-        </section>
+        <HelpDeskBand />
       </div>
     </main>
   );
