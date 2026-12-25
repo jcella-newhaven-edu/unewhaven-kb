@@ -58,6 +58,13 @@ describe("Service alert and Trash row buttons", () => {
     expect(within(await screen.findByRole("alertdialog")).getByRole("heading", { name: "Delete this alert?" })).toBeTruthy();
   });
 
+  it("still asks before deleting an article permanently", async () => {
+    const user = userEvent.setup();
+    render(<PurgeArticle {...target} />);
+    await user.click(screen.getByRole("button", { name: `Delete permanently: ${target.title}` }));
+    expect(within(await screen.findByRole("alertdialog")).getByRole("heading", { name: "Delete this article permanently?" })).toBeTruthy();
+  });
+
   it("sit in the shared actions row on the Trash page", () => {
     render(
       <TrashView
