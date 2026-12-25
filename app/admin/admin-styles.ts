@@ -13,7 +13,10 @@ export const adminStyles = {
   detailsPanel: "min-w-0 rounded-xl border border-kb-line bg-kb-panel p-4 [&_h2]:mb-3 [&_h2]:text-[0.9375rem] [&_h2]:font-semibold [&_h2]:text-kb-heading [&_dl]:grid [&_dl]:gap-2.5 [&_dt]:text-xs [&_dt]:text-kb-muted [&_dd]:wrap-anywhere [&_dd]:text-sm [&_dd]:text-kb-heading",
   form: "grid max-w-3xl gap-4",
   fields: "grid min-w-0 gap-4 rounded-xl border border-kb-line p-4 sm:p-6",
-  field: "grid min-w-0 gap-1.5 text-kb-heading [&>label]:text-sm [&>label]:font-semibold [&>span]:text-sm [&>span]:font-semibold [&>select]:min-w-0 [&>select]:w-full [&>select]:rounded-lg [&>select]:border [&>select]:border-kb-line [&>select]:bg-kb-panel [&>select]:px-3 [&>select]:py-2.5 [&>select]:text-sm [&>select:focus-visible]:outline-2 [&>select:focus-visible]:outline-offset-2 [&>select:focus-visible]:outline-focus",
+  // content-start keeps the label and control together at the top when a field beside it is
+  // taller. Plain spans used as labels are bold. Hints (HeroUI's Description) and errors are
+  // normal weight, at the size and colour of the editor's other hints.
+  field: "grid min-w-0 content-start gap-1.5 text-kb-heading [&>label]:text-sm [&>label]:font-semibold [&>span:not([data-slot])]:text-sm [&>span:not([data-slot])]:font-semibold [&>[data-slot=description]]:text-[0.8125rem] [&>[data-slot=description]]:leading-normal [&>[data-slot=description]]:text-kb-muted [&>[data-slot=field-error]]:text-[0.8125rem] [&>select]:min-w-0 [&>select]:w-full [&>select]:rounded-lg [&>select]:border [&>select]:border-kb-line [&>select]:bg-kb-panel [&>select]:px-3 [&>select]:py-2.5 [&>select]:text-sm [&>select:focus-visible]:outline-2 [&>select:focus-visible]:outline-offset-2 [&>select:focus-visible]:outline-focus",
   slug: "grid min-w-0 gap-1.5 text-kb-heading [&_span]:text-sm [&_span]:font-semibold [&_a]:wrap-anywhere [&_a]:text-sm [&_a]:font-semibold [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-focus",
   fieldPair: "grid grid-cols-1 gap-4 min-[42rem]:grid-cols-2",
   error: "text-[0.8125rem] text-danger",
@@ -50,11 +53,11 @@ export const adminTable = {
   column: "bg-kb-panel px-4 py-3 text-start text-[0.8125rem] font-semibold text-kb-muted",
   body: "max-[52rem]:block",
   row: "max-[52rem]:grid max-[52rem]:grid-cols-2 max-[52rem]:gap-x-3.5 max-[52rem]:gap-y-2 max-[52rem]:px-4 max-[52rem]:py-3.5 max-[52rem]:not-first:border-t max-[52rem]:border-kb-line",
-  name: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
+  name: "wrap-anywhere border-t align-top border-kb-line px-4 py-3 text-start max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
   // Hidden on phone cards, which show only the details that matter most.
   phoneHidden: "max-[52rem]:hidden",
   // The row's buttons: a full-width row at the end of a phone card, without a label.
-  actions: "border-t border-kb-line px-4 py-3 text-start max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
-  actionList: "flex flex-wrap items-center gap-1 max-[52rem]:-my-1.5 max-[52rem]:-ms-3",
-  cell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start text-kb-heading max-[52rem]:border-0 max-[52rem]:p-0 max-[52rem]:before:mb-0.5 max-[52rem]:before:block max-[52rem]:before:text-xs max-[52rem]:before:text-kb-muted max-[52rem]:before:content-[attr(data-label)]",
+  actions: "border-t border-kb-line px-4 py-3 text-start align-top max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
+  actionList: "-my-1.5 flex flex-wrap items-center gap-1 max-[52rem]:-ms-3",
+  cell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start align-top text-kb-heading max-[52rem]:border-0 max-[52rem]:p-0 max-[52rem]:before:mb-0.5 max-[52rem]:before:block max-[52rem]:before:text-xs max-[52rem]:before:text-kb-muted max-[52rem]:before:content-[attr(data-label)]",
 } as const;

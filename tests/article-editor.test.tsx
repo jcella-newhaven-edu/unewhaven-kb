@@ -268,6 +268,26 @@ describe("AdminArticleForm", () => {
     await waitFor(() => expect(document.activeElement).toBe(open));
   });
 
+  it("wraps a long title and saves a draft on Enter in it, as the one-line field did", async () => {
+    actions.updateArticle.mockResolvedValue({});
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    const title = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Title" });
+    expect(title.tagName).toBe("TEXTAREA");
+    expect(title.maxLength).toBe(160);
+    await user.type(title, " off campus{Enter}");
+    expect(title.value).toBe("Connect to the VPN off campus");
+    await waitFor(() => expect(actions.updateArticle).toHaveBeenCalledOnce());
+    expect(submittedForm().get("title")).toBe("Connect to the VPN off campus");
+    expect(submittedForm().get("intent")).toBe("working-draft");
+
+    const summary = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Summary" });
+    expect(summary.className).toContain("field-sizing-content");
+    expect(summary.maxLength).toBe(500);
+  });
+
   it("keeps the edited title when a save can't reach the server", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     actions.updateArticle.mockRejectedValue(new TypeError("Failed to fetch"));

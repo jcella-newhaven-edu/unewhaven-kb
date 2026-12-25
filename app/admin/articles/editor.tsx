@@ -4,7 +4,7 @@ import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useStat
 import type { JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import { Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, TextArea, TextField } from "@heroui/react";
+import { Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, TextField } from "@heroui/react";
 import Link from "next/link";
 import { find } from "linkifyjs";
 import { createArticle, updateArticle } from "@/lib/admin/actions";
@@ -15,6 +15,7 @@ import { validHref } from "@/lib/admin/validation";
 import SiteTime from "../site-time";
 import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
+import AutoGrowTextArea, { toSingleLine } from "../auto-grow-text-area";
 import { adminStyles as styles } from "../admin-styles";
 import DiscardDraft from "./discard-draft";
 import DraftPreview from "./draft-preview";
@@ -343,15 +344,23 @@ export default function AdminArticleForm({
         disabled={saving}
       >
         <div className="grid min-w-0 gap-4.5 rounded-[.875rem] border border-kb-line bg-background p-[clamp(1rem,2.3vw,1.5rem)]">
-          <TextField className={styles.field} name="title" value={title} onChange={setTitle} isRequired isInvalid={!!errors.title}>
+          {/* A long title wraps onto more lines instead of scrolling out of sight. */}
+          <TextField
+            className={styles.field}
+            name="title"
+            value={title}
+            onChange={(value) => setTitle(toSingleLine(value))}
+            isRequired
+            isInvalid={!!errors.title}
+          >
             <Label>Title</Label>
-            <Input fullWidth maxLength={160} className="min-h-12 text-lg font-[650]" />
+            <AutoGrowTextArea singleLine fullWidth maxLength={160} className="min-h-12 text-lg font-[650]" />
             {errors.title && <FieldError>{errors.title}</FieldError>}
           </TextField>
 
           <TextField className={styles.field} name="summary" value={summary} onChange={setSummary} isInvalid={!!errors.summary}>
             <Label>Summary</Label>
-            <TextArea fullWidth rows={2} maxLength={500} />
+            <AutoGrowTextArea fullWidth maxLength={500} className="min-h-15" />
             {errors.summary && <FieldError>{errors.summary}</FieldError>}
           </TextField>
 

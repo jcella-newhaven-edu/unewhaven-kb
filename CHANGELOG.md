@@ -48,6 +48,9 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - On topic pages, the chevron after a subtopic's name always sits right after the name, instead of moving to the far edge when the name wraps.
 - Admin tables take less room on phones: each row's buttons sit in a row of their own at the end of the card, without an "Actions" label, and **First published**, **Subtopics** and **Sort order** are left out unless the list is sorted by them.
 - The buttons at the end of admin table rows (**Edit**, **Mark reviewed**, **Move to trash** and **Delete**) share one plain icon style, 44 pixels on phones, and show their name when you point at them or move to them with the keyboard. Delete buttons turn red only then.
+- The admin **Topics** list shows topics as a tree: each topic's subtopics are indented under it, ordered by sort order within each level. Sorting by a column shows a flat list, as before, and sorting by sort order again returns to the tree.
+- In the article editor, a long title wraps onto more lines instead of being cut off, and the **Summary** box grows to fit its text. **Enter** in the title still saves the draft, and line breaks pasted into it become spaces.
+- Admin forms: hints under fields are no longer bold, fields side by side line up at the top, and admin tables, including **Activity**, align each row's cells to the top.
 
 ### Fixed
 
