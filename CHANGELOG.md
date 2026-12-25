@@ -4,6 +4,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Added
 
 - An empty production seed (`db/prod-seed.sql`), so a new production database starts with no sample content and is filled with the admin JSON import.
@@ -145,5 +147,6 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.3.0
 [0.2.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.2.1
