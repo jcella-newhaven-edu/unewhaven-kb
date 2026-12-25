@@ -30,6 +30,22 @@ describe("admin date formatting", () => {
     expect(siteDay(new Date("2026-07-02T04:00:00Z"))).toBe("2026-07-02");
   });
 
+  it("uses plain spaces, so a browser whose ICU puts U+202F or U+00A0 before AM renders the same text as the server", () => {
+    // format is a getter that returns the bound formatting function; stand in a browser's output.
+    const prototype = Intl.DateTimeFormat.prototype;
+    const original = Object.getOwnPropertyDescriptor(prototype, "format")!;
+    const browserText = ["Dec 24, 2026, 10:00\u202fAM", "Dec\u00a024, 2026, 10:00:05\u202fAM"];
+    Object.defineProperty(prototype, "format", { configurable: true, get: () => () => browserText.shift() });
+    try {
+      expect(formatSiteTime(new Date("2026-12-24T15:00:00Z"))).toBe("Dec 24, 2026, 10:00 AM EST");
+      expect(formatSiteTime(new Date("2026-12-24T15:00:05Z"), { seconds: true })).toBe("Dec 24, 2026, 10:00:05 AM EST");
+    } finally {
+      Object.defineProperty(prototype, "format", original);
+    }
+    // And with this process's own ICU data.
+    expect(formatSiteTime(new Date("2026-12-24T15:00:00Z"))).not.toMatch(/[\u00a0\u202f]/);
+  });
+
   it("names its zone instead of using the process's", () => {
     expect(siteDate.resolvedOptions().timeZone).toBe("America/New_York");
     expect(shortDate.resolvedOptions().timeZone).toBe("UTC");

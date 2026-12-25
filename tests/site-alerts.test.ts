@@ -10,7 +10,6 @@ import {
   dateToWallTime,
   parseSiteAlertForm,
   validAlertLink,
-  SITE_TIME_ZONE,
   wallTimeToDate,
   type SiteAlert,
 } from "@/lib/site-alerts";
@@ -73,10 +72,6 @@ describe("wallTimeToDate and dateToWallTime", () => {
       expect(wallTimeToDate(value)).toBeNull();
     },
   );
-
-  it("uses the site's zone, which date-format also uses for admin times", () => {
-    expect(SITE_TIME_ZONE).toBe("America/New_York");
-  });
 });
 
 describe("validAlertLink", () => {

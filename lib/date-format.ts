@@ -28,12 +28,21 @@ const siteDateTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", tim
 const siteDateTimeSeconds = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: SITE_TIME_ZONE });
 const siteZoneName = new Intl.DateTimeFormat("en-US", { timeZone: SITE_TIME_ZONE, timeZoneName: "short" });
 
+// Browsers and Node can ship different ICU data: Chrome puts a narrow no-break space (U+202F)
+// before "AM" where Node may put a plain space, and some versions use U+00A0. Times rendered on
+// the server and again in the browser must match exactly, or React reports a hydration error, so
+// every such space becomes a plain one. Times keep from wrapping with CSS instead (see SiteTime).
+function plainSpaces(text: string) {
+  return text.replace(/[\u00a0\u202f]/g, " ");
+}
+
 /**
  * A moment in Connecticut time with its zone, for example "Dec 24, 2026, 9:30 AM EST", or
- * "Dec 24, 2026, 9:30:15 AM EST" with seconds. The one format for times on admin pages.
+ * "Dec 24, 2026, 9:30:15 AM EST" with seconds. The one format for times on admin pages. Its
+ * spaces are always plain spaces, so the server and the browser give the same text.
  */
 export function formatSiteTime(date: Date, { seconds = false } = {}) {
-  const time = (seconds ? siteDateTimeSeconds : siteDateTime).format(date);
+  const time = plainSpaces((seconds ? siteDateTimeSeconds : siteDateTime).format(date));
   const zone = siteZoneName.formatToParts(date).find(({ type }) => type === "timeZoneName")?.value;
   return zone ? `${time} ${zone}` : time;
 }
