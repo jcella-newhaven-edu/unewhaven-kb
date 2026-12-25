@@ -29,6 +29,7 @@ import { adminStyles } from "../admin-styles";
 import { articlePanel, type ArticlePanelGroup } from "./editor-nodes";
 import type { ImageRequest, UploadNotice } from "./image-files";
 import ImagePanel from "./image-panel";
+import { useScrollEdges } from "../use-scroll-edges";
 
 const textStyles = [
   { id: "paragraph", label: "Paragraph" },
@@ -97,6 +98,8 @@ export default function FormattingToolbar({
   const linkId = useId();
   const imagePanelId = `${linkId}-image`;
   const linkInput = useRef<HTMLInputElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const toolbarEdges = useScrollEdges(toolbarRef);
   const linkOpen = link !== null;
   const imagePanelOpen = imageOpen || !!imageRequest;
 
@@ -267,195 +270,201 @@ export default function FormattingToolbar({
 
   return (
     <div className={adminStyles.toolbarArea}>
-      <Toolbar className={`${adminStyles.toolbar} ${groupSeparators}`} aria-label="Article formatting">
-        <div className={toolbarGroup}>
-          <Dropdown>
-            <Dropdown.Trigger
-              className="inline-flex min-h-8 min-w-24 items-center justify-between gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus data-[open]:bg-kb-hover"
-              type="button"
-              aria-label={`Text style: ${textStyle.label}`}
-            >
-              {textStyle.label}
-              <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Dropdown.Trigger>
-            <Dropdown.Popover placement="bottom start">
-              <Dropdown.Menu
-                aria-label="Text style"
-                selectionMode="single"
-                selectedKeys={[textStyle.id]}
-                onAction={changeTextStyle}
+      {/* On phones the row scrolls sideways; a shade at each end shows while buttons are hidden
+          past it. The shades sit outside the toolbar, so they don't scroll with it. */}
+      <div className="relative" data-before={toolbarEdges.before || undefined} data-more={toolbarEdges.more || undefined}>
+        <Toolbar ref={toolbarRef} className={`${adminStyles.toolbar} ${groupSeparators}`} aria-label="Article formatting">
+          <div className={toolbarGroup}>
+            <Dropdown>
+              <Dropdown.Trigger
+                className="inline-flex min-h-8 min-w-24 items-center justify-between gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus data-[open]:bg-kb-hover"
+                type="button"
+                aria-label={`Text style: ${textStyle.label}`}
               >
-                {textStyles.map(({ id, label }) => (
-                  <Dropdown.Item key={id} id={id} textValue={label}>
-                    {label}
-                    <Dropdown.ItemIndicator />
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-        </div>
+                {textStyle.label}
+                <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Dropdown.Trigger>
+              <Dropdown.Popover placement="bottom start">
+                <Dropdown.Menu
+                  aria-label="Text style"
+                  selectionMode="single"
+                  selectedKeys={[textStyle.id]}
+                  onAction={changeTextStyle}
+                >
+                  {textStyles.map(({ id, label }) => (
+                    <Dropdown.Item key={id} id={id} textValue={label}>
+                      {label}
+                      <Dropdown.ItemIndicator />
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+          </div>
 
-        <ToggleGroup label="Text formatting" commands={marks} />
-        <ToggleGroup label="Lists and blocks" commands={blocks} />
+          <ToggleGroup label="Text formatting" commands={marks} />
+          <ToggleGroup label="Lists and blocks" commands={blocks} />
 
-        <div className={toolbarGroup} role="group" aria-label="Insert content">
-          <Tooltip delay={300}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              isIconOnly
-              isDisabled={active.codeBlock}
-              aria-label={linkLabel}
-              aria-expanded={linkOpen}
-              aria-controls={linkOpen ? `${linkId}-panel` : undefined}
-              onPress={() => {
-                if (linkOpen) closeLinkPanel();
-                else {
-                  hideImagePanel();
-                  setLink(editor.getAttributes("link").href ?? "");
-                }
-              }}
-            >
-              <LinkIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Button>
-            <Tooltip.Content>{linkLabel}</Tooltip.Content>
-          </Tooltip>
-          <Tooltip delay={300}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              isIconOnly
-              isDisabled={blockInsertDisabled}
-              aria-label="Insert image"
-              aria-expanded={imagePanelOpen}
-              aria-controls={imagePanelOpen ? imagePanelId : undefined}
-              onPress={() => {
-                if (imagePanelOpen) closeImagePanel();
-                else {
-                  setLink(null);
-                  setLinkError(false);
-                  setImageOpen(true);
-                }
-              }}
-            >
-              <PhotoIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Button>
-            <Tooltip.Content>Insert image</Tooltip.Content>
-          </Tooltip>
-          <Tooltip delay={300}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              isIconOnly
-              isDisabled={blockInsertDisabled || active.insideAlert}
-              aria-label="Insert alert"
-              onPress={() => insertBlock({ type: "articleAlert", content: [{ type: "paragraph" }] })}
-            >
-              <InformationCircleIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Button>
-            <Tooltip.Content>Insert alert</Tooltip.Content>
-          </Tooltip>
-          <Tooltip delay={300}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              isIconOnly
-              isDisabled={blockInsertDisabled || active.insidePanelGroup}
-              aria-label="Insert tabs"
-              onPress={() => insertPanelGroup("articleTabs")}
-            >
-              <RectangleStackIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Button>
-            <Tooltip.Content>Insert tabs</Tooltip.Content>
-          </Tooltip>
-          <Tooltip delay={300}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              isIconOnly
-              isDisabled={blockInsertDisabled || active.insidePanelGroup}
-              aria-label="Insert accordion"
-              onPress={() => insertPanelGroup("articleAccordion")}
-            >
-              <QueueListIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Button>
-            <Tooltip.Content>Insert accordion</Tooltip.Content>
-          </Tooltip>
-          <Tooltip delay={300}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              isIconOnly
-              isDisabled={blockInsertDisabled}
-              aria-label="Insert table"
-              onPress={insertTable}
-            >
-              <TableCellsIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Button>
-            <Tooltip.Content>Insert table</Tooltip.Content>
-          </Tooltip>
-        </div>
-        <div className={toolbarGroup}>
-          <Dropdown>
-            <Dropdown.Trigger
-              className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
-              type="button"
-              aria-label="Table options"
-              isDisabled={!active.insideTable}
-            >
-              {/* Short, so the toolbar fits on one row on a laptop. */}
-              Table
-              <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Dropdown.Trigger>
-            <Dropdown.Popover placement="bottom start">
-              <Dropdown.Menu aria-label="Table options" disabledKeys={disabledTableActions} onAction={runTableAction}>
-                {tableActions.map(({ id, label }) => (
-                  <Dropdown.Item key={id} id={id} textValue={label} variant={id === "delete-table" ? "danger" : undefined}>
-                    {label}
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Menu>
-            </Dropdown.Popover>
-          </Dropdown>
-        </div>
-        <div className={toolbarGroup} role="group" aria-label="History">
-          <Tooltip delay={300}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              isIconOnly
-              isDisabled={!active.canUndo}
-              aria-label="Undo"
-              onPress={() => editor.chain().focus().undo().run()}
-            >
-              <ArrowUturnLeftIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Button>
-            <Tooltip.Content>Undo</Tooltip.Content>
-          </Tooltip>
-          <Tooltip delay={300}>
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              isIconOnly
-              isDisabled={!active.canRedo}
-              aria-label="Redo"
-              onPress={() => editor.chain().focus().redo().run()}
-            >
-              <ArrowUturnRightIcon aria-hidden="true" className="size-4 shrink-0" />
-            </Button>
-            <Tooltip.Content>Redo</Tooltip.Content>
-          </Tooltip>
-        </div>
-      </Toolbar>
+          <div className={toolbarGroup} role="group" aria-label="Insert content">
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                isDisabled={active.codeBlock}
+                aria-label={linkLabel}
+                aria-expanded={linkOpen}
+                aria-controls={linkOpen ? `${linkId}-panel` : undefined}
+                onPress={() => {
+                  if (linkOpen) closeLinkPanel();
+                  else {
+                    hideImagePanel();
+                    setLink(editor.getAttributes("link").href ?? "");
+                  }
+                }}
+              >
+                <LinkIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>{linkLabel}</Tooltip.Content>
+            </Tooltip>
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                isDisabled={blockInsertDisabled}
+                aria-label="Insert image"
+                aria-expanded={imagePanelOpen}
+                aria-controls={imagePanelOpen ? imagePanelId : undefined}
+                onPress={() => {
+                  if (imagePanelOpen) closeImagePanel();
+                  else {
+                    setLink(null);
+                    setLinkError(false);
+                    setImageOpen(true);
+                  }
+                }}
+              >
+                <PhotoIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Insert image</Tooltip.Content>
+            </Tooltip>
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                isDisabled={blockInsertDisabled || active.insideAlert}
+                aria-label="Insert alert"
+                onPress={() => insertBlock({ type: "articleAlert", content: [{ type: "paragraph" }] })}
+              >
+                <InformationCircleIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Insert alert</Tooltip.Content>
+            </Tooltip>
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                isDisabled={blockInsertDisabled || active.insidePanelGroup}
+                aria-label="Insert tabs"
+                onPress={() => insertPanelGroup("articleTabs")}
+              >
+                <RectangleStackIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Insert tabs</Tooltip.Content>
+            </Tooltip>
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                isDisabled={blockInsertDisabled || active.insidePanelGroup}
+                aria-label="Insert accordion"
+                onPress={() => insertPanelGroup("articleAccordion")}
+              >
+                <QueueListIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Insert accordion</Tooltip.Content>
+            </Tooltip>
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                isDisabled={blockInsertDisabled}
+                aria-label="Insert table"
+                onPress={insertTable}
+              >
+                <TableCellsIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Insert table</Tooltip.Content>
+            </Tooltip>
+          </div>
+          <div className={toolbarGroup}>
+            <Dropdown>
+              <Dropdown.Trigger
+                className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
+                type="button"
+                aria-label="Table options"
+                isDisabled={!active.insideTable}
+              >
+                {/* Short, so the toolbar fits on one row on a laptop. */}
+                Table
+                <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Dropdown.Trigger>
+              <Dropdown.Popover placement="bottom start">
+                <Dropdown.Menu aria-label="Table options" disabledKeys={disabledTableActions} onAction={runTableAction}>
+                  {tableActions.map(({ id, label }) => (
+                    <Dropdown.Item key={id} id={id} textValue={label} variant={id === "delete-table" ? "danger" : undefined}>
+                      {label}
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
+          </div>
+          <div className={toolbarGroup} role="group" aria-label="History">
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                isDisabled={!active.canUndo}
+                aria-label="Undo"
+                onPress={() => editor.chain().focus().undo().run()}
+              >
+                <ArrowUturnLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Undo</Tooltip.Content>
+            </Tooltip>
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                isDisabled={!active.canRedo}
+                aria-label="Redo"
+                onPress={() => editor.chain().focus().redo().run()}
+              >
+                <ArrowUturnRightIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Redo</Tooltip.Content>
+            </Tooltip>
+          </div>
+        </Toolbar>
+        <span aria-hidden="true" className={`${adminStyles.toolbarEdge} start-0 bg-linear-to-r in-data-[before]:opacity-100`} />
+        <span aria-hidden="true" className={`${adminStyles.toolbarEdge} end-0 bg-linear-to-l in-data-[more]:opacity-100`} />
+      </div>
 
       {(imagePanelOpen || link !== null) && (
         <div className={adminStyles.toolbarPanels}>

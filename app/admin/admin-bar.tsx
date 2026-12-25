@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useScrollEdges } from "./use-scroll-edges";
 
 /**
  * The admin menu's links. Below 42rem they're one row that scrolls sideways; this scrolls that
- * row so the current page's link shows when the page opens, and fades its end edge while more
- * links are off to the right.
+ * row so the current page's link shows when the page opens, and marks the row while links are
+ * hidden off either edge: data-before while some are off to the left, data-more while some are
+ * off to the right. The shell fades those edges.
  */
 export default function AdminBar({ className, children }: { className: string; children: ReactNode }) {
   const bar = useRef<HTMLElement>(null);
-  const [more, setMore] = useState(false);
 
+  // Runs before useScrollEdges's first measurement, so that sees the centred row.
   useEffect(() => {
     const element = bar.current;
     if (!element) return;
@@ -23,21 +25,12 @@ export default function AdminBar({ className, children }: { className: string; c
         element.scrollLeft += linkBox.left - barBox.left - (barBox.width - linkBox.width) / 2;
       }
     }
-
-    // A pixel of slack, as scrollLeft can be fractional when the page is zoomed.
-    const update = () => setMore(element.scrollLeft + element.clientWidth < element.scrollWidth - 1);
-    update();
-    element.addEventListener("scroll", update, { passive: true });
-    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    resize?.observe(element);
-    return () => {
-      element.removeEventListener("scroll", update);
-      resize?.disconnect();
-    };
   }, []);
 
+  const { before, more } = useScrollEdges(bar);
+
   return (
-    <nav ref={bar} aria-label="Administration" data-more={more || undefined} className={className}>
+    <nav ref={bar} aria-label="Administration" data-before={before || undefined} data-more={more || undefined} className={className}>
       {children}
     </nav>
   );

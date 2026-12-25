@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminHeader } from "@/app/admin/shell";
 import { axeViolations } from "./axe";
@@ -81,27 +81,59 @@ describe("admin menu bar", () => {
     expect(bar().hasAttribute("data-more")).toBe(false);
   });
 
-  it("fades the row's end while more links are off to the right", () => {
+  it("fades each end of the row while links are hidden past it", () => {
     let scrollWidth = 900;
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => scrollWidth);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
 
     render(<AdminHeader title="Articles" session={admin} />);
+    expect(bar().hasAttribute("data-before")).toBe(false);
     expect(bar().hasAttribute("data-more")).toBe(true);
-    expect(bar().className).toContain("max-[42rem]:data-[more]:[mask-image:");
+    // One mask, whose two fades are switched on by the two data attributes.
+    expect(bar().className).toContain("max-[42rem]:[mask-image:linear-gradient(to_right,transparent,#000_var(--kb-fade-start,0px),#000_calc(100%-var(--kb-fade-end,0px)),transparent)]");
+    expect(bar().className).toContain("data-[before]:[--kb-fade-start:3rem]");
+    expect(bar().className).toContain("data-[more]:[--kb-fade-end:3rem]");
 
     bar().scrollLeft = 540;
     fireEvent.scroll(bar());
     expect(bar().hasAttribute("data-more")).toBe(false);
+    expect(bar().hasAttribute("data-before")).toBe(true);
 
     bar().scrollLeft = 100;
     fireEvent.scroll(bar());
     expect(bar().hasAttribute("data-more")).toBe(true);
+    expect(bar().hasAttribute("data-before")).toBe(true);
 
     // Everything fits.
     scrollWidth = 360;
     bar().scrollLeft = 0;
     fireEvent.scroll(bar());
     expect(bar().hasAttribute("data-more")).toBe(false);
+    expect(bar().hasAttribute("data-before")).toBe(false);
+  });
+
+  it("scrolls a link that gets focus clear of the fades, using the row's scroll padding", () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+    // The row is 0-360 wide; each link is 120 wide, laid out from the row's scroll position.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const row = this.closest("nav")!;
+      const links = Array.from(row.querySelectorAll("a"));
+      const index = links.indexOf(this as HTMLAnchorElement);
+      const box = index < 0 ? { left: 0, width: 360 } : { left: index * 120 - row.scrollLeft, width: 120 };
+      return { ...box, right: box.left + box.width, top: 0, bottom: 44, height: 44, x: box.left, y: 0, toJSON: () => box };
+    });
+    render(<AdminHeader title="Articles" session={admin} />);
+    expect(bar().className).toContain("max-[42rem]:scroll-px-12");
+    bar().style.scrollPaddingInline = "48px";
+
+    // The third link, 240-360, ends under the right-hand fade: scroll it 48px to the left.
+    act(() => within(bar()).getAllByRole("link")[2].focus());
+    expect(bar().scrollLeft).toBe(48);
+
+    // The first link, now at -48, is under the left-hand fade: scroll back 96px so it starts 48px
+    // in (jsdom doesn't stop at 0 the way a browser does).
+    act(() => within(bar()).getAllByRole("link")[0].focus());
+    expect(bar().scrollLeft).toBe(-48);
   });
 });

@@ -628,8 +628,7 @@ describe("AdminArticleForm", () => {
     await bodyEditor();
 
     const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
-    const area = toolbar.parentElement!;
-    expect(area.className).toContain("sticky");
+    const area = toolbar.closest<HTMLElement>(".sticky")!;
     expect(area.className).toContain("top-(--kb-header-height)");
     expect(toolbar.className).toContain("max-[42rem]:overflow-x-auto");
     // overflow-hidden would make the editor box the scroll container and stop the toolbar sticking.
@@ -643,14 +642,60 @@ describe("AdminArticleForm", () => {
     expect(document.activeElement).toBe(within(toolbar).getByRole("button", { name: /Text style/ }));
   });
 
+  it("shades each end of the phone toolbar while buttons are hidden past it, and keeps focused buttons clear of the shades", async () => {
+    let scrollWidth = 900;
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("role") === "toolbar" ? scrollWidth : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("role") === "toolbar" ? 360 : 0;
+    });
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
+    const frame = toolbar.parentElement!;
+    const [start, end] = Array.from(frame.querySelectorAll<HTMLElement>(":scope > span[aria-hidden=true]"));
+    expect(start.className).toContain("start-0");
+    expect(start.className).toContain("in-data-[before]:opacity-100");
+    expect(end.className).toContain("end-0");
+    expect(end.className).toContain("in-data-[more]:opacity-100");
+    expect(toolbar.className).toContain("max-[42rem]:scroll-px-8");
+    expect(frame.hasAttribute("data-before")).toBe(false);
+    expect(frame.hasAttribute("data-more")).toBe(true);
+
+    toolbar.scrollLeft = 200;
+    fireEvent.scroll(toolbar);
+    expect(frame.hasAttribute("data-before")).toBe(true);
+    expect(frame.hasAttribute("data-more")).toBe(true);
+
+    toolbar.scrollLeft = 540;
+    fireEvent.scroll(toolbar);
+    expect(frame.hasAttribute("data-more")).toBe(false);
+
+    // Roving focus still works with the shades in place.
+    act(() => within(toolbar).getByRole("button", { name: "Bold" }).focus());
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(within(toolbar).getByRole("button", { name: "Italic" }));
+
+    // Nothing to shade when the toolbar wraps onto more rows.
+    scrollWidth = 360;
+    toolbar.scrollLeft = 0;
+    fireEvent.scroll(toolbar);
+    expect(frame.hasAttribute("data-before")).toBe(false);
+    expect(frame.hasAttribute("data-more")).toBe(false);
+    expect(await axeViolations(frame)).toEqual([]);
+  });
+
   it("opens the link and image panels inside the sticky toolbar area, so they open next to its buttons", async () => {
     const user = userEvent.setup();
     renderForm(vpnArticle);
     await bodyEditor();
 
     const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
-    const area = toolbar.parentElement!;
-    expect(area.className).toContain("sticky");
+    const area = toolbar.closest<HTMLElement>(".sticky")!;
+    expect(area.contains(toolbar)).toBe(true);
     expect(toolbar.className).not.toContain("sticky");
     expect(area.children).toHaveLength(1);
 
