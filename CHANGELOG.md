@@ -38,6 +38,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - On phones, the admin menu is one row that scrolls sideways instead of five rows, faded at the end while there are more links to scroll to, with your name and **Sign out** always shown in a row under it; it opens scrolled to the current page, which is also underlined.
 - Every time in the admin area, including article and revision history, users, the version details and the trash, is shown in Eastern Time with its zone, such as "EST", instead of some pages using UTC. Dates on the admin article list are the Eastern Time day.
 - The trash shows the days left before permanent deletion as a label, red with a warning sign at 3 days or fewer and amber with a clock at 7 or fewer, keeps **Restore** and **Delete permanently** on one line, and shows whether the article was published under its title.
+- **All guides**, topic pages and search results list guides as one column of rows instead of a grid of cards, so they read from top to bottom in order, with no gaps beside short cards. **All guides** also shows each guide's topic, and search results are no wider than the text above them.
 
 ### Fixed
 

@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { Breadcrumbs } from "@heroui/react";
 import { getAllArticles } from "@/lib/data/articles";
-import ArticleCardList from "../article-card-list";
+import { getAllTopics } from "@/lib/data/topics";
+import ArticleList from "../article-list";
 import { browseStyles as styles } from "../browse-styles";
 
 export const metadata: Metadata = { title: "All guides" };
@@ -20,18 +21,24 @@ export default function ArticlesPage() {
       <p className={styles.intro}>Every published guide and how-to, A to Z.</p>
 
       <Suspense fallback={<p className={styles.status}>Loading guides…</p>}>
-        <ArticleList />
+        <PublishedGuides />
       </Suspense>
     </main>
   );
 }
 
 // Rendered at request time, so the list never comes from the build.
-async function ArticleList() {
+async function PublishedGuides() {
   await connection();
-  const articles = await getAllArticles();
+  const [articles, topics] = await Promise.all([getAllArticles(), getAllTopics()]);
+  const topicTitles = new Map(topics.map(({ slug, title }) => [slug, title]));
 
   return articles.length === 0
     ? <p className={styles.status}>No guides published yet.</p>
-    : <ArticleCardList articles={articles} className="mt-6" />;
+    : (
+      <ArticleList
+        articles={articles.map((article) => ({ ...article, topicTitle: topicTitles.get(article.topicSlug) ?? article.topicSlug }))}
+        className="mt-6"
+      />
+    );
 }

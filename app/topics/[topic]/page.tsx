@@ -8,7 +8,7 @@ import { Breadcrumbs } from "@heroui/react";
 import TopicIcon from "@/components/TopicIcon";
 import { getArticlesByTopics } from "@/lib/data/articles";
 import { getSubtopics, getTopicTrail } from "@/lib/data/topics";
-import ArticleCardList from "../../article-card-list";
+import ArticleList from "../../article-list";
 import { browseFocus, browseStyles as styles } from "../../browse-styles";
 
 // Topics render at request time, so the build needs no database. proxy.ts sends a 404 for unknown topics.
@@ -71,7 +71,7 @@ async function TopicContent({ params }: Pick<PageProps<"/topics/[topic]">, "para
             <h2 id="topic-articles-heading" className="mb-4 text-xl font-bold tracking-tight text-kb-heading">
               Articles
             </h2>
-            <ArticleCardList articles={ownArticles} heading="h3" />
+            <ArticleList articles={ownArticles} heading="h3" />
           </section>
         )}
 
@@ -100,7 +100,7 @@ async function TopicContent({ params }: Pick<PageProps<"/topics/[topic]">, "para
                   {subtopic.description && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-kb-muted wrap-anywhere">{subtopic.description}</p>}
                 </div>
               </div>
-              {list.length > 0 ? <ArticleCardList articles={list} heading="h3" /> : <EmptyArticles />}
+              {list.length > 0 ? <ArticleList articles={list} heading="h3" /> : <EmptyArticles />}
             </section>
           );
         })}
