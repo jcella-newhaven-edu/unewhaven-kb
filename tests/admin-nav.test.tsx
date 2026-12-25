@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminHeader } from "@/app/admin/shell";
+import { adminStyles } from "@/app/admin/admin-styles";
 import { axeViolations } from "./axe";
 
 vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
@@ -26,17 +27,13 @@ describe("admin menu bar", () => {
     const navigation = screen.getByRole("navigation", { name: "Administration" });
     const current = within(navigation).getByRole("link", { name: "Trash" });
     expect(current.getAttribute("aria-current")).toBe("page");
-    // A raised pill like HeroUI's selected tab, with an edge that stands out from the bar, not
-    // colour alone, and no line under it.
+    // Marked the same way as the Articles page's status tabs: the hover tint and heading-coloured
+    // text, with no border, shadow or line under it.
     const classes = current.className.split(" ");
-    for (const token of ["aria-[current=page]:bg-segment", "aria-[current=page]:shadow-surface", "aria-[current=page]:border-kb-control-line", "aria-[current=page]:text-kb-heading", "rounded-full"]) {
-      expect(classes).toContain(token);
-    }
-    expect(current.className).not.toMatch(/inset/);
-    // Every link has the same border width, so the current one is the same size as the others,
-    // and only the others get the hover tint.
+    expect(classes).toEqual(expect.arrayContaining(adminStyles.tab.split(" ")));
+    expect(classes).toEqual(expect.arrayContaining(["rounded-md", "aria-[current=page]:bg-kb-hover", "aria-[current=page]:text-kb-heading"]));
     for (const link of within(navigation).getAllByRole("link")) {
-      expect(link.className.split(" ")).toEqual(expect.arrayContaining(["border", "border-transparent", "not-aria-[current=page]:hover:bg-kb-hover"]));
+      expect(link.className).not.toMatch(/\bborder\b|shadow|inset|rounded-full|bg-segment/);
     }
     expect(within(navigation).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(1);
 

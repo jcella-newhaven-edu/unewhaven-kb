@@ -36,7 +36,7 @@ function ratio(a: string, b: string) {
 }
 
 describe.each(["light", "dark"] as const)("outlined controls in the %s theme", (theme) => {
-  // The page and table rows, the admin menu bar, and a hovered control.
+  // The page and table rows, table headers, and a hovered control.
   const surfaces = ["--background", "--kb-panel", "--kb-hover"];
 
   it("have an edge that stands out at 3:1 (WCAG 1.4.11)", () => {

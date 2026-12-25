@@ -38,8 +38,8 @@
   --kb-panel: #f2f5fa;
   --kb-hover: #e9eef6;
   --kb-highlight: #eaf0fb;
-  /* The edge of a control that must stand out at 3:1, such as the admin row buttons and the
-     admin menu's current page: 3.59:1 on --background, 3.28:1 on --kb-panel, 3.08:1 on --kb-hover. */
+  /* The edge of a control that must stand out at 3:1, such as the admin row buttons:
+     3.59:1 on --background, 3.28:1 on --kb-panel, 3.08:1 on --kb-hover. */
   --kb-control-line: #7b889e;
   --kb-hero-start: var(--color-unh-primary);
   --kb-hero-end: #233b60;

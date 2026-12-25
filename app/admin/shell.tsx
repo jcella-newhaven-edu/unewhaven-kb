@@ -28,11 +28,10 @@ const sections = [
 // Sections only administrators see. Their pages and actions check the role too.
 const adminOnlySections: ReadonlySet<AdminSection> = new Set(["users", "search-insights", "alerts", "activity", "trash"]);
 
-// The current page is a raised pill, like the selected tab in HeroUI's Tabs: its tab indicator's
-// surface colour and shadow, with an edge in --kb-control-line so it stands out from the bar at 3:1
-// in both themes, and heading-coloured text. Every link has a transparent border, so the current
-// one is the same size. Other links get a faint tint on hover.
-const menuLink = "flex items-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-[0.7rem] py-1.5 text-sm font-[620] text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:border-kb-control-line aria-[current=page]:bg-segment aria-[current=page]:text-kb-heading aria-[current=page]:shadow-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[42rem]:min-h-11 max-[42rem]:flex-none";
+// The links look like the Articles page's status tabs (adminStyles.tab): the current page has the
+// hover tint and heading-coloured text, with no border, shadow or line under it. The focus outline
+// is drawn inside the link, so the scrolling row on phones doesn't clip it.
+const menuLink = `${adminStyles.tab} flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[42rem]:min-h-11 max-[42rem]:flex-none`;
 
 const heading = "m-0 text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.1] font-[740] tracking-[-0.045em] text-kb-heading";
 
