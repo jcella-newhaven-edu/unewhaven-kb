@@ -34,7 +34,7 @@ export function EndAlert({ id, message }: { id: string; message: string }) {
   return (
     <form action={end} aria-busy={pending} className="grid justify-items-start gap-2">
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="secondary" size="sm" isPending={pending} isDisabled={pending} aria-label={`End now: ${message}`}>
+      <Button type="submit" variant="outline" size="sm" isPending={pending} isDisabled={pending} aria-label={`End now: ${message}`} className={`${adminStyles.rowAction} ${adminStyles.rowActionText}`}>
         {pending ? "Ending…" : "End now"}
       </Button>
       <ActionError state={result} retry="end it again" />
@@ -46,7 +46,9 @@ export function DeleteAlert({ id, message }: { id: string; message: string }) {
   const [result, submit, pending] = useActionState(remove, {});
   return (
     <AlertDialog>
-      <Button type="button" variant="danger-soft" size="sm" aria-label={`Delete: ${message}`}>Delete</Button>
+      <Button type="button" variant="outline" size="sm" aria-label={`Delete: ${message}`} className={`${adminStyles.rowAction} ${adminStyles.rowActionText} ${adminStyles.rowActionDanger}`}>
+        Delete
+      </Button>
       <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>
         <AlertDialog.Container>
           <AlertDialog.Dialog className={adminStyles.deleteDialog}>

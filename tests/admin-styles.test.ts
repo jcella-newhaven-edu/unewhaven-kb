@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { adminStyles, adminTable } from "@/app/admin/admin-styles";
 
@@ -33,5 +34,19 @@ describe("admin form and table styles", () => {
     expect(plain.some((name) => name.includes("content-[attr(data-label)]"))).toBe(false);
     // Otherwise it looks like any other cell.
     expect(plain).toEqual(classes(adminTable.cell).filter((name) => !name.includes("before:")));
+  });
+
+  it("puts every table's row buttons in the shared actions row", () => {
+    // Each admin table's actions cell, such as the Dashboard's, Topics', Service alerts' and Trash's.
+    const files = readdirSync(new URL("../app/admin/", import.meta.url), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx"))
+      .map((file) => [file, readFileSync(new URL(`../app/admin/${file}`, import.meta.url), "utf8")] as const)
+      .filter(([, source]) => source.includes("className={adminTable.actions}"));
+    expect(files.map(([file]) => file).sort()).toEqual(["alerts/page.tsx", "page.tsx", "topics/page.tsx", "trash/trash-view.tsx"]);
+    for (const [file, source] of files) {
+      const cells = [...source.matchAll(/className=\{adminTable\.actions\}>\s*\n\s*(<[^\n]*)/g)];
+      expect(cells.length, file).toBeGreaterThan(0);
+      for (const [, next] of cells) expect(next, file).toBe("<div className={adminTable.actionList}>");
+    }
   });
 });

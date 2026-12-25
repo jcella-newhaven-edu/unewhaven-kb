@@ -59,7 +59,7 @@ export function TrashView({ articles, now, notice }: { articles: TrashedArticle[
                 <th scope="col" className={adminTable.column}>Deleted by</th>
                 <th scope="col" className={adminTable.column}>Moved to trash</th>
                 <th scope="col" className={adminTable.column}>Deleted permanently in</th>
-                <th scope="col" className={`${adminTable.column} w-68`}>Actions</th>
+                <th scope="col" className={`${adminTable.column} w-72`}>Actions</th>
               </tr>
             </thead>
             <tbody className={adminTable.body}>
@@ -89,7 +89,7 @@ export function TrashView({ articles, now, notice }: { articles: TrashedArticle[
                       </span>
                     </td>
                     <td className={adminTable.actions}>
-                      <div className="flex flex-wrap items-start gap-2">
+                      <div className={adminTable.actionList}>
                         <RestoreArticle {...target} />
                         <PurgeArticle {...target} />
                       </div>

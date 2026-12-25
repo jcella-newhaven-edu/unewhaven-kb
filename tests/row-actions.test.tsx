@@ -46,7 +46,7 @@ function ArticleRow() {
 }
 
 describe("admin row actions", () => {
-  it("gives every action the same ghost icon style and a name that says what it acts on", async () => {
+  it("gives every action the same outlined icon style and a name that says what it acts on", async () => {
     const { container } = render(<ArticleRow />);
     const edit = screen.getByRole("link", { name: `Edit ${title}` });
     const review = screen.getByRole("button", { name: `Mark ${title} reviewed` });
@@ -55,11 +55,10 @@ describe("admin row actions", () => {
     expect(edit.getAttribute("href")).toBe("/admin/articles/vpn");
     for (const action of [edit, review, trash]) {
       expect(action.className).toContain(adminStyles.rowAction);
-      // 44px on phone cards.
-      expect(action.className).toContain("max-[52rem]:size-11");
+      expect(action.className).toContain(adminStyles.rowActionIcon);
     }
-    expect(review.className).toContain("button--ghost");
-    expect(trash.className).toContain("button--ghost");
+    expect(review.className).toContain("button--outline");
+    expect(trash.className).toContain("button--outline");
     // Red only on hover or focus, never at rest.
     expect(trash.className).toContain(adminStyles.rowActionDanger);
     expect(trash.className).not.toContain("button--danger");
@@ -113,6 +112,27 @@ describe("admin row actions", () => {
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Delete Printing" }));
     expect((await screen.findByRole("tooltip")).textContent).toBe("Delete topic");
+  });
+});
+
+describe("the row action style", () => {
+  const classes = (value: string) => value.split(" ");
+
+  it("has a visible edge in the control-line colour, heading-coloured content and a hover tint", () => {
+    expect(classes(adminStyles.rowAction)).toEqual(expect.arrayContaining(["border", "border-kb-control-line", "text-kb-heading", "hover:bg-kb-hover"]));
+    // No fill at rest, so the edge and content carry the contrast (tests/control-contrast.test.ts).
+    expect(classes(adminStyles.rowAction).filter((name) => name.startsWith("bg-"))).toEqual([]);
+  });
+
+  it("is 32 pixels tall, and 44 on phone cards, for icon and text buttons alike", () => {
+    expect(classes(adminStyles.rowAction)).toEqual(expect.arrayContaining(["h-8", "max-[52rem]:h-11"]));
+    expect(classes(adminStyles.rowActionIcon)).toEqual(expect.arrayContaining(["w-8", "max-[52rem]:w-11"]));
+    // Text buttons take their height from rowAction too.
+    expect(classes(adminStyles.rowActionText).some((name) => /^(max-\[52rem\]:)?h-/.test(name))).toBe(false);
+  });
+
+  it("turns danger actions red only on hover and keyboard focus", () => {
+    expect(classes(adminStyles.rowActionDanger).every((name) => /^(hover|focus-visible):/.test(name))).toBe(true);
   });
 });
 

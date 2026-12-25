@@ -23,7 +23,7 @@ export function RowActionTooltip({ label, children }: { label: string; children:
 export function AdminEditLink({ href, title }: { href: string; title: string }) {
   return (
     <RowActionTooltip label="Edit">
-      <Link href={href} aria-label={`Edit ${title}`} className={`${adminStyles.rowAction} ${adminStyles.rowActionLinkFocus}`}>
+      <Link href={href} aria-label={`Edit ${title}`} className={`${adminStyles.rowAction} ${adminStyles.rowActionIcon} ${adminStyles.rowActionLinkFocus}`}>
         <PencilSquareIcon aria-hidden="true" />
       </Link>
     </RowActionTooltip>

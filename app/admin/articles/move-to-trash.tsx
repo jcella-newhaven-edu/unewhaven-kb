@@ -34,11 +34,11 @@ export function MoveToTrash({
           <RowActionTooltip label="Move to trash">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
               isIconOnly
               aria-label={`Move ${title} to the trash`}
-              className={`${styles.rowAction} ${styles.rowActionDanger}`}
+              className={`${styles.rowAction} ${styles.rowActionIcon} ${styles.rowActionDanger}`}
             >
               <TrashIcon aria-hidden="true" />
             </Button>

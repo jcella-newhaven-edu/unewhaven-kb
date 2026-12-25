@@ -40,7 +40,7 @@ export function RestoreArticle(target: Target) {
   return (
     <form action={submit} aria-busy={pending} className="grid justify-items-start gap-2">
       <TokenFields {...target} />
-      <Button type="submit" variant="secondary" size="sm" isPending={pending} isDisabled={pending} aria-label={`Restore ${target.title}`}>
+      <Button type="submit" variant="outline" size="sm" isPending={pending} isDisabled={pending} aria-label={`Restore ${target.title}`} className={`${adminStyles.rowAction} ${adminStyles.rowActionText}`}>
         {pending ? "Restoring…" : "Restore"}
       </Button>
       <ActionError state={result} retry="restore it again" />
@@ -53,7 +53,7 @@ export function PurgeArticle(target: Target) {
   const [result, submit, pending] = useActionState(purge, {});
   return (
     <AlertDialog>
-      <Button type="button" variant="danger-soft" size="sm" aria-label={`Delete permanently: ${target.title}`}>
+      <Button type="button" variant="outline" size="sm" aria-label={`Delete permanently: ${target.title}`} className={`${adminStyles.rowAction} ${adminStyles.rowActionText} ${adminStyles.rowActionDanger}`}>
         Delete permanently
       </Button>
       <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>

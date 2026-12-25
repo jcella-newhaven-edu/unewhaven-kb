@@ -47,7 +47,7 @@ function AlertTable({ alerts, status, title }: { alerts: ManagedSiteAlert[]; sta
           <th scope="col" className={`${adminTable.column} w-[40%]`}>Alert</th>
           <th scope="col" className={adminTable.column}>Starts</th>
           <th scope="col" className={adminTable.column}>Ends</th>
-          <th scope="col" className={`${adminTable.column} w-44`}>Actions</th>
+          <th scope="col" className={`${adminTable.column} w-60`}>Actions</th>
         </tr>
       </thead>
       <tbody className={adminTable.body}>

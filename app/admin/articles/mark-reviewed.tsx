@@ -29,7 +29,7 @@ export default function MarkReviewed({
   return (
     <Modal>
       <RowActionTooltip label="Mark reviewed">
-        <Button type="button" size="sm" variant="ghost" isIconOnly aria-label={`Mark ${title} reviewed`} className={adminStyles.rowAction}>
+        <Button type="button" size="sm" variant="outline" isIconOnly aria-label={`Mark ${title} reviewed`} className={`${adminStyles.rowAction} ${adminStyles.rowActionIcon}`}>
           <CheckBadgeIcon aria-hidden="true" />
         </Button>
       </RowActionTooltip>

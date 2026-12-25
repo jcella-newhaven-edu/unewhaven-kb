@@ -27,12 +27,12 @@ export function DeleteTopic({
   const trigger = compact ? (
     <Button
       type="button"
-      variant="ghost"
+      variant="outline"
       size="sm"
       isIconOnly
       isDisabled={!!blockedReason}
       aria-label={`Delete ${title}${blockedReason ? `. ${blockedReason}` : ""}`}
-      className={`${adminStyles.rowAction} ${adminStyles.rowActionDanger}`}
+      className={`${adminStyles.rowAction} ${adminStyles.rowActionIcon} ${adminStyles.rowActionDanger}`}
     >
       <TrashIcon aria-hidden="true" />
     </Button>

@@ -44,12 +44,19 @@ export const adminStyles = {
   formActions: "flex flex-wrap items-center gap-4",
   deleteArea: "border-t border-kb-line pt-3",
   deleteDialog: "[&_p_strong]:wrap-anywhere",
-  // Icon-only row actions (Edit, Mark reviewed, Move to trash, Delete): one ghost style, 44px on
-  // phone cards. Pair with a HeroUI ghost Button or with rowActionLinkFocus on a link, and with a
-  // RowActionTooltip so the name shows on hover. Danger actions turn red only on hover and focus,
-  // and their icon and name say what they do, so colour is never the only cue.
-  rowAction: "inline-grid size-8 min-w-0 shrink-0 place-items-center rounded-md p-0 text-kb-heading hover:bg-kb-hover max-[52rem]:size-11 [&_svg]:size-4",
-  rowActionDanger: "hover:bg-danger-soft! hover:text-danger-soft-foreground! focus-visible:bg-danger-soft! focus-visible:text-danger-soft-foreground!",
+  // Every button at the end of an admin table row shares one outlined style: a 1px edge in
+  // --kb-control-line (at least 3:1 on the row, the hover tint and the menu bar, in both themes),
+  // heading-coloured icon and text (at least 12:1), no fill and a tint on hover. 32px tall, 44px on
+  // phone cards. Add rowActionIcon for the frequent icon-only actions (Edit, Mark reviewed, Move to
+  // trash, Delete topic), which also need a RowActionTooltip so the name shows on hover, or
+  // rowActionText for the rarer ones with a label (End now, Delete alert, Restore, Delete
+  // permanently). Pair with a HeroUI outline Button or with rowActionLinkFocus on a link. Danger
+  // actions turn red only on hover and focus (red text on the row would pass, but a table full of
+  // red buttons shouts), and their icon or label says what they do, so colour is never the only cue.
+  rowAction: "inline-flex h-8 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-kb-control-line text-kb-heading hover:bg-kb-hover max-[52rem]:h-11 [&_svg]:size-4",
+  rowActionIcon: "w-8 p-0 max-[52rem]:w-11",
+  rowActionText: "px-3 text-sm font-semibold",
+  rowActionDanger: "hover:border-danger-soft-foreground! hover:bg-danger-soft! hover:text-danger-soft-foreground! focus-visible:border-danger-soft-foreground! focus-visible:bg-danger-soft! focus-visible:text-danger-soft-foreground!",
   // The same ring HeroUI buttons draw on keyboard focus.
   rowActionLinkFocus: "outline-none data-[focus-visible]:ring-2 data-[focus-visible]:ring-focus",
 } as const;
@@ -65,7 +72,8 @@ export const adminTable = {
   phoneHidden: "max-[52rem]:hidden",
   // The row's buttons: a full-width row at the end of a phone card, without a label.
   actions: "border-t border-kb-line px-4 py-3 text-start align-top max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
-  actionList: "-my-1.5 flex flex-wrap items-center gap-1 max-[52rem]:-ms-3",
+  // Top-aligned, so a button whose form shows an error under it doesn't push the others down.
+  actionList: "-my-1.5 flex flex-wrap items-start gap-1.5 max-[52rem]:my-0 max-[52rem]:gap-2",
   // On phone cards each cell is labelled from its data-label.
   cell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start align-top text-kb-heading max-[52rem]:border-0 max-[52rem]:p-0 max-[52rem]:before:mb-0.5 max-[52rem]:before:block max-[52rem]:before:text-xs max-[52rem]:before:text-kb-muted max-[52rem]:before:content-[attr(data-label)]",
   // A cell whose content names itself, like the status chips: no label on phone cards.
