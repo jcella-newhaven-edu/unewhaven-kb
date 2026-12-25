@@ -7,24 +7,29 @@ import { adminStyles, adminTable } from "./admin-styles";
  *
  * Phone cards keep these short. First published shows only while the list is sorted by it. When
  * the author also made the last edit, the Author cell is left out and the Last edited cell says
- * so, so it sits beside the status chips instead of on a row of its own.
+ * so, so it sits beside the status chips instead of on a row of its own. "The same person" means
+ * the same account, not the same display name.
  */
 export default function ArticleEditCells({
   authorName,
+  authorId,
   publishedAt,
   edited,
   editorName,
+  editorId,
   showAttribution,
   sortedByPublished,
 }: {
   authorName: string | null;
+  authorId: string | null;
   publishedAt: Date | null;
   edited: Date;
   editorName: string | null;
+  editorId: string | null;
   showAttribution: boolean;
   sortedByPublished: boolean;
 }) {
-  const authorIsEditor = showAttribution && !!authorName && authorName === editorName;
+  const authorIsEditor = showAttribution && !!authorName && !!authorId && authorId === editorId;
   return (
     <>
       {showAttribution && (

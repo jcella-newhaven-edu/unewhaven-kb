@@ -53,6 +53,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ### Fixed
 
+- Public "Updated" dates show the day the edit was made in Connecticut. An article edited after 7 PM Eastern used to show the next day's date.
 - Code examples in articles that scroll sideways can now be reached and scrolled with the keyboard.
 - Each set of content tabs in an article has its own name for screen readers, taken from the heading before it, instead of every set being called "Article tabs".
 - Content tab labels in articles, such as "Chromebook", no longer break in the middle of a word; a row of tabs wider than the page scrolls sideways instead.

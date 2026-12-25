@@ -42,9 +42,10 @@ describe("ArticleList", () => {
     const [vpn, reset, locked] = within(screen.getByRole("list")).getAllByRole("listitem");
     expect(vpn.textContent).toBe("Connect to the VPN from off campusReach campus-only resources when you're away.Wi-Fi & Network · Updated Oct 5, 2026");
     expect(vpn.querySelector("time")?.getAttribute("dateTime")).toBe("2026-10-05T14:00:00.000Z");
-    // No summary paragraph for an empty summary. Dates are calendar days in UTC, as on the home page.
+    // No summary paragraph for an empty summary. The date is the day the edit fell on in
+    // Connecticut: 3 AM UTC on Dec 19 is 10 PM on Dec 18 there, on any server.
     expect(reset.querySelectorAll("p")).toHaveLength(1);
-    expect(reset.textContent).toContain("Updated Dec 19, 2026");
+    expect(reset.textContent).toContain("Updated Dec 18, 2026");
     // No topic or date: no empty meta line.
     expect(locked.querySelectorAll("p")).toHaveLength(1);
     expect(locked.textContent).toBe("My account is lockedWhat to do if you see a locked account message.");

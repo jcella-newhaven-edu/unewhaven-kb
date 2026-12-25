@@ -5,7 +5,7 @@ import { TextArea } from "@heroui/react";
 
 /** Turns line breaks, and the spaces around them, into single spaces. */
 export function toSingleLine(value: string) {
-  return value.replace(/[^\S\r\n]*[\r\n]+[^\S\r\n]*/g, " ");
+  return value.replace(/[^\S\r\n]*[\r\n][\s]*/g, " ");
 }
 
 // What Enter does in a text input: the browser "clicks" the form's first submit button, or does

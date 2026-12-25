@@ -22,6 +22,9 @@ export default function TableScroll({ label, children }: { label: string; childr
       const scrolled = offset > 1;
       const more = offset + element.clientWidth < element.scrollWidth - 1;
       setEdges((old) => old.scrolled === scrolled && old.more === more ? old : { scrolled, more });
+      // The first column stays put, so a link tabbed to in a later column must scroll clear of it.
+      const first = element.querySelector<HTMLElement>("tr > :first-child");
+      element.style.scrollPaddingInlineStart = first ? `${first.offsetWidth}px` : "";
     };
     update();
     element.addEventListener("scroll", update, { passive: true });

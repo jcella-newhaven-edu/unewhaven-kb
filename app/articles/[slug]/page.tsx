@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
 import { getArticle, readingMinutes } from "@/lib/data/articles";
 import { getTopicTrail } from "@/lib/data/topics";
-import { shortDate } from "@/lib/date-format";
+import { siteDate } from "@/lib/date-format";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, MobileOutline, OutlineHelpLink, OutlineLinks } from "@/components/ArticlePresentation";
 import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
@@ -48,7 +48,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
         <article className="min-w-0 max-w-[49rem] pb-[2.375rem] wrap-anywhere [grid-area:article] min-[791px]:pe-3">
           <ArticleHeader title={article.title} summary={article.summary}>
             <p className="mt-3 flex flex-wrap gap-[0.45rem] text-xs text-kb-muted">
-              <span>Updated <time dateTime={article.updated.toISOString()}>{shortDate.format(article.updated)}</time></span>
+              <span>Updated <time dateTime={article.updated.toISOString()}>{siteDate.format(article.updated)}</time></span>
               <span aria-hidden="true">·</span>
               <span>{readingMinutes(article.bodyText)} min read</span>
             </p>

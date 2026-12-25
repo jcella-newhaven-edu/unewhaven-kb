@@ -30,6 +30,7 @@ describe("toSingleLine", () => {
   it("turns line breaks and the spaces around them into one space", () => {
     expect(toSingleLine("Connect\nto the\r\n  VPN \n\n off campus")).toBe("Connect to the VPN off campus");
     expect(toSingleLine("No breaks  here")).toBe("No breaks  here");
+    expect(toSingleLine("a \n \n b")).toBe("a b");
   });
 });
 

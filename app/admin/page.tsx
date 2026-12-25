@@ -260,7 +260,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     <tbody className={adminTable.body}>
                       {entries.map((article) => {
                         const href = `/admin/articles/${encodeURIComponent(article.slug)}`;
-                        const { edited, editorName } = latestArticleEdit(article);
+                        const { edited, editorName, editorId } = latestArticleEdit(article);
                         return (
                           <tr key={article.slug} className={adminTable.row}>
                             <th scope="row" className={adminTable.name}>
@@ -292,9 +292,11 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                             </td>
                             <ArticleEditCells
                               authorName={article.authorName}
+                              authorId={article.authorId}
                               publishedAt={article.publishedAt}
                               edited={edited}
                               editorName={editorName}
+                              editorId={editorId}
                               showAttribution={showAttribution}
                               sortedByPublished={sort.key === "published"}
                             />

@@ -58,7 +58,7 @@ export function OutlineLinks({
   );
 }
 
-const outlineHelpLink = "text-[0.8125rem] leading-[1.45] font-[650] text-link wrap-anywhere hover:underline";
+const outlineHelpLink = "rounded-sm text-[0.8125rem] leading-[1.45] font-[650] text-link wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /**
  * The link under an article's outline to its Help Desk panel. Only for pages that have the panel,

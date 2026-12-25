@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { shortDate } from "@/lib/date-format";
+import { siteDate } from "@/lib/date-format";
 
 type ArticleRow = {
   slug: string;
@@ -43,7 +43,7 @@ export default function ArticleList({
                 {topicTitle && updated && <span aria-hidden="true"> · </span>}
                 {updated && (
                   <span className="whitespace-nowrap">
-                    Updated <time dateTime={updated.toISOString()}>{shortDate.format(updated)}</time>
+                    Updated <time dateTime={updated.toISOString()}>{siteDate.format(updated)}</time>
                   </span>
                 )}
               </p>

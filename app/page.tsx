@@ -17,7 +17,7 @@ import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords } from "@/components/text-wrap";
 import { getRecentArticles, resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { getAllTopics, getTopics } from "@/lib/data/topics";
-import { shortDate } from "@/lib/date-format";
+import { siteDate } from "@/lib/date-format";
 import { KACE_PORTAL_URL } from "@/lib/site-links";
 
 const commonTasks = [
@@ -182,7 +182,7 @@ async function RecentArticles() {
               <span className="text-[0.8125rem] text-kb-muted">
                 {topicTitles.get(article.topicSlug) ?? article.topicSlug}
                 <span aria-hidden="true"> · </span>
-                <time dateTime={article.updated.toISOString()}>{shortDate.format(article.updated)}</time>
+                <time dateTime={article.updated.toISOString()}>{siteDate.format(article.updated)}</time>
               </span>
             </Link>
           </li>

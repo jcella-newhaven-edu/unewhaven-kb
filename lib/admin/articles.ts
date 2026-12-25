@@ -9,7 +9,9 @@ export type AdminArticle = Article & {
   topicTitle: string;
   topics: { slug: string; title: string }[];
   authorName: string | null;
+  authorId: string | null;
   lastEditorName: string | null;
+  lastEditorId: string | null;
   publishedAt: Date | null;
   updatedToken: string;
   ownerId: string | null;
@@ -22,6 +24,7 @@ export type AdminArticle = Article & {
   workingDraftUpdated: Date | null;
   workingDraftToken: string | null;
   workingDraftEditorName: string | null;
+  workingDraftEditorId: string | null;
   workingDraft: WorkingDraft | null;
 };
 type WorkingDraft = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "body" | "bodyText" | "updated"> & {
@@ -31,9 +34,14 @@ export type AdminArticleSummary = Omit<AdminArticle, "body" | "bodyText" | "work
 
 export function latestArticleEdit(article: AdminArticleSummary) {
   if (article.workingDraftUpdated && article.workingDraftToken && article.workingDraftToken >= article.updatedToken) {
-    return { edited: article.workingDraftUpdated, token: article.workingDraftToken, editorName: article.workingDraftEditorName };
+    return {
+      edited: article.workingDraftUpdated,
+      token: article.workingDraftToken,
+      editorName: article.workingDraftEditorName,
+      editorId: article.workingDraftEditorId,
+    };
   }
-  return { edited: article.updated, token: article.updatedToken, editorName: article.lastEditorName };
+  return { edited: article.updated, token: article.updatedToken, editorName: article.lastEditorName, editorId: article.lastEditorId };
 }
 
 export type AdminTopic = { slug: string; title: string; parentSlug: string | null };
@@ -54,14 +62,14 @@ const draftToken = `to_char(draft.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24
 const fields = `
   a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", COALESCE(t.title, a.topic_slug) AS "topicTitle",
   assigned.slugs AS "topicSlugs", assigned.topics, creator.display_name AS "authorName",
-  editor.display_name AS "lastEditorName", a.published_at AS "publishedAt", a.published, a.updated,
+  creator.id AS "authorId", editor.display_name AS "lastEditorName", editor.id AS "lastEditorId", a.published_at AS "publishedAt", a.published, a.updated,
   to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
   owner.id AS "ownerId", owner.display_name AS "ownerName", a.owner_id IS NOT NULL AS "ownerAssigned",
   to_char(a.review_due_on, 'YYYY-MM-DD') AS "reviewDueOn",
   a.review_version::text AS "reviewToken", a.last_reviewed_at AS "lastReviewedAt",
   reviewer.display_name AS "lastReviewerName",
   draft.updated AS "workingDraftUpdated", ${draftToken} AS "workingDraftToken",
-  draft_editor.display_name AS "workingDraftEditorName"
+  draft_editor.display_name AS "workingDraftEditorName", draft_editor.id AS "workingDraftEditorId"
 `;
 const from = `
   FROM articles a

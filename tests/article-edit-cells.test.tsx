@@ -7,10 +7,12 @@ import { axeViolations } from "./axe";
 
 const base: ComponentProps<typeof ArticleEditCells> = {
   authorName: "Jordan Rivera",
+  authorId: "account-1",
   publishedAt: new Date("2026-12-19T15:00:00Z"),
   // 10 PM in New York on Dec 21, already Dec 22 in UTC: the site's date is the 21st, on any server.
   edited: new Date("2026-12-22T03:00:00Z"),
   editorName: "Jordan Rivera",
+  editorId: "account-1",
   showAttribution: true,
   sortedByPublished: false,
 };
@@ -47,17 +49,24 @@ describe("dashboard Author, First published and Last edited cells", () => {
   });
 
   it("shows Author on phone cards when someone else made the last edit", () => {
-    const { cell } = renderCells({ editorName: "Sam Patel" });
+    const { cell } = renderCells({ editorName: "Sam Patel", editorId: "account-2" });
     expect(cell("Author")?.textContent).toBe("Jordan Rivera");
     expect(classes(cell("Author"))).not.toContain(adminTable.phoneHidden);
     expect(cell("Last edited")?.textContent).toBe("Dec 21, 2026Sam Patel");
   });
 
   it("doesn't treat an unrecorded author and editor as the same person", () => {
-    const { cell } = renderCells({ authorName: null, editorName: null });
+    const { cell } = renderCells({ authorName: null, authorId: null, editorName: null, editorId: null });
     expect(cell("Author")?.textContent).toBe("Not recorded");
     expect(classes(cell("Author"))).not.toContain(adminTable.phoneHidden);
     expect(cell("Last edited")?.textContent).toBe("Dec 21, 2026Editor not recorded");
+  });
+
+  it("tells apart two accounts with the same display name", () => {
+    const { cell } = renderCells({ editorId: "account-2" });
+    expect(classes(cell("Author"))).not.toContain(adminTable.phoneHidden);
+    expect(cell("Last edited by author")).toBeNull();
+    expect(cell("Last edited")?.textContent).toBe("Dec 21, 2026Jordan Rivera");
   });
 
   it("shows First published on phone cards when the list is sorted by it", () => {
