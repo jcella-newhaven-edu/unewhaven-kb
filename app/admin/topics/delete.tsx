@@ -6,6 +6,7 @@ import { TrashIcon } from "@heroicons/react/24/outline";
 import { deleteTopic } from "@/lib/admin/topic-actions";
 import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
+import { RowActionTooltip } from "../row-actions";
 
 const removeTopic = keepFormOnFailure(deleteTopic);
 
@@ -23,25 +24,30 @@ export function DeleteTopic({
   blockedReason?: string;
 }) {
   const [result, remove, pending] = useActionState(removeTopic, {});
-  const trigger = (
+  const trigger = compact ? (
     <Button
       type="button"
-      variant="danger-soft"
-      size={compact ? "sm" : undefined}
-      isIconOnly={compact}
+      variant="ghost"
+      size="sm"
+      isIconOnly
       isDisabled={!!blockedReason}
-      aria-label={compact ? `Delete ${title}${blockedReason ? `. ${blockedReason}` : ""}` : undefined}
+      aria-label={`Delete ${title}${blockedReason ? `. ${blockedReason}` : ""}`}
+      className={`${adminStyles.rowAction} ${adminStyles.rowActionDanger}`}
     >
-      {compact ? <TrashIcon aria-hidden="true" className="size-4" /> : "Delete topic"}
+      <TrashIcon aria-hidden="true" />
     </Button>
+  ) : (
+    <Button type="button" variant="danger-soft" isDisabled={!!blockedReason}>Delete topic</Button>
   );
 
-  if (blockedReason) return <span title={blockedReason}>{trigger}</span>;
+  // A disabled button can't show a tooltip, so the reason goes in a native hover title instead
+  // (and in the button's accessible name).
+  if (blockedReason) return <span title={blockedReason} className="inline-flex">{trigger}</span>;
 
   return (
     <div className={compact ? undefined : "mt-3.5 border-t border-kb-line pt-3.5"}>
       <AlertDialog>
-        {trigger}
+        {compact ? <RowActionTooltip label="Delete topic">{trigger}</RowActionTooltip> : trigger}
         <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>
           <AlertDialog.Container>
             <AlertDialog.Dialog className={adminStyles.deleteDialog}>

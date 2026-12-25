@@ -1,19 +1,22 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { Button, Chip, Dropdown, SearchField } from "@heroui/react";
+import { Button, Dropdown, SearchField } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
+import { isReviewDue, reviewDueState } from "@/lib/admin/review-due";
 import { listArticleFeedback } from "@/lib/data/article-feedback";
 import { shortDate, siteDate } from "@/lib/date-format";
 import { log } from "@/lib/log";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "./admin-feedback";
 import ArticleFeedbackReport from "./article-feedback-report";
+import ArticleStatusChips from "./article-status";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
 import { MoveToTrash } from "./articles/move-to-trash";
 import MarkReviewed from "./articles/mark-reviewed";
-import { AdminEditLink, compareSortValues, MobileSort, nextSort, parseSort, SortHeader, type SortColumn, type SortState } from "./table-sort";
+import { AdminEditLink } from "./row-actions";
+import { compareSortValues, MobileSort, nextSort, parseSort, SortHeader, type SortColumn, type SortState } from "./table-sort";
 
 type AdminSearch = {
   error?: string | string[];
@@ -45,8 +48,8 @@ type ArticleFilters = {
 };
 
 const columns: (SortColumn<ArticleSortKey> & { className?: string })[] = [
-  { key: "title", label: "Article", className: "w-[31%]" },
-  { key: "status", label: "Status", className: "w-[12%]" },
+  { key: "title", label: "Article", className: "w-[29%]" },
+  { key: "status", label: "Status", className: "w-[14%]" },
   { key: "author", label: "Author" },
   { key: "published", label: "First published", initialDirection: "desc", className: "w-[16%]" },
   { key: "updated", label: "Last edited", initialDirection: "desc" },
@@ -124,7 +127,13 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
       <AdminGate
         searchParams={searchParams}
         render={async (session) => {
-          const [query, articles, feedback] = await Promise.all([searchParams, listAdminArticles(), readArticleFeedback()]);
+          const [query, listed, feedback] = await Promise.all([searchParams, listAdminArticles(), readArticleFeedback()]);
+          // One clock for the whole list, so the filter, its count and the chips agree.
+          const now = new Date();
+          const articles = listed.map((article) => {
+            const reviewState = reviewDueState(article.reviewDueOn, now);
+            return { ...article, reviewState, reviewDue: isReviewDue(reviewState) };
+          });
           const showAttribution = session.role === "admin";
           const current = statuses.find(({ value }) => value === query.status)?.value ?? "all";
           const reviewDue = query.review === "due";
@@ -278,16 +287,14 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                               </div>
                             </th>
                             <td data-label="Status" className={adminTable.cell}>
-                              <Chip color={article.published ? "success" : "default"} variant="soft" size="sm">
-                                <Chip.Label>{article.published ? "Published" : "Draft"}</Chip.Label>
-                              </Chip>
+                              <ArticleStatusChips published={article.published} reviewState={article.reviewState} />
                             </td>
                             {showAttribution && (
                               <td data-label="Author" className={adminTable.cell}>
                                 {article.authorName ?? <span className={adminStyles.rowDetail}>Not recorded</span>}
                               </td>
                             )}
-                            <td data-label="First published" className={adminTable.cell}>
+                            <td data-label="First published" className={`${adminTable.cell} ${sort.key === "published" ? "" : adminTable.phoneHidden}`}>
                               {article.publishedAt
                                 ? <time dateTime={article.publishedAt.toISOString()}>{siteDate.format(article.publishedAt)}</time>
                                 : <span className={adminStyles.rowDetail}>Not recorded</span>}
@@ -298,8 +305,8 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                 <span className={adminStyles.rowDetail}>{editorName ?? "Editor not recorded"}</span>
                               )}
                             </td>
-                            <td data-label="Actions" className={adminTable.cell}>
-                              <div className="flex flex-wrap items-center gap-1">
+                            <td className={adminTable.actions}>
+                              <div className={adminTable.actionList}>
                                 <AdminEditLink href={href} title={article.title} />
                                 <MarkReviewed
                                   key={article.reviewToken}

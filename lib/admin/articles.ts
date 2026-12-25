@@ -16,7 +16,6 @@ export type AdminArticle = Article & {
   ownerName: string | null;
   ownerAssigned: boolean;
   reviewDueOn: string | null;
-  reviewDue: boolean;
   reviewToken: string;
   lastReviewedAt: Date | null;
   lastReviewerName: string | null;
@@ -59,7 +58,6 @@ const fields = `
   to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
   owner.id AS "ownerId", owner.display_name AS "ownerName", a.owner_id IS NOT NULL AS "ownerAssigned",
   to_char(a.review_due_on, 'YYYY-MM-DD') AS "reviewDueOn",
-  COALESCE(a.review_due_on <= (now() AT TIME ZONE 'America/New_York')::date, false) AS "reviewDue",
   a.review_version::text AS "reviewToken", a.last_reviewed_at AS "lastReviewedAt",
   reviewer.display_name AS "lastReviewerName",
   draft.updated AS "workingDraftUpdated", ${draftToken} AS "workingDraftToken",

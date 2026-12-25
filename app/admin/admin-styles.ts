@@ -34,6 +34,14 @@ export const adminStyles = {
   formActions: "flex flex-wrap items-center gap-4",
   deleteArea: "border-t border-kb-line pt-3",
   deleteDialog: "[&_p_strong]:wrap-anywhere",
+  // Icon-only row actions (Edit, Mark reviewed, Move to trash, Delete): one ghost style, 44px on
+  // phone cards. Pair with a HeroUI ghost Button or with rowActionLinkFocus on a link, and with a
+  // RowActionTooltip so the name shows on hover. Danger actions turn red only on hover and focus,
+  // and their icon and name say what they do, so colour is never the only cue.
+  rowAction: "inline-grid size-8 min-w-0 shrink-0 place-items-center rounded-md p-0 text-kb-heading hover:bg-kb-hover max-[52rem]:size-11 [&_svg]:size-4",
+  rowActionDanger: "hover:bg-danger-soft! hover:text-danger-soft-foreground! focus-visible:bg-danger-soft! focus-visible:text-danger-soft-foreground!",
+  // The same ring HeroUI buttons draw on keyboard focus.
+  rowActionLinkFocus: "outline-none data-[focus-visible]:ring-2 data-[focus-visible]:ring-focus",
 } as const;
 
 export const adminTable = {
@@ -43,5 +51,10 @@ export const adminTable = {
   body: "max-[52rem]:block",
   row: "max-[52rem]:grid max-[52rem]:grid-cols-2 max-[52rem]:gap-x-3.5 max-[52rem]:gap-y-2 max-[52rem]:px-4 max-[52rem]:py-3.5 max-[52rem]:not-first:border-t max-[52rem]:border-kb-line",
   name: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
+  // Hidden on phone cards, which show only the details that matter most.
+  phoneHidden: "max-[52rem]:hidden",
+  // The row's buttons: a full-width row at the end of a phone card, without a label.
+  actions: "border-t border-kb-line px-4 py-3 text-start max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
+  actionList: "flex flex-wrap items-center gap-1 max-[52rem]:-my-1.5 max-[52rem]:-ms-3",
   cell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start text-kb-heading max-[52rem]:border-0 max-[52rem]:p-0 max-[52rem]:before:mb-0.5 max-[52rem]:before:block max-[52rem]:before:text-xs max-[52rem]:before:text-kb-muted max-[52rem]:before:content-[attr(data-label)]",
 } as const;

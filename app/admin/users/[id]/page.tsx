@@ -50,7 +50,7 @@ function ArticleActivity({ articles }: { articles: ManagedUserArticle[] }) {
                       {article.isLastEditor && <Chip variant="soft" size="sm"><Chip.Label>Latest editor</Chip.Label></Chip>}
                     </div>
                   </td>
-                  <td data-label="First published" className={adminTable.cell}>
+                  <td data-label="First published" className={`${adminTable.cell} ${adminTable.phoneHidden}`}>
                     {article.publishedAt ? <UserDate value={article.publishedAt} /> : <span className={adminStyles.rowDetail}>Not recorded</span>}
                   </td>
                   <td data-label="Last edited" className={adminTable.cell}><UserDate value={article.updated} /></td>

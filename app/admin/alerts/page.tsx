@@ -15,7 +15,7 @@ import {
 } from "@/lib/site-alerts";
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminGate, AdminHeader, AdminPage } from "../shell";
-import { AdminEditLink } from "../table-sort";
+import { AdminEditLink } from "../row-actions";
 import { DeleteAlert, EndAlert } from "./alert-controls";
 
 export const metadata: Metadata = { title: "Service alerts" };
@@ -71,8 +71,8 @@ function AlertTable({ alerts, status, title }: { alerts: ManagedSiteAlert[]; sta
             </th>
             <td data-label="Starts" className={adminTable.cell}><SiteTime date={alert.startsAt} /></td>
             <td data-label="Ends" className={adminTable.cell}><SiteTime date={alert.endsAt} /></td>
-            <td data-label="Actions" className={adminTable.cell}>
-              <div className="flex flex-wrap items-start gap-1">
+            <td className={adminTable.actions}>
+              <div className={adminTable.actionList}>
                 <AdminEditLink href={`/admin/alerts/${alert.id}`} title={alert.message} />
                 {status === "active" && <EndAlert id={alert.id} message={alert.message} />}
                 <DeleteAlert id={alert.id} message={alert.message} />

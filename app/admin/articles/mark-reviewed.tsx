@@ -6,6 +6,7 @@ import { CheckBadgeIcon } from "@heroicons/react/24/outline";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
+import { RowActionTooltip } from "../row-actions";
 
 const markReviewed = keepFormOnFailure(markArticleReviewed);
 
@@ -27,9 +28,11 @@ export default function MarkReviewed({
 
   return (
     <Modal>
-      <Button type="button" size="sm" variant="secondary" isIconOnly aria-label={`Mark ${title} reviewed`}>
-        <CheckBadgeIcon aria-hidden="true" className="size-4" />
-      </Button>
+      <RowActionTooltip label="Mark reviewed">
+        <Button type="button" size="sm" variant="ghost" isIconOnly aria-label={`Mark ${title} reviewed`} className={adminStyles.rowAction}>
+          <CheckBadgeIcon aria-hidden="true" />
+        </Button>
+      </RowActionTooltip>
       <Modal.Backdrop isDismissable={!pending} isKeyboardDismissDisabled={pending}>
         <Modal.Container>
           <Modal.Dialog>

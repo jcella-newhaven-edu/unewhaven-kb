@@ -4,8 +4,8 @@ import { listManagedTopics, type ManagedTopic } from "@/lib/admin/topics";
 import { topicUsedByTrash } from "@/lib/trash";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import { adminStyles, adminTable } from "../admin-styles";
+import { AdminEditLink } from "../row-actions";
 import {
-  AdminEditLink,
   compareSortValues,
   MobileSort,
   nextSort,
@@ -58,6 +58,8 @@ export default function AdminTopics({
         const sort = parseSort<TopicSortKey>(query, columns, { key: "order", direction: "asc" });
         const value = topicSortValue[sort.key];
         const sortedTopics = topics.toSorted((a, b) => compareSortValues(value(a), value(b), sort.direction));
+        // Phone cards leave these out unless the list is sorted by them.
+        const phoneHidden = (key: TopicSortKey) => (sort.key === key ? "" : adminTable.phoneHidden);
 
         return (
           <>
@@ -103,10 +105,10 @@ export default function AdminTopics({
                               {topic.parentSlug ? topic.parentTitle || topic.parentSlug : <span className={adminStyles.rowDetail}>Top level</span>}
                             </td>
                             <td data-label="Articles" className={adminTable.cell}>{topic.articleCount}</td>
-                            <td data-label="Subtopics" className={adminTable.cell}>{topic.childCount}</td>
-                            <td data-label="Sort order" className={adminTable.cell}>{topic.sortOrder}</td>
-                            <td data-label="Actions" className={`${adminTable.cell} max-[52rem]:col-span-full`}>
-                              <div className="flex items-center gap-1">
+                            <td data-label="Subtopics" className={`${adminTable.cell} ${phoneHidden("subtopics")}`}>{topic.childCount}</td>
+                            <td data-label="Sort order" className={`${adminTable.cell} ${phoneHidden("order")}`}>{topic.sortOrder}</td>
+                            <td className={adminTable.actions}>
+                              <div className={adminTable.actionList}>
                                 <AdminEditLink href={editHref} title={topic.title} />
                                 {session.role === "admin" && (
                                   <DeleteTopic

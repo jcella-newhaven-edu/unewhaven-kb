@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon, PencilSquareIcon } from "@heroicons/react/24/outline";
+import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon } from "@heroicons/react/24/outline";
 import { Button, Dropdown } from "@heroui/react";
 import { adminTable } from "./admin-styles";
 
@@ -123,20 +123,5 @@ export function MobileSort<Key extends string>({
         </Dropdown.Popover>
       </Dropdown>
     </div>
-  );
-}
-
-export function AdminEditLink({ href, title }: { href: string; title: string }) {
-  const label = `Edit ${title}`;
-  return (
-    <Link
-      href={href}
-      prefetch={false}
-      aria-label={label}
-      title="Edit"
-      className="inline-grid size-8 shrink-0 place-items-center rounded-md text-kb-heading hover:bg-kb-highlight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-    >
-      <PencilSquareIcon aria-hidden="true" className="size-4" />
-    </Link>
   );
 }

@@ -7,6 +7,7 @@ import { trashArticle } from "@/lib/admin/actions";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
+import { RowActionTooltip } from "../row-actions";
 
 const moveToTrash = keepFormOnFailure(trashArticle);
 
@@ -29,15 +30,22 @@ export function MoveToTrash({
   return (
     <div className={compact ? undefined : styles.deleteArea}>
       <AlertDialog>
-        <Button
-          type="button"
-          variant="danger-soft"
-          size={compact ? "sm" : undefined}
-          isIconOnly={compact}
-          aria-label={compact ? `Move ${title} to the trash` : undefined}
-        >
-          {compact ? <TrashIcon aria-hidden="true" className="size-4" /> : "Move to trash"}
-        </Button>
+        {compact ? (
+          <RowActionTooltip label="Move to trash">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              isIconOnly
+              aria-label={`Move ${title} to the trash`}
+              className={`${styles.rowAction} ${styles.rowActionDanger}`}
+            >
+              <TrashIcon aria-hidden="true" />
+            </Button>
+          </RowActionTooltip>
+        ) : (
+          <Button type="button" variant="danger-soft">Move to trash</Button>
+        )}
         <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>
           <AlertDialog.Container>
             <AlertDialog.Dialog className={styles.deleteDialog}>

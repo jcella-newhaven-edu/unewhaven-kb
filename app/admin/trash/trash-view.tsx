@@ -88,7 +88,7 @@ export function TrashView({ articles, now, notice }: { articles: TrashedArticle[
                         <SiteTime date={trashPurgeDate(article.deletedAt)} />
                       </span>
                     </td>
-                    <td data-label="Actions" className={`${adminTable.cell} max-[52rem]:col-span-full`}>
+                    <td className={adminTable.actions}>
                       <div className="flex flex-wrap items-start gap-2">
                         <RestoreArticle {...target} />
                         <PurgeArticle {...target} />

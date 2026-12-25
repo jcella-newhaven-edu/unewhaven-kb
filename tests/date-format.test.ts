@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { formatSiteTime, shortDate, SITE_TIME_ZONE, siteDate } from "@/lib/date-format";
+import { formatSiteTime, shortDate, SITE_TIME_ZONE, siteDate, siteDay } from "@/lib/date-format";
 
 // The tests run with TZ=America/New_York, which is also the site's zone, so each case names a
 // moment in UTC and checks the Connecticut text, and the formatters must name their zone
@@ -21,6 +21,13 @@ describe("admin date formatting", () => {
   it("keeps calendar dates stored without a time on their own day", () => {
     expect(shortDate.format(new Date("2026-12-24"))).toBe("Dec 24, 2026");
     expect(shortDate.format(new Date("2028-02-29T00:00:00Z"))).toBe("Feb 29, 2028");
+  });
+
+  it("gives the Connecticut calendar day as YYYY-MM-DD, changing at Connecticut's midnight", () => {
+    expect(siteDay(new Date("2026-12-24T04:59:59Z"))).toBe("2026-12-23");
+    expect(siteDay(new Date("2026-12-24T05:00:00Z"))).toBe("2026-12-24");
+    expect(siteDay(new Date("2026-07-02T03:59:59Z"))).toBe("2026-07-01");
+    expect(siteDay(new Date("2026-07-02T04:00:00Z"))).toBe("2026-07-02");
   });
 
   it("names its zone instead of using the process's", () => {
@@ -59,5 +66,16 @@ describe("admin date formatting on a server running in UTC", () => {
     expect(utc.formatSiteTime(new Date("2026-11-01T06:30:00Z"))).toBe("Nov 1, 2026, 1:30 AM EST");
     expect(utc.siteDate.format(new Date("2026-12-24T03:30:00Z"))).toBe("Dec 23, 2026");
     expect(utc.shortDate.format(new Date("2026-12-24"))).toBe("Dec 24, 2026");
+  });
+
+  it("still changes the calendar day at Connecticut's midnight, not the server's", async () => {
+    const utc = await import("@/lib/date-format");
+    // 11:30 PM in Connecticut is already the next day in UTC.
+    expect(utc.siteDay(new Date("2026-12-24T04:30:00Z"))).toBe("2026-12-23");
+    expect(utc.siteDay(new Date("2026-12-24T04:59:59Z"))).toBe("2026-12-23");
+    expect(utc.siteDay(new Date("2026-12-24T05:00:00Z"))).toBe("2026-12-24");
+    // Under daylight saving time midnight is an hour earlier in UTC.
+    expect(utc.siteDay(new Date("2026-07-02T03:59:59Z"))).toBe("2026-07-01");
+    expect(utc.siteDay(new Date("2026-07-02T04:00:00Z"))).toBe("2026-07-02");
   });
 });

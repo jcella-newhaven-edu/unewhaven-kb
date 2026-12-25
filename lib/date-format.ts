@@ -47,3 +47,20 @@ export function siteTimeParts(date: Date, options: { seconds?: boolean } = {}) {
   const split = text.lastIndexOf(", ");
   return split < 0 ? { day: "", time: text } : { day: text.slice(0, split + 1), time: text.slice(split + 2) };
 }
+
+const siteDayParts = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  timeZone: SITE_TIME_ZONE,
+});
+
+/**
+ * The calendar day a moment falls on in Connecticut, as "YYYY-MM-DD", so it compares directly
+ * with calendar dates stored without a time, such as review due dates. Midnight is Connecticut's,
+ * not the server's: production servers run in UTC.
+ */
+export function siteDay(date: Date) {
+  const parts = Object.fromEntries(siteDayParts.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
