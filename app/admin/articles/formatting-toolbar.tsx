@@ -462,8 +462,8 @@ export default function FormattingToolbar({
             </Tooltip>
           </div>
         </Toolbar>
-        <span aria-hidden="true" className={`${adminStyles.toolbarEdge} start-0 bg-linear-to-r in-data-[before]:opacity-100`} />
-        <span aria-hidden="true" className={`${adminStyles.toolbarEdge} end-0 bg-linear-to-l in-data-[more]:opacity-100`} />
+        <span aria-hidden="true" className={`${adminStyles.toolbarEdge} start-0 bg-linear-to-r in-data-[before]:opacity-100 rtl:bg-linear-to-l`} />
+        <span aria-hidden="true" className={`${adminStyles.toolbarEdge} end-0 bg-linear-to-l in-data-[more]:opacity-100 rtl:bg-linear-to-r`} />
       </div>
 
       {(imagePanelOpen || link !== null) && (

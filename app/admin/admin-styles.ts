@@ -14,9 +14,10 @@ export const adminStyles = {
   form: "grid max-w-3xl gap-4",
   fields: "grid min-w-0 gap-4 rounded-xl border border-kb-line p-4 sm:p-6",
   // content-start keeps the label and control together at the top when a field beside it is
-  // taller. Plain spans used as labels are bold. Hints (HeroUI's Description) and errors are
-  // normal weight, at the size and colour of the editor's other hints.
-  field: "grid min-w-0 content-start gap-1.5 text-kb-heading [&>label]:text-sm [&>label]:font-semibold [&>span:not([data-slot])]:text-sm [&>span:not([data-slot])]:font-semibold [&>[data-slot=description]]:text-[0.8125rem] [&>[data-slot=description]]:leading-normal [&>[data-slot=description]]:text-kb-muted [&>[data-slot=field-error]]:text-[0.8125rem] [&>select]:min-w-0 [&>select]:w-full [&>select]:rounded-lg [&>select]:border [&>select]:border-kb-line [&>select]:bg-kb-panel [&>select]:px-3 [&>select]:py-2.5 [&>select]:text-sm [&>select:focus-visible]:outline-2 [&>select:focus-visible]:outline-offset-2 [&>select:focus-visible]:outline-focus",
+  // taller. Labels are bold: <label>s, plain spans used as labels, and HeroUI's Label, which is a
+  // <span data-slot="label"> inside a Select. Hints (HeroUI's Description) and errors are normal
+  // weight, at the size and colour of the editor's other hints.
+  field: "grid min-w-0 content-start gap-1.5 text-kb-heading [&>label]:text-sm [&>label]:font-semibold [&>span:not([data-slot])]:text-sm [&>span:not([data-slot])]:font-semibold [&>[data-slot=label]]:text-sm [&>[data-slot=label]]:font-semibold [&>[data-slot=description]]:text-[0.8125rem] [&>[data-slot=description]]:leading-normal [&>[data-slot=description]]:text-kb-muted [&>[data-slot=field-error]]:text-[0.8125rem] [&>select]:min-w-0 [&>select]:w-full [&>select]:rounded-lg [&>select]:border [&>select]:border-kb-line [&>select]:bg-kb-panel [&>select]:px-3 [&>select]:py-2.5 [&>select]:text-sm [&>select:focus-visible]:outline-2 [&>select:focus-visible]:outline-offset-2 [&>select:focus-visible]:outline-focus",
   slug: "grid min-w-0 gap-1.5 text-kb-heading [&_span]:text-sm [&_span]:font-semibold [&_a]:wrap-anywhere [&_a]:text-sm [&_a]:font-semibold [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-focus",
   fieldPair: "grid grid-cols-1 gap-4 min-[42rem]:grid-cols-2",
   error: "text-[0.8125rem] text-danger",
@@ -30,13 +31,14 @@ export const adminStyles = {
   toolbarArea: "sticky top-(--kb-header-height) z-10",
   toolbarPanels: "max-h-[calc(100dvh-var(--kb-header-height)-8rem)] overflow-y-auto overscroll-contain scrollbar-thin",
   // On phones the toolbar is one row that scrolls sideways, shaded at each end while buttons are
-  // hidden past it (toolbarEdge); arrow keys and Tab still move along it, and focus scrolls the
-  // button into view, clear of the shades.
+  // hidden past it (toolbarEdge); arrow keys and Tab still move along it, and keyboard focus
+  // scrolls the button into view, clear of the shades.
   toolbar: "flex w-full flex-wrap gap-1 border-b border-kb-line bg-kb-panel p-1.5 max-[42rem]:flex-nowrap max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:scroll-px-8 max-[42rem]:scrollbar-thin max-[42rem]:[&>*]:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
-  // The shade at each end of the phone toolbar while buttons are hidden past it, fading from the
-  // toolbar's colour; it stops above the toolbar's bottom border. Scroll padding on the toolbar
-  // keeps a button that gets focus clear of it.
-  toolbarEdge: "pointer-events-none absolute top-0 bottom-px w-8 from-kb-panel from-25% to-transparent opacity-0 motion-safe:transition-opacity",
+  // The shade at each end of the phone toolbar while buttons are hidden past it: a see-through
+  // tint, like an article table's end shade, so it shows over a gap between button groups and a
+  // half-hidden button still shows through it. It stops above the toolbar's bottom border. Scroll
+  // padding on the toolbar keeps a button that gets keyboard focus clear of it.
+  toolbarEdge: "pointer-events-none absolute top-0 bottom-px w-5 from-[color-mix(in_srgb,var(--kb-heading)_18%,transparent)] to-transparent opacity-0 motion-safe:transition-opacity",
   linkPanel: "grid gap-1.5 border-b border-kb-line bg-kb-panel p-2.5 text-sm",
   linkControls: "flex flex-wrap items-center gap-1.5 [&_input]:min-w-40 [&_input]:flex-1",
   formActions: "flex flex-wrap items-center gap-4",
@@ -64,5 +66,8 @@ export const adminTable = {
   // The row's buttons: a full-width row at the end of a phone card, without a label.
   actions: "border-t border-kb-line px-4 py-3 text-start align-top max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
   actionList: "-my-1.5 flex flex-wrap items-center gap-1 max-[52rem]:-ms-3",
+  // On phone cards each cell is labelled from its data-label.
   cell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start align-top text-kb-heading max-[52rem]:border-0 max-[52rem]:p-0 max-[52rem]:before:mb-0.5 max-[52rem]:before:block max-[52rem]:before:text-xs max-[52rem]:before:text-kb-muted max-[52rem]:before:content-[attr(data-label)]",
+  // A cell whose content names itself, like the status chips: no label on phone cards.
+  plainCell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start align-top text-kb-heading max-[52rem]:border-0 max-[52rem]:p-0",
 } as const;

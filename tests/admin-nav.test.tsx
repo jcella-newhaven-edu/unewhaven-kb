@@ -112,10 +112,11 @@ describe("admin menu bar", () => {
     expect(bar().hasAttribute("data-before")).toBe(false);
   });
 
-  it("scrolls a link that gets focus clear of the fades, using the row's scroll padding", () => {
+  // The row is 0-360 wide and 900 wide inside; each link is 120 wide, laid out from the row's scroll
+  // position.
+  function layOutRow() {
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
     vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
-    // The row is 0-360 wide; each link is 120 wide, laid out from the row's scroll position.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
       const row = this.closest("nav")!;
       const links = Array.from(row.querySelectorAll("a"));
@@ -123,6 +124,10 @@ describe("admin menu bar", () => {
       const box = index < 0 ? { left: 0, width: 360 } : { left: index * 120 - row.scrollLeft, width: 120 };
       return { ...box, right: box.left + box.width, top: 0, bottom: 44, height: 44, x: box.left, y: 0, toJSON: () => box };
     });
+  }
+
+  it("scrolls a link that gets keyboard focus clear of the fades, using the row's scroll padding", () => {
+    layOutRow();
     render(<AdminHeader title="Articles" session={admin} />);
     expect(bar().className).toContain("max-[42rem]:scroll-px-12");
     bar().style.scrollPaddingInline = "48px";
@@ -135,5 +140,22 @@ describe("admin menu bar", () => {
     // in (jsdom doesn't stop at 0 the way a browser does).
     act(() => within(bar()).getAllByRole("link")[0].focus());
     expect(bar().scrollLeft).toBe(-48);
+  });
+
+  it("leaves the row still when a click or tap focuses a link under a fade, so the click lands on it", () => {
+    layOutRow();
+    // jsdom counts every focus as visible; a browser doesn't match :focus-visible after a click or tap.
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      return selector === ":focus-visible" ? false : matches.call(this, selector);
+    });
+    render(<AdminHeader title="Articles" session={admin} />);
+    bar().style.scrollPaddingInline = "48px";
+
+    const third = within(bar()).getAllByRole("link")[2];
+    fireEvent.pointerDown(third);
+    act(() => third.focus());
+    expect(document.activeElement).toBe(third);
+    expect(bar().scrollLeft).toBe(0);
   });
 });

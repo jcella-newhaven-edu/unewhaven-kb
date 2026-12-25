@@ -661,6 +661,12 @@ describe("AdminArticleForm", () => {
     expect(start.className).toContain("in-data-[before]:opacity-100");
     expect(end.className).toContain("end-0");
     expect(end.className).toContain("in-data-[more]:opacity-100");
+    // A see-through tint, not a fade from the toolbar's own colour, so it shows over a gap between
+    // groups and a half-hidden button shows through it.
+    for (const shade of [start, end]) {
+      expect(shade.className).toContain("from-[color-mix(in_srgb,var(--kb-heading)_18%,transparent)]");
+      expect(shade.className).not.toContain("from-kb-panel");
+    }
     expect(toolbar.className).toContain("max-[42rem]:scroll-px-8");
     expect(frame.hasAttribute("data-before")).toBe(false);
     expect(frame.hasAttribute("data-more")).toBe(true);
@@ -686,6 +692,42 @@ describe("AdminArticleForm", () => {
     expect(frame.hasAttribute("data-before")).toBe(false);
     expect(frame.hasAttribute("data-more")).toBe(false);
     expect(await axeViolations(frame)).toEqual([]);
+  });
+
+  it("scrolls a toolbar button that gets keyboard focus clear of the shades, but not one that is clicked or tapped", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("role") === "toolbar" ? 900 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("role") === "toolbar" ? 360 : 0;
+    });
+    // The toolbar is 0-360 wide; each button is 40 wide, laid out from the toolbar's scroll position.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const row = this.closest<HTMLElement>("[role=toolbar]");
+      const buttons = row ? Array.from(row.querySelectorAll("button")) : [];
+      const index = buttons.indexOf(this as HTMLButtonElement);
+      const box = this === row || index < 0 ? { left: 0, width: 360 } : { left: index * 40 - row!.scrollLeft, width: 40 };
+      return { ...box, right: box.left + box.width, top: 0, bottom: 44, height: 44, x: box.left, y: 0, toJSON: () => box };
+    });
+    renderForm(vpnArticle);
+    await bodyEditor();
+    const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
+    toolbar.style.scrollPaddingInline = "32px";
+    // The ninth button, 320-360, ends under the end shade.
+    const ninth = toolbar.querySelectorAll("button")[8];
+
+    // jsdom counts every focus as visible; a browser doesn't match :focus-visible after a click or tap.
+    const matches = Element.prototype.matches;
+    const pointer = vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      return selector === ":focus-visible" ? false : matches.call(this, selector);
+    });
+    act(() => ninth.focus());
+    expect(toolbar.scrollLeft).toBe(0);
+    pointer.mockRestore();
+
+    act(() => toolbar.querySelectorAll("button")[0].focus());
+    act(() => ninth.focus());
+    expect(toolbar.scrollLeft).toBe(32);
   });
 
   it("opens the link and image panels inside the sticky toolbar area, so they open next to its buttons", async () => {

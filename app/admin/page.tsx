@@ -9,6 +9,7 @@ import { shortDate, siteDate } from "@/lib/date-format";
 import { log } from "@/lib/log";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "./admin-feedback";
+import ArticleEditCells from "./article-edit-cells";
 import ArticleFeedbackReport from "./article-feedback-report";
 import ArticleStatusChips from "./article-status";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
@@ -286,25 +287,17 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                 )}
                               </div>
                             </th>
-                            <td data-label="Status" className={adminTable.cell}>
+                            <td className={adminTable.plainCell}>
                               <ArticleStatusChips published={article.published} reviewState={article.reviewState} />
                             </td>
-                            {showAttribution && (
-                              <td data-label="Author" className={adminTable.cell}>
-                                {article.authorName ?? <span className={adminStyles.rowDetail}>Not recorded</span>}
-                              </td>
-                            )}
-                            <td data-label="First published" className={`${adminTable.cell} ${sort.key === "published" ? "" : adminTable.phoneHidden}`}>
-                              {article.publishedAt
-                                ? <time dateTime={article.publishedAt.toISOString()}>{siteDate.format(article.publishedAt)}</time>
-                                : <span className={adminStyles.rowDetail}>Not recorded</span>}
-                            </td>
-                            <td data-label="Last edited" className={adminTable.cell}>
-                              <time dateTime={edited.toISOString()}>{siteDate.format(edited)}</time>
-                              {showAttribution && (
-                                <span className={adminStyles.rowDetail}>{editorName ?? "Editor not recorded"}</span>
-                              )}
-                            </td>
+                            <ArticleEditCells
+                              authorName={article.authorName}
+                              publishedAt={article.publishedAt}
+                              edited={edited}
+                              editorName={editorName}
+                              showAttribution={showAttribution}
+                              sortedByPublished={sort.key === "published"}
+                            />
                             <td className={adminTable.actions}>
                               <div className={adminTable.actionList}>
                                 <AdminEditLink href={href} title={article.title} />

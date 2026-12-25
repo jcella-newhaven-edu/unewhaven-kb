@@ -4,9 +4,11 @@ import { adminStyles, adminTable } from "@/app/admin/admin-styles";
 const classes = (value: string) => value.split(/\s+/);
 
 describe("admin form and table styles", () => {
-  it("bolds plain span labels but not HeroUI hints and errors, which carry data-slot", () => {
+  it("bolds plain span labels and HeroUI labels, but not HeroUI hints and errors, which carry data-slot", () => {
     const field = classes(adminStyles.field);
     expect(field).toContain("[&>span:not([data-slot])]:font-semibold");
+    // A Select's HeroUI Label is a <span data-slot="label">; tests/admin-field-labels.test.tsx renders one.
+    expect(field).toContain("[&>[data-slot=label]]:font-semibold");
     expect(field).not.toContain("[&>span]:font-semibold");
     expect(field).toContain("[&>[data-slot=description]]:text-kb-muted");
   });
@@ -16,7 +18,7 @@ describe("admin form and table styles", () => {
   });
 
   it("aligns every table cell to the top, so short cells line up with the first line of tall ones", () => {
-    for (const cell of [adminTable.name, adminTable.cell, adminTable.actions]) expect(classes(cell)).toContain("align-top");
+    for (const cell of [adminTable.name, adminTable.cell, adminTable.plainCell, adminTable.actions]) expect(classes(cell)).toContain("align-top");
   });
 
   it("gives the actions cell the full width of a phone card, without a label", () => {
@@ -24,5 +26,12 @@ describe("admin form and table styles", () => {
     expect(actions).toContain("max-[52rem]:col-span-full");
     expect(actions.some((name) => name.includes("content-[attr(data-label)]"))).toBe(false);
     expect(classes(adminTable.phoneHidden)).toEqual(["max-[52rem]:hidden"]);
+  });
+
+  it("shows a cell whose content names itself, like the status chips, without a label on phone cards", () => {
+    const plain = classes(adminTable.plainCell);
+    expect(plain.some((name) => name.includes("content-[attr(data-label)]"))).toBe(false);
+    // Otherwise it looks like any other cell.
+    expect(plain).toEqual(classes(adminTable.cell).filter((name) => !name.includes("before:")));
   });
 });
