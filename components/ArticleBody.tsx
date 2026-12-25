@@ -5,6 +5,7 @@ import { Accordion, Tabs } from "@heroui/react";
 import { defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
 import { validArticleImageSrc } from "@/lib/article-media";
 import ArticleAlert from "./ArticleAlert";
+import TableScroll from "./TableScroll";
 
 type ArticleMark = NonNullable<JSONContent["marks"]>[number];
 type RendererOptions = Parameters<typeof renderJSONContentToReactElement<ArticleMark, JSONContent>>[0];
@@ -16,6 +17,15 @@ function safeHref(value: unknown) {
   const href = value.trim();
   return /^(https?:\/\/|mailto:|#|\/(?![/\\]))/i.test(href) ? href : undefined;
 }
+
+const tableCell = [
+  // On phones the sticky column is narrower and the others wider, so rows need fewer lines.
+  "min-w-40 px-3 py-2 first:min-w-24 sm:min-w-32 sm:first:min-w-32",
+  "first:sticky first:start-0 first:z-1",
+  // Once scrolled, a line and a shadow on its end edge, as the next column's border scrolls away.
+  "group-data-[scrolled]/table:first:shadow-[inset_-1px_0_var(--kb-line),0.375rem_0_0.5rem_-0.25rem_color-mix(in_srgb,var(--kb-heading)_22%,transparent)]",
+  "rtl:group-data-[scrolled]/table:first:shadow-[inset_1px_0_var(--kb-line),-0.375rem_0_0.5rem_-0.25rem_color-mix(in_srgb,var(--kb-heading)_22%,transparent)]",
+].join(" ");
 
 const nodeMapping = {
   doc: ({ children }) => <>{children}</>,
@@ -106,7 +116,8 @@ const nodeMapping = {
     );
   },
   articleTab: ({ children }) => <>{children}</>,
-  // Wide tables scroll sideways inside a named region that takes keyboard focus, like code blocks.
+  // Wide tables scroll sideways inside a named region that takes keyboard focus, like code blocks,
+  // with the first column kept in view and the edges shaded while columns are hidden (TableScroll).
   // Saved tables always start with a header row, which becomes the <thead>.
   table: ({ node, children }) => {
     const rows = Children.toArray(children);
@@ -116,25 +127,22 @@ const nodeMapping = {
       ? node.attrs.accessibleLabel
       : "Table";
     return (
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label={label}
-        className="my-5 max-w-full overflow-x-auto rounded-lg border border-kb-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
-        <table className="w-full border-collapse text-left text-[0.9375rem] leading-normal [&_p]:my-0 [&_p]:max-w-none [&_p+p]:mt-1.5">
+      <TableScroll label={label}>
+        <table className="w-full border-collapse text-start wrap-break-word text-[0.9375rem] leading-normal [&_p]:my-0 [&_p]:max-w-none [&_p+p]:mt-1.5">
           {hasHeader && <thead className="bg-kb-panel text-kb-heading">{rows[0]}</thead>}
           <tbody>{hasHeader ? rows.slice(1) : rows}</tbody>
         </table>
-      </div>
+      </TableScroll>
     );
   },
   tableRow: ({ children }) => <tr className="border-b border-kb-line last:border-b-0">{children}</tr>,
+  // The first cell of each row sticks to the start edge with an opaque background, so columns
+  // scroll under it.
   tableHeader: ({ children }) => (
-    <th scope="col" className="min-w-32 px-3 py-2 align-bottom font-semibold [&+th]:border-s [&+th]:border-kb-line">{children}</th>
+    <th scope="col" className={`${tableCell} text-start align-bottom font-semibold first:bg-kb-panel [&+th]:border-s [&+th]:border-kb-line`}>{children}</th>
   ),
   tableCell: ({ children }) => (
-    <td className="min-w-32 px-3 py-2 align-top text-foreground [&+td]:border-s [&+td]:border-kb-line">{children}</td>
+    <td className={`${tableCell} align-top text-foreground first:bg-background [&+td]:border-s [&+td]:border-kb-line`}>{children}</td>
   ),
   articleAccordion: ({ node, children }) => {
     if (!node.content?.length) return null;
