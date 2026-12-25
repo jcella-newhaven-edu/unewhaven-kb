@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { errorPageStyles } from "./error-styles";
 
 // Shown when a public page fails to render (for example, the database is unreachable).
@@ -41,6 +42,10 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
           Go to the home page
         </Link>
       </div>
+
+      {/* Static, so it shows even when the database is what failed. No copy button: the
+          reference above identifies the failure better than the address does. */}
+      <NeedMoreHelp showCopyLink={false} className="mt-14 max-w-3xl" />
     </main>
   );
 }

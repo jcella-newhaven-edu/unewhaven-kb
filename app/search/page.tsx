@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs, Button } from "@heroui/react";
-import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { FULL_SEARCH_RESULT_LIMIT, searchArticles } from "@/lib/data/search";
 import ArticleList from "../article-list";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
+import NoResults from "./no-results";
 import { ResultsHeading, SearchFormElement } from "./search-focus";
 
 export const metadata: Metadata = { title: "Search" };
@@ -22,18 +22,25 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   const results = await searchArticles(query, FULL_SEARCH_RESULT_LIMIT + 1);
   const hasMore = results.length > FULL_SEARCH_RESULT_LIMIT;
 
+  if (results.length === 0) {
+    return (
+      <>
+        <ResultsHeading key={query} className={`mt-8 max-w-[50.625rem] rounded-sm text-2xl leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading wrap-anywhere ${browseFocus}`}>
+          No articles match “{query}”
+        </ResultsHeading>
+        <NoResults />
+      </>
+    );
+  }
+
   return (
     <>
       <ResultsHeading key={query} className={`${styles.status} rounded-sm font-normal ${browseFocus}`}>
         {hasMore
           ? `Showing the first ${FULL_SEARCH_RESULT_LIMIT} matches for “${query}”.`
-          : results.length === 0
-            ? `No articles match “${query}”.`
-            : `${results.length} ${results.length === 1 ? "article matches" : "articles match"} “${query}”`}
+          : `${results.length} ${results.length === 1 ? "article matches" : "articles match"} “${query}”`}
       </ResultsHeading>
-      {results.length > 0
-        ? <ArticleList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} className="mt-6 max-w-[50.625rem]" />
-        : <NeedMoreHelp className="mt-6 max-w-[50.625rem]" />}
+      <ArticleList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} className="mt-6 max-w-[50.625rem]" />
     </>
   );
 }
