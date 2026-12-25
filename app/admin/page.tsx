@@ -17,6 +17,7 @@ import { adminStyles, adminTable } from "./admin-styles";
 import { MoveToTrash } from "./articles/move-to-trash";
 import MarkReviewed from "./articles/mark-reviewed";
 import { AdminEditLink } from "./row-actions";
+import { TabLabel } from "./tab-label";
 import { compareSortValues, MobileSort, nextSort, parseSort, SortHeader, type SortColumn, type SortState } from "./table-sort";
 
 type AdminSearch = {
@@ -188,9 +189,9 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                         href={articleListHref({ ...filters, status: value })}
                         aria-current={value === current ? "page" : undefined}
                         prefetch={false}
-                        className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[42rem]:px-[calc(0.5rem-1px)]`}
+                        className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[42rem]:px-2`}
                       >
-                        {label}
+                        <TabLabel current={value === current}>{label}</TabLabel>
                         <span className="min-w-[1.2rem] text-end text-xs text-kb-muted max-[42rem]:min-w-0">{counts[value]}</span>
                       </Link>
                     ))}

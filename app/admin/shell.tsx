@@ -7,6 +7,7 @@ import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, ClockIcon, DocumentTe
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import AdminBar from "./admin-bar";
 import { adminStyles } from "./admin-styles";
+import { TabLabel } from "./tab-label";
 import { AdminVersion } from "./version";
 
 type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
@@ -29,8 +30,8 @@ const sections = [
 const adminOnlySections: ReadonlySet<AdminSection> = new Set(["users", "search-insights", "alerts", "activity", "trash"]);
 
 // The links look like the Articles page's status tabs (adminStyles.tab): the current page is a
-// raised, outlined pill like HeroUI's selected tab, with no line under it. The focus outline is
-// drawn inside the link, so the scrolling row on phones doesn't clip it.
+// raised pill like HeroUI's selected tab, with a bold label and no line under it. The focus outline
+// is drawn inside the link, so the scrolling row on phones doesn't clip it.
 const menuLink = `${adminStyles.tab} flex items-center gap-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[42rem]:min-h-11 max-[42rem]:flex-none`;
 
 const heading = "m-0 text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.1] font-[740] tracking-[-0.045em] text-kb-heading";
@@ -129,7 +130,7 @@ export function AdminHeader({
               className={menuLink}
             >
               <Icon aria-hidden="true" className="size-4 shrink-0" />
-              {label}
+              <TabLabel current={section === id}>{label}</TabLabel>
             </Link>
           ))}
         </AdminBar>

@@ -49,4 +49,16 @@ describe("admin form and table styles", () => {
       for (const [, next] of cells) expect(next, file).toBe("<div className={adminTable.actionList}>");
     }
   });
+
+  it("marks the current tab like HeroUI's selected tab, without an outline, on the menu and the Articles status tabs", () => {
+    const tab = classes(adminStyles.tab);
+    expect(tab).toEqual(expect.arrayContaining(["aria-[current=page]:bg-segment", "aria-[current=page]:shadow-surface", "aria-[current=page]:text-kb-heading"]));
+    expect(tab.some((name) => /(^|:)border(-|$)/.test(name))).toBe(false);
+    // Both rows of tabs use the shared style and the label that turns bold on the current tab.
+    for (const file of ["shell.tsx", "page.tsx"]) {
+      const source = readFileSync(new URL(`../app/admin/${file}`, import.meta.url), "utf8");
+      expect(source, file).toContain("${adminStyles.tab} ");
+      expect(source, file).toMatch(/<TabLabel current=\{[^}]+\}>\{label\}<\/TabLabel>/);
+    }
+  });
 });

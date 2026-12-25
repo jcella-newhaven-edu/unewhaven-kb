@@ -53,7 +53,8 @@ describe.each(["light", "dark"] as const)("outlined controls in the %s theme", (
 });
 
 // The current admin tab (adminStyles.tab) is filled with HeroUI's --segment, the colour of its
-// selected tab, which app/globals.css doesn't override: white in light, an oklch grey in dark.
+// selected tab, which app/globals.css doesn't override: white in light, an oklch grey in dark. Like
+// HeroUI's, it has no outline; its bold label is what marks it beyond the fill.
 const heroui = readFileSync(new URL("../node_modules/@heroui/styles/dist/themes/default/variables.css", import.meta.url), "utf8");
 
 function heroColor(name: string, occurrence: number): string {
@@ -89,10 +90,6 @@ describe.each([["light", 0], ["dark", 1]] as const)("the current admin tab in th
 
   it("reads HeroUI's selected-tab fill", () => {
     expect(fill).toBe(theme === "light" ? "#ffffff" : "#46464c");
-  });
-
-  it("has an edge that stands out from the tab track at 3:1", () => {
-    expect(ratio(hex(theme, "--kb-control-line"), hex(theme, "--kb-panel"))).toBeGreaterThanOrEqual(3);
   });
 
   it("has heading-coloured text and muted counts at 4.5:1", () => {

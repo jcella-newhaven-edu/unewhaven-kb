@@ -27,26 +27,30 @@ describe("admin menu bar", () => {
     const navigation = screen.getByRole("navigation", { name: "Administration" });
     const current = within(navigation).getByRole("link", { name: "Trash" });
     expect(current.getAttribute("aria-current")).toBe("page");
-    // Marked the same way as the Articles page's status tabs: a raised pill like HeroUI's selected
-    // tab, with an edge that doesn't rely on colour and no line under it.
+    // Marked the same way as the Articles page's status tabs: HeroUI's selected tab, a raised pill
+    // with no outline and no line under it, and a bold label so it isn't marked by the fill alone.
     const classes = current.className.split(" ");
     expect(classes).toEqual(expect.arrayContaining(adminStyles.tab.split(" ")));
     expect(classes).toEqual(expect.arrayContaining([
       "rounded-md",
       "aria-[current=page]:bg-segment",
       "aria-[current=page]:shadow-surface",
-      "aria-[current=page]:border-kb-control-line",
       "aria-[current=page]:text-kb-heading",
     ]));
     for (const link of within(navigation).getAllByRole("link")) {
-      // Every link has a 1px edge, transparent unless it's current, so the current one is the same
-      // size.
-      expect(link.className.split(" ")).toEqual(expect.arrayContaining(["border", "border-transparent"]));
-      // No line under the current page.
-      expect(link.className).not.toMatch(/inset|border-b|underline/);
+      // No outline, so the current page can't be mistaken for an outlined row button, and no line
+      // under it.
+      expect(link.className).not.toMatch(/(^|\s)(\S+:)?border(-|\s|$)|inset|underline/);
       // A hovered link gets the tint, but the current one doesn't, so the two never look alike.
       expect(link.className.split(" ")).toEqual(expect.arrayContaining(["not-aria-[current=page]:hover:bg-kb-hover"]));
       expect(link.className).not.toMatch(/(^|\s)hover:bg-|aria-\[current=page\]:bg-kb-hover/);
+      // Only the current page's label is bold, and every label reserves the bold width, so the
+      // links don't move when another page is current.
+      const [shown, spacer] = link.querySelectorAll<HTMLElement>("span > span");
+      expect(shown.classList.contains("font-bold")).toBe(link === current);
+      expect(spacer.textContent).toBe(shown.textContent);
+      expect(spacer.getAttribute("aria-hidden")).toBe("true");
+      expect(spacer.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "font-bold"]));
     }
     expect(within(navigation).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(1);
 
