@@ -7,6 +7,7 @@ import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import TopicIcon from "@/components/TopicIcon";
+import { withLastWord } from "@/components/text-wrap";
 import { getArticlesByTopics } from "@/lib/data/articles";
 import { getSubtopics, getTopicTrail } from "@/lib/data/topics";
 import ArticleList from "../../article-list";
@@ -90,12 +91,16 @@ async function TopicContent({ params }: Pick<PageProps<"/topics/[topic]">, "para
                 </span>
                 <div className="min-w-0">
                   <h2 id={headingId} className="text-xl font-bold tracking-tight text-kb-heading wrap-anywhere">
+                    {/* Inline, with the chevron kept with the last word, so it always sits right after
+                        the title instead of jumping to the far edge when the title wraps. */}
                     <Link
                       href={`/topics/${encodeURIComponent(subtopic.slug)}`}
-                      className={`group inline-flex items-center gap-2 rounded-sm hover:underline hover:underline-offset-4 ${browseFocus}`}
+                      className={`group rounded-sm hover:underline hover:underline-offset-4 ${browseFocus}`}
                     >
-                      <span>{subtopic.title}</span>
-                      <ChevronRightIcon aria-hidden="true" className="size-4 shrink-0 text-kb-muted group-hover:text-link" />
+                      {withLastWord(
+                        subtopic.title,
+                        <ChevronRightIcon aria-hidden="true" className="ms-1.5 inline size-4 align-[-0.0625em] text-kb-muted group-hover:text-link rtl:rotate-180" />,
+                      )}
                     </Link>
                   </h2>
                   {subtopic.description && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-kb-muted wrap-anywhere">{subtopic.description}</p>}

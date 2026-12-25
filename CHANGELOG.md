@@ -43,6 +43,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - An article's **On this page** outline ends with a link to the **Contact the Help Desk** panel. On narrower screens the outline opens from a taller row with a chevron instead of the browser's triangle.
 - Article titles are smaller on phones and balance their lines, so a long title takes fewer lines.
 - Breadcrumbs on every page are a navigation landmark with the same name, "Breadcrumbs".
+- On the narrowest phones, the home page's search box shows a shorter hint, "Search by task or error", instead of cutting it off, and "Wi-Fi" in **Common tasks** and the home page's topics no longer breaks at its hyphen.
+- On topic pages, the chevron after a subtopic's name always sits right after the name, instead of moving to the far edge when the name wraps.
 
 ### Fixed
 

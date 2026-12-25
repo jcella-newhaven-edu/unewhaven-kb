@@ -14,6 +14,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SearchTrigger } from "@/components/SearchDialog";
 import TopicIcon from "@/components/TopicIcon";
+import { keepHyphenatedWords } from "@/components/text-wrap";
 import { getRecentArticles, resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { getAllTopics, getTopics } from "@/lib/data/topics";
 import { shortDate } from "@/lib/date-format";
@@ -104,7 +105,7 @@ async function TopicCards() {
               </span>
               <div className="min-w-0 sm:col-span-2 sm:row-start-2">
                 <Card.Title className="text-[0.9375rem] leading-[1.18] font-bold tracking-[-0.04em] text-kb-heading sm:text-[1.0625rem]">
-                  {topic.title}
+                  {keepHyphenatedWords(topic.title)}
                 </Card.Title>
                 {topic.description && (
                   <Card.Description className="mt-0.5 line-clamp-1 text-[0.8125rem] leading-[1.48] text-kb-muted sm:mt-1 sm:line-clamp-none sm:text-sm">
@@ -142,7 +143,7 @@ function CommonTasks({ publishedGuides }: { publishedGuides: Map<string, string>
         const label = (
           <>
             <Icon aria-hidden="true" className="size-5 flex-none text-link max-[33.125rem]:size-4" />
-            <span className="underline-offset-4 group-hover:underline">{title}</span>
+            <span className="underline-offset-4 group-hover:underline">{keepHyphenatedWords(title)}</span>
             <ChevronRightIcon aria-hidden="true" className="ms-auto size-3.75 flex-none text-kb-muted" />
           </>
         );
@@ -214,8 +215,10 @@ export default function Home() {
               className="group/search mt-6.5 flex h-auto min-h-15.25 w-full max-w-[33.4375rem] items-center gap-3 rounded-[0.8125rem] border border-white bg-white p-1.75 ps-4 text-start text-[#14243e] scheme-light focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-unh-secondary data-[focus-visible]:outline-3 data-[focus-visible]:outline-offset-4 data-[focus-visible]:outline-unh-secondary data-[hovered]:bg-white data-[pressed]:bg-white max-[33.125rem]:mt-4.5 max-[33.125rem]:min-h-13 max-[33.125rem]:gap-1.75 max-[33.125rem]:p-1.25 max-[33.125rem]:ps-2.5"
             >
               <MagnifyingGlassIcon aria-hidden="true" className="size-5 flex-none text-[#496184]" />
+              {/* A shorter hint on the narrowest phones, where the full one would be cut off. */}
               <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-normal text-[#566783] max-[33.125rem]:text-[0.8125rem]">
-                Search by task, service, or error
+                <span className="max-[23rem]:hidden">Search by task, service, or error</span>
+                <span className="hidden max-[23rem]:inline">Search by task or error</span>
               </span>
               <span
                 className="grid min-h-10.5 flex-none place-items-center rounded-[0.625rem] bg-unh-secondary px-4.25 font-bold text-[#14243e] group-hover/search:bg-[#ffda68] group-data-[hovered]/search:bg-[#ffda68] max-[33.125rem]:min-h-10 max-[33.125rem]:px-2.5 max-[33.125rem]:text-[0.8125rem]"
