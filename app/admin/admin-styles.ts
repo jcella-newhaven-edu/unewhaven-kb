@@ -12,9 +12,13 @@ export const adminStyles = {
   rowLink: `justify-self-start wrap-anywhere text-[0.9375rem] font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 ${focusOutline}`,
   detailsPanel: "min-w-0 rounded-xl border border-kb-line bg-kb-panel p-4 [&_h2]:mb-3 [&_h2]:text-[0.9375rem] [&_h2]:font-semibold [&_h2]:text-kb-heading [&_dl]:grid [&_dl]:gap-2.5 [&_dt]:text-xs [&_dt]:text-kb-muted [&_dd]:wrap-anywhere [&_dd]:text-sm [&_dd]:text-kb-heading",
   // A tab in a row of tabs on a --kb-panel track: the admin menu and the Articles page's status
-  // tabs. The current one (aria-current="page") has the hover tint and heading-coloured text, with
-  // no border, shadow or line under it. Add layout and a focus outline where it's used.
-  tab: "rounded-md px-[0.7rem] py-[0.4rem] text-sm font-semibold text-kb-muted hover:bg-kb-hover hover:text-kb-heading aria-[current=page]:bg-kb-hover aria-[current=page]:text-kb-heading",
+  // tabs. The current one (aria-current="page") is a raised pill like HeroUI's selected tab: its
+  // tab indicator's fill (white in light, a lighter grey in dark) and shadow, heading-coloured text,
+  // and an edge in --kb-control-line all round, so it stands out from the track at 3:1 in both
+  // themes without relying on colour. There's no line under it. The other tabs have a transparent
+  // edge, so they're the same size, and only they get the hover tint, so a hovered tab can't look
+  // current. Add layout and a focus outline where it's used.
+  tab: "rounded-md border border-transparent px-[calc(0.7rem-1px)] py-[calc(0.4rem-1px)] text-sm font-semibold text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:border-kb-control-line aria-[current=page]:bg-segment aria-[current=page]:text-kb-heading aria-[current=page]:shadow-surface",
   form: "grid max-w-3xl gap-4",
   fields: "grid min-w-0 gap-4 rounded-xl border border-kb-line p-4 sm:p-6",
   // content-start keeps the label and control together at the top when a field beside it is

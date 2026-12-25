@@ -188,7 +188,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                         href={articleListHref({ ...filters, status: value })}
                         aria-current={value === current ? "page" : undefined}
                         prefetch={false}
-                        className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[42rem]:px-2`}
+                        className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[42rem]:px-[calc(0.5rem-1px)]`}
                       >
                         {label}
                         <span className="min-w-[1.2rem] text-end text-xs text-kb-muted max-[42rem]:min-w-0">{counts[value]}</span>

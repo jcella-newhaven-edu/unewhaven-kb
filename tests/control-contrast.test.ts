@@ -51,3 +51,52 @@ describe.each(["light", "dark"] as const)("outlined controls in the %s theme", (
     }
   });
 });
+
+// The current admin tab (adminStyles.tab) is filled with HeroUI's --segment, the colour of its
+// selected tab, which app/globals.css doesn't override: white in light, an oklch grey in dark.
+const heroui = readFileSync(new URL("../node_modules/@heroui/styles/dist/themes/default/variables.css", import.meta.url), "utf8");
+
+function heroColor(name: string, occurrence: number): string {
+  const value = [...heroui.matchAll(new RegExp(`${name}:\\s*([^;]+);`, "g"))][occurrence]?.[1].trim();
+  if (!value) throw new Error(`HeroUI doesn't set ${name}`);
+  const reference = value.match(/^var\((--[\w-]+)\)$/);
+  return reference ? heroColor(reference[1], 0) : oklchToHex(value);
+}
+
+function oklchToHex(value: string) {
+  const parts = value.match(/^oklch\(([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)\)$/);
+  if (!parts) throw new Error(`Can't read ${value}`);
+  const lightness = Number(parts[1]) / (parts[2] ? 100 : 1);
+  const [chroma, hue] = [Number(parts[3]), (Number(parts[4]) * Math.PI) / 180];
+  const [a, b] = [chroma * Math.cos(hue), chroma * Math.sin(hue)];
+  const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const linear = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return `#${linear.map((channel) => {
+    const clamped = Math.min(1, Math.max(0, channel));
+    const encoded = clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055;
+    return Math.round(encoded * 255).toString(16).padStart(2, "0");
+  }).join("")}`;
+}
+
+describe.each([["light", 0], ["dark", 1]] as const)("the current admin tab in the %s theme", (theme, occurrence) => {
+  const fill = heroColor("--segment", occurrence);
+
+  it("reads HeroUI's selected-tab fill", () => {
+    expect(fill).toBe(theme === "light" ? "#ffffff" : "#46464c");
+  });
+
+  it("has an edge that stands out from the tab track at 3:1", () => {
+    expect(ratio(hex(theme, "--kb-control-line"), hex(theme, "--kb-panel"))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("has heading-coloured text and muted counts at 4.5:1", () => {
+    expect(ratio(hex(theme, "--kb-heading"), fill)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(hex(theme, "--kb-muted"), fill)).toBeGreaterThanOrEqual(4.5);
+  });
+});
