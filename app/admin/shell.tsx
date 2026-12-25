@@ -28,6 +28,12 @@ const sections = [
 // Sections only administrators see. Their pages and actions check the role too.
 const adminOnlySections: ReadonlySet<AdminSection> = new Set(["users", "search-insights", "alerts", "activity", "trash"]);
 
+// The current page is a raised pill, like the selected tab in HeroUI's Tabs: its tab indicator's
+// surface colour and shadow, with an edge in --kb-control-line so it stands out from the bar at 3:1
+// in both themes, and heading-coloured text. Every link has a transparent border, so the current
+// one is the same size. Other links get a faint tint on hover.
+const menuLink = "flex items-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-[0.7rem] py-1.5 text-sm font-[620] text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:border-kb-control-line aria-[current=page]:bg-segment aria-[current=page]:text-kb-heading aria-[current=page]:shadow-surface focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[42rem]:min-h-11 max-[42rem]:flex-none";
+
 const heading = "m-0 text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.1] font-[740] tracking-[-0.045em] text-kb-heading";
 
 export function AdminPage({ children }: { children: ReactNode }) {
@@ -121,7 +127,7 @@ export function AdminHeader({
               href={href}
               prefetch={false}
               aria-current={section === id ? "page" : undefined}
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-[0.4rem] px-[0.7rem] py-[0.45rem] text-sm font-[620] text-kb-muted hover:bg-kb-hover hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:text-kb-heading aria-[current=page]:shadow-[inset_0_-2px_0_var(--kb-heading)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus max-[42rem]:min-h-11 max-[42rem]:flex-none"
+              className={menuLink}
             >
               <Icon aria-hidden="true" className="size-4 shrink-0" />
               {label}

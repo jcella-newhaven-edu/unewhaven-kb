@@ -26,8 +26,18 @@ describe("admin menu bar", () => {
     const navigation = screen.getByRole("navigation", { name: "Administration" });
     const current = within(navigation).getByRole("link", { name: "Trash" });
     expect(current.getAttribute("aria-current")).toBe("page");
-    // Shown by a line under the link as well as its background, not by colour alone.
-    expect(current.className).toContain("aria-[current=page]:shadow-[inset_0_-2px_0_var(--kb-heading)]");
+    // A raised pill like HeroUI's selected tab, with an edge that stands out from the bar, not
+    // colour alone, and no line under it.
+    const classes = current.className.split(" ");
+    for (const token of ["aria-[current=page]:bg-segment", "aria-[current=page]:shadow-surface", "aria-[current=page]:border-kb-control-line", "aria-[current=page]:text-kb-heading", "rounded-full"]) {
+      expect(classes).toContain(token);
+    }
+    expect(current.className).not.toMatch(/inset/);
+    // Every link has the same border width, so the current one is the same size as the others,
+    // and only the others get the hover tint.
+    for (const link of within(navigation).getAllByRole("link")) {
+      expect(link.className.split(" ")).toEqual(expect.arrayContaining(["border", "border-transparent", "not-aria-[current=page]:hover:bg-kb-hover"]));
+    }
     expect(within(navigation).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(1);
 
     const signOut = screen.getByRole("button", { name: "Sign out" });

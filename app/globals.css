@@ -38,11 +38,14 @@
   --kb-panel: #f2f5fa;
   --kb-hover: #e9eef6;
   --kb-highlight: #eaf0fb;
+  /* The edge of a control that must stand out at 3:1, such as the admin menu's current page:
+     3.59:1 on --background, 3.28:1 on --kb-panel, 3.08:1 on --kb-hover. */
+  --kb-control-line: #7b889e;
   --kb-hero-start: var(--color-unh-primary);
   --kb-hero-end: #233b60;
   --kb-theme-transition:
     --background, --foreground, --surface, --border, --kb-heading, --kb-muted,
-    --kb-line, --kb-panel, --kb-hover, --kb-highlight, --kb-hero-start, --kb-hero-end;
+    --kb-line, --kb-panel, --kb-hover, --kb-highlight, --kb-control-line, --kb-hero-start, --kb-hero-end;
 }
 
 .dark {
@@ -61,6 +64,8 @@
   --kb-panel: #222225;
   --kb-hover: #2c2c30;
   --kb-highlight: #34353b;
+  /* 3.92:1 on --background, 3.47:1 on --kb-panel, 3.04:1 on --kb-hover. */
+  --kb-control-line: #75757d;
   --kb-hero-start: #232328;
   --kb-hero-end: #303139;
 }
@@ -126,6 +131,12 @@
   initial-value: #eaf0fb;
 }
 
+@property --kb-control-line {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7b889e;
+}
+
 @property --kb-hero-start {
   syntax: "<color>";
   inherits: true;
@@ -148,6 +159,7 @@
   --color-kb-panel: var(--kb-panel);
   --color-kb-hover: var(--kb-hover);
   --color-kb-highlight: var(--kb-highlight);
+  --color-kb-control-line: var(--kb-control-line);
 }
 
 @utility kb-shell {
