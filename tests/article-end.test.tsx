@@ -7,6 +7,7 @@ import { ArticleHeader, MobileOutline, OutlineHelpLink } from "@/components/Arti
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import PageBreadcrumbs, { BREADCRUMBS_LABEL } from "@/components/PageBreadcrumbs";
 import { endCard, endCardHeading } from "@/components/end-card-styles";
+import { browseStyles } from "@/app/browse-styles";
 import { axeViolations } from "./axe";
 
 vi.mock("@/app/articles/feedback-actions", () => ({ submitArticleFeedback: vi.fn() }));
@@ -78,12 +79,17 @@ describe("the article outline", () => {
 });
 
 describe("the article title", () => {
-  it("is smaller on phones and balances its lines", () => {
+  it("is smaller on phones and balances its lines, in the other page titles' weight", () => {
     render(<ArticleHeader title="Connect to the secure campus wireless network" summary="" />);
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.className).toContain("text-[clamp(1.625rem,1.1rem+2vw,2.5rem)]");
     expect(title.className).toContain("text-balance");
-    expect(title.className).toContain("font-bold");
+    // Same weight and tracking as browseStyles.heading, used by All guides, Topics and Search.
+    for (const token of ["font-[750]", "tracking-[-0.045em]"]) {
+      expect(browseStyles.heading.split(" ")).toContain(token);
+      expect(title.className.split(" ")).toContain(token);
+    }
+    expect(title.className).not.toContain("font-bold");
   });
 });
 

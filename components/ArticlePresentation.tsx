@@ -14,7 +14,9 @@ export function ArticleHeader({
 }) {
   return (
     <header>
-      <h1 className="m-0 text-[clamp(1.625rem,1.1rem+2vw,2.5rem)] leading-[1.12] font-bold tracking-[-0.025em] text-balance text-kb-heading">
+      {/* The weight and tracking of the other page titles, at a smaller size that balances its
+          lines, so a long title takes fewer lines on phones. */}
+      <h1 className="m-0 text-[clamp(1.625rem,1.1rem+2vw,2.5rem)] leading-[1.12] font-[750] tracking-[-0.045em] text-balance text-kb-heading">
         {title}
       </h1>
       {summary && <p className="mt-3 max-w-[40rem] text-[1.0625rem] leading-[1.55] text-kb-muted">{summary}</p>}
