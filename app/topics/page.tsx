@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs, Card, CardDescription } from "@heroui/react";
+import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import TopicIcon from "@/components/TopicIcon";
 import { getTopics } from "@/lib/data/topics";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
@@ -15,10 +16,10 @@ const count = (n: number) => `${n} ${n === 1 ? "article" : "articles"}`;
 export default function TopicsPage() {
   return (
     <main className={styles.shell}>
-      <Breadcrumbs>
+      <PageBreadcrumbs>
         <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
         <Breadcrumbs.Item>Topics</Breadcrumbs.Item>
-      </Breadcrumbs>
+      </PageBreadcrumbs>
 
       <h1 className={styles.heading}>All topics</h1>
       <p className={styles.intro}>Browse guides and how-tos by subject.</p>

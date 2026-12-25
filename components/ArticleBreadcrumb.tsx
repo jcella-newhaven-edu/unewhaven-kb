@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
+import { BREADCRUMBS_LABEL } from "./PageBreadcrumbs";
 
 const crumbLink = "rounded-sm text-link underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
@@ -15,7 +16,7 @@ export default function ArticleBreadcrumb({ trail }: { trail: { slug: string; ti
   }))];
   const parent = crumbs[crumbs.length - 1];
   return (
-    <nav aria-label="Breadcrumb" className="mb-[1.8rem] text-sm leading-5 max-[791px]:-mt-2.5 max-[791px]:mb-3.5">
+    <nav aria-label={BREADCRUMBS_LABEL} className="mb-[1.8rem] text-sm leading-5 max-[791px]:-mt-2.5 max-[791px]:mb-3.5">
       <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 max-[791px]:hidden">
         {crumbs.map(({ href, title }, index) => (
           <li key={href} className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">

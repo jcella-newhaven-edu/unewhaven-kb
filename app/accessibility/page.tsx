@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@heroui/react";
+import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { browseStyles as styles } from "../browse-styles";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
 import { LAST_REVIEWED, reviewDate } from "./last-reviewed";
@@ -30,10 +31,10 @@ const link = "rounded-sm font-[650] text-link underline underline-offset-4 focus
 export default function AccessibilityPage() {
   return (
     <main className={styles.shell}>
-      <Breadcrumbs>
+      <PageBreadcrumbs>
         <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
         <Breadcrumbs.Item>Accessibility</Breadcrumbs.Item>
-      </Breadcrumbs>
+      </PageBreadcrumbs>
 
       <h1 className={styles.heading}>Accessibility</h1>
       <p className={styles.intro}>
@@ -78,7 +79,7 @@ export default function AccessibilityPage() {
           <p className={paragraph}>
             If something on this site is hard to use or doesn’t work with the technology you use, please let us know.{" "}
             <a href={KACE_PORTAL_URL} className={link}>Submit a ticket</a> or see{" "}
-            <a href={IT_SUPPORT_URL} className={link}>IT Support contact information</a>.
+            <a href={IT_SUPPORT_URL} className={link}>Help Desk contact information</a>.
           </p>
           <p className={paragraph}>
             It helps to include the address of the page, what you were trying to do, and the browser and any assistive

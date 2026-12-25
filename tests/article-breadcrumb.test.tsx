@@ -11,7 +11,7 @@ const trail = [
 describe("ArticleBreadcrumb", () => {
   it("lists Home and the topics, but not the article the h1 already names", () => {
     render(<ArticleBreadcrumb trail={trail} />);
-    const nav = screen.getByRole("navigation", { name: "Breadcrumb" });
+    const nav = screen.getByRole("navigation", { name: "Breadcrumbs" });
     const items = within(within(nav).getByRole("list")).getAllByRole("listitem");
     expect(items.map((item) => [item.textContent, within(item).getByRole("link").getAttribute("href")])).toEqual([
       ["Home", "/"],

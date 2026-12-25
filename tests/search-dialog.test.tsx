@@ -175,11 +175,11 @@ describe("SearchDialog", () => {
 
   it("offers ways to get help only when a query matches nothing", async () => {
     const { user, input, dialog } = await openWithSuggestions();
-    expect(within(dialog).queryByRole("region", { name: "Still need help?" })).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Contact the Help Desk" })).toBeNull();
 
     await search(user, input, "zzz", []);
     expect(screen.getByText("No articles match “zzz”.", { ignore: visibleOnly })).toBeTruthy();
-    const help = within(dialog).getByRole("region", { name: "Still need help?" });
+    const help = within(dialog).getByRole("region", { name: "Contact the Help Desk" });
     expect(within(help).getByRole("heading", { level: 3 })).toBeTruthy();
     expect(within(help).getByRole("link", { name: "Submit a ticket" })).toBeTruthy();
     // The page behind the dialog isn't what the visitor needs help with.

@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 function helpPanel() {
-  return screen.getByRole("region", { name: "Still need help?" });
+  return screen.getByRole("region", { name: "Contact the Help Desk" });
 }
 
 describe("a search with no results", () => {

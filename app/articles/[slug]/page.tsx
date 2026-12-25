@@ -6,11 +6,14 @@ import { getArticle, readingMinutes } from "@/lib/data/articles";
 import { getTopicTrail } from "@/lib/data/topics";
 import { shortDate } from "@/lib/date-format";
 import { prepareArticleBody } from "@/components/ArticleBody";
-import { ArticleHeader, ArticleText, OutlineLinks } from "@/components/ArticlePresentation";
+import { ArticleHeader, ArticleText, MobileOutline, OutlineHelpLink, OutlineLinks } from "@/components/ArticlePresentation";
 import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
 import ArticleFeedback from "@/components/ArticleFeedback";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import TopicSidebar from "@/components/TopicSidebar";
+
+// The Help Desk panel's heading, which both outlines link to.
+const HELP_HEADING_ID = "need-more-help-heading";
 
 // Articles render at request time, so the build needs no database and a restart can't
 // bring back a page that was unpublished. proxy.ts handles old slugs and unknown articles first.
@@ -50,15 +53,10 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
               <span>{readingMinutes(article.bodyText)} min read</span>
             </p>
           </ArticleHeader>
-          {hasOutline && (
-            <details className="mt-[1.125rem] rounded-lg border border-kb-line bg-kb-panel px-[0.8125rem] py-2.5 min-[1071px]:hidden">
-              <summary className="cursor-pointer text-sm font-[650] text-kb-heading">On this page</summary>
-              <div className="mt-1.5 ps-[1.0625rem]"><OutlineLinks headings={headings} /></div>
-            </details>
-          )}
+          {hasOutline && <MobileOutline headings={headings} helpTargetId={HELP_HEADING_ID} className="mt-[1.125rem] min-[1071px]:hidden" />}
           <ArticleText body={content} />
           <ArticleFeedback key={article.slug} slug={article.slug} className="mt-10" />
-          <NeedMoreHelp className="mt-6" />
+          <NeedMoreHelp headingId={HELP_HEADING_ID} className="mt-6" />
         </article>
 
         <TopicSidebar rootSlug={trail[0]?.slug} currentSlug={slug} />
@@ -70,6 +68,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
             <nav aria-labelledby="article-outline">
               <h2 id="article-outline" className="mb-2 text-sm leading-[1.4] font-[720] text-kb-heading">On this page</h2>
               <OutlineLinks headings={headings} />
+              <OutlineHelpLink targetId={HELP_HEADING_ID} className="mt-2 block border-t border-kb-line pt-2.5" />
             </nav>
           </aside>
         )}

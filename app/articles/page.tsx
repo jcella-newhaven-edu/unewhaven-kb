@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { Breadcrumbs } from "@heroui/react";
+import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { getAllArticles } from "@/lib/data/articles";
 import { getAllTopics } from "@/lib/data/topics";
 import ArticleList from "../article-list";
@@ -12,10 +13,10 @@ export const metadata: Metadata = { title: "All guides" };
 export default function ArticlesPage() {
   return (
     <main className={styles.shell}>
-      <Breadcrumbs>
+      <PageBreadcrumbs>
         <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
         <Breadcrumbs.Item>All guides</Breadcrumbs.Item>
-      </Breadcrumbs>
+      </PageBreadcrumbs>
 
       <h1 className={styles.heading}>All guides</h1>
       <p className={styles.intro}>Every published guide and how-to, A to Z.</p>

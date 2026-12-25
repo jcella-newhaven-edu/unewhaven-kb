@@ -6,7 +6,7 @@ import { setClipboard } from "./clipboard";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL, SUPPORT_HOURS, SUPPORT_PHONE, telHref } from "@/lib/site-links";
 
 function panel() {
-  return screen.getByRole("region", { name: "Still need help?" });
+  return screen.getByRole("region", { name: "Contact the Help Desk" });
 }
 
 function stubClipboard(writeText: (text: string) => Promise<void>) {
@@ -16,10 +16,10 @@ function stubClipboard(writeText: (text: string) => Promise<void>) {
 }
 
 describe("NeedMoreHelp", () => {
-  it("links to the KACE portal and the IT Support page in the same tab", () => {
+  it("links to the KACE portal and the Help Desk contact page in the same tab", () => {
     render(<NeedMoreHelp />);
     const ticket = within(panel()).getByRole("link", { name: "Submit a ticket" });
-    const contact = within(panel()).getByRole("link", { name: "IT Support contact information" });
+    const contact = within(panel()).getByRole("link", { name: "Help Desk contact information" });
 
     expect(ticket).toHaveProperty("href", KACE_PORTAL_URL);
     expect(contact).toHaveProperty("href", IT_SUPPORT_URL);

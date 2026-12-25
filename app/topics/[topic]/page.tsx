@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs } from "@heroui/react";
+import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import TopicIcon from "@/components/TopicIcon";
 import { getArticlesByTopics } from "@/lib/data/articles";
 import { getSubtopics, getTopicTrail } from "@/lib/data/topics";
@@ -36,7 +37,7 @@ async function TopicContent({ params }: Pick<PageProps<"/topics/[topic]">, "para
 
   return (
     <>
-      <Breadcrumbs className="flex-wrap">
+      <PageBreadcrumbs className="flex-wrap">
         <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
         <Breadcrumbs.Item href="/topics">Topics</Breadcrumbs.Item>
         {trail.slice(0, -1).map((t) => (
@@ -45,7 +46,7 @@ async function TopicContent({ params }: Pick<PageProps<"/topics/[topic]">, "para
           </Breadcrumbs.Item>
         ))}
         <Breadcrumbs.Item>{topic.title}</Breadcrumbs.Item>
-      </Breadcrumbs>
+      </PageBreadcrumbs>
 
       {/* The icon stays beside the title on phones, so the first article shows on the first screen. */}
       <header className="mt-5 flex items-start gap-3 rounded-2xl border border-kb-line bg-linear-to-br from-kb-panel to-background p-4 sm:gap-5 sm:rounded-3xl sm:p-8">

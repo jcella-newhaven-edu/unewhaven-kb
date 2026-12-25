@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
+import { IconChevronDown } from "@heroui/react";
 import ArticleBody, { type ArticleHeading } from "./ArticleBody";
 
 export function ArticleHeader({
@@ -13,7 +14,7 @@ export function ArticleHeader({
 }) {
   return (
     <header>
-      <h1 className="m-0 text-[clamp(2rem,3.15vw,2.9375rem)] leading-[1.07] font-[750] tracking-[-0.045em] text-kb-heading">
+      <h1 className="m-0 text-[clamp(1.625rem,1.1rem+2vw,2.5rem)] leading-[1.12] font-bold tracking-[-0.025em] text-balance text-kb-heading">
         {title}
       </h1>
       {summary && <p className="mt-3 max-w-[40rem] text-[1.0625rem] leading-[1.55] text-kb-muted">{summary}</p>}
@@ -54,5 +55,50 @@ export function OutlineLinks({
         </li>
       ))}
     </ul>
+  );
+}
+
+const outlineHelpLink = "text-[0.8125rem] leading-[1.45] font-[650] text-link wrap-anywhere hover:underline";
+
+/**
+ * The link under an article's outline to its Help Desk panel. Only for pages that have the panel,
+ * with the panel's heading id.
+ */
+export function OutlineHelpLink({ targetId, className = "" }: { targetId: string; className?: string }) {
+  return (
+    <a href={`#${encodeURIComponent(targetId)}`} className={`${outlineHelpLink} ${className}`}>
+      Contact the Help Desk
+    </a>
+  );
+}
+
+/**
+ * The outline as a disclosure, for screens too narrow for the outline column. A native <details>,
+ * so it opens with Enter or Space and works before scripts load, with HeroUI's chevron in place of
+ * the browser's triangle and a summary at least 44 pixels tall.
+ */
+export function MobileOutline({
+  headings,
+  onJump,
+  helpTargetId,
+  className = "",
+}: {
+  headings: ArticleHeading[];
+  onJump?: (id: string) => void;
+  /** The Help Desk panel's heading id, to link to it under the outline. */
+  helpTargetId?: string;
+  className?: string;
+}) {
+  return (
+    <details className={`group rounded-lg border border-kb-line bg-kb-panel ${className}`}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-[0.8125rem] text-sm font-[650] text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
+        On this page
+        <IconChevronDown aria-hidden="true" className="size-4 flex-none text-kb-muted group-open:rotate-180 motion-safe:transition-transform" />
+      </summary>
+      <div className="px-[0.8125rem] pb-2.5">
+        <OutlineLinks headings={headings} onJump={onJump} />
+        {helpTargetId && <OutlineHelpLink targetId={helpTargetId} className="mt-1.5 block border-t border-kb-line pt-2.5 pb-1" />}
+      </div>
+    </details>
   );
 }

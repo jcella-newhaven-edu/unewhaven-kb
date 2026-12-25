@@ -213,7 +213,7 @@ describe("search dialog", () => {
   it("has no axe violations when nothing matches", async () => {
     const { user, dialog } = await openWith(() => []);
     await user.type(within(dialog).getByRole("searchbox"), "zzz");
-    await within(dialog).findByRole("region", { name: "Still need help?" }, { timeout: 2000 });
+    await within(dialog).findByRole("region", { name: "Contact the Help Desk" }, { timeout: 2000 });
     expect(await axeViolations(dialog)).toEqual([]);
   });
 });
@@ -239,7 +239,7 @@ describe("support, footer and static pages", () => {
   it("the not-found page has no axe violations", async () => {
     render(<NotFound />);
     expect(screen.getByRole("heading", { level: 1, name: "We couldn’t find that page" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Still need help?" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Contact the Help Desk" })).toBeTruthy();
     expect(await axeViolations(document.body, { page: true })).toEqual([]);
   });
 
@@ -248,7 +248,7 @@ describe("support, footer and static pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Accessibility" })).toBeTruthy();
     const report = screen.getByRole("region", { name: "Report a barrier" });
     expect(within(report).getByRole("link", { name: "Submit a ticket" })).toBeTruthy();
-    expect(within(report).getByRole("link", { name: "IT Support contact information" })).toBeTruthy();
+    expect(within(report).getByRole("link", { name: "Help Desk contact information" })).toBeTruthy();
     expect(screen.getByText(/WCAG\) 2\.2/)).toBeTruthy();
     expect(await axeViolations(document.body, { page: true })).toEqual([]);
   });

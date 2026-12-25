@@ -1,11 +1,12 @@
 import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL, SUPPORT_HOURS, SUPPORT_PHONE, telHref } from "@/lib/site-links";
 import CopyPageLink from "./CopyPageLink";
+import { endCard, endCardHeading } from "./end-card-styles";
 
 const linkFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /**
- * "Still need help?" with the ways to reach the Help Desk. Static (no database), so it can
+ * "Contact the Help Desk", with the ways to reach it. Static (no database), so it can
  * render in cached and prerendered pages and in the search dialog. The phone and hours lines
  * appear only once SUPPORT_PHONE and SUPPORT_HOURS in lib/site-links.ts are filled in.
  */
@@ -34,10 +35,10 @@ export default function NeedMoreHelp({
   return (
     <section
       aria-labelledby={headingId}
-      className={`rounded-[0.875rem] border border-kb-line bg-kb-panel px-5 py-4.5 text-start text-sm leading-[1.5] text-kb-muted max-[33.125rem]:p-3.5 ${className}`}
+      className={`${endCard} text-start ${className}`}
     >
-      <Heading id={headingId} className="text-lg leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading">
-        Still need help?
+      <Heading id={headingId} className={endCardHeading}>
+        Contact the Help Desk
       </Heading>
       <p className="mt-1.5 max-w-[60ch]">
         Submit a ticket to the Help Desk.
@@ -51,7 +52,7 @@ export default function NeedMoreHelp({
         </li>
         <li>
           <a href={IT_SUPPORT_URL} className={`inline-flex items-center gap-1 rounded-sm font-[650] text-link underline underline-offset-4 ${linkFocus}`}>
-            IT Support contact information <ArrowUpRightIcon aria-hidden="true" className="size-3.5 flex-none" />
+            Help Desk contact information <ArrowUpRightIcon aria-hidden="true" className="size-3.5 flex-none" />
           </a>
         </li>
       </ul>

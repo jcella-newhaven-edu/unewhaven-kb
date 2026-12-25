@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, 
 import { HandThumbDownIcon, HandThumbUpIcon } from "@heroicons/react/20/solid";
 import { submitArticleFeedback } from "@/app/articles/feedback-actions";
 import { feedbackReasons, type ArticleFeedbackResult, type FeedbackReason } from "@/lib/article-feedback";
+import { endCard, endCardHeading } from "./end-card-styles";
 
 type Step = "ask" | "reasons" | "done";
 
@@ -144,9 +145,9 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
   return (
     <section
       aria-labelledby={headingId}
-      className={`rounded-[0.875rem] border border-kb-line px-5 py-4 text-sm leading-[1.5] text-kb-muted max-[33.125rem]:p-3.5 ${className}`}
+      className={`${endCard} ${className}`}
     >
-      <h2 id={headingId} className="text-base leading-[1.3] font-[700] text-kb-heading">Was this article helpful?</h2>
+      <h2 id={headingId} className={endCardHeading}>Was this article helpful?</h2>
 
       {finished !== null && (
         <p ref={thanksRef} tabIndex={-1} className={`mt-2.5 rounded-sm font-[650] text-kb-heading ${focusRing}`}>

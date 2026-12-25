@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs, Button } from "@heroui/react";
+import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { FULL_SEARCH_RESULT_LIMIT, searchArticles } from "@/lib/data/search";
 import ArticleList from "../article-list";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
@@ -84,10 +85,10 @@ function SearchForm({ defaultValue }: { defaultValue: string }) {
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
     <main className={styles.shell}>
-      <Breadcrumbs>
+      <PageBreadcrumbs>
         <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
         <Breadcrumbs.Item>Search</Breadcrumbs.Item>
-      </Breadcrumbs>
+      </PageBreadcrumbs>
 
       <h1 className={styles.heading}>Search</h1>
       <Suspense fallback={<SearchForm defaultValue="" />}>

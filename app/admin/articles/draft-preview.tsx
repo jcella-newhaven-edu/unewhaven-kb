@@ -5,7 +5,7 @@ import type { JSONContent } from "@tiptap/core";
 import { Button, Modal } from "@heroui/react";
 import { EyeIcon } from "@heroicons/react/24/outline";
 import { prepareArticleBody } from "@/components/ArticleBody";
-import { ArticleHeader, ArticleText, OutlineLinks } from "@/components/ArticlePresentation";
+import { ArticleHeader, ArticleText, MobileOutline } from "@/components/ArticlePresentation";
 
 type PreviewArticle = { title: string; summary: string; body: JSONContent };
 
@@ -17,15 +17,11 @@ export function DraftPreviewContent({ title, summary, body }: PreviewArticle) {
     <article className="mx-auto min-w-0 max-w-[49rem] wrap-anywhere">
       <ArticleHeader title={title.trim() || "Untitled article"} summary={summary.trim()} />
       {headings.length > 0 && (
-        <details className="mt-[1.125rem] rounded-lg border border-kb-line bg-kb-panel px-[0.8125rem] py-2.5">
-          <summary className="cursor-pointer text-sm font-[650] text-kb-heading">On this page</summary>
-          <div className="mt-1.5 ps-[1.0625rem]">
-            <OutlineLinks
-              headings={headings}
-              onJump={(heading) => document.getElementById(heading)?.scrollIntoView({ block: "start" })}
-            />
-          </div>
-        </details>
+        <MobileOutline
+          headings={headings}
+          onJump={(heading) => document.getElementById(heading)?.scrollIntoView({ block: "start" })}
+          className="mt-[1.125rem]"
+        />
       )}
       {content.content?.length
         ? <ArticleText body={content} />
