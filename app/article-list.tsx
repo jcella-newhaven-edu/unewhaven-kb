@@ -10,8 +10,8 @@ type ArticleRow = {
 };
 
 /**
- * Guides as one column of divided rows, like the home page's "Recently updated" list: read top
- * to bottom in the order given (A to Z, or search rank), with no uneven card heights. Each row
+ * Guides as one column of divided rows: read top to bottom in the order given (A to Z, or
+ * search rank), with no uneven card heights. Each row
  * is one link holding the title, summary and, when given, the topic and update date.
  */
 export default function ArticleList({

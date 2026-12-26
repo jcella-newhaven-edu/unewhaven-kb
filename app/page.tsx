@@ -15,9 +15,8 @@ import { HelpDeskBand } from "@/components/NeedMoreHelp";
 import { SearchTrigger } from "@/components/SearchDialog";
 import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords } from "@/components/text-wrap";
-import { getRecentArticles, resolvePublishedArticleSlugs } from "@/lib/data/articles";
-import { getAllTopics, getTopics } from "@/lib/data/topics";
-import { siteDate } from "@/lib/date-format";
+import { resolvePublishedArticleSlugs } from "@/lib/data/articles";
+import { getTopics } from "@/lib/data/topics";
 
 const commonTasks = [
   {
@@ -158,39 +157,6 @@ function CommonTasks({ publishedGuides }: { publishedGuides: Map<string, string>
   );
 }
 
-async function RecentArticles() {
-  await connection();
-  const loaded = await Promise.all([getRecentArticles(4), getAllTopics()])
-    .catch((error: unknown) => logSectionError("recent articles", error));
-  if (!loaded) return null;
-  const [recent, allTopics] = loaded;
-  if (recent.length === 0) return null;
-  const topicTitles = new Map(allTopics.map(({ slug, title }) => [slug, title]));
-
-  return (
-    <section className="mt-8" aria-labelledby="recent-heading">
-      <h2 id="recent-heading" className={`mb-4.25 ${sectionHeading}`}>Recently updated</h2>
-      <ul className="divide-y divide-kb-line overflow-hidden rounded-2xl border border-kb-line">
-        {recent.map((article) => (
-          <li key={article.slug}>
-            <Link
-              href={`/articles/${encodeURIComponent(article.slug)}`}
-              className="group flex justify-between gap-x-4 gap-y-2.5 px-4.75 py-3.25 text-kb-heading hover:bg-kb-hover focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus max-[33.125rem]:flex-col max-[33.125rem]:gap-1"
-            >
-              <span className="text-[0.9375rem] font-[650] underline-offset-4 group-hover:underline">{article.title}</span>
-              <span className="text-[0.8125rem] text-kb-muted">
-                {topicTitles.get(article.topicSlug) ?? article.topicSlug}
-                <span aria-hidden="true"> · </span>
-                <time dateTime={article.updated.toISOString()}>{siteDate.format(article.updated)}</time>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export default function Home() {
   return (
     <main className="flex-1">
@@ -258,10 +224,6 @@ export default function Home() {
             </Suspense>
           </aside>
         </div>
-
-        <Suspense>
-          <RecentArticles />
-        </Suspense>
 
         <HelpDeskBand />
       </div>

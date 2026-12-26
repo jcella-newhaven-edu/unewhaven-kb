@@ -4,6 +4,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Removed
+
+- The **Recently updated** list on the home page. The page now goes from the topics and **Common tasks** straight to **Contact the Help Desk**. The search box still suggests recently updated articles before anything is typed, and the not-found page still lists them.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added
