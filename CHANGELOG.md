@@ -4,6 +4,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Changed
+
+- The topic chosen in the **All guides** topic list is marked by its shaded background and bold text only, without the blue bar on its left edge.
+
 ## [0.4.0] - 2026-12-26
 
 ### Changed

@@ -104,7 +104,7 @@ const shorten = (text: string) => (text.length > 80 ? `${text.slice(0, 80)}…` 
 const navLink = [
   "flex min-h-9 items-center gap-2 rounded-md px-2.5 py-1.5 text-[0.8125rem] leading-[1.35] text-kb-heading no-underline hover:bg-kb-hover",
   "max-[49.375rem]:min-h-11 max-[49.375rem]:text-[0.9375rem] pointer-coarse:min-h-11",
-  "aria-[current=page]:bg-kb-highlight aria-[current=page]:font-[700] aria-[current=page]:shadow-[inset_3px_0_0_var(--link)]",
+  "aria-[current=page]:bg-kb-highlight aria-[current=page]:font-[700]",
   browseFocus,
 ].join(" ");
 const navCount = "ms-auto ps-2 text-xs tabular-nums text-kb-muted max-[49.375rem]:text-[0.8125rem]";
