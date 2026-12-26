@@ -4,6 +4,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Changed
+
+- **All guides** now lists every published guide by title, grouped under its topics and subtopics, in two columns on wider screens, instead of one long A to Z list with summaries. A **Topics** list beside it, with the number of guides in each, narrows the page to one topic or subtopic, and each topic has an **Only this topic** link; the address changes too (for example `/articles?topic=printing`), so a narrowed list can be bookmarked or shared. On phones the topic list is a **Showing … Change** menu at the top of the page. A guide listed under several topics appears under each but is counted once.
+
 ### Removed
 
 - The **Recently updated** list on the home page. The page now goes from the topics and **Common tasks** straight to **Contact the Help Desk**. The search box still suggests recently updated articles before anything is typed, and the not-found page still lists them.
