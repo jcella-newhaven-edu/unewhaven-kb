@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { firstParam, groupGuides, guideCount, selectTopic, visibleTopics } from "@/app/articles/guide-groups";
+import { firstParam, groupGuides, guideCount, selectionTrail, selectTopic, visibleTopics } from "@/app/articles/guide-groups";
 import { allGuidesHref, guideHref } from "@/app/articles/guides-href";
 
-const sub = (slug: string) => ({ slug, title: slug.toUpperCase(), icon: "key" });
+const sub = (slug: string) => ({ slug, title: slug.toUpperCase(), icon: "key", description: slug === "mfa" ? "Approve sign-ins." : "" });
 const tree = [
   { slug: "accounts", title: "Accounts", icon: "key", description: "Sign in.", subtopics: [sub("mfa"), sub("resets"), sub("empty-sub")] },
   { slug: "printing", title: "Printing", icon: "printer", description: "", subtopics: [] },
@@ -42,6 +42,10 @@ describe("groupGuides", () => {
     ]);
     // reset is filed on both Accounts and its Password resets subtopic: it's listed under the subtopic only.
     expect(slugs(accounts.ownGuides)).toEqual(["choose-password"]);
+  });
+
+  it("keeps each subtopic's description", () => {
+    expect(accounts.subtopics.map((s) => s.description)).toEqual(["Approve sign-ins.", "", ""]);
   });
 
   it("keeps topics with no guides, with empty lists", () => {
@@ -85,6 +89,24 @@ describe("selectTopic", () => {
 
   it("reports a slug that isn't in the tree", () => {
     expect(selectTopic(tree, "deleted-topic")).toEqual({ kind: "unknown", slug: "deleted-topic" });
+  });
+});
+
+describe("selectionTrail", () => {
+  const trail = (slug?: string) => selectionTrail(selectTopic(tree, slug)).map((t) => t.slug);
+
+  it("is empty for all guides and for a slug that isn't in the tree", () => {
+    expect(trail(undefined)).toEqual([]);
+    expect(trail("")).toEqual([]);
+    expect(trail("deleted-topic")).toEqual([]);
+  });
+
+  it("is the topic alone for a topic", () => {
+    expect(trail("printing")).toEqual(["printing"]);
+  });
+
+  it("puts a subtopic's parent topic first", () => {
+    expect(trail("resets")).toEqual(["accounts", "resets"]);
   });
 });
 

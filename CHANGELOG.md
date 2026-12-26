@@ -6,11 +6,16 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ### Changed
 
-- **All guides** now lists every published guide by title, grouped under its topics and subtopics, in two columns on wider screens, instead of one long A to Z list with summaries. A **Topics** list beside it, with the number of guides in each, narrows the page to one topic or subtopic, and each topic has an **Only this topic** link; the address changes too (for example `/articles?topic=printing`), so a narrowed list can be bookmarked or shared. On phones the topic list is a **Showing … Change** menu at the top of the page. A guide listed under several topics appears under each but is counted once.
+- **All guides** now lists every published guide by title, grouped under its topics and subtopics, in two columns on wider screens, instead of one long A to Z list with summaries. A **Topics** list beside it, with the number of guides in each, narrows the page to one topic or subtopic, and each topic has an **Only this topic** link, shown as a chevron on the smallest phones. The address changes too (for example `/articles?topic=printing`), so a narrowed list can be bookmarked or shared, and the breadcrumb and the browser tab name the topic, such as "Home › All guides › Printing". A subtopic shows its description, as a topic does. On phones the topic list is a **Showing … Change** menu at the top of the page, and a narrowed list starts with a smaller heading so more guides fit on the first screen. On phones and on touch screens of any size, including tablets, the topic, guide and breadcrumb links are at least 44 pixels tall; the breadcrumb on the search page gets the same taller links. A guide listed under several topics appears under each but is counted once. After each choice, screen readers hear what's now shown, such as "Showing Printing" and the number of guides, and if the link you chose went away with the old list, keyboard focus moves to the new heading instead of being lost. While a topic is chosen, the header marks **All guides** as the section you're in rather than the current page.
 
 ### Removed
 
 - The **Recently updated** list on the home page. The page now goes from the topics and **Common tasks** straight to **Contact the Help Desk**. The search box still suggests recently updated articles before anything is typed, and the not-found page still lists them.
+
+### Fixed
+
+- Screen readers name the header's logo link by the words it shows, "University of New Haven Knowledge Base", followed by "home", instead of "IT Knowledge Base homepage", so it can be found by what it says, for example with voice control. The header's search button now also tells screen readers its keyboard shortcut, Ctrl K or ⌘K, and shows "Ctrl K" instead of the Mac-only "⌃K" on other computers.
+- The home page search box is named by its visible hint, "Search by task, service, or error", instead of "Search the knowledge base", for the same reason.
 
 ## [0.3.0] - 2026-12-25
 

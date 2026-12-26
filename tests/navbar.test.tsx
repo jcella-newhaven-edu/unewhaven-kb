@@ -6,6 +6,7 @@ import { SearchProvider } from "@/components/SearchDialog";
 import { IT_SUPPORT_URL } from "@/lib/site-links";
 import { axeViolations } from "./axe";
 
+const query = vi.hoisted(() => ({ search: "" }));
 const router = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),
 }));
@@ -14,7 +15,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/navigation")>(),
   useRouter: () => router,
   usePathname: () => "/",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(query.search),
 }));
 vi.mock("@/app/search/actions", () => ({ submitSearch: vi.fn() }));
 
@@ -42,8 +43,14 @@ describe("navCurrent", () => {
     ["/topics", "/articles", undefined],
     ["/topics", null, undefined],
     [IT_SUPPORT_URL, "/", undefined],
-  ])("marks %s as %s on %s", (href, pathname, expected) => {
+  ])("marks %s on %s as %s", (href, pathname, expected) => {
     expect(navCurrent(href, pathname)).toBe(expected);
+  });
+
+  it("marks a section's page narrowed to a topic as inside the section, not the page itself", () => {
+    expect(navCurrent("/articles", "/articles", "printing")).toBe("true");
+    expect(navCurrent("/articles", "/articles", "")).toBe("page");
+    expect(navCurrent("/topics", "/articles", "printing")).toBeUndefined();
   });
 });
 
@@ -68,6 +75,61 @@ describe("Navbar", () => {
   it("marks a section's own page as the current page", () => {
     renderNavbar("/topics");
     expect(within(desktopNav()).getByRole("link", { name: "Topics" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("marks All guides as the section, underlined, when it's narrowed to a topic", () => {
+    query.search = "topic=printing";
+    try {
+      renderNavbar("/articles");
+      const link = within(desktopNav()).getByRole("link", { name: "All guides" });
+      expect(link.getAttribute("aria-current")).toBe("true");
+      expect(link.className).toContain("underline");
+    } finally {
+      query.search = "";
+    }
+  });
+
+  it.each(["topic=", "utm_source=newsletter", "topic=&utm_source=newsletter"])(
+    "keeps All guides as the current page when the query doesn't narrow it (?%s)",
+    (search) => {
+      query.search = search;
+      try {
+        renderNavbar("/articles");
+        expect(within(desktopNav()).getByRole("link", { name: "All guides" }).getAttribute("aria-current")).toBe("page");
+      } finally {
+        query.search = "";
+      }
+    },
+  );
+
+  it("doesn't read ?topic= on Topics, which it doesn't narrow", () => {
+    query.search = "topic=printing";
+    try {
+      renderNavbar("/topics");
+      expect(within(desktopNav()).getByRole("link", { name: "Topics" }).getAttribute("aria-current")).toBe("page");
+    } finally {
+      query.search = "";
+    }
+  });
+
+  it("names the home link by its visible text", () => {
+    renderNavbar("/");
+    const home = within(screen.getByRole("banner")).getByRole("link", { name: "University of New Haven Knowledge Base, home" });
+    expect(home.getAttribute("href")).toBe("/");
+    expect(home.hasAttribute("aria-label")).toBe(false);
+  });
+
+  it("keeps the shortcut out of the search button's name, which starts with its visible text", () => {
+    renderNavbar("/");
+    const search = within(screen.getByRole("banner")).getByRole("button", { name: "Search articles" });
+    // The hint is CSS content, so the button's only text is "Search".
+    const kbd = search.querySelector("kbd")!;
+    expect(kbd.getAttribute("data-keys")).toMatch(/^(⌘K|Ctrl K)$/);
+    expect(kbd.textContent).toBe("");
+    // HeroUI's .kbd sets word-spacing: -0.25rem, which would turn "Ctrl K" into "CtrlK".
+    expect(kbd.className).toContain("[word-spacing:normal]");
+    expect(search.textContent).toBe("Search");
+    expect(search.getAttribute("aria-keyshortcuts")).toBe("Control+K Meta+K");
   });
 
   it("marks nothing on the home page", () => {

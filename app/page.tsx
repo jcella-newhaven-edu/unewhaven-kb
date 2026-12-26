@@ -175,8 +175,8 @@ export default function Home() {
             <p className="mt-3.75 max-w-[35rem] text-[clamp(0.9375rem,1.45vw,1.125rem)] leading-[1.55] text-[#e1e9f7] max-[33.125rem]:mt-2.5">
               Guides for your University account, campus Wi-Fi, printing, and classroom technology.
             </p>
+            {/* No aria-label: the visible hint names the button, so what screen readers say matches what is shown. */}
             <SearchTrigger
-              aria-label="Search the knowledge base"
               className="group/search mt-6.5 flex h-auto min-h-15.25 w-full max-w-[33.4375rem] items-center gap-3 rounded-[0.8125rem] border border-white bg-white p-1.75 ps-4 text-start text-[#14243e] scheme-light focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-unh-secondary data-[focus-visible]:outline-3 data-[focus-visible]:outline-offset-4 data-[focus-visible]:outline-unh-secondary data-[hovered]:bg-white data-[pressed]:bg-white max-[33.125rem]:mt-4.5 max-[33.125rem]:min-h-13 max-[33.125rem]:gap-1.75 max-[33.125rem]:p-1.25 max-[33.125rem]:ps-2.5"
             >
               <MagnifyingGlassIcon aria-hidden="true" className="size-5 flex-none text-[#496184]" />

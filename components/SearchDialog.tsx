@@ -54,11 +54,13 @@ type SearchTriggerProps = Pick<ComponentProps<typeof Button>, "children" | "clas
   "aria-keyshortcuts"?: string;
 };
 
-export function SearchTrigger(props: SearchTriggerProps) {
+export function SearchTrigger({ "aria-keyshortcuts": keyShortcuts, ...props }: SearchTriggerProps) {
   const [isOpen, setOpen] = useSearchOpen();
   return (
     <Button
       {...props}
+      // React Aria drops aria-keyshortcuts from Button's props, so it goes on the element itself.
+      render={keyShortcuts ? (domProps) => <button {...domProps} aria-keyshortcuts={keyShortcuts} /> : undefined}
       type="button"
       variant="secondary"
       aria-haspopup="dialog"
@@ -79,10 +81,15 @@ export function NavbarSearchTrigger() {
     >
       <MagnifyingGlassIcon aria-hidden="true" className="size-5 shrink-0 sm:size-4" />
       <span className="hidden sm:inline">Search</span>
-      <Kbd className="hidden border-kb-line bg-background text-xs text-kb-muted lg:inline-flex">
-        <Kbd.Abbr keyValue={mac ? "command" : "ctrl"} />
-        <Kbd.Content>K</Kbd.Content>
-      </Kbd>
+      {/* The shortcut hint is CSS content, so it isn't text inside the button: the name, "Search articles",
+          starts with the visible label (WCAG 2.5.3), and aria-keyshortcuts gives screen readers the shortcut.
+          HeroUI's "kbd" class styles it like its Kbd component, which needs text children. That class also sets
+          word-spacing: -0.25rem, which would close the gap in "Ctrl K", so it's reset here. */}
+      <kbd
+        aria-hidden="true"
+        data-keys={mac ? "⌘K" : "Ctrl K"}
+        className="kbd hidden border-kb-line [word-spacing:normal] bg-background text-xs text-kb-muted before:content-[attr(data-keys)] lg:inline-flex"
+      />
     </SearchTrigger>
   );
 }

@@ -4,7 +4,7 @@ import { guideHref } from "./guides-href";
 
 export type GuideLink = { slug: string; title: string; href: string };
 
-export type SubtopicGroup = { slug: string; title: string; icon: string; guides: GuideLink[] };
+export type SubtopicGroup = { slug: string; title: string; icon: string; description: string; guides: GuideLink[] };
 
 export type TopicGroup = {
   slug: string;
@@ -27,8 +27,8 @@ export type GuideGroups = {
   total: number;
 };
 
-type TreeSubtopic = { slug: string; title: string; icon: string };
-type TreeTopic = TreeSubtopic & { description: string; subtopics: TreeSubtopic[] };
+type TreeSubtopic = { slug: string; title: string; icon: string; description: string };
+type TreeTopic = TreeSubtopic & { subtopics: TreeSubtopic[] };
 type GuideInput = { slug: string; title: string; topicSlugs: readonly string[] };
 
 /**
@@ -51,7 +51,9 @@ export function groupGuides(tree: readonly TreeTopic[], guides: readonly GuideIn
 
   const listed = new Set<string>();
   const topics = tree.map((topic): TopicGroup => {
-    const subtopics = topic.subtopics.map((s) => ({ slug: s.slug, title: s.title, icon: s.icon, guides: inTopic(s.slug) }));
+    const subtopics = topic.subtopics.map((s) => ({
+      slug: s.slug, title: s.title, icon: s.icon, description: s.description, guides: inTopic(s.slug),
+    }));
     const inSubtopics = new Set(subtopics.flatMap((s) => s.guides.map((g) => g.slug)));
     const filedHere = inTopic(topic.slug);
     const allGuides = [...new Map([...filedHere, ...subtopics.flatMap((s) => s.guides)].map((g) => [g.slug, g])).values()]
@@ -94,6 +96,13 @@ export function selectTopic<T extends { slug: string; subtopics: readonly { slug
     if (subtopic) return { kind: "subtopic", topic, subtopic };
   }
   return { kind: "unknown", slug };
+}
+
+/** The chosen topic, outermost first: [] for none, [topic] or [topic, subtopic]. For breadcrumbs and page titles. */
+export function selectionTrail<T, S>(selection: Selection<T, S>): (T | S)[] {
+  if (selection.kind === "topic") return [selection.topic];
+  if (selection.kind === "subtopic") return [selection.topic, selection.subtopic];
+  return [];
 }
 
 /**
