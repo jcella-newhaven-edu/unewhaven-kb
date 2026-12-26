@@ -4,9 +4,16 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 ### Changed
 
-- **All guides** now lists every published guide by title, grouped under its topics and subtopics, in two columns on wider screens, instead of one long A to Z list with summaries. A **Topics** list beside it, with the number of guides in each, narrows the page to one topic or subtopic, and each topic has an **Only this topic** link, shown as a chevron on the smallest phones. The address changes too (for example `/articles?topic=printing`), so a narrowed list can be bookmarked or shared, and the breadcrumb and the browser tab name the topic, such as "Home › All guides › Printing". A subtopic shows its description, as a topic does. On phones the topic list is a **Showing … Change** menu at the top of the page, and a narrowed list starts with a smaller heading so more guides fit on the first screen. On phones and on touch screens of any size, including tablets, the topic, guide and breadcrumb links are at least 44 pixels tall; the breadcrumb on the search page gets the same taller links. A guide listed under several topics appears under each but is counted once. After each choice, screen readers hear what's now shown, such as "Showing Printing" and the number of guides, and if the link you chose went away with the old list, keyboard focus moves to the new heading instead of being lost. While a topic is chosen, the header marks **All guides** as the section you're in rather than the current page.
+- **All guides** now lists every published guide by title, grouped under its topics and subtopics, in two columns on wider screens, instead of one long A to Z list with summaries. A guide listed under several topics appears under each but is counted once.
+  - A **Topics** list beside the guides, with the number of guides in each, narrows the page to one topic or subtopic. Each topic also has an **Only this topic** link, shown as a chevron on the smallest phones. A chosen topic or subtopic shows its description.
+  - The address changes when you choose (for example `/articles?topic=printing`), so a narrowed list can be bookmarked or shared, and the breadcrumb and the browser tab name the topic, such as "Home › All guides › Printing".
+  - On phones the topic list is a **Showing … Change** menu at the top of the page, and a narrowed list starts with a smaller heading so more guides fit on the first screen.
+  - After each choice, screen readers hear what's now shown, such as "Showing Printing" and the number of guides, and if the link you chose went away with the old list, keyboard focus moves to the new heading instead of being lost. While a topic is chosen, the header marks **All guides** as the section you're in rather than the current page.
+- On phones and on touch screens of any size, including tablets, the topic and guide links on **All guides**, and the breadcrumb links there and on **Topics**, topic pages, search results and the accessibility statement, are at least 44 pixels tall, so they are easier to tap.
 
 ### Removed
 
@@ -160,6 +167,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.4.0
 [0.3.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.3.0
 [0.2.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.2.1
