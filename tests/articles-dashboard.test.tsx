@@ -157,6 +157,35 @@ describe("the Articles dashboard's My reviews view", () => {
     expect(screen.getByRole("link", { name: "Show all articles" }).getAttribute("href")).toBe("/admin");
   });
 
+  it("doesn't blame your articles when the status tab hides your reviews, and offers a way out of each filter", async () => {
+    // Pat's two due articles: one published, one a draft. The Working drafts tab hides both.
+    await renderDashboard({ status: "working", review: "due", owner: "pat" }, pat);
+    expect(myReviews().getAttribute("aria-current")).toBe("true");
+    expect(myReviews().textContent).toBe("My reviews 2");
+    expect(screen.queryByText("None of your articles are due for review.")).toBeNull();
+    expect(screen.getByText("None of your articles due for review match this status.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Show all statuses" }).getAttribute("href")).toBe("/admin?review=due&owner=pat");
+    // Every filter goes, not only My reviews; owner=all keeps it from opening on My reviews again.
+    expect(screen.getByRole("link", { name: "Show all articles" }).getAttribute("href")).toBe("/admin?owner=all");
+  });
+
+  it("keeps the sort when showing all articles, since the sort hides nothing", async () => {
+    await renderDashboard({ status: "working", review: "due", owner: "pat", sort: "title", dir: "asc" }, pat);
+    expect(screen.getByRole("link", { name: "Show all articles" }).getAttribute("href")).toBe("/admin?sort=title&dir=asc");
+  });
+
+  it("marks a toggle that's on with a tick and bold text as well as aria-current", async () => {
+    await renderDashboard({ review: "due" }, pat);
+    // My reviews is off (owner isn't Pat) and Due for review is on.
+    expect(myReviews().hasAttribute("aria-current")).toBe(false);
+    expect(myReviews().querySelector("svg")).toBeNull();
+    expect(myReviews().className).toContain("aria-[current=true]:font-bold");
+    expect(dueForReview().getAttribute("aria-current")).toBe("true");
+    const tick = dueForReview().querySelector("svg");
+    expect(tick?.getAttribute("aria-hidden")).toBe("true");
+    expect(dueForReview().textContent).toBe("Due for review 4");
+  });
+
   it("isn't offered to student workers, who can't own reviews, and doesn't open on it for them", async () => {
     data.articles.push(article("sam-overdue", ownedBy(sam, overdue)));
     await renderDashboard({}, sam);

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Button, Dropdown, SearchField } from "@heroui/react";
-import { ChevronDownIcon } from "@heroicons/react/16/solid";
+import { CheckIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
 import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
 import type { AdminSession } from "@/lib/admin/auth";
 import { submissionState, type ReviewRequest } from "@/lib/admin/review-request";
@@ -114,8 +114,20 @@ function SubmissionDetail({ request }: { request: ReviewRequest }) {
   );
 }
 
-// My reviews and Due for review: links that show whether they're on, with a count.
-const filterToggle = "inline-flex items-center max-[52rem]:min-h-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm font-semibold text-kb-muted hover:bg-kb-hover hover:text-kb-heading aria-[current=true]:bg-kb-highlight aria-[current=true]:text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+// My reviews and Due for review: links that turn a filter on or off, with a count. One that's on
+// is filled with the heading colour (at least 12:1 against an off toggle in both themes), bold and
+// ticked, so it doesn't depend on a faint tint or on colour alone. Only off toggles get the hover
+// tint, so hovering one can't make it look on.
+const filterToggle = "inline-flex items-center max-[52rem]:min-h-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm font-medium text-kb-muted not-aria-[current=true]:hover:bg-kb-hover not-aria-[current=true]:hover:text-kb-heading aria-[current=true]:border-transparent aria-[current=true]:bg-kb-heading aria-[current=true]:font-bold aria-[current=true]:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+
+function FilterToggle({ href, on, label, count }: { href: string; on: boolean; label: string; count: number }) {
+  return (
+    <Link href={href} aria-current={on ? "true" : undefined} prefetch={false} className={filterToggle}>
+      {on && <CheckIcon aria-hidden="true" className="size-4 shrink-0" />}
+      {label} <span className="text-xs">{count}</span>
+    </Link>
+  );
+}
 
 // The article list matters more than the feedback counts, so a failed feedback query only
 // replaces the report with a message.
@@ -210,23 +222,14 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                   {/* Kept together: My reviews is Due for review narrowed to the signed-in person. */}
                   <div className="flex flex-wrap gap-2">
                     {myReviewsShown && (
-                      <Link
+                      <FilterToggle
                         href={listHref(myReviews ? { ...filters, owner: "all", reviewDue: false } : { ...filters, owner: session.id, reviewDue: true })}
-                        aria-current={myReviews ? "true" : undefined}
-                        prefetch={false}
-                        className={filterToggle}
-                      >
-                        My reviews <span className="text-xs">{myCount}</span>
-                      </Link>
+                        on={myReviews}
+                        label="My reviews"
+                        count={myCount}
+                      />
                     )}
-                    <Link
-                      href={listHref({ ...filters, reviewDue: !reviewDue })}
-                      aria-current={reviewDue ? "true" : undefined}
-                      prefetch={false}
-                      className={filterToggle}
-                    >
-                      Due for review <span className="text-xs">{reviewCount}</span>
-                    </Link>
+                    <FilterToggle href={listHref({ ...filters, reviewDue: !reviewDue })} on={reviewDue} label="Due for review" count={reviewCount} />
                   </div>
                   <Dropdown>
                     <Button type="button" variant="secondary" size="sm" className="min-w-0 max-w-full border border-kb-line bg-kb-panel">
@@ -356,7 +359,8 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                   <div className={adminStyles.emptyResults}>
                     <p>{search
                       ? "No articles match this search."
-                      : myReviews ? "None of your articles are due for review."
+                      : myReviews && current === "all" ? "None of your articles are due for review."
+                      : myReviews ? "None of your articles due for review match this status."
                       : reviewDue ? "No matching articles are due for review."
                         : owner !== "all" ? "No articles match this owner filter."
                         : current === "all" ? "No articles yet."
@@ -364,7 +368,10 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                             : current === "working" ? "No working drafts."
                               : current === "review" ? "No changes are awaiting review." : "No published articles."}</p>
                     {search && <Link className={adminStyles.backLink} href={listHref({ ...filters, search: "" })} prefetch={false}>Clear search</Link>}
-                    {!search && myReviews && <Link className={adminStyles.backLink} href={listHref({ ...filters, owner: "all", reviewDue: false })} prefetch={false}>Show all articles</Link>}
+                    {/* A status tab can hide reviews My reviews counts, so offer every status first. Show all
+                        articles clears every filter, not only My reviews; the sort only orders the list. */}
+                    {!search && myReviews && current !== "all" && <Link className={adminStyles.backLink} href={listHref({ ...filters, status: "all" })} prefetch={false}>Show all statuses</Link>}
+                    {!search && myReviews && <Link className={adminStyles.backLink} href={listHref({ ...filters, status: "all", owner: "all", reviewDue: false })} prefetch={false}>Show all articles</Link>}
                     {!search && !myReviews && owner !== "all" && <Link className={adminStyles.backLink} href={listHref({ ...filters, owner: "all" })} prefetch={false}>Clear owner filter</Link>}
                   </div>
                 )}
