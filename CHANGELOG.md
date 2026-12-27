@@ -4,6 +4,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 
 - `/robots.txt` lets search engines crawl the public site and guide images but not the rest of `/api/`, and points them at the new `/sitemap.xml`, which lists the home page, **Topics**, each topic and subtopic with published guides, **All guides**, every published guide with the time it was last updated, and the accessibility statement. `/admin` stays crawlable so search engines can read its `noindex` and leave it out of results. The sitemap is built when it is requested, so the build still needs no database and newly published guides appear without a rebuild. Both use the production address, `https://kb.newhaven.edu`, on every stack.
@@ -227,7 +229,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.6.0
 [0.5.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.5.0
 [0.4.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.4.0
 [0.3.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.3.0
