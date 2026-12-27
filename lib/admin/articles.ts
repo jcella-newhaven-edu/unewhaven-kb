@@ -26,7 +26,10 @@ export type AdminArticle = Article & {
   workingDraftToken: string | null;
   workingDraftEditorName: string | null;
   workingDraftEditorId: string | null;
-  /** Whether the signed-in person saved the working draft last: student workers can discard only those. */
+  /**
+   * Whether the signed-in person started the working draft and nobody else has saved it: student
+   * workers can discard only those.
+   */
   workingDraftMine: boolean;
   workingDraft: WorkingDraft | null;
   reviewRequest: ReviewRequest | null;
@@ -75,7 +78,7 @@ const fields = `
   reviewer.display_name AS "lastReviewerName",
   draft.updated AS "workingDraftUpdated", ${draftToken} AS "workingDraftToken",
   draft_editor.display_name AS "workingDraftEditorName", draft_editor.id AS "workingDraftEditorId",
-  COALESCE(draft.last_editor_id = $1, false) AS "workingDraftMine",
+  COALESCE(draft.sole_editor_id = $1, false) AS "workingDraftMine",
   review.submitted_at AS "reviewSubmittedAt", submitter.display_name AS "reviewSubmitterName",
   COALESCE(review.submitted_by = $1, false) AS "reviewSubmittedByMe",
   to_char(COALESCE(review.returned_at, review.submitted_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "reviewRequestToken",
@@ -121,8 +124,8 @@ const from = `
   LEFT JOIN article_working_drafts draft ON draft.article_slug = a.slug
   LEFT JOIN admin_accounts draft_editor
     ON draft.last_editor_id = draft_editor.id AND draft_editor.tenant_id = viewer.tenant_id AND viewer.role = 'admin'
-  -- A request is about unpublished changes: one left on a live article with no working draft, for
-  -- example by an import, means nothing and is ignored.
+  -- A request is about unpublished changes: one left on a live article with no working draft
+  -- means nothing and is ignored. Nothing should leave one, but this keeps it from showing.
   LEFT JOIN article_review_requests review
     ON review.article_slug = a.slug AND (NOT a.published OR draft.article_slug IS NOT NULL)
   LEFT JOIN admin_accounts submitter ON submitter.id = review.submitted_by AND submitter.tenant_id = viewer.tenant_id
@@ -188,13 +191,23 @@ export async function getAdminArticle(slug: string): Promise<AdminArticle | Tras
   };
 }
 
-export async function listArticleOwners(): Promise<ArticleOwner[]> {
+/**
+ * The accounts the editor offers as review owners: editors and administrators, who can mark an
+ * article reviewed, plus the article's current owner, so an owner whose role has since changed is
+ * still shown. Student workers can't change the owner, so they get only the current one, not
+ * every account's name.
+ */
+export async function listArticleOwners(slug?: string): Promise<ArticleOwner[]> {
   const session = await requireEditorialAccess();
+  const current = slug && isArticleSlug(slug) ? slug : null;
   return queryRows<ArticleOwner>(
     `SELECT owner.id, owner.display_name AS name FROM admin_accounts viewer
      JOIN admin_accounts owner ON owner.tenant_id = viewer.tenant_id
-     WHERE viewer.id = $1 ORDER BY owner.display_name, owner.id`,
-    [session.id],
+     WHERE viewer.id = $1
+       AND ((viewer.role IN ('admin', 'editor') AND owner.role IN ('admin', 'editor'))
+            OR owner.id = (SELECT owner_id FROM articles WHERE slug = $2))
+     ORDER BY owner.display_name, owner.id`,
+    [session.id, current],
   );
 }
 

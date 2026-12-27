@@ -199,6 +199,10 @@ describe("describeAuditEvent", () => {
     expect(describe_("article.review_requested", { workingDraft: false, resubmitted: true }))
       .toEqual({ summary: "Submitted “VPN setup” for review", detail: "Submitted again after changes were asked for." });
     expect(describe_("article.review_withdrawn")).toEqual({ summary: "Withdrew “VPN setup” from review", detail: null });
+    expect(describe_("article.review_withdrawn", { byImport: true, submittedBy: "Sam Student", returned: false })).toEqual({
+      summary: "Ended the review submission of “VPN setup” by Sam Student",
+      detail: "An import replaced the submitted changes.",
+    });
     expect(describe_("article.review_returned", { submittedBy: "Sam Student", noteLength: 42 })).toEqual({
       summary: "Returned “VPN setup” to Sam Student with a note (42 characters)",
       detail: "Not published. The note is shown in the editor.",

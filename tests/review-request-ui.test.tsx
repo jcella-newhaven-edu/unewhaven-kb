@@ -129,7 +129,7 @@ describe("the editor for a student worker", () => {
     expect(actions.updateArticle.mock.lastCall![1].get("intent")).toBe("submit-review");
   });
 
-  it("can't discard a working draft someone else saved last", async () => {
+  it("can't discard a working draft that isn't theirs alone", async () => {
     renderForm({ ...liveArticle, workingDraft, workingDraftMine: false }, "student_worker");
     await bodyEditor();
     expect(screen.queryByRole("button", { name: "Discard working draft" })).toBeNull();

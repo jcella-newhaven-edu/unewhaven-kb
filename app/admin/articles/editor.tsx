@@ -299,7 +299,8 @@ export default function AdminArticleForm({
   }
 
   const topicOptions = topics.map((item) => ({ value: item.slug, label: topicLabel(item) }));
-  // Student workers can discard only a working draft they saved last; the action checks too.
+  // Student workers can discard only a working draft they started and nobody else has saved; the
+  // action checks too.
   const canDiscard = !!article && !!workingDraft && (publisher || !!article.workingDraftMine);
   const canUnpublish = !!live && publisher;
   const showSaved = !!savedMessage && !hasUnsavedChanges && !saving && !saveError;

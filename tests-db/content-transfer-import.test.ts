@@ -47,9 +47,14 @@ describe("content import", () => {
     expect(article).toEqual({ title: "After import", published: false });
   });
 
-  it("ends a review request when it publishes the draft it was about, and leaves a working draft's alone", async () => {
+  it("ends review requests about content it replaced, published or not, records it, and leaves a working draft's alone", async () => {
     const actor = await createEditor("Importer", "admin");
-    const draft = await createArticle({ published: false });
+    const [student] = await queryRows<{ id: string }>(
+      `INSERT INTO admin_accounts (tenant_id, object_id, display_name, role)
+       VALUES (gen_random_uuid(), gen_random_uuid(), 'Sam Student', 'student_worker') RETURNING id::text`,
+    );
+    const published = await createArticle({ published: false });
+    const replaced = await createArticle({ published: false });
     const live = await createArticle({ published: true });
     await queryRows(
       `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, updated)
@@ -57,19 +62,34 @@ describe("content import", () => {
        FROM articles WHERE slug = $1`,
       [live.slug],
     );
-    await queryRows("INSERT INTO article_review_requests (article_slug) VALUES ($1), ($2)", [draft.slug, live.slug]);
+    await queryRows(
+      "INSERT INTO article_review_requests (article_slug, submitted_by) VALUES ($1, $4), ($2, $4), ($3, $4)",
+      [published.slug, replaced.slug, live.slug, student.id],
+    );
 
     const result = await importContent(transfer([
-      { slug: draft.slug, title: "Imported", topicSlug: draft.topicSlug, bodyText: "Imported body", published: true },
+      { slug: published.slug, title: "Imported", topicSlug: published.topicSlug, bodyText: "Imported body", published: true },
+      // Still unpublished, but no longer what the student worker submitted.
+      { slug: replaced.slug, title: "Imported draft", topicSlug: replaced.topicSlug, bodyText: "Imported body", published: false },
       { slug: live.slug, title: "Imported live", topicSlug: live.topicSlug, bodyText: "Imported body", published: true },
     ]), actor);
-    expect(result).toMatchObject({ summary: { articles: { updated: 2 } } });
+    expect(result).toMatchObject({ summary: { articles: { updated: 3 } } });
 
+    const slugs = [published.slug, replaced.slug, live.slug];
     const requests = await queryRows<{ slug: string }>(
-      'SELECT article_slug AS slug FROM article_review_requests WHERE article_slug = ANY($1::text[])',
-      [[draft.slug, live.slug]],
+      'SELECT article_slug AS slug FROM article_review_requests WHERE article_slug = ANY($1::text[])', [slugs],
     );
     expect(requests).toEqual([{ slug: live.slug }]);
+    const ended = await queryRows<{ slug: string; label: string; actorId: string; details: Record<string, unknown> }>(
+      `SELECT entity_id AS slug, entity_label AS label, actor_id::text AS "actorId", details FROM audit_events
+       WHERE action = 'article.review_withdrawn' AND entity_id = ANY($1::text[])`,
+      [slugs],
+    );
+    const bySlug = (a: { slug: string }, b: { slug: string }) => (a.slug < b.slug ? -1 : 1);
+    expect(ended.sort(bySlug)).toEqual([
+      { slug: published.slug, label: "Imported", actorId: actor, details: { byImport: true, submittedBy: "Sam Student", returned: false } },
+      { slug: replaced.slug, label: "Imported draft", actorId: actor, details: { byImport: true, submittedBy: "Sam Student", returned: false } },
+    ].sort(bySlug));
   });
 
   it("adds no second baseline for an article that already has history", async () => {

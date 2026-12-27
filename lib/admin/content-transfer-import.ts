@@ -6,7 +6,7 @@ import { articleImageIds } from "@/lib/article-media-server";
 import { AUDIT_IMPORT_SLUG_LIMIT } from "@/lib/audit-events";
 import { withTransaction } from "@/lib/postgres";
 import { recordBaselines } from "./article-editorial";
-import { auditActorById, recordAudit } from "./audit";
+import { auditActorById, auditPersonName, recordAudit } from "./audit";
 import { imageDimensions } from "./image-processing";
 import type { ValidatedTransfer } from "./content-transfer-format";
 import type { TransferMode, TransferResponse, TransferSummary } from "./content-transfer-types";
@@ -355,6 +355,35 @@ async function saveImages(client: PoolClient, images: Image[]) {
   );
 }
 
+/**
+ * Review requests aren't exported or imported: they are workflow state. A request is about the
+ * article's working draft, or, with none, about the article itself, which the import has just
+ * replaced. Those requests end, as a withdrawal by the importer marked byImport, so the editor
+ * never shows imported content as "Submitted for review" by someone who didn't submit it. A
+ * working draft is kept by an import, so a request about one is kept too. Only articles the import
+ * changed are passed in.
+ */
+async function endReplacedReviewRequests(client: PoolClient, slugs: string[], actorId: string) {
+  const { rows: ended } = await client.query<{ slug: string; title: string; submitter: string | null; returned: boolean }>(
+    `DELETE FROM article_review_requests r USING articles a
+     WHERE r.article_slug = a.slug AND a.slug = ANY($1::text[])
+       AND NOT EXISTS (SELECT 1 FROM article_working_drafts d WHERE d.article_slug = a.slug)
+     RETURNING a.slug, a.title, r.returned_at IS NOT NULL AS returned,
+               (SELECT display_name FROM admin_accounts WHERE id = r.submitted_by) AS submitter`,
+    [slugs],
+  );
+  if (!ended.length) return;
+  const actor = await auditActorById(client, actorId);
+  for (const { slug, title, submitter, returned } of ended.sort((a, b) => a.slug.localeCompare(b.slug))) {
+    await recordAudit(client, actor, {
+      action: "article.review_withdrawn",
+      entityId: slug,
+      entityLabel: title,
+      details: { byImport: true, submittedBy: auditPersonName(submitter), returned },
+    });
+  }
+}
+
 async function saveArticles(client: PoolClient, articles: Article[], actorId: string) {
   // Keep the pre-import content of articles that have no history yet.
   await recordBaselines(client, articles.map(({ slug }) => slug));
@@ -382,14 +411,7 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
     [JSON.stringify(articles), actorId],
   );
 
-  // Review requests aren't exported or imported: they are workflow state. A request is about
-  // unpublished changes, so an import that publishes an article with no working draft ends it.
-  await client.query(
-    `DELETE FROM article_review_requests r USING articles a
-     WHERE r.article_slug = a.slug AND a.slug = ANY($1::text[]) AND a.published
-       AND NOT EXISTS (SELECT 1 FROM article_working_drafts d WHERE d.article_slug = a.slug)`,
-    [articles.map(({ slug }) => slug)],
-  );
+  await endReplacedReviewRequests(client, articles.map(({ slug }) => slug), actorId);
 
   const memberships = articles.map(({ slug, topicSlug, additionalTopicSlugs }) => ({
     slug,

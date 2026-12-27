@@ -145,7 +145,11 @@ CREATE TABLE IF NOT EXISTS article_working_drafts (
     body jsonb NOT NULL,
     body_text text NOT NULL,
     updated timestamptz NOT NULL,
-    last_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL
+    last_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    -- Who started the working draft, while nobody else has saved it; NULL once someone else does.
+    -- Student workers may discard only working drafts that are theirs alone, and a save by
+    -- somebody else can't make a draft theirs.
+    sole_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL
 );
 
 CREATE INDEX IF NOT EXISTS article_working_drafts_image_sources

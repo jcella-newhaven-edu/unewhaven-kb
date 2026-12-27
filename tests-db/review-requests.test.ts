@@ -11,7 +11,7 @@ import {
   unpublishArticle,
   updateArticle,
 } from "@/lib/admin/article-actions";
-import { listAdminArticles } from "@/lib/admin/articles";
+import { listAdminArticles, listArticleOwners } from "@/lib/admin/articles";
 import { getAdminSession, readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import { returnReviewRequest, withdrawReviewRequest } from "@/lib/admin/review-request-actions";
@@ -25,6 +25,8 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn(), RedirectType: { replace: "replace" } }));
 
 const tenant = randomUUID();
+const studentDiscardForbidden =
+  "Student workers can discard only working drafts that they started and nobody else has saved. Ask an editor or administrator to discard this one.";
 const versionFormat = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 
 async function account(name: string, role: AdminRole): Promise<AdminSession> {
@@ -317,7 +319,7 @@ describe("approving", () => {
     const other = await account("Alex Student", "student_worker");
     signIn(other);
     expect(await run(discardWorkingDraft({}, await discardForm()))).toEqual({
-      error: "Student workers can discard only working drafts they saved last. Ask an editor or administrator to discard this one.",
+      error: studentDiscardForbidden,
     });
     expect(await request(slug)).not.toBeNull();
 
@@ -325,6 +327,58 @@ describe("approving", () => {
     expect(await run(discardWorkingDraft({}, await discardForm())))
       .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=discarded-draft` });
     expect(await request(slug)).toBeNull();
+  });
+
+  it("doesn't let a student worker discard someone else's working draft by saving it or restoring into it", async () => {
+    const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
+    const editor = await account("Pat Editor", "editor");
+    signIn(editor);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Editor's draft")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    const discardForm = async () => {
+      const current = await tokens(slug);
+      const form = new FormData();
+      form.set("originalSlug", slug);
+      form.set("updatedToken", current.updatedToken);
+      form.set("draftToken", current.draftToken ?? "");
+      return form;
+    };
+    const draftText = async () => (await queryRows<{ bodyText: string }>(
+      'SELECT body_text AS "bodyText" FROM article_working_drafts WHERE article_slug = $1', [slug],
+    ))[0]?.bodyText;
+
+    // Saving the editor's draft makes the student worker its last editor, but not theirs to discard.
+    const student = await account("Sam Student", "student_worker");
+    signIn(student);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Editor's draft!")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    expect((await listAdminArticles()).find((article) => article.slug === slug)?.workingDraftMine).toBe(false);
+    expect(await run(discardWorkingDraft({}, await discardForm()))).toEqual({ error: studentDiscardForbidden });
+
+    // Nor does restoring a revision into it.
+    const [first] = await revisions(slug);
+    const restore = await discardForm();
+    restore.set("revisionId", first.id);
+    expect(await run(restoreArticleRevision({}, restore))).toEqual({ redirectedTo: `/admin/articles/${slug}?saved=restored` });
+    expect(await run(discardWorkingDraft({}, await discardForm()))).toEqual({ error: studentDiscardForbidden });
+    expect(await draftText()).not.toBeUndefined();
+
+    // A draft the student worker started stops being theirs alone once someone else saves it.
+    signIn(editor);
+    expect(await run(discardWorkingDraft({}, await discardForm())))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=discarded-draft` });
+    signIn(student);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Student's draft")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    expect((await listAdminArticles()).find((article) => article.slug === slug)?.workingDraftMine).toBe(true);
+    signIn(editor);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Student's draft, edited")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    signIn(student);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Student's draft again")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    expect(await run(discardWorkingDraft({}, await discardForm()))).toEqual({ error: studentDiscardForbidden });
+    expect(await draftText()).toBe("Student's draft again");
   });
 
   it("lets a student worker restore a revision into the working draft", async () => {
@@ -340,6 +394,46 @@ describe("approving", () => {
     expect(await run(restoreArticleRevision({}, form))).toEqual({ redirectedTo: `/admin/articles/${slug}?saved=restored` });
     const [live] = await queryRows<{ published: boolean }>("SELECT published FROM articles WHERE slug = $1", [slug]);
     expect(live.published).toBe(true);
+  });
+});
+
+describe("review owners", () => {
+  it("are editors and administrators: student workers aren't offered or accepted, except as the current owner", async () => {
+    const student = await account("Sam Student", "student_worker");
+    const editor = await account("Pat Editor", "editor");
+    const admin = await account("Ada Admin", "admin");
+    const { slug, topicSlug } = await insertArticle({ published: true });
+    signIn(editor);
+
+    const offered = (await listArticleOwners(slug)).map(({ id }) => id);
+    expect(offered).toEqual(expect.arrayContaining([editor.id, admin.id]));
+    expect(offered).not.toContain(student.id);
+
+    const refused = { fieldErrors: { ownerId: "Choose an editorial account in your organization." } };
+    const { reviewToken } = await tokens(slug);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { ownerId: student.id, reviewToken }))))
+      .toEqual(refused);
+    const topic = await createTopic();
+    const created = newArticleForm(topic, { intent: "working-draft", ownerId: student.id });
+    expect(await run(createArticle({}, created.form))).toEqual(refused);
+    expect(await queryRows("SELECT slug FROM articles WHERE slug = $1", [created.slug])).toEqual([]);
+    const [before] = await queryRows<{ ownerId: string | null }>('SELECT owner_id::text AS "ownerId" FROM articles WHERE slug = $1', [slug]);
+    expect(before.ownerId).toBeNull();
+
+    // An owner whose role changed later is still listed, and saving them again is accepted.
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { ownerId: editor.id, reviewToken }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=1` });
+    await queryRows("UPDATE admin_accounts SET role = 'student_worker' WHERE id = $1", [editor.id]);
+    signIn(admin);
+    expect((await listArticleOwners(slug)).map(({ id }) => id)).toContain(editor.id);
+    expect((await listArticleOwners()).map(({ id }) => id)).not.toContain(editor.id);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { ownerId: editor.id, reviewToken: (await tokens(slug)).reviewToken }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=1` });
+
+    // Student workers get only the current owner's name, not every account.
+    signIn(student);
+    expect(await listArticleOwners(slug)).toEqual([{ id: editor.id, name: "Pat Editor" }]);
+    expect(await listArticleOwners()).toEqual([]);
   });
 });
 

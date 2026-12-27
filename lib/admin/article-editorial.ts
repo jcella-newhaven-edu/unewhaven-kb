@@ -20,7 +20,7 @@ export type LockedArticle = ArticleSnapshot & {
   lastEditorId: string | null;
 };
 
-type WorkingDraft = ArticleSnapshot & { updatedToken: string; lastEditorId: string | null };
+type WorkingDraft = ArticleSnapshot & { updatedToken: string; soleEditorId: string | null };
 
 const snapshotFields = 'slug, title, summary, topic_slug AS "topicSlug", body, body_text AS "bodyText"';
 const topicSlugsField = 'topic_slugs AS "topicSlugs"';
@@ -58,7 +58,7 @@ export async function readLockedArticle(
 /** Read after locking the canonical row so the draft check sees any prior save. */
 export async function readWorkingDraft(client: PoolClient, slug: string) {
   const { rows: [draft] } = await client.query<WorkingDraft>(
-    `SELECT ${snapshotFields}, ${topicSlugsField}, ${updatedVersion} AS "updatedToken", last_editor_id AS "lastEditorId"
+    `SELECT ${snapshotFields}, ${topicSlugsField}, ${updatedVersion} AS "updatedToken", sole_editor_id AS "soleEditorId"
      FROM article_working_drafts WHERE article_slug = $1`,
     [slug],
   );
@@ -89,15 +89,21 @@ function snapshotValues(snapshot: ArticleSnapshot) {
   return [slug, title, summary, topicSlug, topicSlugs, JSON.stringify(body), bodyText];
 }
 
+/**
+ * Saves the article's working draft, starting one if there is none. sole_editor_id keeps who
+ * started it until somebody else saves it: student workers may discard only drafts that are
+ * theirs alone, and saving someone else's draft mustn't make it theirs.
+ */
 export async function saveWorkingDraft(client: PoolClient, slug: string, snapshot: ArticleSnapshot, editorId: string) {
   await client.query(
     `INSERT INTO article_working_drafts AS draft
-       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, last_editor_id, updated)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, statement_timestamp())
+       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, last_editor_id, sole_editor_id, updated)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $9, statement_timestamp())
      ON CONFLICT (article_slug) DO UPDATE SET
        slug = excluded.slug, title = excluded.title, summary = excluded.summary,
        topic_slug = excluded.topic_slug, topic_slugs = excluded.topic_slugs,
        body = excluded.body, body_text = excluded.body_text, last_editor_id = excluded.last_editor_id,
+       sole_editor_id = CASE WHEN draft.sole_editor_id = excluded.sole_editor_id THEN draft.sole_editor_id END,
        updated = GREATEST(excluded.updated, draft.updated + interval '1 microsecond')`,
     [slug, ...snapshotValues(snapshot), editorId],
   );

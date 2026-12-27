@@ -1,5 +1,5 @@
 -- Student workers: a third role, whose changes an editor or administrator approves before they are
--- published, and the review requests that carry them. Same definitions as in db/schema.sql.
+-- published, the review requests that carry them, and who alone has saved a working draft. Same definitions as in db/schema.sql.
 BEGIN;
 
 -- The role checks gain 'student_worker'. Each is replaced only while it lacks it, so running this
@@ -39,5 +39,10 @@ CREATE TABLE IF NOT EXISTS article_review_requests (
     return_note text CHECK (char_length(return_note) BETWEEN 1 AND 500 AND btrim(return_note) <> ''),
     CONSTRAINT article_review_requests_return_fields CHECK ((returned_at IS NULL) = (return_note IS NULL))
 );
+
+-- Who started each working draft, while nobody else has saved it. Drafts that already exist are left
+-- NULL, since who else saved them isn't known, so only editors and administrators can discard them.
+ALTER TABLE article_working_drafts
+    ADD COLUMN IF NOT EXISTS sole_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL;
 
 COMMIT;

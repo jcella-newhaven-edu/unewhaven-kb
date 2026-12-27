@@ -101,7 +101,7 @@ export default function EditAdminArticle({
       <AdminGate render={async (session) => {
         const { slug } = await params;
         const [article, topics, owners, { revisions, hasOlder }, query] = await Promise.all([
-          getAdminArticle(slug), listAdminTopics(), listArticleOwners(), listArticleRevisions(slug), searchParams,
+          getAdminArticle(slug), listAdminTopics(), listArticleOwners(slug), listArticleRevisions(slug), searchParams,
         ]);
         if (!article) notFound();
         if ("trashed" in article) {

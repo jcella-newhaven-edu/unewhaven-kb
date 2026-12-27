@@ -453,8 +453,17 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
         detail: details.resubmitted === true ? "Submitted again after changes were asked for." : null,
       };
     }
-    case "article.review_withdrawn":
+    case "article.review_withdrawn": {
+      // An import that replaces the submitted changes ends the submission too.
+      if (details.byImport === true) {
+        const by = typeof details.submittedBy === "string" && details.submittedBy ? ` by ${details.submittedBy}` : "";
+        return {
+          summary: `Ended the review submission of ${name}${by}`,
+          detail: "An import replaced the submitted changes.",
+        };
+      }
       return { summary: `Withdrew ${name} from review`, detail: null };
+    }
     case "article.review_returned": {
       const to = typeof details.submittedBy === "string" && details.submittedBy ? ` to ${details.submittedBy}` : "";
       // The note itself is kept with the request, not in the log; only its length is recorded.

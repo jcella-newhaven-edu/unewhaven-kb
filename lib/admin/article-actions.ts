@@ -61,6 +61,8 @@ const publishForbidden = {
 const reviewScheduleForbidden = { error: "Only editors and administrators can change the review owner or due date." };
 const submitForbidden = { error: "Editors and administrators publish changes themselves. Use Review and publish instead." };
 const nothingToReview = { error: "Save a change to the article before submitting it for review." };
+const studentDiscardForbidden =
+  "Student workers can discard only working drafts that they started and nobody else has saved. Ask an editor or administrator to discard this one.";
 
 /**
  * Why a save is refused for the session's role, or null if it isn't: student workers can't publish
@@ -159,12 +161,19 @@ function isSlugConflict(error: unknown) {
     && (error.constraint === "articles_pkey" || error.constraint === "article_slug_redirects_pkey");
 }
 
-async function validateOwner(client: PoolClient, ownerId: string | null | undefined, editorId: string) {
+/**
+ * Checks a new review owner: an editor or administrator in the editor's organization, since only
+ * they can mark an article reviewed. The article's current owner is accepted whatever their role
+ * now is, so a save that leaves the owner alone isn't refused.
+ */
+async function validateOwner(client: PoolClient, ownerId: string | null | undefined, editorId: string, slug: string | null) {
   if (!ownerId) return null;
   const { rowCount } = await client.query(
     `SELECT 1 FROM admin_accounts owner JOIN admin_accounts editor ON editor.tenant_id = owner.tenant_id
-     WHERE owner.id = $1 AND editor.id = $2 FOR KEY SHARE OF owner`,
-    [ownerId, editorId],
+     WHERE owner.id = $1 AND editor.id = $2
+       AND (owner.role IN ('admin', 'editor') OR owner.id = (SELECT owner_id FROM articles WHERE slug = $3))
+     FOR KEY SHARE OF owner`,
+    [ownerId, editorId, slug],
   );
   return rowCount === 1 ? null : { fieldErrors: { ownerId: "Choose an editorial account in your organization." } };
 }
@@ -356,7 +365,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       await client.query("SELECT lock_article_slug_namespace()");
       const use = await slugUse(client, slug, null);
       if (use !== "free") return { failure: slugFailure(use) };
-      const ownershipFailure = await validateOwner(client, ownerId, session.id);
+      const ownershipFailure = await validateOwner(client, ownerId, session.id, null);
       if (ownershipFailure) return { failure: ownershipFailure };
       if (await hasMissingImage(client, content.body)) return { failure: missingImage };
 
@@ -432,7 +441,7 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       }
       const use = await slugUse(client, slug, originalSlug);
       if (use !== "free") return { failure: slugFailure(use) };
-      const ownershipFailure = await validateOwner(client, ownerId, session.id);
+      const ownershipFailure = await validateOwner(client, ownerId, session.id, originalSlug);
       if (ownershipFailure) return { failure: ownershipFailure };
 
       const source = content ?? draft ?? prior;
@@ -591,8 +600,10 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if (draft?.updatedToken !== draftToken) return { failure: { error: staleArticle } };
-      if (!canPublish(session.role) && draft.lastEditorId !== session.id) {
-        return { failure: { error: "Student workers can discard only working drafts they saved last. Ask an editor or administrator to discard this one." } };
+      // Who alone has saved the draft, not who saved it last: anyone may save a draft, so saving
+      // someone else's mustn't let a student worker throw it away.
+      if (!canPublish(session.role) && draft.soleEditorId !== session.id) {
+        return { failure: { error: studentDiscardForbidden } };
       }
 
       await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);

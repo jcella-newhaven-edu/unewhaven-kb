@@ -77,6 +77,7 @@ const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit
 const columnsAddedByMigrations = {
   articles: ["deleted_at", "deleted_by", "was_published"],
   article_images: ["byte_size", "sha256", "width", "height"],
+  article_working_drafts: ["sole_editor_id"],
 };
 
 /** Takes a fresh schema back to before the migrations, so they can be applied to it. */
