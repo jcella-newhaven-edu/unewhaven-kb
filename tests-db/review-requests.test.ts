@@ -435,6 +435,34 @@ describe("review owners", () => {
     expect(await listArticleOwners(slug)).toEqual([{ id: editor.id, name: "Pat Editor" }]);
     expect(await listArticleOwners()).toEqual([]);
   });
+
+  it("show when an article was last reviewed to every role, and by whom only to administrators", async () => {
+    const student = await account("Sam Student", "student_worker");
+    const editor = await account("Pat Editor", "editor");
+    const admin = await account("Ada Admin", "admin");
+    const { slug } = await insertArticle({ published: true });
+    await queryRows("UPDATE articles SET owner_id = $2 WHERE slug = $1", [slug, editor.id]);
+    signIn(editor);
+
+    const listed = async () => (await listAdminArticles()).find((article) => article.slug === slug)!;
+    expect(await listed()).toMatchObject({ lastReviewedAt: null, lastReviewerName: null, ownerId: editor.id, ownerName: "Pat Editor" });
+
+    const { updatedToken, reviewToken } = await tokens(slug);
+    const review = new FormData();
+    review.set("slug", slug);
+    review.set("updatedToken", updatedToken);
+    review.set("reviewToken", reviewToken);
+    review.set("reviewDueOn", "2027-06-01");
+    expect(await run(markArticleReviewed({}, review))).toEqual({ redirectedTo: "/admin?reviewed=1" });
+
+    const reviewed = await listed();
+    expect(reviewed.lastReviewedAt).toBeInstanceOf(Date);
+    expect(reviewed.lastReviewerName).toBeNull();
+    signIn(student);
+    expect(await listed()).toMatchObject({ lastReviewedAt: reviewed.lastReviewedAt, lastReviewerName: null, ownerName: "Pat Editor" });
+    signIn(admin);
+    expect(await listed()).toMatchObject({ lastReviewedAt: reviewed.lastReviewedAt, lastReviewerName: "Pat Editor" });
+  });
 });
 
 describe("what student workers can't do", () => {

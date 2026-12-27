@@ -148,6 +148,8 @@ export default function EditAdminArticle({
                 ownerId: article.ownerId,
                 reviewDueOn: article.reviewDueOn,
                 reviewToken: article.reviewToken,
+                lastReviewedAt: article.lastReviewedAt,
+                lastReviewerName: article.lastReviewerName,
                 reviewRequest: article.reviewRequest,
                 workingDraftMine: article.workingDraftMine,
               }}

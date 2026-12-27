@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -16,6 +16,7 @@ import { slugFromTitle } from "@/lib/admin/slug";
 import { validHref } from "@/lib/admin/validation";
 import { shortDate } from "@/lib/date-format";
 import SiteTime from "../site-time";
+import { LastReviewedDetail } from "../last-reviewed";
 import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import AutoGrowTextArea, { toSingleLine } from "../auto-grow-text-area";
@@ -46,7 +47,7 @@ import UnsavedChangesWarning from "../unsaved-changes";
 
 type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body">;
 type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken"> &
-  Partial<Pick<AdminArticle, "reviewRequest" | "workingDraftMine">>;
+  Partial<Pick<AdminArticle, "reviewRequest" | "workingDraftMine" | "lastReviewedAt" | "lastReviewerName">>;
 
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 const saveMessages = new Map([
@@ -165,6 +166,10 @@ export default function AdminArticleForm({
   const [extraTopics, setExtraTopics] = useState(initialExtraTopics);
   const savedOwnerId = article?.ownerId ?? "";
   const savedReviewDueOn = article?.reviewDueOn ?? "";
+  // A new article has no review history to show.
+  const lastReview = article
+    ? { reviewedAt: article.lastReviewedAt ?? null, reviewerName: article.lastReviewerName ?? null }
+    : null;
   const [ownerId, setOwnerId] = useState(savedOwnerId);
   const [reviewDueOn, setReviewDueOn] = useState(savedReviewDueOn);
   const [slugOverride, setSlugOverride] = useState<string>();
@@ -571,6 +576,11 @@ export default function AdminArticleForm({
                   <Input type="date" fullWidth />
                   {errors.reviewDueOn && <FieldError>{errors.reviewDueOn}</FieldError>}
                 </TextField>
+                {lastReview && (
+                  <dl className="grid gap-2.5 text-sm">
+                    <LastReviewedDetail {...lastReview} />
+                  </dl>
+                )}
                 {errors.reviewToken && reviewChanged && (
                   <div className="grid gap-2">
                     <AdminFeedback status="warning">{errors.reviewToken}</AdminFeedback>
@@ -594,6 +604,7 @@ export default function AdminArticleForm({
               <ReadOnlyReviewSchedule
                 owner={owners.find(({ id }) => id === savedOwnerId)?.name ?? null}
                 dueOn={savedReviewDueOn}
+                lastReview={lastReview}
               />
             )}
           </section>
@@ -643,8 +654,12 @@ export default function AdminArticleForm({
   );
 }
 
-/** The review owner and due date as text, for student workers, who can't change them. */
-function ReadOnlyReviewSchedule({ owner, dueOn }: { owner: string | null; dueOn: string }) {
+/** The review schedule as text, for student workers, who can't change it. */
+function ReadOnlyReviewSchedule({ owner, dueOn, lastReview }: {
+  owner: string | null;
+  dueOn: string;
+  lastReview: ComponentProps<typeof LastReviewedDetail> | null;
+}) {
   return (
     <>
       <dl className="grid gap-2.5 text-sm">
@@ -658,6 +673,7 @@ function ReadOnlyReviewSchedule({ owner, dueOn }: { owner: string | null; dueOn:
             {dueOn ? <time dateTime={dueOn}>{shortDate.format(new Date(dueOn))}</time> : "Not set"}
           </dd>
         </div>
+        {lastReview && <LastReviewedDetail {...lastReview} />}
       </dl>
       <p className={fieldHint}>Only editors and administrators can change the review schedule.</p>
     </>

@@ -3,6 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Button, Dropdown, SearchField } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
+import type { AdminSession } from "@/lib/admin/auth";
 import { submissionState, type ReviewRequest } from "@/lib/admin/review-request";
 import { canPublish } from "@/lib/admin/roles";
 import { isReviewDue, reviewDueState } from "@/lib/admin/review-due";
@@ -15,11 +16,13 @@ import { ClearNoticeQuery } from "./clear-notice-query";
 import ArticleEditCells from "./article-edit-cells";
 import ArticleFeedbackReport from "./article-feedback-report";
 import ArticleStatusChips from "./article-status";
+import { articleSortValues, hasMyReviews, myReviewCount, opensOnMyReviews, type ArticleSortKey } from "./article-list-view";
 import { articleStatuses, matchesStatus, statusCounts, type ArticleStatus } from "./article-status-filters";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
 import { MoveToTrash } from "./articles/move-to-trash";
 import MarkReviewed from "./articles/mark-reviewed";
+import { LastReviewedCell } from "./last-reviewed";
 import { AdminEditLink } from "./row-actions";
 import { TabLabel } from "./tab-label";
 import { compareSortValues, MobileSort, nextSort, parseSort, SortHeader, type SortColumn, type SortState } from "./table-sort";
@@ -36,8 +39,6 @@ type AdminSearch = {
   reviewed?: string | string[];
 };
 
-
-type ArticleSortKey = "title" | "status" | "author" | "published" | "updated";
 type ArticleFilters = {
   status: ArticleStatus;
   search: string;
@@ -47,28 +48,26 @@ type ArticleFilters = {
 };
 
 const columns: (SortColumn<ArticleSortKey> & { className?: string })[] = [
-  { key: "title", label: "Article", className: "w-[29%]" },
-  { key: "status", label: "Status", className: "w-[14%]" },
+  { key: "title", label: "Article", className: "w-[27%]" },
+  { key: "status", label: "Status", className: "w-[13%]" },
   { key: "author", label: "Author" },
-  { key: "published", label: "First published", initialDirection: "desc", className: "w-[16%]" },
+  { key: "published", label: "First published", initialDirection: "desc" },
   { key: "updated", label: "Last edited", initialDirection: "desc" },
+  // Oldest first: the articles that have gone longest without a review.
+  { key: "reviewed", label: "Last reviewed", initialDirection: "asc" },
 ];
 
 const defaultSort: SortState<ArticleSortKey> = { key: "updated", direction: "desc" };
-
-const sortValues: Record<ArticleSortKey, (article: AdminArticleSummary) => string | number | null> = {
-  title: (article) => article.title,
-  status: (article) => Number(article.published),
-  author: (article) => article.authorName,
-  published: (article) => article.publishedAt?.getTime() ?? null,
-  updated: (article) => latestArticleEdit(article).token,
-};
 
 function isDefaultSort(sort: SortState<ArticleSortKey>) {
   return sort.key === defaultSort.key && sort.direction === defaultSort.direction;
 }
 
-function articleListQuery({ status, search, sort, reviewDue, owner }: ArticleFilters) {
+/**
+ * The list's address for these filters. With keepAll, an address that would have no filters says
+ * owner=all instead, so it shows every article rather than opening on My reviews again.
+ */
+function articleListQuery({ status, search, sort, reviewDue, owner }: ArticleFilters, keepAll: boolean) {
   const params = new URLSearchParams();
   if (status !== "all") params.set("status", status);
   if (search) params.set("q", search);
@@ -78,16 +77,19 @@ function articleListQuery({ status, search, sort, reviewDue, owner }: ArticleFil
     params.set("sort", sort.key);
     params.set("dir", sort.direction);
   }
+  if (keepAll && !params.size) params.set("owner", "all");
   return params.toString();
 }
 
-function articleListHref(filters: ArticleFilters) {
-  const query = articleListQuery(filters);
+function articleListHref(filters: ArticleFilters, keepAll: boolean) {
+  const query = articleListQuery(filters, keepAll);
   return query ? `/admin?${query}` : "/admin";
 }
 
-function ownerOptions(articles: AdminArticleSummary[]) {
+/** The Owner filter's choices. `me` is offered even when they own nothing, for My reviews. */
+function ownerOptions(articles: AdminArticleSummary[], me: AdminSession | null) {
   const owners = new Map<string, string>();
+  if (me) owners.set(me.id, me.displayName);
   for (const { ownerId, ownerName } of articles) {
     if (ownerId && ownerName) owners.set(ownerId, ownerName);
   }
@@ -111,6 +113,9 @@ function SubmissionDetail({ request }: { request: ReviewRequest }) {
     </span>
   );
 }
+
+// My reviews and Due for review: links that show whether they're on, with a count.
+const filterToggle = "inline-flex items-center max-[52rem]:min-h-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm font-semibold text-kb-muted hover:bg-kb-hover hover:text-kb-heading aria-[current=true]:bg-kb-highlight aria-[current=true]:text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 // The article list matters more than the feedback counts, so a failed feedback query only
 // replaces the report with a message.
@@ -138,17 +143,26 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
             return { ...article, reviewState, reviewDue: isReviewDue(reviewState) };
           });
           const showAttribution = session.role === "admin";
+          // My reviews is Owner = me together with Due for review. A plain visit opens on it for
+          // someone with reviews due, so every link that turns the filters off must say so.
+          const myReviewsShown = hasMyReviews(session.role);
+          const myCount = myReviewsShown ? myReviewCount(articles, session.id) : 0;
+          const startOnMyReviews = opensOnMyReviews({ query, role: session.role, count: myCount });
+          const keepAll = myCount > 0;
+          const listHref = (next: ArticleFilters) => articleListHref(next, keepAll);
           const current = articleStatuses.find(({ value }) => value === query.status)?.value ?? "all";
-          const reviewDue = query.review === "due";
+          const reviewDue = startOnMyReviews || query.review === "due";
           const search = typeof query.q === "string" ? query.q.trim().slice(0, 120) : "";
-          const owners = ownerOptions(articles);
-          const selectedOwner = owners.find(({ value }) => value === query.owner) ?? owners[0];
+          const owners = ownerOptions(articles, myReviewsShown ? session : null);
+          const ownerQuery = startOnMyReviews ? session.id : query.owner;
+          const selectedOwner = owners.find(({ value }) => value === ownerQuery) ?? owners[0];
           const owner = selectedOwner.value;
+          const myReviews = myReviewsShown && reviewDue && owner === session.id;
           const visibleColumns = columns.filter(({ key }) => key !== "author" || showAttribution);
           const sort = parseSort(query, visibleColumns, defaultSort);
           const filters = { status: current, search, sort, reviewDue, owner };
-          const sortHref = (next: SortState<ArticleSortKey>) => articleListHref({ ...filters, sort: next });
-          const returnQuery = articleListQuery(filters);
+          const sortHref = (next: SortState<ArticleSortKey>) => listHref({ ...filters, sort: next });
+          const returnQuery = articleListQuery(filters, keepAll);
           const term = search.toLowerCase();
           const owned = owner === "all" ? articles : articles.filter((article) => (
             owner === "unassigned" ? !article.ownerAssigned : article.ownerId === owner
@@ -162,7 +176,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
               .some((value) => value.toLowerCase().includes(term)))
           ));
           if (!isDefaultSort(sort)) {
-            const value = sortValues[sort.key];
+            const value = articleSortValues[sort.key];
             entries.sort((left, right) => compareSortValues(value(left), value(right), sort.direction));
           }
 
@@ -183,7 +197,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     {articleStatuses.map(({ value, label }) => (
                       <Link
                         key={value}
-                        href={articleListHref({ ...filters, status: value })}
+                        href={listHref({ ...filters, status: value })}
                         aria-current={value === current ? "page" : undefined}
                         prefetch={false}
                         className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[42rem]:px-2`}
@@ -193,14 +207,27 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                       </Link>
                     ))}
                   </nav>
-                  <Link
-                    href={articleListHref({ ...filters, reviewDue: !reviewDue })}
-                    aria-current={reviewDue ? "true" : undefined}
-                    prefetch={false}
-                    className="inline-flex items-center gap-2 rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm font-semibold text-kb-muted hover:bg-kb-hover hover:text-kb-heading aria-[current=true]:bg-kb-highlight aria-[current=true]:text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
-                    Due for review <span className="text-xs">{reviewCount}</span>
-                  </Link>
+                  {/* Kept together: My reviews is Due for review narrowed to the signed-in person. */}
+                  <div className="flex flex-wrap gap-2">
+                    {myReviewsShown && (
+                      <Link
+                        href={listHref(myReviews ? { ...filters, owner: "all", reviewDue: false } : { ...filters, owner: session.id, reviewDue: true })}
+                        aria-current={myReviews ? "true" : undefined}
+                        prefetch={false}
+                        className={filterToggle}
+                      >
+                        My reviews <span className="text-xs">{myCount}</span>
+                      </Link>
+                    )}
+                    <Link
+                      href={listHref({ ...filters, reviewDue: !reviewDue })}
+                      aria-current={reviewDue ? "true" : undefined}
+                      prefetch={false}
+                      className={filterToggle}
+                    >
+                      Due for review <span className="text-xs">{reviewCount}</span>
+                    </Link>
+                  </div>
                   <Dropdown>
                     <Button type="button" variant="secondary" size="sm" className="min-w-0 max-w-full border border-kb-line bg-kb-panel">
                       <span className="truncate">Owner: {selectedOwner.label}</span>
@@ -212,7 +239,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                           <Dropdown.Item
                             key={value}
                             id={value}
-                            href={articleListHref({ ...filters, owner: value })}
+                            href={listHref({ ...filters, owner: value })}
                             aria-current={value === owner ? "true" : undefined}
                             textValue={label}
                             className="whitespace-normal wrap-anywhere aria-[current=true]:font-semibold"
@@ -278,12 +305,6 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                     <time dateTime={article.reviewDueOn}>{shortDate.format(new Date(article.reviewDueOn))}</time>
                                   </span>
                                 )}
-                                {article.lastReviewedAt && (
-                                  <span className={adminStyles.rowDetail}>
-                                    Reviewed <time dateTime={article.lastReviewedAt.toISOString()}>{siteDate.format(article.lastReviewedAt)}</time>
-                                    {showAttribution && article.lastReviewerName && <span className="block">Reviewed by {article.lastReviewerName}</span>}
-                                  </span>
-                                )}
                               </div>
                             </th>
                             <td className={adminTable.plainCell}>
@@ -302,6 +323,11 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                               editorId={editorId}
                               showAttribution={showAttribution}
                               sortedByPublished={sort.key === "published"}
+                            />
+                            <LastReviewedCell
+                              reviewedAt={article.lastReviewedAt}
+                              reviewerName={article.lastReviewerName}
+                              showAttribution={showAttribution}
                             />
                             <td className={adminTable.actions}>
                               <div className={adminTable.actionList}>
@@ -330,14 +356,16 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                   <div className={adminStyles.emptyResults}>
                     <p>{search
                       ? "No articles match this search."
+                      : myReviews ? "None of your articles are due for review."
                       : reviewDue ? "No matching articles are due for review."
                         : owner !== "all" ? "No articles match this owner filter."
                         : current === "all" ? "No articles yet."
                           : current === "draft" ? "No drafts."
                             : current === "working" ? "No working drafts."
                               : current === "review" ? "No changes are awaiting review." : "No published articles."}</p>
-                    {search && <Link className={adminStyles.backLink} href={articleListHref({ ...filters, search: "" })} prefetch={false}>Clear search</Link>}
-                    {!search && owner !== "all" && <Link className={adminStyles.backLink} href={articleListHref({ ...filters, owner: "all" })} prefetch={false}>Clear owner filter</Link>}
+                    {search && <Link className={adminStyles.backLink} href={listHref({ ...filters, search: "" })} prefetch={false}>Clear search</Link>}
+                    {!search && myReviews && <Link className={adminStyles.backLink} href={listHref({ ...filters, owner: "all", reviewDue: false })} prefetch={false}>Show all articles</Link>}
+                    {!search && !myReviews && owner !== "all" && <Link className={adminStyles.backLink} href={listHref({ ...filters, owner: "all" })} prefetch={false}>Clear owner filter</Link>}
                   </div>
                 )}
               </div>

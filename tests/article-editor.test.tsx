@@ -425,6 +425,48 @@ describe("AdminArticleForm", () => {
     expect(submitted.has("reviewDueOn")).toBe(false);
   });
 
+  it("shows the review owner and when the article was last reviewed, and by whom when given, in Review schedule", async () => {
+    const { container, unmount } = renderForm({
+      ...vpnArticle,
+      ownerId: "1",
+      // 10 PM in New York on Dec 20, already Dec 21 in UTC: the site's date is the 20th.
+      lastReviewedAt: new Date("2026-12-21T03:00:00Z"),
+      lastReviewerName: "Alex Admin",
+    }, undefined, "admin");
+    await bodyEditor();
+    const schedule = () => screen.getByRole("region", { name: "Review schedule" });
+    expect(ownerTrigger().textContent).toContain("Pat Editor");
+    const detail = within(schedule()).getByText("Last reviewed").parentElement!;
+    expect(detail.querySelector("dd")?.textContent).toBe("Dec 20, 2026 by Alex Admin");
+    expect(detail.querySelector("time")?.getAttribute("dateTime")).toBe("2026-12-21T03:00:00.000Z");
+    expect(await axeViolations(container)).toEqual([]);
+    unmount();
+
+    // Editors aren't given the reviewer's name, so only the date shows.
+    const editorView = renderForm({ ...vpnArticle, lastReviewedAt: new Date("2026-12-21T03:00:00Z"), lastReviewerName: null });
+    await bodyEditor();
+    expect(within(schedule()).getByText("Last reviewed").parentElement!.querySelector("dd")?.textContent).toBe("Dec 20, 2026");
+    editorView.unmount();
+
+    renderForm({ ...vpnArticle, lastReviewedAt: null, lastReviewerName: null });
+    await bodyEditor();
+    expect(within(schedule()).getByText("Last reviewed").parentElement!.querySelector("dd")?.textContent).toBe("Not reviewed yet");
+  });
+
+  it("shows the last review to student workers alongside the owner and due date they can't change", async () => {
+    renderForm({ ...vpnArticle, ownerId: "1", reviewDueOn: "2027-03-01", lastReviewedAt: null, lastReviewerName: null }, undefined, "student_worker");
+    await bodyEditor();
+    const schedule = screen.getByRole("region", { name: "Review schedule" });
+    expect([...schedule.querySelectorAll("dt")].map((term) => term.textContent)).toEqual(["Review owner", "Review due date", "Last reviewed"]);
+    expect([...schedule.querySelectorAll("dd")].map((value) => value.textContent)).toEqual(["Pat Editor", "Mar 1, 2027", "Not reviewed yet"]);
+  });
+
+  it("leaves Last reviewed out of a new article, which has no reviews", async () => {
+    renderForm();
+    await bodyEditor();
+    expect(within(screen.getByRole("region", { name: "Review schedule" })).queryByText("Last reviewed")).toBeNull();
+  });
+
   it("counts typing at the end of a body ending in a list as a change and sends it", async () => {
     actions.updateArticle.mockResolvedValue({ error: "Stop here." });
     const user = userEvent.setup();
