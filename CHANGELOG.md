@@ -17,6 +17,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ### Fixed
 
+- The administration sign-in card is now centered on the page instead of sitting in the left half of it.
 - The **Publication** card in the article editor no longer sticks to the top of the window on wide screens, where it covered **Article settings**, **Review schedule**, the history cards and **Move to trash** as you scrolled. It now scrolls with the page, and **Save** and **Review and publish** appear in the bar along the bottom of the window whenever the card's **Save** button is out of view. The bar stays shown while the review dialog it opened is open, so closing the dialog returns focus to its button.
 
 ### Security

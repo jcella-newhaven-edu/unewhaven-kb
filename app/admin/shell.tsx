@@ -91,8 +91,10 @@ function AdminSignIn({
   message: string;
   canSignIn?: boolean;
 }) {
+  // Centered on the page: a sign-in screen has one thing to do, and a narrow card on the left
+  // of a wide page read as unfinished. The text stays left-aligned, which reads better.
   return (
-    <section className="grid max-w-[34rem] justify-items-start gap-4 rounded-[0.875rem] border border-kb-line bg-kb-panel p-[clamp(1.25rem,4vw,2rem)] text-kb-muted">
+    <section className="mx-auto mt-[clamp(0rem,6vh,3rem)] grid w-full max-w-[34rem] justify-items-start gap-4 rounded-[0.875rem] border border-kb-line bg-kb-panel p-[clamp(1.25rem,4vw,2rem)] text-kb-muted">
       <h1 className={heading}>{title}</h1>
       <p>{message}</p>
       {canSignIn && <a href="/api/admin/auth/login" className={adminStyles.primaryLink}>Sign in with Microsoft</a>}
