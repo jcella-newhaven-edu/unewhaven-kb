@@ -21,7 +21,7 @@ describe("a search with no results", () => {
     render(<NoResults />);
     expect(screen.getByText(/Check the spelling, try fewer or more general words/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Browse topics" }).getAttribute("href")).toBe("/topics");
-    expect(screen.getByRole("link", { name: "Browse guides A to Z" }).getAttribute("href")).toBe("/articles");
+    expect(screen.getByRole("link", { name: "See all guides" }).getAttribute("href")).toBe("/articles");
     expect(within(helpPanel()).getByRole("link", { name: "Submit a ticket" })).toHaveProperty("href", KACE_PORTAL_URL);
     expect(screen.queryByRole("button", { name: "Copy link to this page" })).toBeNull();
     expect(helpPanel().textContent).not.toMatch(/Copy the link/);

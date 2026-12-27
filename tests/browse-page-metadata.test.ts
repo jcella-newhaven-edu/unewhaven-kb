@@ -27,9 +27,9 @@ beforeEach(() => {
 });
 
 describe("browse page titles", () => {
-  it("names the Topics and A to Z pages", () => {
+  it("names the Topics and All guides pages", () => {
     expect(topicsMetadata).toEqual({ title: "Topics" });
-    expect(aToZMetadata).toEqual({ title: "A to Z" });
+    expect(aToZMetadata).toEqual({ title: "All guides" });
   });
 });
 

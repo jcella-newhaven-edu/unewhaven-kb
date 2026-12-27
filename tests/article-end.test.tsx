@@ -84,7 +84,7 @@ describe("the article title", () => {
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.className).toContain("text-[clamp(1.625rem,1.1rem+2vw,2.5rem)]");
     expect(title.className).toContain("text-balance");
-    // Same weight and tracking as browseStyles.heading, used by Topics, A to Z and Search.
+    // Same weight and tracking as browseStyles.heading, used by Topics, All guides and Search.
     for (const token of ["font-[750]", "tracking-[-0.045em]"]) {
       expect(browseStyles.heading.split(" ")).toContain(token);
       expect(title.className.split(" ")).toContain(token);
@@ -99,7 +99,7 @@ describe("breadcrumb landmarks", () => {
       <>
         <PageBreadcrumbs>
           <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-          <Breadcrumbs.Item>A to Z</Breadcrumbs.Item>
+          <Breadcrumbs.Item>All guides</Breadcrumbs.Item>
         </PageBreadcrumbs>
         <ArticleBreadcrumb trail={[{ slug: "wifi", title: "Wi-Fi & Network" }]} />
       </>,

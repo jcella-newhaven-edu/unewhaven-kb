@@ -251,7 +251,7 @@ function refreshArticle(slug: string, affectedTopics: string[], aliases: string[
   }
 
   revalidatePath("/");
-  // The A to Z page.
+  // The All guides page (A to Z).
   revalidatePath("/articles");
   // Every topic's page lists the topics with their guide counts, so all of them change, not only affectedTopics'.
   revalidatePath("/topics");

@@ -4,6 +4,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Changed
+
+- The **A to Z** page is now called **All guides** in the header, its heading, its breadcrumb and the browser tab. It still lists every guide alphabetically, at the same address (`/articles`). When a search finds nothing, its link reads **See all guides**.
+
 ## [0.5.0] - 2026-12-27
 
 ### Added

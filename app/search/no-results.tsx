@@ -19,7 +19,7 @@ export default function NoResults() {
       <div className="mt-5 flex flex-wrap gap-3">
         <Link href="/topics" className={errorPageStyles.secondary}>Browse topics</Link>
         {/* For a guide whose name someone half remembers but didn't search for in the same words. */}
-        <Link href="/articles" className={errorPageStyles.secondary}>Browse guides A to Z</Link>
+        <Link href="/articles" className={errorPageStyles.secondary}>See all guides</Link>
       </div>
       <Suspense>
         <NotFoundSuggestions className="mt-10" />

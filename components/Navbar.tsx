@@ -12,11 +12,11 @@ import ThemeToggle from "./ThemeToggle";
 /**
  * The site's main links, in the order both the desktop nav and the phone menu show them. within
  * lists the paths of pages inside a section: articles are filed under topics, and their
- * breadcrumb leads back to their topic, so an article page marks Topics, not A to Z.
+ * breadcrumb leads back to their topic, so an article page marks Topics, not All guides.
  */
 export const NAV_ITEMS = [
   { label: "Topics", href: "/topics", within: ["/topics/", "/articles/"] },
-  { label: "A to Z", href: "/articles" },
+  { label: "All guides", href: "/articles" },
   { label: "Help Desk", href: IT_SUPPORT_URL, external: true },
 ] as const satisfies readonly { label: string; href: string; external?: true; within?: readonly string[] }[];
 

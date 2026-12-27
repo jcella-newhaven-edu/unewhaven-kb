@@ -24,7 +24,7 @@ function LetterLabel({ letter }: { letter: string }) {
 const tile = "grid size-9 place-items-center rounded-md text-[0.9375rem] leading-none max-[49.375rem]:size-11 pointer-coarse:size-11";
 
 /**
- * The A to Z page body: a bar of letters that jump to their part of the page, then every guide
+ * The All guides page body: a bar of letters that jump to their part of the page, then every guide
  * title under its letter (H2), in up to three columns that read down. The bar doesn't stick: on
  * phones it wraps to several rows, which would cover much of the screen. Each letter instead
  * ends its heading row with a link back to the bar.

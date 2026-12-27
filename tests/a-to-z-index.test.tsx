@@ -12,14 +12,14 @@ const guides = [
   { slug: "reset", title: "Reset a forgotten password" },
 ];
 
-const page = (list = guides) => render(<main><h1>A to Z</h1><AToZIndex groups={groupByLetter(list)} /></main>);
+const page = (list = guides) => render(<main><h1>All guides</h1><AToZIndex groups={groupByLetter(list)} /></main>);
 const letterBar = () => screen.getByRole("navigation", { name: "Letters" });
 const classesOf = (el: Element) => el.className.split(/\s+/);
 /** A letter's section: its heading, count, Back to letters link and guides. Not a named region. */
 const letterSection = (letter: string) =>
   screen.getByRole("heading", { level: 2, name: letter }).parentElement!.parentElement!.parentElement!;
 
-describe("the A to Z page", () => {
+describe("the All guides page", () => {
   it("lists every guide once, by title, under its letter", () => {
     page();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["A", "C", "E", "R"]);

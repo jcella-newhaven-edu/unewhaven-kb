@@ -1,4 +1,4 @@
-// Links and labels for the Topics and A to Z pages. No imports, so client and server code can both use it
+// Links and labels for the Topics and All guides pages. No imports, so client and server code can both use it
 // without pulling in the data layer.
 
 /** A guide as the browse pages list it: its title, linking to its page. */

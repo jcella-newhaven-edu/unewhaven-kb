@@ -16,7 +16,7 @@ describe("proxy matcher", () => {
     expect(runsProxy("/articles")).toBe(false);
   });
 
-  it("checks the A to Z page only for an old topic link", () => {
+  it("checks the All guides page only for an old topic link", () => {
     expect(runsProxy("/articles?topic=printing")).toBe(true);
     expect(runsProxy("/articles?topic=printing", { rsc: "1" })).toBe(true);
     expect(runsProxy("/articles?utm_source=newsletter")).toBe(false);
@@ -57,7 +57,7 @@ describe("old All guides topic links", () => {
     expect((await visit("/articles?topic=printing&topic=accounts")).headers.get("location")).toBe("https://kb.example.edu/topics/printing");
   });
 
-  it("leave an empty topic on the A to Z page", async () => {
+  it("leave an empty topic on the All guides page", async () => {
     const response = await visit("/articles?topic=");
     expect(response.headers.get("location")).toBeNull();
     expect(response.headers.get("x-middleware-next")).toBe("1");

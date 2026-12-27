@@ -12,7 +12,7 @@ const columnClasses = {
 
 /**
  * Guide titles as links, in columns that run top to bottom, so an A to Z list reads down the
- * first column, then the next. Used by the Topics and A to Z pages. Links are 44px tall on phones
+ * first column, then the next. Used by the Topics and All guides pages. Links are 44px tall on phones
  * and touch screens.
  */
 export default function GuideColumns({ guides, columns = 2 }: { guides: readonly GuideLink[]; columns?: 2 | 3 }) {

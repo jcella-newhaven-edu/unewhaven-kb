@@ -160,7 +160,7 @@ function refreshTopics(...slugs: (string | null)[]) {
   revalidatePath("/");
   revalidatePath("/topics");
   revalidatePath("/topics/[topic]", "page");
-  // Article pages name their topics. The A to Z page (/articles) doesn't, so it's left alone.
+  // Article pages name their topics. The All guides page (/articles) doesn't, so it's left alone.
   revalidatePath("/articles/[slug]", "page");
   revalidatePath("/search");
   revalidatePath("/api/search");

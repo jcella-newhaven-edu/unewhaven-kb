@@ -42,10 +42,10 @@ describe("navCurrent", () => {
     ["Topics", "/articles", undefined],
     ["Topics", "/topicsx", undefined],
     ["Topics", null, undefined],
-    ["A to Z", "/articles", "page"],
-    ["A to Z", "/articles/connect-to-campus-wifi", undefined],
-    ["A to Z", "/topics", undefined],
-    ["A to Z", "/articlesx", undefined],
+    ["All guides", "/articles", "page"],
+    ["All guides", "/articles/connect-to-campus-wifi", undefined],
+    ["All guides", "/topics", undefined],
+    ["All guides", "/articlesx", undefined],
     ["Help Desk", "/", undefined],
   ])("marks %s on %s as %s", (label, pathname, expected) => {
     expect(navCurrent(item(label), pathname)).toBe(expected);
@@ -56,7 +56,7 @@ describe("Navbar", () => {
   it("uses one name per destination, and Help Desk is the IT Support page", () => {
     expect(NAV_ITEMS.map(({ label, href }) => [label, href])).toEqual([
       ["Topics", "/topics"],
-      ["A to Z", "/articles"],
+      ["All guides", "/articles"],
       ["Help Desk", IT_SUPPORT_URL],
     ]);
   });
@@ -66,11 +66,11 @@ describe("Navbar", () => {
     ["/topics/wifi-network", "true", null],
     ["/articles", null, "page"],
     ["/articles/connect-to-campus-wifi", "true", null],
-  ])("on %s marks Topics %s and A to Z %s, underlining the marked link", (pathname, topics, aToZ) => {
+  ])("on %s marks Topics %s and All guides %s, underlining the marked link", (pathname, topics, aToZ) => {
     renderNavbar(pathname);
     expect(linkSummary(desktopNav())).toEqual([
       ["Topics", "/topics", topics],
-      ["A to Z", "/articles", aToZ],
+      ["All guides", "/articles", aToZ],
       ["Help Desk", IT_SUPPORT_URL, null],
     ]);
     for (const link of within(desktopNav()).getAllByRole("link")) {
@@ -124,7 +124,7 @@ describe("Navbar", () => {
     const nav = within(dialog).getByRole("navigation", { name: "Main navigation" });
     expect(linkSummary(nav)).toEqual([
       ["Topics", "/topics", "true"],
-      ["A to Z", "/articles", null],
+      ["All guides", "/articles", null],
       ["Help Desk", IT_SUPPORT_URL, null],
     ]);
     expect(within(nav).getByRole("link", { name: "Help Desk" }).querySelector("svg[aria-hidden='true']")).not.toBeNull();
@@ -144,7 +144,7 @@ describe("Navbar", () => {
   it("closes the phone menu when a link is chosen", async () => {
     renderNavbar("/");
     const { user, dialog } = await openMenu();
-    const link = within(dialog).getByRole("link", { name: "A to Z" });
+    const link = within(dialog).getByRole("link", { name: "All guides" });
     link.addEventListener("click", (event) => event.preventDefault());
     await user.click(link);
     expect(screen.queryByRole("dialog", { name: "Navigation menu" })).toBeNull();
