@@ -4,6 +4,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Added
 
 - An **A to Z** page (`/articles`, where **All guides** was) listing every published guide once, by title, under the letter it starts with, in up to three columns. A row of letters at the top jumps to each letter, letters with no guides are greyed out, and each letter has a **Back to letters** link. Accents are ignored, so "École" is listed under E, and titles that start with a number are listed under 0–9.
@@ -184,7 +186,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.5.0
 [0.4.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.4.0
 [0.3.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.3.0
 [0.2.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.2.1
