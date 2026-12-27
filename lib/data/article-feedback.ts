@@ -241,10 +241,10 @@ export function summarizeArticleFeedback(rows: FeedbackRow[]) {
   return { articles, leastHelpful };
 }
 
-/** The last 30 days of answers for the admin dashboard. Editors and administrators. */
+/** The last 30 days of answers for the admin dashboard, which every role sees. */
 export async function listArticleFeedback() {
   const session = await getAdminSession();
-  if (session?.role !== "admin" && session?.role !== "editor") redirect("/admin");
+  if (!session) redirect("/admin");
 
   const day = utcDay(new Date());
   await queryRows(retired("$1::date"), [day]);

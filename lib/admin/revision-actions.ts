@@ -13,7 +13,7 @@ const revisionId = /^[1-9]\d{0,18}$/;
 export async function readArticleRevisionText(slug: unknown, id: unknown): Promise<RevisionTextResult> {
   try {
     const session = await getAdminSession();
-    if (session?.role !== "admin" && session?.role !== "editor") {
+    if (!session) {
       return { error: "Sign in with an editorial account to view revisions.", signInRequired: true };
     }
     if (typeof slug !== "string" || !isArticleSlug(slug) || typeof id !== "string" || !revisionId.test(id)

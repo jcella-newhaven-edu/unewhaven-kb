@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
+import { canPublish } from "@/lib/admin/roles";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
@@ -45,6 +46,7 @@ const signIn = { error: "Sign in with an editorial account to change topics.", s
 const staleTopic = { error: "This topic changed or was removed. Reload the page before trying again." };
 const missingParent = { fieldErrors: { parentSlug: "Choose an existing top-level topic." } };
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
+const topicsForbidden = { error: "Only editors and administrators can change topics." };
 
 function field(form: FormData, name: string, optional = false) {
   const values = form.getAll(name);
@@ -172,7 +174,8 @@ function refreshTopics(...slugs: (string | null)[]) {
 export async function createTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+  if (!session) return signIn;
+  if (!canPublish(session.role)) return topicsForbidden;
 
   const parsed = topicFields(form, true);
   if ("fieldErrors" in parsed) return parsed;
@@ -207,7 +210,8 @@ export async function createTopic(_previous: TopicActionState, form: FormData): 
 export async function updateTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+  if (!session) return signIn;
+  if (!canPublish(session.role)) return topicsForbidden;
 
   const version = topicVersion(form);
   if (!version) return staleTopic;

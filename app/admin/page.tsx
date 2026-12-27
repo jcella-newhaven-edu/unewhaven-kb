@@ -3,6 +3,8 @@ import { unstable_rethrow } from "next/navigation";
 import { Button, Dropdown, SearchField } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/16/solid";
 import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
+import { submissionState, type ReviewRequest } from "@/lib/admin/review-request";
+import { canPublish } from "@/lib/admin/roles";
 import { isReviewDue, reviewDueState } from "@/lib/admin/review-due";
 import { listArticleFeedback } from "@/lib/data/article-feedback";
 import { shortDate, siteDate } from "@/lib/date-format";
@@ -13,6 +15,7 @@ import { ClearNoticeQuery } from "./clear-notice-query";
 import ArticleEditCells from "./article-edit-cells";
 import ArticleFeedbackReport from "./article-feedback-report";
 import ArticleStatusChips from "./article-status";
+import { articleStatuses, matchesStatus, statusCounts, type ArticleStatus } from "./article-status-filters";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
 import { MoveToTrash } from "./articles/move-to-trash";
@@ -33,13 +36,6 @@ type AdminSearch = {
   reviewed?: string | string[];
 };
 
-const statuses = [
-  { value: "all", label: "All articles" },
-  { value: "draft", label: "Drafts" },
-  { value: "published", label: "Published" },
-  { value: "working", label: "Working drafts" },
-] as const;
-type ArticleStatus = (typeof statuses)[number]["value"];
 
 type ArticleSortKey = "title" | "status" | "author" | "published" | "updated";
 type ArticleFilters = {
@@ -103,13 +99,17 @@ function ownerOptions(articles: AdminArticleSummary[]) {
   ];
 }
 
-function matchesStatus(article: AdminArticleSummary, status: ArticleStatus) {
-  switch (status) {
-    case "published": return article.published;
-    case "draft": return !article.published;
-    case "working": return article.workingDraftUpdated !== null;
-    default: return true;
-  }
+/** "Submitted 27 Dec 2026 by Sam" or "Returned … by Alex", under the article's title. */
+function SubmissionDetail({ request }: { request: ReviewRequest }) {
+  const date = request.returnedAt ?? request.submittedAt;
+  const name = request.returnedAt ? request.returnerName : request.submitterName;
+  return (
+    <span className={adminStyles.rowDetail}>
+      {request.returnedAt ? "Returned " : "Submitted for review "}
+      <time dateTime={date.toISOString()}>{siteDate.format(date)}</time>
+      {name && ` by ${name}`}
+    </span>
+  );
 }
 
 // The article list matters more than the feedback counts, so a failed feedback query only
@@ -138,7 +138,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
             return { ...article, reviewState, reviewDue: isReviewDue(reviewState) };
           });
           const showAttribution = session.role === "admin";
-          const current = statuses.find(({ value }) => value === query.status)?.value ?? "all";
+          const current = articleStatuses.find(({ value }) => value === query.status)?.value ?? "all";
           const reviewDue = query.review === "due";
           const search = typeof query.q === "string" ? query.q.trim().slice(0, 120) : "";
           const owners = ownerOptions(articles);
@@ -153,13 +153,8 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
           const owned = owner === "all" ? articles : articles.filter((article) => (
             owner === "unassigned" ? !article.ownerAssigned : article.ownerId === owner
           ));
-          const published = owned.filter((article) => article.published).length;
-          const counts = {
-            all: owned.length,
-            draft: owned.length - published,
-            published,
-            working: owned.filter((article) => article.workingDraftUpdated).length,
-          };
+          const counts = statusCounts(owned);
+          const approver = canPublish(session.role);
           const reviewCount = owned.filter((article) => article.reviewDue).length;
           const entries = owned.filter((article) => (
             matchesStatus(article, current) && (!reviewDue || article.reviewDue)
@@ -185,7 +180,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
               <div className={adminStyles.directory}>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-kb-line px-4 py-3.5 max-[42rem]:p-3">
                   <nav aria-label="Publication status" className="flex flex-wrap gap-1 rounded-[0.625rem] border border-kb-line bg-kb-panel p-1">
-                    {statuses.map(({ value, label }) => (
+                    {articleStatuses.map(({ value, label }) => (
                       <Link
                         key={value}
                         href={articleListHref({ ...filters, status: value })}
@@ -275,6 +270,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                   {article.topics.length ? article.topics.map(({ title }) => title).join(" · ") : article.topicTitle}
                                 </span>
                                 {article.workingDraftUpdated && <span className={adminStyles.rowDetail}>Working draft</span>}
+                                {article.reviewRequest && <SubmissionDetail request={article.reviewRequest} />}
                                 {article.ownerName && <span className={adminStyles.rowDetail}>Owner {article.ownerName}</span>}
                                 {article.reviewDueOn && (
                                   <span className={adminStyles.rowDetail}>
@@ -291,7 +287,11 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                               </div>
                             </th>
                             <td className={adminTable.plainCell}>
-                              <ArticleStatusChips published={article.published} reviewState={article.reviewState} />
+                              <ArticleStatusChips
+                                published={article.published}
+                                reviewState={article.reviewState}
+                                submission={submissionState(article.reviewRequest)}
+                              />
                             </td>
                             <ArticleEditCells
                               authorName={article.authorName}
@@ -306,14 +306,16 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                             <td className={adminTable.actions}>
                               <div className={adminTable.actionList}>
                                 <AdminEditLink href={href} title={article.title} />
-                                <MarkReviewed
-                                  key={article.reviewToken}
-                                  slug={article.slug}
-                                  title={article.title}
-                                  updatedToken={article.updatedToken}
-                                  reviewToken={article.reviewToken}
-                                  returnQuery={returnQuery}
-                                />
+                                {approver && (
+                                  <MarkReviewed
+                                    key={article.reviewToken}
+                                    slug={article.slug}
+                                    title={article.title}
+                                    updatedToken={article.updatedToken}
+                                    reviewToken={article.reviewToken}
+                                    returnQuery={returnQuery}
+                                  />
+                                )}
                                 {showAttribution && (
                                   <MoveToTrash compact slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />
                                 )}
@@ -332,7 +334,8 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                         : owner !== "all" ? "No articles match this owner filter."
                         : current === "all" ? "No articles yet."
                           : current === "draft" ? "No drafts."
-                            : current === "working" ? "No working drafts." : "No published articles."}</p>
+                            : current === "working" ? "No working drafts."
+                              : current === "review" ? "No changes are awaiting review." : "No published articles."}</p>
                     {search && <Link className={adminStyles.backLink} href={articleListHref({ ...filters, search: "" })} prefetch={false}>Clear search</Link>}
                     {!search && owner !== "all" && <Link className={adminStyles.backLink} href={articleListHref({ ...filters, owner: "all" })} prefetch={false}>Clear owner filter</Link>}
                   </div>

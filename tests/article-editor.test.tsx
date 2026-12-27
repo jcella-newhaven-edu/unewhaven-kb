@@ -8,6 +8,7 @@ import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminArticleForm from "@/app/admin/articles/editor";
 import type { ArticleActionState } from "@/lib/admin/article-actions";
+import type { AdminRole } from "@/lib/admin/roles";
 import { axeViolations } from "./axe";
 
 type ArticleAction = (previous: ArticleActionState, form: FormData) => Promise<ArticleActionState>;
@@ -55,10 +56,11 @@ const vpnArticle: Article = {
   reviewToken: "1",
 };
 
-function renderForm(article?: Article, saved?: string) {
+function renderForm(article?: Article, saved?: string, role: AdminRole = "editor") {
   return render(
     <AdminArticleForm
       article={article}
+      role={role}
       topics={[{ slug: "it", title: "IT Services", parentSlug: null }]}
       owners={[{ id: "1", name: "Pat Editor" }]}
       saved={saved}
@@ -302,6 +304,7 @@ describe("AdminArticleForm", () => {
     render(
       <AdminArticleForm
         article={vpnArticle}
+        role="admin"
         topics={[{ slug: "it", title: "IT Services", parentSlug: null }]}
         owners={[{ id: "1", name: "Pat Editor" }]}
         trash={{ draftToken: "draft-token" }}

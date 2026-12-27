@@ -24,10 +24,12 @@ import {
   topicsDiffer,
   type AuditActor,
 } from "@/lib/admin/audit";
-import { readAdminSession } from "@/lib/admin/auth";
+import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { canPublish } from "@/lib/admin/roles";
 import { lockArticleImages, missingImageError } from "@/lib/admin/image-cleanup";
 import {
   type ArticleActionState,
+  type ArticleInput,
   validateArticle,
   validateArticleEditVersion,
   validateArticleRevisionId,
@@ -53,6 +55,67 @@ const signIn = { error: "Sign in with an editorial account to change articles.",
 const saveFailed = { error: "The article could not be saved. Try again." };
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const missingImage = { fieldErrors: { body: missingImageError } };
+const publishForbidden = {
+  error: "Student workers can’t publish. Use Submit for review to ask an editor or administrator to publish your changes.",
+};
+const reviewScheduleForbidden = { error: "Only editors and administrators can change the review owner or due date." };
+const submitForbidden = { error: "Editors and administrators publish changes themselves. Use Review and publish instead." };
+const nothingToReview = { error: "Save a change to the article before submitting it for review." };
+
+/**
+ * Why a save is refused for the session's role, or null if it isn't: student workers can't publish
+ * or change the review schedule, and only they submit changes for review.
+ */
+function roleFailure(
+  session: AdminSession,
+  { published, intent, ownerId, reviewDueOn }: Pick<ArticleInput, "published" | "intent" | "ownerId" | "reviewDueOn">,
+) {
+  if (canPublish(session.role)) return intent === "submit-review" ? submitForbidden : null;
+  if (published || intent === "apply") return publishForbidden;
+  if (ownerId !== undefined || reviewDueOn !== undefined) return reviewScheduleForbidden;
+  return null;
+}
+
+/**
+ * Asks an editor or administrator to publish the article's draft or working draft, or asks again
+ * after it was returned, which clears the note. Call with the article row locked. The new request
+ * token always moves forward, so a stale Withdraw or Return form can't act on it.
+ */
+async function requestReview(client: PoolClient, session: AdminSession, slug: string, title: string, workingDraft: boolean) {
+  const { rows: [previous] } = await client.query<{ returned: boolean }>(
+    "SELECT returned_at IS NOT NULL AS returned FROM article_review_requests WHERE article_slug = $1 FOR UPDATE",
+    [slug],
+  );
+  await client.query(
+    `INSERT INTO article_review_requests AS request (article_slug, submitted_by, submitted_at)
+     VALUES ($1, $2, statement_timestamp())
+     ON CONFLICT (article_slug) DO UPDATE SET
+       submitted_by = excluded.submitted_by,
+       submitted_at = GREATEST(excluded.submitted_at, COALESCE(request.returned_at, request.submitted_at) + interval '1 microsecond'),
+       returned_by = NULL, returned_at = NULL, return_note = NULL`,
+    [slug, session.id],
+  );
+  await recordAudit(client, auditActor(session), {
+    action: "article.review_requested",
+    entityId: slug,
+    entityLabel: title,
+    details: { workingDraft, resubmitted: previous?.returned ?? false },
+  });
+}
+
+/**
+ * Removes the article's review request, when it is published or its working draft discarded.
+ * Returns who submitted it, as the audit log names people, if it was still awaiting review.
+ */
+async function clearReviewRequest(client: PoolClient, slug: string): Promise<string | null> {
+  const { rows: [request] } = await client.query<{ pending: boolean; submitter: string | null }>(
+    `DELETE FROM article_review_requests r WHERE r.article_slug = $1
+     RETURNING r.returned_at IS NULL AS pending,
+               (SELECT display_name FROM admin_accounts WHERE id = r.submitted_by) AS submitter`,
+    [slug],
+  );
+  return request?.pending ? auditPersonName(request.submitter) : null;
+}
 
 async function lockSelectedTopics(client: PoolClient, topicSlugs: string[]): Promise<ArticleActionState | null> {
   // Topic deletion takes a conflicting lock before checking for article references.
@@ -275,12 +338,14 @@ function finishChange(change: Change) {
 export async function createArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+  if (!session) return signIn;
 
   const parsed = validateArticle(form);
   if ("fieldErrors" in parsed) return parsed;
 
-  const { slug, title, summary, topicSlug, topicSlugs, published, content, ownerId, reviewDueOn } = parsed.data;
+  const { slug, title, summary, topicSlug, topicSlugs, published, content, intent, ownerId, reviewDueOn } = parsed.data;
+  const forbidden = roleFailure(session, parsed.data);
+  if (forbidden) return forbidden;
   if (!content) return saveFailed;
   const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content };
   let change: Change;
@@ -319,6 +384,10 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
           revisionId,
         },
       });
+      if (intent === "submit-review") {
+        await requestReview(client, session, slug, title, false);
+        return { slug, notice: "submitted" };
+      }
       const publicTopics = published ? await affectedTopicRoutes(client, topicSlugs) : undefined;
       return { slug, notice: published ? "published" : "1", publicTopics };
     });
@@ -333,7 +402,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
 export async function updateArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+  if (!session) return signIn;
 
   const version = validateArticleEditVersion(form);
   if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
@@ -343,6 +412,9 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
   if ("fieldErrors" in parsed) return { ...parsed, error: parsed.fieldErrors.reviewToken };
 
   const { slug, title, summary, topicSlug, topicSlugs, published, content, intent, ownerId, reviewDueOn, reviewToken } = parsed.data;
+  const forbidden = roleFailure(session, parsed.data);
+  if (forbidden) return forbidden;
+  const submits = intent === "submit-review";
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
@@ -385,7 +457,11 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
         // Only the review settings changed, so leave the content, the last editor and history alone.
         await saveReviewSettings(client, originalSlug, ownerId, reviewDueOn);
         await recordReview(originalSlug, prior.title);
-        return { slug: originalSlug, notice: "1" };
+        if (!submits) return { slug: originalSlug, notice: "1" };
+        // A live article with no working draft has nothing to publish.
+        if (prior.published && !draft) return { failure: nothingToReview };
+        await requestReview(client, session, originalSlug, snapshot.title, prior.published);
+        return { slug: originalSlug, notice: "submitted" };
       }
       if (await hasMissingImage(client, snapshot.body)) return { failure: missingImage };
 
@@ -401,6 +477,10 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
           details: { ...articleChanges(draft ?? prior, snapshot, { slug: true, topics: true }), workingDraft: true, revisionId },
         });
         await recordReview(originalSlug, snapshot.title);
+        if (submits) {
+          await requestReview(client, session, originalSlug, snapshot.title, true);
+          return { slug: originalSlug, notice: "submitted" };
+        }
         return { slug: originalSlug, notice: "working-draft" };
       }
 
@@ -408,15 +488,26 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (draft) await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
       const revisionId = await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id, { merge: true });
       await recordCanonicalChanges(client, actor, prior, snapshot);
+      // Publishing approves a student worker's submission, if there is one, and ends it.
+      const submittedBy = published ? await clearReviewRequest(client, slug) : null;
       await recordAudit(client, actor, published
         ? {
           action: "article.published",
           entityId: slug,
           entityLabel: title,
-          details: { ...articleChanges(prior, snapshot), firstPublish: !prior.published, revisionId },
+          details: {
+            ...articleChanges(prior, snapshot),
+            firstPublish: !prior.published,
+            revisionId,
+            ...(submittedBy ? { submittedBy } : {}),
+          },
         }
         : { action: "article.draft_saved", entityId: slug, entityLabel: title, details: { ...articleChanges(prior, snapshot), revisionId } });
       await recordReview(slug, title);
+      if (submits) {
+        await requestReview(client, session, slug, title, false);
+        return { slug, notice: "submitted" };
+      }
       if (!published) return { slug, notice: "1" };
 
       return {
@@ -437,7 +528,8 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
 export async function unpublishArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+  if (!session) return signIn;
+  if (!canPublish(session.role)) return { error: "Only editors and administrators can unpublish articles." };
 
   const version = validateArticleEditVersion(form);
   if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
@@ -483,7 +575,7 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
 export async function discardWorkingDraft(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+  if (!session) return signIn;
 
   const version = validateArticleEditVersion(form);
   if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
@@ -499,8 +591,13 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
       if (!prior) return { failure: { error: staleArticle } };
       const draft = await readWorkingDraft(client, slug);
       if (draft?.updatedToken !== draftToken) return { failure: { error: staleArticle } };
+      if (!canPublish(session.role) && draft.lastEditorId !== session.id) {
+        return { failure: { error: "Student workers can discard only working drafts they saved last. Ask an editor or administrator to discard this one." } };
+      }
 
       await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
+      // A submission or returned note was about the draft, so it goes too.
+      await clearReviewRequest(client, slug);
       await recordAudit(client, auditActor(session), {
         action: "article.draft_discarded",
         entityId: slug,
@@ -519,7 +616,7 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
 export async function restoreArticleRevision(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+  if (!session) return signIn;
   const version = validateArticleEditVersion(form);
   if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
   const revisionId = validateArticleRevisionId(form);

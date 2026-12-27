@@ -1,10 +1,12 @@
 "use client";
 
 import { Button, Disclosure, Modal } from "@heroui/react";
+import { ArrowUturnLeftIcon } from "@heroicons/react/24/outline";
 import type { JSONContent } from "@tiptap/core";
-import { useState } from "react";
+import { useId, useState } from "react";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { DraftPreviewContent } from "./draft-preview";
+import { ReturnReviewForm } from "./review-request";
 
 type ArticleDetails = {
   title: string;
@@ -88,7 +90,33 @@ function LiveArticlePreview({ article }: { article: ArticleDetails & { body: JSO
   );
 }
 
-export default function PublishReview({ formId, current, body, live, changesLiveBody, topicOptions, disabled, saving, error, signInRequired = false, isOpen, onOpenChange }: {
+/** What the dialog ends in: publishing, or for student workers, submitting for review. */
+export type ReviewMode = "publish" | "submit";
+
+/** A submission awaiting review, which editors and administrators can return with a note. */
+export type ReturnableRequest = { slug: string; token: string; submitterName: string | null };
+
+export function reviewButtonLabel(mode: ReviewMode) {
+  return mode === "submit" ? "Submit for review" : "Review and publish";
+}
+
+export default function PublishReview({
+  formId,
+  current,
+  body,
+  live,
+  changesLiveBody,
+  topicOptions,
+  disabled,
+  saving,
+  error,
+  signInRequired = false,
+  isOpen,
+  onOpenChange,
+  mode = "publish",
+  returnable,
+  hasUnsavedChanges = false,
+}: {
   formId: string;
   current: ArticleDetails;
   body: JSONContent;
@@ -102,37 +130,107 @@ export default function PublishReview({ formId, current, body, live, changesLive
   /** Lets the editor open the same dialog from its phone action bar. */
   isOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
+  mode?: ReviewMode;
+  /** Shows Return with note, for editors and administrators reviewing a submission. */
+  returnable?: ReturnableRequest;
+  hasUnsavedChanges?: boolean;
 }) {
+  const returnFormId = useId();
+  // Whether the dialog shows the Return with note form instead of the publication review.
+  const [returning, setReturning] = useState(false);
+  const [returnPending, setReturnPending] = useState(false);
+  const [note, setNote] = useState("");
+  const submits = mode === "submit";
+  const busy = saving || returnPending;
+  const showReturn = returning && !!returnable;
+
   return (
-    <Modal isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Button type="button" variant="secondary" isDisabled={disabled}>Review and publish</Button>
-      <Modal.Backdrop isDismissable={!saving} isKeyboardDismissDisabled={saving}>
+    <Modal
+      isOpen={isOpen}
+      onOpenChange={(open) => {
+        if (!open) {
+          setReturning(false);
+          setNote("");
+        }
+        onOpenChange?.(open);
+      }}
+    >
+      <Button type="button" variant="secondary" isDisabled={disabled}>{reviewButtonLabel(mode)}</Button>
+      <Modal.Backdrop isDismissable={!busy} isKeyboardDismissDisabled={busy}>
         <Modal.Container scroll="inside" size="lg">
-          <Modal.Dialog className="max-w-[54rem] border border-kb-line bg-background" aria-busy={saving}>
+          <Modal.Dialog className="max-w-[54rem] border border-kb-line bg-background" aria-busy={busy}>
             <Modal.Header className="border-b border-kb-line">
-              <Modal.Heading>Review and publish</Modal.Heading>
-              <Modal.CloseTrigger aria-label="Close publication review" isDisabled={saving} />
+              <Modal.Heading>{showReturn ? "Return with note" : reviewButtonLabel(mode)}</Modal.Heading>
+              <Modal.CloseTrigger aria-label={submits ? "Close review" : "Close publication review"} isDisabled={busy} />
             </Modal.Header>
             <Modal.Body className="grid min-w-0 gap-5">
-              <p className="text-sm text-kb-muted">Publishing makes the version shown below public.</p>
-              <PublicationComparison current={current} live={live} topicOptions={topicOptions} />
-              <section className="grid min-w-0 gap-3 border-t border-kb-line pt-4" aria-label="Article preview">
-                <h3 className="font-semibold text-kb-heading">{live && changesLiveBody ? "Proposed article preview" : "Article preview"}</h3>
-                {live && changesLiveBody && <LiveArticlePreview article={live} />}
-                <DraftPreviewContent title={current.title} summary={current.summary} body={body} />
-              </section>
+              {showReturn ? (
+                <ReturnReviewForm
+                  id={returnFormId}
+                  slug={returnable.slug}
+                  token={returnable.token}
+                  submitterName={returnable.submitterName}
+                  note={note}
+                  onNoteChange={setNote}
+                  hasUnsavedChanges={hasUnsavedChanges}
+                  onPendingChange={setReturnPending}
+                />
+              ) : (
+                <>
+                  <p className="text-sm text-kb-muted">
+                    {submits
+                      ? "An editor or administrator checks the version shown below before it’s published. Submitting saves your changes first, and you can keep editing while you wait."
+                      : "Publishing makes the version shown below public."}
+                  </p>
+                  <PublicationComparison current={current} live={live} topicOptions={topicOptions} />
+                  <section className="grid min-w-0 gap-3 border-t border-kb-line pt-4" aria-label="Article preview">
+                    <h3 className="font-semibold text-kb-heading">{live && changesLiveBody ? "Proposed article preview" : "Article preview"}</h3>
+                    {live && changesLiveBody && <LiveArticlePreview article={live} />}
+                    <DraftPreviewContent title={current.title} summary={current.summary} body={body} />
+                  </section>
+                </>
+              )}
             </Modal.Body>
             <Modal.Footer className="flex-wrap border-t border-kb-line">
-              {error && (
+              {error && !showReturn && (
                 <AdminFeedback status="danger" className="basis-full">
                   {error}
-                  <SignInAgain state={{ signInRequired }} retry="publish again" />
+                  <SignInAgain state={{ signInRequired }} retry={submits ? "submit again" : "publish again"} />
                 </AdminFeedback>
               )}
-              <Button type="button" variant="secondary" slot="close" isDisabled={saving}>Cancel</Button>
-              <Button type="submit" form={formId} name="intent" value="apply" variant="primary" isPending={saving} isDisabled={disabled}>
-                {saving ? "Publishing…" : live ? "Publish changes" : "Publish article"}
-              </Button>
+              {showReturn ? (
+                <>
+                  <Button type="button" variant="secondary" onPress={() => setReturning(false)} isDisabled={busy}>Back to review</Button>
+                  {/* Waits for a note: a press on the review's Return with note can land here as the
+                      view changes, and an empty note would only come back with an error. */}
+                  <Button type="submit" form={returnFormId} variant="primary" isPending={returnPending} isDisabled={busy || !note.trim()}>
+                    {returnPending ? "Returning…" : "Return with note"}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button type="button" variant="secondary" slot="close" isDisabled={busy}>Cancel</Button>
+                  {returnable && (
+                    <Button type="button" variant="secondary" onPress={() => setReturning(true)} isDisabled={busy}>
+                      <ArrowUturnLeftIcon aria-hidden="true" className="size-4" />
+                      Return with note
+                    </Button>
+                  )}
+                  <Button
+                    type="submit"
+                    form={formId}
+                    name="intent"
+                    value={submits ? "submit-review" : "apply"}
+                    variant="primary"
+                    isPending={saving}
+                    isDisabled={disabled}
+                  >
+                    {submits
+                      ? saving ? "Submitting…" : "Submit for review"
+                      : saving ? "Publishing…" : live ? "Publish changes" : "Publish article"}
+                  </Button>
+                </>
+              )}
             </Modal.Footer>
           </Modal.Dialog>
         </Modal.Container>

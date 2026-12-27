@@ -12,16 +12,17 @@ Use a separate app registration for production, so dev's client secret and role 
 
 1. In the Microsoft Entra admin center, open **App registrations → New registration**. Choose **Accounts in this organizational directory only (single tenant)**.
 2. Under **Authentication**, add a **Web** redirect URI: `https://kb.newhaven.edu/api/admin/auth/callback`. It must match `ADMIN_ORIGIN` exactly, including `https` and no trailing path.
-3. Under **App roles**, create two roles with **Users/Groups** as the allowed member type:
+3. Under **App roles**, create three roles with **Users/Groups** as the allowed member type:
 
-   | Value | Who gets it |
-   | --- | --- |
-   | `KB.Admin` | People who manage the knowledge base. Admins can also move articles to the trash, restore them or delete them permanently, delete topics, and see users and article attribution. |
-   | `KB.Editor` | Everyone else on the team who writes content, including student workers. Editors can create and edit articles and topics, change article URLs, save drafts, and publish and unpublish, but cannot delete anything. |
+   | Display name (suggested) | Value | Who gets it |
+   | --- | --- | --- |
+   | Administrator | `KB.Admin` | People who manage the knowledge base. Admins can also move articles to the trash, restore them or delete them permanently, delete topics, and see users and article attribution. |
+   | Editor | `KB.Editor` | Staff who write content and publish it. Editors can create and edit articles and topics, change article URLs, save drafts, publish and unpublish, and publish or return student workers' submissions, but cannot delete anything. |
+   | Student worker | `KB.StudentWorker` | Student workers. They can write and edit drafts and submit them for review, but an editor or administrator publishes them. |
 
-   The values must be exactly `KB.Admin` and `KB.Editor`. Display names and descriptions can be anything.
+   The values must be exactly `KB.Admin`, `KB.Editor` and `KB.StudentWorker`. Display names and descriptions can be anything. Someone assigned more than one role gets the one with the most access.
 4. Under **Certificates & secrets**, create a client secret. Copy its **Value** (not its ID) into `ENTRA_CLIENT_SECRET`, and **write down the expiry date** where the team will see it, such as a shared calendar reminder a month before. See [Rotating the Entra client secret](#rotating-the-entra-client-secret).
-5. In **Enterprise applications**, open the same application, then **Users and groups → Add user/group**, and assign each person or group one role. Assigning groups needs Microsoft Entra ID P1 or P2; without it, assign people individually. Someone signed in without either role gets "access denied". Optionally set **Properties → Assignment required?** to **Yes** so only assigned people can start sign-in at all.
+5. In **Enterprise applications**, open the same application, then **Users and groups → Add user/group**, and assign each person or group one role. Assigning groups needs Microsoft Entra ID P1 or P2; without it, assign people individually. Someone signed in without any of the three roles gets "access denied". Optionally set **Properties → Assignment required?** to **Yes** so only assigned people can start sign-in at all.
 6. Copy the **Directory (tenant) ID** and **Application (client) ID** from the registration's overview.
 
 ### 2. Docker host and environment file
@@ -145,6 +146,18 @@ Do this before the expiry date you wrote down. An expired secret stops all admin
 3. Recreate the app container so it reads the new value: `docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --wait nextjs`.
 4. Sign in to `/admin` to confirm it works. Sign-ins in progress during the change fail once and need to be started again; existing sessions are not affected.
 5. Delete the old secret in the app registration, and update the calendar reminder with the new expiry date.
+
+## Adding the student worker role
+
+Releases from the one that added student workers recognise a third app role, `KB.StudentWorker`. An app registration made before then has only `KB.Admin` and `KB.Editor`. Do this on each stack's app registration (dev and production), after the release's migration (`019-article-review-requests.sql`) has been applied in [Routine deploy](#routine-deploy) step 5:
+
+1. In the Microsoft Entra admin center, open **App registrations**, the knowledge base's registration, then **App roles → Create app role**.
+2. Enter display name **Student worker**, allowed member types **Users/Groups**, value `KB.StudentWorker` (exactly), and a description such as "Writes drafts and submits them for review". Keep **Do you want to enable this app role?** checked, and apply.
+3. In **Enterprise applications**, open the same application, then **Users and groups → Add user/group**, choose the student workers (or a group of them), select the **Student worker** role, and assign.
+4. Remove the `KB.Editor` assignment of anyone who should now be a student worker: someone with both roles gets the editor's. The change takes effect at their next sign-in, and **Admin → Activity** records it as a role change. To make it take effect at once, end their sessions as in [Removing an editor](#removing-an-editor).
+5. Sign in as a student worker to check: the admin bar shows "Student worker", only **Articles** is in the navigation, and the editor's button reads **Submit for review**.
+
+Until the role is created and assigned, nothing changes for anyone: there are just no student workers.
 
 ## Removing an editor
 

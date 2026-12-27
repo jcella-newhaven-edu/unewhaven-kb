@@ -47,6 +47,31 @@ describe("content import", () => {
     expect(article).toEqual({ title: "After import", published: false });
   });
 
+  it("ends a review request when it publishes the draft it was about, and leaves a working draft's alone", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const draft = await createArticle({ published: false });
+    const live = await createArticle({ published: true });
+    await queryRows(
+      `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, updated)
+       SELECT slug, slug, 'Draft title', summary, topic_slug, ARRAY[topic_slug], body, body_text, statement_timestamp()
+       FROM articles WHERE slug = $1`,
+      [live.slug],
+    );
+    await queryRows("INSERT INTO article_review_requests (article_slug) VALUES ($1), ($2)", [draft.slug, live.slug]);
+
+    const result = await importContent(transfer([
+      { slug: draft.slug, title: "Imported", topicSlug: draft.topicSlug, bodyText: "Imported body", published: true },
+      { slug: live.slug, title: "Imported live", topicSlug: live.topicSlug, bodyText: "Imported body", published: true },
+    ]), actor);
+    expect(result).toMatchObject({ summary: { articles: { updated: 2 } } });
+
+    const requests = await queryRows<{ slug: string }>(
+      'SELECT article_slug AS slug FROM article_review_requests WHERE article_slug = ANY($1::text[])',
+      [[draft.slug, live.slug]],
+    );
+    expect(requests).toEqual([{ slug: live.slug }]);
+  });
+
   it("adds no second baseline for an article that already has history", async () => {
     const actor = await createEditor("Importer", "admin");
     const { slug, topicSlug } = await createArticle({ bodyText: "Version 1" });

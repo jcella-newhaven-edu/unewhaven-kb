@@ -9,9 +9,12 @@ import Link from "next/link";
 import { find } from "linkifyjs";
 import { createArticle, updateArticle } from "@/lib/admin/article-actions";
 import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/articles";
+import { isAwaitingReview } from "@/lib/admin/review-request";
+import { canPublish, type AdminRole } from "@/lib/admin/roles";
 import { articleTableExtensions } from "./editor-extensions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { validHref } from "@/lib/admin/validation";
+import { shortDate } from "@/lib/date-format";
 import SiteTime from "../site-time";
 import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
@@ -36,12 +39,14 @@ import {
   type UploadNotice,
 } from "./image-files";
 import { MoveToTrash } from "./move-to-trash";
-import PublishReview from "./publish-review";
+import PublishReview, { reviewButtonLabel } from "./publish-review";
+import { ReviewRequestBanner } from "./review-request";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "../unsaved-changes";
 
 type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body">;
-type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken">;
+type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken"> &
+  Partial<Pick<AdminArticle, "reviewRequest" | "workingDraftMine">>;
 
 const emptyDocument: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 const saveMessages = new Map([
@@ -51,6 +56,9 @@ const saveMessages = new Map([
   ["published", "Article published."],
   ["unpublished", "Article unpublished."],
   ["restored", "Revision restored."],
+  ["submitted", "Submitted for review."],
+  ["withdrawn", "Submission withdrawn."],
+  ["returned", "Returned with your note."],
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
@@ -122,6 +130,7 @@ function editorContent(article?: EditableArticle): JSONContent {
 
 export default function AdminArticleForm({
   article,
+  role,
   topics,
   owners,
   history,
@@ -129,6 +138,8 @@ export default function AdminArticleForm({
   saved,
 }: {
   article?: ExistingArticle;
+  /** The signed-in person's role: student workers submit for review instead of publishing. */
+  role: AdminRole;
   topics: AdminTopic[];
   owners: ArticleOwner[];
   history?: ReactNode;
@@ -137,6 +148,9 @@ export default function AdminArticleForm({
   saved?: string;
 }) {
   const [result, save, saving] = useActionState(article ? saveExistingArticle : saveNewArticle, {});
+  const publisher = canPublish(role);
+  const reviewMode = publisher ? "publish" : "submit";
+  const reviewRequest = article?.reviewRequest ?? null;
   const formId = useId();
   const extraTopicsId = `${formId}-extra-topics`;
   const bodyLabelId = `${formId}-body-label`;
@@ -285,6 +299,9 @@ export default function AdminArticleForm({
   }
 
   const topicOptions = topics.map((item) => ({ value: item.slug, label: topicLabel(item) }));
+  // Student workers can discard only a working draft they saved last; the action checks too.
+  const canDiscard = !!article && !!workingDraft && (publisher || !!article.workingDraftMine);
+  const canUnpublish = !!live && publisher;
   const showSaved = !!savedMessage && !hasUnsavedChanges && !saving && !saveError;
   // The details stay in the Publication card, where the alert is announced; the bar says where.
   const barStatus = saveError ? "Not saved. The reason is in the Publication section." : showSaved ? savedMessage : undefined;
@@ -320,6 +337,15 @@ export default function AdminArticleForm({
         </>
       )}
       {body && <input type="hidden" name="body" value={JSON.stringify(body)} />}
+      {article && reviewRequest && (
+        <ReviewRequestBanner
+          request={reviewRequest}
+          slug={article.slug}
+          publisher={publisher}
+          hasUnsavedChanges={hasUnsavedChanges}
+          disabled={saving || uploading}
+        />
+      )}
 
       <fieldset
         className="grid min-w-0 grid-cols-1 items-start gap-5 min-[58rem]:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)]"
@@ -385,6 +411,11 @@ export default function AdminArticleForm({
                 <span className={fieldHint}>Saved <SiteTime date={workingDraft.updated} /></span>
               </div>
             ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
+            {!publisher && (
+              <p className={fieldHint}>
+                Student workers can’t publish. Submit your changes for review, and an editor or administrator publishes them.
+              </p>
+            )}
             {saveError && (
               <AdminFeedback status="danger">
                 {saveError}
@@ -407,6 +438,11 @@ export default function AdminArticleForm({
                 signInRequired={needsSignIn(result)}
                 isOpen={reviewOpen}
                 onOpenChange={setReviewOpen}
+                mode={reviewMode}
+                returnable={publisher && article && reviewRequest && isAwaitingReview({ reviewRequest })
+                  ? { slug: article.slug, token: reviewRequest.token, submitterName: reviewRequest.submitterName }
+                  : undefined}
+                hasUnsavedChanges={hasUnsavedChanges}
               />
               <DraftPreview
                 title={title}
@@ -416,9 +452,9 @@ export default function AdminArticleForm({
               />
               <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
             </div>
-            {(live || workingDraft) && (
+            {(canDiscard || canUnpublish) && (
               <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
-                {article && workingDraft && (
+                {article && workingDraft && canDiscard && (
                   <DiscardDraft
                     slug={article.slug}
                     title={article.title}
@@ -429,7 +465,7 @@ export default function AdminArticleForm({
                     disabled={saving || uploading}
                   />
                 )}
-                {live && (
+                {live && canUnpublish && (
                   <UnpublishArticle
                     slug={live.slug}
                     title={live.title}
@@ -512,43 +548,52 @@ export default function AdminArticleForm({
           </div>
           <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={reviewId}>
             <h2 id={reviewId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Review schedule</h2>
-            <AdminSelect
-              label="Review owner"
-              name={ownerChanged ? "ownerId" : undefined}
-              options={[{ value: "", label: "Unassigned" }, ...owners.map(({ id, name }) => ({ value: id, label: name }))]}
-              value={ownerId}
-              onChange={setOwnerId}
-              error={errors.ownerId}
-              isDisabled={saving}
-            />
-            <TextField
-              className={styles.field}
-              name={reviewDueOnChanged ? "reviewDueOn" : undefined}
-              value={reviewDueOn}
-              onChange={setReviewDueOn}
-              isInvalid={!!errors.reviewDueOn}
-            >
-              <Label>Review due date</Label>
-              <Input type="date" fullWidth />
-              {errors.reviewDueOn && <FieldError>{errors.reviewDueOn}</FieldError>}
-            </TextField>
-            {errors.reviewToken && reviewChanged && (
-              <div className="grid gap-2">
-                <AdminFeedback status="warning">{errors.reviewToken}</AdminFeedback>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="justify-self-start"
+            {publisher ? (
+              <>
+                <AdminSelect
+                  label="Review owner"
+                  name={ownerChanged ? "ownerId" : undefined}
+                  options={[{ value: "", label: "Unassigned" }, ...owners.map(({ id, name }) => ({ value: id, label: name }))]}
+                  value={ownerId}
+                  onChange={setOwnerId}
+                  error={errors.ownerId}
                   isDisabled={saving}
-                  onPress={() => {
-                    setOwnerId(savedOwnerId);
-                    setReviewDueOn(savedReviewDueOn);
-                  }}
+                />
+                <TextField
+                  className={styles.field}
+                  name={reviewDueOnChanged ? "reviewDueOn" : undefined}
+                  value={reviewDueOn}
+                  onChange={setReviewDueOn}
+                  isInvalid={!!errors.reviewDueOn}
                 >
-                  Undo review changes
-                </Button>
-              </div>
+                  <Label>Review due date</Label>
+                  <Input type="date" fullWidth />
+                  {errors.reviewDueOn && <FieldError>{errors.reviewDueOn}</FieldError>}
+                </TextField>
+                {errors.reviewToken && reviewChanged && (
+                  <div className="grid gap-2">
+                    <AdminFeedback status="warning">{errors.reviewToken}</AdminFeedback>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="justify-self-start"
+                      isDisabled={saving}
+                      onPress={() => {
+                        setOwnerId(savedOwnerId);
+                        setReviewDueOn(savedReviewDueOn);
+                      }}
+                    >
+                      Undo review changes
+                    </Button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <ReadOnlyReviewSchedule
+                owner={owners.find(({ id }) => id === savedOwnerId)?.name ?? null}
+                dueOn={savedReviewDueOn}
+              />
             )}
           </section>
           {history}
@@ -574,7 +619,7 @@ export default function AdminArticleForm({
           dialog. */}
       <div
         role="group"
-        aria-label="Save and publish"
+        aria-label={publisher ? "Save and publish" : "Save and submit for review"}
         data-kb-sticky-actions=""
         data-card-save-in-view={(cardSaveInView && !reviewOpen) || undefined}
         className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] min-[58rem]:data-card-save-in-view:not-focus-within:hidden"
@@ -589,11 +634,32 @@ export default function AdminArticleForm({
           isDisabled={actionsDisabled}
           onPress={() => setReviewOpen(true)}
         >
-          Review and publish
+          {reviewButtonLabel(reviewMode)}
         </Button>
       </div>
       <UnsavedChangesWarning active={hasUnsavedChanges} />
     </Form>
+  );
+}
+
+/** The review owner and due date as text, for student workers, who can't change them. */
+function ReadOnlyReviewSchedule({ owner, dueOn }: { owner: string | null; dueOn: string }) {
+  return (
+    <>
+      <dl className="grid gap-2.5 text-sm">
+        <div className="grid gap-0.5">
+          <dt className="font-semibold text-kb-heading">Review owner</dt>
+          <dd className="text-kb-heading wrap-anywhere">{owner ?? "Unassigned"}</dd>
+        </div>
+        <div className="grid gap-0.5">
+          <dt className="font-semibold text-kb-heading">Review due date</dt>
+          <dd className="text-kb-heading">
+            {dueOn ? <time dateTime={dueOn}>{shortDate.format(new Date(dueOn))}</time> : "Not set"}
+          </dd>
+        </div>
+      </dl>
+      <p className={fieldHint}>Only editors and administrators can change the review schedule.</p>
+    </>
   );
 }
 

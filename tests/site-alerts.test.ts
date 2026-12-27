@@ -255,13 +255,19 @@ describe("alert actions", () => {
     vi.mocked(redirect).mockClear();
   });
 
-  it.each(Object.entries(actions))("%s refuses editors, so student workers can't post a banner", async (_name, action) => {
-    vi.mocked(readAdminSession).mockResolvedValue({ id: "e", displayName: "Editor", email: null, role: "editor" });
-    expect(await action({}, form({ ...valid, id, updatedToken: "1" }))).toEqual({ error: "Only administrators can manage service alerts." });
-    expect(withTransaction).not.toHaveBeenCalled();
-    expect(recordAudit).not.toHaveBeenCalled();
-    expect(updateTag).not.toHaveBeenCalled();
-  });
+  const refusals = Object.entries(actions).flatMap(([name, action]) => (
+    (["editor", "student_worker"] as const).map((role) => [name, role, action] as const)
+  ));
+  it.each(refusals)(
+    "%s refuses a signed-in %s",
+    async (_name, role, action) => {
+      vi.mocked(readAdminSession).mockResolvedValue({ id: "e", displayName: "Editor", email: null, role });
+      expect(await action({}, form({ ...valid, id, updatedToken: "1" }))).toEqual({ error: "Only administrators can manage service alerts." });
+      expect(withTransaction).not.toHaveBeenCalled();
+      expect(recordAudit).not.toHaveBeenCalled();
+      expect(updateTag).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(Object.entries(actions))("%s asks a signed-out admin to sign in again", async (_name, action) => {
     vi.mocked(readAdminSession).mockResolvedValue(null);

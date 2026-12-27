@@ -3,6 +3,7 @@
 import { redirect, RedirectType } from "next/navigation";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
+import { canPublish } from "@/lib/admin/roles";
 import {
   type ArticleActionState,
   validateArticleReviewToken,
@@ -23,7 +24,8 @@ export async function markArticleReviewed(
 ): Promise<ArticleActionState> {
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
-  if (session?.role !== "admin" && session?.role !== "editor") return signIn;
+  if (!session) return signIn;
+  if (!canPublish(session.role)) return { error: "Only editors and administrators can mark articles reviewed." };
 
   const version = validateArticleVersion(form);
   const reviewToken = validateArticleReviewToken(form);

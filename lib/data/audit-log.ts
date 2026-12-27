@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
+import type { AdminRole } from "@/lib/admin/roles";
 import {
   AUDIT_DRAFT_MERGE_SPAN_MINUTES,
   AUDIT_PAGE_SIZE,
@@ -23,7 +24,7 @@ export type ActivityEvent = {
   repeatCount: number;
   actorId: string | null;
   actorName: string | null;
-  actorRole: "admin" | "editor" | null;
+  actorRole: AdminRole | null;
   action: string;
   entityType: string;
   entityId: string | null;

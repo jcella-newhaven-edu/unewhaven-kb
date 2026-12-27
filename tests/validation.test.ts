@@ -7,6 +7,8 @@ import {
   validateArticleReviewToken,
   validateArticleRevisionId,
   validateArticleVersion,
+  validateReviewNote,
+  validateReviewRequestToken,
   validHref,
   validReviewDate,
 } from "@/lib/admin/validation";
@@ -139,6 +141,8 @@ describe("validateArticle", () => {
     expect(published({ intent: "apply", published: "false" })).toBe(false);
     // A working draft never publishes, whatever the published field says.
     expect(published({ intent: "working-draft", published: "true" })).toBe(false);
+    // Nor does submitting for review.
+    expect(published({ intent: "submit-review", published: "true" })).toBe(false);
     expect(published({ published: "yes" })).toEqual({ published: "Choose Draft or Published." });
     expect(published({ intent: "publish" })).toEqual({ intent: "Choose how to save the article." });
   });
@@ -566,5 +570,29 @@ describe("parseArticleBody", () => {
       "Intro", "Line one", "Line two", "Diagram", "Item",
       "Windows", "Win steps", "Mac", "Mac steps", "FAQ", "Answer", "Heads up", "Be careful",
     ].join("\n"));
+  });
+});
+
+describe("review requests", () => {
+  const note = (value: string) => validateReviewNote(form({ note: value }));
+
+  it("reads the submit-review intent", () => {
+    const result = validateArticle(form({ ...newArticle, intent: "submit-review" }));
+    expect("data" in result && result.data.intent).toBe("submit-review");
+  });
+
+  it("takes a trimmed note of up to 500 characters, with line breaks but no other control characters", () => {
+    expect(note("  Add a screenshot.\r\nThen resubmit.  ")).toEqual({ data: "Add a screenshot.\nThen resubmit." });
+    expect(note("x".repeat(500))).toEqual({ data: "x".repeat(500) });
+    expect(note("x".repeat(501))).toEqual({ fieldErrors: { note: "Use 500 characters or fewer for the note." } });
+    expect(note(" \n ")).toEqual({ fieldErrors: { note: "Enter a note saying what to change." } });
+    expect(note("Bad\u0007bell")).toEqual({ fieldErrors: { note: "Remove the special characters from the note." } });
+    expect(validateReviewNote(form({ note: ["a", "b"] }))).toEqual({ fieldErrors: { note: "Enter a note saying what to change." } });
+  });
+
+  it("checks the request token's form", () => {
+    expect(validateReviewRequestToken(form({ requestToken: version }))).toBe(version);
+    expect(validateReviewRequestToken(form({ requestToken: "yesterday" }))).toBeNull();
+    expect(validateReviewRequestToken(form({}))).toBeNull();
   });
 });

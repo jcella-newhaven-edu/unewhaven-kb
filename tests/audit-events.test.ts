@@ -193,6 +193,24 @@ describe("describeAuditEvent", () => {
   const describe_ = (action: string, details: AuditDetails = {}, entityLabel: string | null = "VPN setup", repeatCount = 1) =>
     describeAuditEvent({ action, details, entityLabel, entityId: "vpn", repeatCount });
 
+  it("describes review requests, naming the student worker but never quoting the note", () => {
+    expect(describe_("article.review_requested", { workingDraft: true, resubmitted: false }))
+      .toEqual({ summary: "Submitted the working draft of “VPN setup” for review", detail: null });
+    expect(describe_("article.review_requested", { workingDraft: false, resubmitted: true }))
+      .toEqual({ summary: "Submitted “VPN setup” for review", detail: "Submitted again after changes were asked for." });
+    expect(describe_("article.review_withdrawn")).toEqual({ summary: "Withdrew “VPN setup” from review", detail: null });
+    expect(describe_("article.review_returned", { submittedBy: "Sam Student", noteLength: 42 })).toEqual({
+      summary: "Returned “VPN setup” to Sam Student with a note (42 characters)",
+      detail: "Not published. The note is shown in the editor.",
+    });
+    expect(describe_("article.published", { changed: ["content"], submittedBy: "Sam Student" })).toEqual({
+      summary: "Published “VPN setup”, approving the changes Sam Student submitted for review",
+      detail: "Changed content.",
+    });
+    expect(describe_("account.role_changed", { role: { from: "student_worker", to: "editor" } }, "Sam Student").summary)
+      .toBe("Role of “Sam Student” changed from Student worker to Editor");
+  });
+
   it("describes article changes in plain English", () => {
     expect(describe_("article.published", { changed: [] })).toEqual({ summary: "Published “VPN setup”", detail: null });
     expect(describe_("article.published", { firstPublish: true, changed: ["content"] }))

@@ -10,6 +10,7 @@ vi.mock("@/app/admin/version", () => ({ AdminVersion: () => null }));
 
 const admin = { id: "a", displayName: "Jordan Rivera", email: null, role: "admin" } as const;
 const editor = { ...admin, role: "editor" } as const;
+const studentWorker = { ...admin, role: "student_worker" } as const;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -69,6 +70,13 @@ describe("admin menu bar", () => {
     render(<AdminHeader title="Articles" session={editor} />);
     for (const name of adminOnly) expect(within(bar()).queryByRole("link", { name }), name).toBeNull();
     expect(within(bar()).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("shows student workers only Articles, since they don't manage topics, and names their role", async () => {
+    const { container } = render(<AdminHeader title="Articles" session={studentWorker} />);
+    expect(within(bar()).getAllByRole("link").map((link) => link.textContent)).toEqual(["ArticlesArticles"]);
+    expect(screen.getByText("Student worker")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it("is one sideways-scrolling row on phones, with 44 pixel links", () => {

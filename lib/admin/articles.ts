@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
+import type { ReviewRequest } from "@/lib/admin/review-request";
 import { isArticleSlug } from "@/lib/admin/validation";
 import type { Article } from "@/lib/data/articles";
 import { queryRows } from "@/lib/postgres";
@@ -25,8 +26,12 @@ export type AdminArticle = Article & {
   workingDraftToken: string | null;
   workingDraftEditorName: string | null;
   workingDraftEditorId: string | null;
+  /** Whether the signed-in person saved the working draft last: student workers can discard only those. */
+  workingDraftMine: boolean;
   workingDraft: WorkingDraft | null;
+  reviewRequest: ReviewRequest | null;
 };
+
 type WorkingDraft = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "body" | "bodyText" | "updated"> & {
   updatedToken: string;
 };
@@ -69,8 +74,41 @@ const fields = `
   a.review_version::text AS "reviewToken", a.last_reviewed_at AS "lastReviewedAt",
   reviewer.display_name AS "lastReviewerName",
   draft.updated AS "workingDraftUpdated", ${draftToken} AS "workingDraftToken",
-  draft_editor.display_name AS "workingDraftEditorName", draft_editor.id AS "workingDraftEditorId"
+  draft_editor.display_name AS "workingDraftEditorName", draft_editor.id AS "workingDraftEditorId",
+  COALESCE(draft.last_editor_id = $1, false) AS "workingDraftMine",
+  review.submitted_at AS "reviewSubmittedAt", submitter.display_name AS "reviewSubmitterName",
+  COALESCE(review.submitted_by = $1, false) AS "reviewSubmittedByMe",
+  to_char(COALESCE(review.returned_at, review.submitted_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "reviewRequestToken",
+  review.returned_at AS "reviewReturnedAt", returner.display_name AS "reviewReturnerName"
 `;
+
+type ReviewColumns = {
+  reviewSubmittedAt: Date | null;
+  reviewSubmitterName: string | null;
+  reviewSubmittedByMe: boolean;
+  reviewRequestToken: string | null;
+  reviewReturnedAt: Date | null;
+  reviewReturnerName: string | null;
+  reviewReturnNote?: string | null;
+};
+
+/** A row with its review request columns gathered into reviewRequest. */
+function withReviewRequest<T extends ReviewColumns>(row: T) {
+  const {
+    reviewSubmittedAt, reviewSubmitterName, reviewSubmittedByMe, reviewRequestToken, reviewReturnedAt, reviewReturnerName,
+    reviewReturnNote, ...rest
+  } = row;
+  const reviewRequest: ReviewRequest | null = reviewSubmittedAt && reviewRequestToken ? {
+    submittedAt: reviewSubmittedAt,
+    submitterName: reviewSubmitterName,
+    submittedByMe: reviewSubmittedByMe,
+    token: reviewRequestToken,
+    returnedAt: reviewReturnedAt,
+    returnerName: reviewReturnerName,
+    ...(reviewReturnNote !== undefined ? { returnNote: reviewReturnNote } : {}),
+  } : null;
+  return { ...rest, reviewRequest };
+}
 const from = `
   FROM articles a
   LEFT JOIN topics t ON a.topic_slug = t.slug
@@ -83,6 +121,12 @@ const from = `
   LEFT JOIN article_working_drafts draft ON draft.article_slug = a.slug
   LEFT JOIN admin_accounts draft_editor
     ON draft.last_editor_id = draft_editor.id AND draft_editor.tenant_id = viewer.tenant_id AND viewer.role = 'admin'
+  -- A request is about unpublished changes: one left on a live article with no working draft, for
+  -- example by an import, means nothing and is ignored.
+  LEFT JOIN article_review_requests review
+    ON review.article_slug = a.slug AND (NOT a.published OR draft.article_slug IS NOT NULL)
+  LEFT JOIN admin_accounts submitter ON submitter.id = review.submitted_by AND submitter.tenant_id = viewer.tenant_id
+  LEFT JOIN admin_accounts returner ON returner.id = review.returned_by AND returner.tenant_id = viewer.tenant_id
   LEFT JOIN LATERAL (
     SELECT array_agg(m.topic_slug ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug) AS slugs,
            jsonb_agg(jsonb_build_object('slug', m.topic_slug, 'title', COALESCE(label.title, m.topic_slug))
@@ -92,19 +136,21 @@ const from = `
   ) assigned ON true
 `;
 
+// Every role works on articles: student workers too, though they can't publish.
 async function requireEditorialAccess() {
   const session = await getAdminSession();
-  if (session?.role !== "admin" && session?.role !== "editor") redirect("/admin");
+  if (!session) redirect("/admin");
   return session;
 }
 
 /** Every article not in the trash, most recently edited first. */
 export async function listAdminArticles(): Promise<AdminArticleSummary[]> {
   const session = await requireEditorialAccess();
-  return queryRows<AdminArticleSummary>(
+  const rows = await queryRows<Omit<AdminArticleSummary, "reviewRequest"> & ReviewColumns>(
     `SELECT ${fields} ${from} WHERE a.deleted_at IS NULL ORDER BY GREATEST(draft.updated, a.updated) DESC, a.slug`,
     [session.id],
   );
+  return rows.map(withReviewRequest);
 }
 
 /** An article in the trash, which the editor page shows a notice for instead of the form. */
@@ -121,10 +167,10 @@ export async function getAdminArticle(slug: string): Promise<AdminArticle | Tras
   );
   if (trashed) return { trashed: true, slug, title: trashed.title };
 
-  const [article] = await queryRows<Omit<AdminArticle, "workingDraft"> & {
+  const [row] = await queryRows<Omit<AdminArticle, "workingDraft" | "reviewRequest"> & ReviewColumns & {
     workingDraft: Omit<WorkingDraft, "updated"> | null;
   }>(
-    `SELECT ${fields}, a.body, a.body_text AS "bodyText",
+    `SELECT ${fields}, a.body, a.body_text AS "bodyText", review.return_note AS "reviewReturnNote",
             CASE WHEN draft.article_slug IS NOT NULL THEN jsonb_build_object(
               'slug', draft.slug, 'title', draft.title, 'summary', draft.summary,
               'topicSlug', draft.topic_slug, 'topicSlugs', draft.topic_slugs,
@@ -133,7 +179,8 @@ export async function getAdminArticle(slug: string): Promise<AdminArticle | Tras
      ${from} WHERE a.slug = $2 AND a.deleted_at IS NULL`,
     [session.id, slug],
   );
-  if (!article) return null;
+  if (!row) return null;
+  const article = withReviewRequest(row);
   const { workingDraft, workingDraftUpdated } = article;
   return {
     ...article,

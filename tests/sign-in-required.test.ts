@@ -9,6 +9,7 @@ import {
 } from "@/lib/admin/article-actions";
 import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
+import { returnReviewRequest, withdrawReviewRequest } from "@/lib/admin/review-request-actions";
 import { readArticleRevisionText } from "@/lib/admin/revision-actions";
 import { createTopic, deleteTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { purgeArticle, restoreArticle } from "@/lib/admin/trash-actions";
@@ -29,6 +30,8 @@ const formActions = {
   restoreArticle,
   purgeArticle,
   markArticleReviewed,
+  withdrawReviewRequest,
+  returnReviewRequest,
   createTopic,
   updateTopic,
   deleteTopic,

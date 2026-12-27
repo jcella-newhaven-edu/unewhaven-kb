@@ -382,6 +382,15 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
     [JSON.stringify(articles), actorId],
   );
 
+  // Review requests aren't exported or imported: they are workflow state. A request is about
+  // unpublished changes, so an import that publishes an article with no working draft ends it.
+  await client.query(
+    `DELETE FROM article_review_requests r USING articles a
+     WHERE r.article_slug = a.slug AND a.slug = ANY($1::text[]) AND a.published
+       AND NOT EXISTS (SELECT 1 FROM article_working_drafts d WHERE d.article_slug = a.slug)`,
+    [articles.map(({ slug }) => slug)],
+  );
+
   const memberships = articles.map(({ slug, topicSlug, additionalTopicSlugs }) => ({
     slug,
     topicSlugs: [topicSlug, ...additionalTopicSlugs],

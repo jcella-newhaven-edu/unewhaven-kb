@@ -71,7 +71,7 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 
 // Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
 // a database as it was before those migrations, which the migrations must bring back exactly.
-const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit_events"];
+const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit_events", "article_review_requests"];
 // Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
 // drops its constraints and indexes too.
 const columnsAddedByMigrations = {
@@ -87,6 +87,13 @@ async function dropMigratedObjects(client: Client) {
   }
   // Before 018, every image's bytes were in the row.
   await client.query("ALTER TABLE article_images ALTER COLUMN content SET NOT NULL");
+  // Before 019, there were two roles.
+  for (const table of ["admin_accounts", "admin_sessions"]) {
+    await client.query(
+      `ALTER TABLE ${table} DROP CONSTRAINT ${table}_role_check,
+         ADD CONSTRAINT ${table}_role_check CHECK (role IN ('admin', 'editor'))`,
+    );
+  }
 }
 
 const sampleSlug = "cloud-dev-reset-password";
@@ -114,7 +121,8 @@ describe("db/schema.sql and migrations", () => {
                 to_regclass('public.audit_events_entity')::text AS "auditEntity",
                 to_regclass('public.audit_events_actor')::text AS "auditActor",
                 to_regclass('public.audit_events_slug_changes')::text AS "auditSlugChanges",
-                to_regclass('public.articles_trash')::text AS "articlesTrash"`,
+                to_regclass('public.articles_trash')::text AS "articlesTrash",
+                to_regclass('public.article_review_requests')::text AS "reviewRequests"`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
@@ -129,7 +137,37 @@ describe("db/schema.sql and migrations", () => {
         auditActor: "audit_events_actor",
         auditSlugChanges: "audit_events_slug_changes",
         articlesTrash: "articles_trash",
+        reviewRequests: "article_review_requests",
       });
+
+      // Student workers are a role, and a returned request has both its time and its note.
+      const account = (role: string) => client.query(
+        "INSERT INTO admin_accounts (tenant_id, object_id, display_name, role) VALUES (gen_random_uuid(), gen_random_uuid(), 'Sam', $1) RETURNING id",
+        [role],
+      );
+      const { rows: [student] } = await account("student_worker");
+      await expect(account("student")).rejects.toThrow(/admin_accounts_role_check/);
+      await client.query(
+        "INSERT INTO audit_events (actor_role, action, entity_type) VALUES ('student_worker', 'article.review_requested', 'article')",
+      );
+      await client.query("INSERT INTO topics (slug, title) VALUES ('review-topic', 'Review topic')");
+      await client.query(
+        `INSERT INTO articles (slug, title, topic_slug, body, body_text, published, updated)
+         VALUES ('submitted', 'Title', 'review-topic', '{}'::jsonb, '', false, now())`,
+      );
+      await client.query("INSERT INTO article_review_requests (article_slug, submitted_by) VALUES ('submitted', $1)", [student.id]);
+      await expect(client.query("UPDATE article_review_requests SET returned_at = now() WHERE article_slug = 'submitted'"))
+        .rejects.toThrow(/article_review_requests_return_fields/);
+      await expect(client.query(
+        "UPDATE article_review_requests SET returned_at = now(), return_note = '  ' WHERE article_slug = 'submitted'",
+      )).rejects.toThrow(/article_review_requests_return_note_check/);
+      await client.query(
+        "UPDATE article_review_requests SET returned_at = now(), return_note = 'Add a screenshot.' WHERE article_slug = 'submitted'",
+      );
+      // A renamed draft keeps its request.
+      await client.query("UPDATE articles SET slug = 'renamed' WHERE slug = 'submitted'");
+      const { rows: [moved] } = await client.query("SELECT article_slug FROM article_review_requests");
+      expect(moved.article_slug).toBe("renamed");
 
       // The trash fields go together, and a trashed article can never be published.
       await client.query("INSERT INTO topics (slug, title) VALUES ('trash-topic', 'Trash topic')");
@@ -292,6 +330,11 @@ describe("db/schema.sql and migrations", () => {
         sampleSlug,
       ]);
       await client.query(
+        `INSERT INTO article_review_requests (article_slug, returned_at, return_note)
+         VALUES ($1, statement_timestamp(), 'Add a screenshot.')`,
+        [sampleSlug],
+      );
+      await client.query(
         `INSERT INTO audit_events (actor_name, actor_role, action, entity_type, entity_id, entity_label, details)
          VALUES ('Pat Editor', 'editor', 'article.draft_saved', 'article', $1, 'A retitled draft', '{"changed": ["title"]}')`,
         [sampleSlug],
@@ -309,6 +352,7 @@ describe("db/schema.sql and migrations", () => {
           redirects: await rows("article_slug_redirects", "old_slug"),
           topics: await rows("topics", "slug"),
           audit: await rows("audit_events", "id"),
+          reviewRequests: await rows("article_review_requests", "article_slug"),
         };
       };
       const before = { schema: await schemaSnapshot(client), content: await content() };
@@ -319,6 +363,7 @@ describe("db/schema.sql and migrations", () => {
       expect(before.content.redirects).toHaveLength(1);
       expect(before.content.topics).toHaveLength(2);
       expect(before.content.audit).toHaveLength(1);
+      expect(before.content.reviewRequests).toHaveLength(1);
 
       for (const file of [schemaFile, ...migrationFiles]) await applySqlFile(client, file);
       expect({ schema: await schemaSnapshot(client), content: await content() }).toEqual(before);

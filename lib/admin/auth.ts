@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import * as oidc from "openid-client";
 import { recordAudit } from "@/lib/admin/audit";
+import { roleFromClaims, type AdminRole } from "@/lib/admin/roles";
 import { log, type LogFields } from "@/lib/log";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { throttledLog } from "@/lib/throttled-log";
@@ -12,7 +13,7 @@ export type AdminSession = {
   id: string;
   displayName: string;
   email: string | null;
-  role: "admin" | "editor";
+  role: AdminRole;
 };
 
 type AdminAuthSettings = {
@@ -279,13 +280,6 @@ export async function startAdminSignIn(): Promise<NextResponse> {
   }
 }
 
-function grantRole(roles: unknown): AdminSession["role"] | null {
-  if (!Array.isArray(roles)) return null;
-  if (roles.includes("KB.Admin")) return "admin";
-  if (roles.includes("KB.Editor")) return "editor";
-  return null;
-}
-
 function optionalText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
@@ -363,10 +357,11 @@ async function grantAdminSession(
     return signInRedirect("sign-in");
   }
 
-  const role = grantRole(claims.roles);
+  // KB.Admin, then KB.Editor, then KB.StudentWorker: the first the account holds.
+  const role = roleFromClaims(claims.roles);
   if (!role) {
     // Expected for people without a role assignment; logged so "access denied" reports can be confirmed.
-    log("info", "Admin sign-in denied: the account has neither the KB.Admin nor the KB.Editor app role.");
+    log("info", "Admin sign-in denied: the account has none of the KB.Admin, KB.Editor and KB.StudentWorker app roles.");
     await revokeAccountSessions(settings.tenantId, claims.oid);
     return signInRedirect("access-denied");
   }

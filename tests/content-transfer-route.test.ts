@@ -90,9 +90,9 @@ describe("an expired session", () => {
   });
 });
 
-describe("an editor", () => {
+describe.each([["an editor", "editor"], ["a student worker", "student_worker"]] as const)("%s", (_name, role) => {
   beforeEach(() => {
-    mocks.getAdminSession.mockResolvedValue({ id: "2", displayName: "Sam", email: null, role: "editor" });
+    mocks.getAdminSession.mockResolvedValue({ id: "2", displayName: "Sam", email: null, role });
   });
 
   it("can't export content", async () => {

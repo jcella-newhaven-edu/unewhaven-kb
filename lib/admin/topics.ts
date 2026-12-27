@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
+import { canPublish } from "@/lib/admin/roles";
 import { queryRows } from "@/lib/postgres";
 
 export type ManagedTopic = {
@@ -21,7 +22,8 @@ export type ManagedTopic = {
 
 export async function listManagedTopics(): Promise<ManagedTopic[]> {
   const session = await getAdminSession();
-  if (session?.role !== "admin" && session?.role !== "editor") redirect("/admin");
+  // Student workers choose topics in the editor but don't manage them.
+  if (!session || !canPublish(session.role)) redirect("/admin");
 
   return queryRows<ManagedTopic>(`
     SELECT t.slug, t.title, t.icon, t.description, t.sort_order AS "sortOrder",

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listAdminTopics, listArticleOwners } from "@/lib/admin/articles";
+import { canPublish } from "@/lib/admin/roles";
 import AdminFeedback from "../../admin-feedback";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import AdminArticleForm from "../editor";
@@ -16,11 +17,15 @@ export default function NewAdminArticle() {
               <AdminBackLink section="articles" />
             </AdminHeader>
             {topics.length
-              ? <AdminArticleForm topics={topics} owners={owners} />
+              ? <AdminArticleForm role={session.role} topics={topics} owners={owners} />
               : (
                 <AdminFeedback status="warning" className="max-w-3xl">
-                  <Link href="/admin/topics/new" className={styles.backLink} prefetch={false}>Create a topic</Link>
-                  {" before adding an article."}
+                  {canPublish(session.role) ? (
+                    <>
+                      <Link href="/admin/topics/new" className={styles.backLink} prefetch={false}>Create a topic</Link>
+                      {" before adding an article."}
+                    </>
+                  ) : "Ask an editor or administrator to create a topic before adding an article."}
                 </AdminFeedback>
               )}
           </>

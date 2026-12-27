@@ -133,7 +133,8 @@ export default function EditAdminArticle({
               <AdminBackLink section="articles" />
             </AdminHeader>
             <AdminArticleForm
-              key={`${article.slug}:${article.updatedToken}:${article.workingDraft?.updatedToken ?? ""}:${article.reviewToken}`}
+              key={`${article.slug}:${article.updatedToken}:${article.workingDraft?.updatedToken ?? ""}:${article.reviewToken}:${article.reviewRequest?.token ?? ""}`}
+              role={session.role}
               article={{
                 slug: article.slug,
                 title: article.title,
@@ -147,6 +148,8 @@ export default function EditAdminArticle({
                 ownerId: article.ownerId,
                 reviewDueOn: article.reviewDueOn,
                 reviewToken: article.reviewToken,
+                reviewRequest: article.reviewRequest,
+                workingDraftMine: article.workingDraftMine,
               }}
               topics={topics}
               owners={owners}

@@ -2,6 +2,7 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import type { JSONContent } from "@tiptap/core";
 import type { PoolClient } from "pg";
+import type { AdminRole } from "@/lib/admin/roles";
 import {
   AUDIT_DRAFT_MERGE_SPAN_MINUTES,
   auditActions,
@@ -16,7 +17,7 @@ import {
 } from "@/lib/audit-events";
 
 /** Who made a change: a signed-in account, or null for a change the app makes itself. */
-export type AuditActor = { id: string; displayName: string; role: "admin" | "editor" } | null;
+export type AuditActor = { id: string; displayName: string; role: AdminRole } | null;
 
 export type AuditEvent = {
   action: AuditAction;
@@ -147,13 +148,13 @@ export async function recordAudit(client: PoolClient, actor: AuditActor, event: 
 }
 
 /** The audit actor for a signed-in session. */
-export function auditActor(session: { id: string; displayName: string; role: "admin" | "editor" }): AuditActor {
+export function auditActor(session: { id: string; displayName: string; role: AdminRole }): AuditActor {
   return { id: session.id, displayName: session.displayName, role: session.role };
 }
 
 /** The audit actor for an account ID, read with `client`. Throws if the account doesn't exist. */
 export async function auditActorById(client: PoolClient, id: string): Promise<AuditActor> {
-  const { rows: [account] } = await client.query<{ displayName: string; role: "admin" | "editor" }>(
+  const { rows: [account] } = await client.query<{ displayName: string; role: AdminRole }>(
     'SELECT display_name AS "displayName", role FROM admin_accounts WHERE id = $1', [id],
   );
   if (!account) throw new Error("The account making this change no longer exists.");

@@ -20,7 +20,11 @@ export type ArticleInput = {
   topicSlugs: string[];
   published: boolean;
   content: ArticleBody | null;
-  intent: "working-draft" | "apply" | undefined;
+  /**
+   * working-draft saves without publishing, apply publishes, and submit-review saves without
+   * publishing and asks an editor or administrator to publish it (student workers).
+   */
+  intent: "working-draft" | "apply" | "submit-review" | undefined;
   ownerId: string | null | undefined;
   reviewDueOn: string | null | undefined;
   reviewToken: string | null;
@@ -114,6 +118,30 @@ export function validateArticleEditVersion(
   return { data: { ...version.data, draftToken: draftToken || null } };
 }
 
+export const reviewNoteMaxLength = 500;
+
+/**
+ * The note an editor or administrator returns a submission with: trimmed, 1 to reviewNoteMaxLength
+ * characters, with line breaks and tabs allowed but no other control characters.
+ */
+export function validateReviewNote(form: FormData): Validation<string> {
+  const note = formString(form, "note")?.replace(/\r\n?/g, "\n").trim() ?? "";
+  if (!note) return { fieldErrors: { note: "Enter a note saying what to change." } };
+  if (note.length > reviewNoteMaxLength) {
+    return { fieldErrors: { note: `Use ${reviewNoteMaxLength} characters or fewer for the note.` } };
+  }
+  if (!note.isWellFormed() || hasControlCharacter(note.replace(/[\n\t]/g, " "))) {
+    return { fieldErrors: { note: "Remove the special characters from the note." } };
+  }
+  return { data: note };
+}
+
+/** The review request token from a form: when the request was last submitted or returned. */
+export function validateReviewRequestToken(form: FormData) {
+  const token = formString(form, "requestToken") ?? "";
+  return VERSION.test(token) ? token : null;
+}
+
 /** The slug and trash token from a Trash page form, or null if either is missing or malformed. */
 export function validateTrashVersion(form: FormData): { slug: string; deletedToken: string } | null {
   const slug = formString(form, "slug") ?? "";
@@ -182,7 +210,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   if (published !== "true" && published !== "false") {
     fieldErrors.published = "Choose Draft or Published.";
   }
-  if (form.has("intent") && intent !== "working-draft" && intent !== "apply") {
+  if (form.has("intent") && intent !== "working-draft" && intent !== "apply" && intent !== "submit-review") {
     fieldErrors.intent = "Choose how to save the article.";
   }
   if (form.has("ownerId") && (owner === null || (owner !== "" && !ACCOUNT_ID.test(owner)))) {
@@ -209,8 +237,9 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   return {
     data: {
       slug, title, summary: summary ?? "", topicSlug, topicSlugs: [topicSlug, ...additionalTopics],
-      published: published === "true" && intent !== "working-draft", content,
-      intent: intent === "working-draft" || intent === "apply" ? intent : undefined,
+      // Submitting for review never publishes, whatever the published field says.
+      published: published === "true" && intent !== "working-draft" && intent !== "submit-review", content,
+      intent: intent === "working-draft" || intent === "apply" || intent === "submit-review" ? intent : undefined,
       ownerId: form.has("ownerId") ? owner || null : undefined,
       reviewDueOn: form.has("reviewDueOn") ? review || null : undefined,
       reviewToken,

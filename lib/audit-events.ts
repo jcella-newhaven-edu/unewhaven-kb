@@ -3,6 +3,7 @@
 // server code that writes events and the admin page that shows them, so it must stay free of
 // server-only imports. lib/admin/audit.ts writes events; lib/data/audit-log.ts reads them.
 
+import { roleLabel } from "@/lib/admin/roles";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { formatSiteTime, shortDate } from "@/lib/date-format";
 import { isAlertSeverity, severityLabel } from "@/lib/site-alerts";
@@ -50,6 +51,9 @@ export const auditActions = {
   "article.topics_changed": { entity: "article", label: "Article topics changed" },
   "article.review_settings_changed": { entity: "article", label: "Review owner or date changed" },
   "article.reviewed": { entity: "article", label: "Article marked reviewed" },
+  "article.review_requested": { entity: "article", label: "Submitted for review" },
+  "article.review_withdrawn": { entity: "article", label: "Review submission withdrawn" },
+  "article.review_returned": { entity: "article", label: "Returned with a note" },
   "article.trashed": { entity: "article", label: "Article moved to the trash" },
   "article.restored": { entity: "article", label: "Article restored from the trash" },
   "article.purged": { entity: "article", label: "Article deleted permanently" },
@@ -325,7 +329,7 @@ function formatValue(key: string, value: AuditValue | undefined): string {
     if (key === "reviewDueOn" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return shortDate.format(new Date(value));
     if ((key === "startsAt" || key === "endsAt") && !Number.isNaN(Date.parse(value))) return formatSiteTime(new Date(value));
     if (key === "severity" && isAlertSeverity(value)) return severityLabel(value);
-    if (key === "role") return value === "admin" ? "Administrator" : value === "editor" ? "Editor" : value;
+    if (key === "role") return roleLabel(value);
     return value;
   }
   return String(value);
@@ -406,8 +410,12 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
       const draft = details.workingDraft === true ? "a working draft of" : "draft";
       return withChanges(`Saved ${draft} ${name}${saves}`);
     }
-    case "article.published":
-      return withChanges(details.firstPublish === true ? `Published ${name} for the first time` : `Published ${name}`);
+    case "article.published": {
+      // A publish that approved a student worker's submission names who submitted it.
+      const approved = typeof details.submittedBy === "string" && details.submittedBy
+        ? `, approving the changes ${details.submittedBy} submitted for review` : "";
+      return withChanges(`${details.firstPublish === true ? `Published ${name} for the first time` : `Published ${name}`}${approved}`);
+    }
     case "article.unpublished":
       return { summary: `Unpublished ${name}`, detail: null };
     case "article.draft_discarded":
@@ -437,6 +445,21 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
         summary: `Marked ${name} reviewed`,
         detail: typeof next === "string" && next ? `Next review ${formatValue("reviewDueOn", next)}.` : "No next review date.",
       };
+    }
+    case "article.review_requested": {
+      const draft = details.workingDraft === true ? "the working draft of " : "";
+      return {
+        summary: `Submitted ${draft}${name} for review`,
+        detail: details.resubmitted === true ? "Submitted again after changes were asked for." : null,
+      };
+    }
+    case "article.review_withdrawn":
+      return { summary: `Withdrew ${name} from review`, detail: null };
+    case "article.review_returned": {
+      const to = typeof details.submittedBy === "string" && details.submittedBy ? ` to ${details.submittedBy}` : "";
+      // The note itself is kept with the request, not in the log; only its length is recorded.
+      const length = typeof details.noteLength === "number" ? ` (${plural(details.noteLength, "character")})` : "";
+      return { summary: `Returned ${name}${to} with a note${length}`, detail: "Not published. The note is shown in the editor." };
     }
     case "article.trashed":
       return {

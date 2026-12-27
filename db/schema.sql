@@ -9,14 +9,15 @@ BEGIN;
 
 -- Admin accounts and sessions ----------------------------------------------------------------------
 
--- One row per Microsoft Entra user who has signed in to the admin area.
+-- One row per Microsoft Entra user who has signed in to the admin area. role comes from the
+-- account's Entra app role at its latest sign-in (lib/admin/roles.ts).
 CREATE TABLE IF NOT EXISTS admin_accounts (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL,
     object_id uuid NOT NULL,
     display_name text NOT NULL,
     email text,
-    role text NOT NULL CHECK (role IN ('admin', 'editor')),
+    role text NOT NULL CHECK (role IN ('admin', 'editor', 'student_worker')),
     created_at timestamptz NOT NULL DEFAULT now(),
     last_login_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, object_id)
@@ -26,7 +27,7 @@ CREATE TABLE IF NOT EXISTS admin_accounts (
 CREATE TABLE IF NOT EXISTS admin_sessions (
     token_hash bytea PRIMARY KEY CHECK (octet_length(token_hash) = 32),
     account_id uuid NOT NULL REFERENCES admin_accounts(id) ON DELETE CASCADE,
-    role text NOT NULL CHECK (role IN ('admin', 'editor')),
+    role text NOT NULL CHECK (role IN ('admin', 'editor', 'student_worker')),
     created_at timestamptz NOT NULL DEFAULT now(),
     expires_at timestamptz NOT NULL
 );
@@ -149,6 +150,21 @@ CREATE TABLE IF NOT EXISTS article_working_drafts (
 
 CREATE INDEX IF NOT EXISTS article_working_drafts_image_sources
     ON article_working_drafts USING gin ((jsonb_path_query_array(body, '$.** ? (@.type == "image").attrs.src')) jsonb_path_ops);
+
+-- A student worker's request to publish an article's draft or working draft, at most one per
+-- article. The reviewer sees the latest saved version. An editor or administrator publishes it,
+-- which deletes the row, or returns it with a note, which stays until the student worker submits
+-- again, withdraws, or the working draft is discarded. Workflow state, so content export leaves it
+-- out.
+CREATE TABLE IF NOT EXISTS article_review_requests (
+    article_slug text PRIMARY KEY REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    submitted_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    submitted_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+    returned_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    returned_at timestamptz,
+    return_note text CHECK (char_length(return_note) BETWEEN 1 AND 500 AND btrim(return_note) <> ''),
+    CONSTRAINT article_review_requests_return_fields CHECK ((returned_at IS NULL) = (return_note IS NULL))
+);
 
 -- Article history: each draft save, publish and restore.
 CREATE TABLE IF NOT EXISTS article_revisions (
@@ -283,7 +299,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
     occurred_at timestamptz NOT NULL DEFAULT statement_timestamp(),
     actor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
     actor_name text,
-    actor_role text CHECK (actor_role IN ('admin', 'editor')),
+    actor_role text CHECK (actor_role IN ('admin', 'editor', 'student_worker')),
     action text NOT NULL CHECK (action ~ '^[a-z_]+\.[a-z_]+$' AND char_length(action) <= 64),
     entity_type text NOT NULL
         CHECK (entity_type IN ('article', 'topic', 'alert', 'account', 'content', 'image', 'system')),

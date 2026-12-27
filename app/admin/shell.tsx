@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Button } from "@heroui/react";
 import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, ClockIcon, DocumentTextIcon, MegaphoneIcon, PlusIcon, RectangleStackIcon, TrashIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
+import { canPublish, roleLabel } from "@/lib/admin/roles";
 import AdminBar from "./admin-bar";
 import { adminStyles } from "./admin-styles";
 import { TabLabel } from "./tab-label";
@@ -28,6 +29,13 @@ const sections = [
 
 // Sections only administrators see. Their pages and actions check the role too.
 const adminOnlySections: ReadonlySet<AdminSection> = new Set(["content-transfer", "users", "search-insights", "alerts", "activity", "trash"]);
+// Sections student workers don't see: they choose topics in the editor but don't manage them.
+const publisherSections: ReadonlySet<AdminSection> = new Set(["topics"]);
+
+function showsSection(id: AdminSection, session: AdminSession) {
+  if (adminOnlySections.has(id)) return session.role === "admin";
+  return !publisherSections.has(id) || canPublish(session.role);
+}
 
 // The links look like the Articles page's status tabs (adminStyles.tab): the current page is a
 // raised pill like HeroUI's selected tab, with a bold label and no line under it. The focus outline
@@ -123,7 +131,7 @@ export function AdminHeader({
           under it, so they never scroll out of sight. */}
       <div className="mb-[clamp(1.25rem,3vw,2rem)] flex flex-wrap items-center justify-between gap-3 rounded-xl border border-kb-line bg-kb-panel px-3 py-[0.55rem] max-[42rem]:grid max-[42rem]:grid-cols-1 max-[42rem]:gap-0 max-[42rem]:p-0">
         <AdminBar className="flex flex-wrap items-center gap-1.5 max-[42rem]:min-w-0 max-[42rem]:flex-nowrap max-[42rem]:gap-0.5 max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:px-2 max-[42rem]:py-1.5 max-[42rem]:scrollbar-thin max-[42rem]:scroll-px-12 max-[42rem]:[mask-image:linear-gradient(to_right,transparent,#000_var(--kb-fade-start,0px),#000_calc(100%-var(--kb-fade-end,0px)),transparent)] data-[before]:[--kb-fade-start:3rem] data-[more]:[--kb-fade-end:3rem]">
-          {sections.filter(({ id }) => !adminOnlySections.has(id) || session.role === "admin").map(({ id, label, href, icon: Icon }) => (
+          {sections.filter(({ id }) => showsSection(id, session)).map(({ id, label, href, icon: Icon }) => (
             <Link
               key={id}
               href={href}
@@ -139,7 +147,7 @@ export function AdminHeader({
         <div className="flex min-w-0 flex-wrap items-center gap-3 max-[42rem]:flex-nowrap max-[42rem]:justify-between max-[42rem]:border-t max-[42rem]:border-kb-line max-[42rem]:px-3 max-[42rem]:py-1">
           <div className="grid min-w-0 wrap-anywhere text-sm leading-[1.3] font-[650] text-kb-heading">
             <span>{session.displayName}</span>
-            <span className="text-xs leading-[1.3] font-medium text-kb-muted">{session.role === "admin" ? "Administrator" : "Editor"}</span>
+            <span className="text-xs leading-[1.3] font-medium text-kb-muted">{roleLabel(session.role)}</span>
           </div>
           <form action="/api/admin/auth/logout" method="post" className="shrink-0">
             <Button type="submit" variant="secondary" size="sm" className="max-[42rem]:min-h-11">Sign out</Button>

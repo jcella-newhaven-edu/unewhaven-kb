@@ -1,13 +1,14 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
+import type { AdminRole } from "@/lib/admin/roles";
 import { queryRows, withTransaction } from "@/lib/postgres";
 
 type UserAccount = {
   id: string;
   displayName: string;
   email: string | null;
-  role: "admin" | "editor";
+  role: AdminRole;
   createdAt: Date;
   lastLoginAt: Date;
 };

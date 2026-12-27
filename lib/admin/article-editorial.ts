@@ -20,7 +20,7 @@ export type LockedArticle = ArticleSnapshot & {
   lastEditorId: string | null;
 };
 
-type WorkingDraft = ArticleSnapshot & { updatedToken: string };
+type WorkingDraft = ArticleSnapshot & { updatedToken: string; lastEditorId: string | null };
 
 const snapshotFields = 'slug, title, summary, topic_slug AS "topicSlug", body, body_text AS "bodyText"';
 const topicSlugsField = 'topic_slugs AS "topicSlugs"';
@@ -58,7 +58,7 @@ export async function readLockedArticle(
 /** Read after locking the canonical row so the draft check sees any prior save. */
 export async function readWorkingDraft(client: PoolClient, slug: string) {
   const { rows: [draft] } = await client.query<WorkingDraft>(
-    `SELECT ${snapshotFields}, ${topicSlugsField}, ${updatedVersion} AS "updatedToken"
+    `SELECT ${snapshotFields}, ${topicSlugsField}, ${updatedVersion} AS "updatedToken", last_editor_id AS "lastEditorId"
      FROM article_working_drafts WHERE article_slug = $1`,
     [slug],
   );
