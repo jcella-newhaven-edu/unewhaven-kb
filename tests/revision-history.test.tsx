@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { act, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ArticleRevisions from "@/app/admin/articles/revision-history";
-import type { ArticleActionState } from "@/lib/admin/actions";
+import type { ArticleActionState } from "@/lib/admin/article-actions";
 import type { ArticleRevision } from "@/lib/admin/articles";
 import type { RevisionTextResult } from "@/lib/admin/revision-actions";
 
@@ -13,7 +13,7 @@ const restoreArticleRevision = vi.hoisted(() => vi.fn<ArticleAction>());
 
 vi.mock("@/lib/admin/revision-actions", () => ({ readArticleRevisionText }));
 // The restore button inside each revision imports the article actions.
-vi.mock("@/lib/admin/actions", () => ({ restoreArticleRevision }));
+vi.mock("@/lib/admin/article-actions", () => ({ restoreArticleRevision }));
 
 const current = {
   title: "Connect to the VPN",

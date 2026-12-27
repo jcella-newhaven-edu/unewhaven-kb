@@ -5,7 +5,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { blockInsertPosition, imageRequest, transferredFiles, type ImageRequest } from "@/app/admin/articles/image-files";
 import ImagePanel from "@/app/admin/articles/image-panel";
-import { ArticleImage, articleTableExtensions } from "@/components/article-extensions";
+import { ArticleImage, articleTableExtensions } from "@/app/admin/articles/editor-extensions";
 
 const id = "0b5f2a7c-1d2e-4f30-9a8b-112233445566";
 const editors: Editor[] = [];

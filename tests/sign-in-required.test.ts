@@ -6,7 +6,7 @@ import {
   trashArticle,
   unpublishArticle,
   updateArticle,
-} from "@/lib/admin/actions";
+} from "@/lib/admin/article-actions";
 import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import { readArticleRevisionText } from "@/lib/admin/revision-actions";

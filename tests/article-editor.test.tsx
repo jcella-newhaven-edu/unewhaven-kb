@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminArticleForm from "@/app/admin/articles/editor";
-import type { ArticleActionState } from "@/lib/admin/actions";
+import type { ArticleActionState } from "@/lib/admin/article-actions";
 import { axeViolations } from "./axe";
 
 type ArticleAction = (previous: ArticleActionState, form: FormData) => Promise<ArticleActionState>;
@@ -23,7 +23,7 @@ const router = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),
 }));
 
-vi.mock("@/lib/admin/actions", () => actions);
+vi.mock("@/lib/admin/article-actions", () => actions);
 vi.mock("next/navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/navigation")>(),
   useRouter: () => router,

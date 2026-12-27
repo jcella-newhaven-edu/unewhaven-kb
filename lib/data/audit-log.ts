@@ -13,7 +13,7 @@ import {
 import { topicTitles } from "@/lib/admin/audit";
 import { log } from "@/lib/log";
 import { queryRows } from "@/lib/postgres";
-import { wallTimeToDate } from "@/lib/site-alerts";
+import { wallTimeToDate } from "@/lib/date-format";
 
 export type ActivityEvent = {
   id: string;

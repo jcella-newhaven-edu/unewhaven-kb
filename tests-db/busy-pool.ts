@@ -1,17 +1,9 @@
-// Helpers for the proxy's lookup pool, which tests-db/setup.ts does not close.
+// Fills the app's page pool, to test what waits for a connection. tests-db/setup.ts closes both
+// the page pool and the proxy's lookup pool after each file.
 import type { Pool } from "pg";
 import { queryRows, withTransaction } from "@/lib/postgres";
 
-const pools = globalThis as typeof globalThis & { knowledgeBasePool?: Pool; knowledgeBaseLookupPool?: Pool };
-
-/** Closes the lookup pool so the run's database can be dropped without waiting for it. */
-export async function closeLookupPool() {
-  const pool = pools.knowledgeBaseLookupPool;
-  if (pool) {
-    delete pools.knowledgeBaseLookupPool;
-    await pool.end();
-  }
-}
+const pools = globalThis as typeof globalThis & { knowledgeBasePool?: Pool };
 
 /** Runs `run` while open transactions hold every connection of the app's page pool. */
 export async function whilePagePoolIsBusy<Result>(run: () => Promise<Result>): Promise<Result> {

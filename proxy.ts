@@ -40,7 +40,7 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
 /**
  * /articles?topic=<slug> was a topic's list on the All guides page in 0.4.0; it is now the topic's
  * own page, /topics/<slug>. The topic parameter is dropped and any other query kept. An empty
- * ?topic= is left on /articles, the A to Z page. next.config.js redirects can't do this: they
+ * ?topic= is left on /articles, the All guides page. next.config.js redirects can't do this: they
  * pass the whole query on, so the new address would keep ?topic=.
  */
 function oldTopicListRedirect(request: NextRequest) {
@@ -99,7 +99,7 @@ export const config = {
   // Router prefetches skip the lookup; the navigation that follows still runs it. A prefetch
   // always has the RSC header too, so a page request that only adds the prefetch header is checked.
   matcher: [
-    // Only old topic links, so the A to Z page itself never waits for the proxy.
+    // Only old topic links, so the All guides page itself never waits for the proxy.
     { source: "/articles", has: [{ type: "query", key: "topic" }] },
     { source: "/articles/:slug", missing: [{ type: "header", key: "next-router-prefetch" }] },
     { source: "/articles/:slug", missing: [{ type: "header", key: "rsc" }] },

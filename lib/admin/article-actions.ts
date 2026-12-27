@@ -25,7 +25,7 @@ import {
   type AuditActor,
 } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
-import { lockArticleImages, missingImageError } from "@/lib/admin/image-references";
+import { lockArticleImages, missingImageError } from "@/lib/admin/image-cleanup";
 import {
   type ArticleActionState,
   validateArticle,

@@ -109,7 +109,7 @@ export const ArticleAccordionItem = Node.create({
   },
 });
 
-export const ArticleAlert = Node.create({
+export const ArticleAlertNode = Node.create({
   name: "articleAlert",
   group: "block",
   content: "block+",

@@ -1,6 +1,32 @@
 import "server-only";
+import type { JSONContent } from "@tiptap/core";
+import type { ClientBase } from "pg";
+import { isArticleImageId } from "@/lib/article-media";
+import { articleImageIds } from "@/lib/article-media-server";
 import { withTransaction } from "@/lib/postgres";
 import { recordAudit } from "./audit";
+
+// Uploaded images are kept safe in two halves: a save locks the images its body uses
+// (lockArticleImages), and cleanup skips locked rows and checks again before deleting
+// (removeOrphanedImages), so it never removes an image a save still needs.
+
+export const missingImageError = "An uploaded image is no longer available. Remove it and upload it again.";
+
+/**
+ * Locks the uploaded images a body uses until the transaction ends and returns the IDs of any that
+ * no longer exist. Call it inside the save's transaction: image cleanup skips locked rows, so it
+ * can't delete an image while a save that uses it is still in flight.
+ */
+export async function lockArticleImages(client: ClientBase, body: JSONContent): Promise<string[]> {
+  const ids = articleImageIds(body);
+  if (!ids.length) return [];
+  const { rows } = await client.query<{ id: string }>(
+    "SELECT id::text FROM article_images WHERE id = ANY($1::uuid[]) ORDER BY id FOR KEY SHARE",
+    [ids.filter(isArticleImageId)],
+  );
+  const found = new Set(rows.map(({ id }) => id));
+  return ids.filter((id) => !found.has(id));
+}
 
 // Matches the image-source indexes in db/schema.sql, so each lookup is an index probe.
 function referencedBy(table: string) {

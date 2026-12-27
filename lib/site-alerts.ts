@@ -1,7 +1,7 @@
 // Service alert banners: severities, form validation and which alerts show. Shared by the public
 // banner, the admin pages and their server actions, so it must stay free of server-only imports.
 
-import { SITE_TIME_ZONE } from "@/lib/date-format";
+import { wallTimeToDate } from "@/lib/date-format";
 
 export const alertSeverities = [
   { id: "outage", label: "Outage" },
@@ -96,62 +96,6 @@ export type AlertStatus = "active" | "scheduled" | "ended";
 export function alertStatus({ startsAt, endsAt }: Pick<SiteAlert, "startsAt" | "endsAt">, now: Date): AlertStatus {
   if (endsAt.getTime() <= now.getTime()) return "ended";
   return startsAt.getTime() > now.getTime() ? "scheduled" : "active";
-}
-
-// Time zone conversion ------------------------------------------------------------------------------
-
-const wallTimePattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
-
-function zoneParts(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(date);
-  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((entry) => entry.type === type)?.value);
-  return { year: part("year"), month: part("month"), day: part("day"), hour: part("hour"), minute: part("minute"), second: part("second") };
-}
-
-/** How far the zone's wall clock is ahead of UTC at `date`, in milliseconds. */
-function zoneOffset(date: Date, timeZone: string) {
-  const { year, month, day, hour, minute, second } = zoneParts(date, timeZone);
-  return Date.UTC(year, month - 1, day, hour, minute, second) - Math.floor(date.getTime() / 1000) * 1000;
-}
-
-/**
- * The instant a datetime-local value ("2026-12-24T09:30") names in `timeZone`, or null if it is not
- * a valid date and time. A time skipped by a daylight saving change resolves to a nearby instant.
- */
-export function wallTimeToDate(value: string, timeZone = SITE_TIME_ZONE): Date | null {
-  const match = wallTimePattern.exec(value);
-  if (!match) return null;
-  const [year, month, day, hour, minute] = match.slice(1).map(Number);
-  if (year < 2000 || year > 2999 || month < 1 || month > 12 || hour > 23 || minute > 59) return null;
-  const wall = Date.UTC(year, month - 1, day, hour, minute);
-  // Date.UTC rolls over invalid days such as February 30, so check the day survived.
-  if (new Date(wall).getUTCDate() !== day) return null;
-  const first = wall - zoneOffset(new Date(wall), timeZone);
-  return new Date(wall - zoneOffset(new Date(first), timeZone));
-}
-
-/** A datetime-local value for `date` in `timeZone`, such as "2026-12-24T09:30". */
-export function dateToWallTime(date: Date, timeZone = SITE_TIME_ZONE) {
-  const { year, month, day, hour, minute } = zoneParts(date, timeZone);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
-}
-
-/**
- * `stored`, if the form showed it and it came back unchanged, otherwise `submitted`. The form keeps
- * only minutes, so an untouched start such as "now" at 09:31:27 would otherwise come back as 09:31.
- */
-export function keepUnchangedTime(stored: Date, submitted: Date, timeZone = SITE_TIME_ZONE) {
-  return dateToWallTime(stored, timeZone) === dateToWallTime(submitted, timeZone) ? stored : submitted;
 }
 
 // Form validation ------------------------------------------------------------------------------------

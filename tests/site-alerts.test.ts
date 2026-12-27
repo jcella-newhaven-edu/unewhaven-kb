@@ -7,13 +7,11 @@ import {
   activeSiteAlerts,
   ALERT_MAX_DAYS_AHEAD,
   alertStatus,
-  dateToWallTime,
-  keepUnchangedTime,
   parseSiteAlertForm,
   validAlertLink,
-  wallTimeToDate,
   type SiteAlert,
 } from "@/lib/site-alerts";
+import { dateToWallTime, wallTimeToDate } from "@/lib/date-format";
 import { cacheLife, cacheTag, updateTag } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { getUpcomingSiteAlerts, resetLastSiteAlerts, SITE_ALERTS_FAILURE_SECONDS } from "@/lib/data/site-alerts";
@@ -56,32 +54,6 @@ const valid = {
   startsAt: "",
   endsAt: "2026-12-24T17:00",
 };
-
-describe("wallTimeToDate and dateToWallTime", () => {
-  it("read and write Eastern Time across daylight saving changes", () => {
-    expect(wallTimeToDate("2026-12-24T10:00")?.toISOString()).toBe("2026-12-24T15:00:00.000Z");
-    expect(wallTimeToDate("2026-07-04T10:00")?.toISOString()).toBe("2026-07-04T14:00:00.000Z");
-    // The repeated hour when clocks go back resolves to one of its two instants.
-    expect(["2026-11-01T05:30:00.000Z", "2026-11-01T06:30:00.000Z"]).toContain(wallTimeToDate("2026-11-01T01:30")?.toISOString());
-    expect(dateToWallTime(new Date("2026-12-24T15:00:00Z"))).toBe("2026-12-24T10:00");
-    expect(dateToWallTime(new Date("2026-07-04T14:05:00Z"))).toBe("2026-07-04T10:05");
-  });
-
-  it.each(["", "2026-12-24", "2026-12-24 10:00", "2026-02-30T10:00", "2026-13-01T10:00", "2026-12-24T24:00", "1999-12-24T10:00"])(
-    "rejects %j",
-    (value) => {
-      expect(wallTimeToDate(value)).toBeNull();
-    },
-  );
-});
-
-describe("keepUnchangedTime", () => {
-  it("keeps a stored time the form showed unchanged, and takes any other time", () => {
-    const stored = new Date("2026-12-24T14:31:27.412Z");
-    expect(keepUnchangedTime(stored, new Date("2026-12-24T14:31:00Z"))).toBe(stored);
-    expect(keepUnchangedTime(stored, new Date("2026-12-24T14:32:00Z"))).toEqual(new Date("2026-12-24T14:32:00Z"));
-  });
-});
 
 describe("validAlertLink", () => {
   it("accepts https addresses and normalizes them", () => {

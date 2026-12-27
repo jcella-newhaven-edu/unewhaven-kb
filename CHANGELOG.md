@@ -4,6 +4,20 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+### Changed
+
+- The CI workflow is now `.github/workflows/ci.yml`, named **CI** instead of **Deployment smoke tests**, since it runs every check, and its build smoke test script is now `.github/scripts/build-smoke.sh`. The job names are unchanged, so required status checks still match. The **Release** workflow now waits for the workflow named **CI**; the rename takes effect for releases once it reaches `main`.
+- Files renamed or merged so their names match what they hold, with no change to how the site works:
+  - The article server actions moved from `lib/admin/actions.ts` to `lib/admin/article-actions.ts`, like the other `*-actions.ts` files.
+  - `lib/admin/image-references.ts` is merged into `lib/admin/image-cleanup.ts`, so the image locking that saves take and the cleanup that respects it are in one file.
+  - The helpers that convert between the site's time zone and the admin forms' date and time values moved from `lib/site-alerts.ts` to `lib/date-format.ts`, with their tests.
+  - The editor's Tiptap extensions moved from `components/article-extensions.ts` to `app/admin/articles/editor-extensions.ts`, next to the editor, their only user. Its alert node is now called `ArticleAlertNode`, so it no longer shares a name with the `ArticleAlert` component.
+  - The error and not-found pages reuse the browse pages' heading, intro and focus styles instead of copies of them.
+  - The `/articles` page function is now `AllGuidesPage`, and comments call it the All guides page.
+  - Tests: `tests/search-no-results.test.tsx` is now `tests/fallback-pages.test.tsx`, since it also covers the error and not-found pages; `tests-db/content-import.test.ts` is now `tests-db/content-transfer-import.test.ts`; the `readLockedArticle` test moved to `tests-db/revisions.test.ts`; and the database tests no longer close the proxy's lookup pool a second time, since `tests-db/setup.ts` already does.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added
@@ -229,7 +243,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.6.1
 [0.6.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.6.0
 [0.5.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.5.0
 [0.4.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.4.0

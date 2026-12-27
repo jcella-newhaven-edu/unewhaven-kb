@@ -2,7 +2,7 @@
 // Next.js calls stubbed.
 import type { JSONContent } from "@tiptap/core";
 import { NextRequest } from "next/server";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createArticle,
   discardWorkingDraft,
@@ -10,7 +10,7 @@ import {
   trashArticle,
   unpublishArticle,
   updateArticle,
-} from "@/lib/admin/actions";
+} from "@/lib/admin/article-actions";
 import { getAdminArticle, listAdminArticles, listArticleRevisions } from "@/lib/admin/articles";
 import { getAdminSession, readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
@@ -38,7 +38,6 @@ import { queryRows } from "@/lib/postgres";
 import { articleInTrash, slugInTrash, TRASH_RETENTION_DAYS } from "@/lib/trash";
 import { proxy } from "@/proxy";
 import { GET as getImage } from "@/app/api/article-images/[id]/route";
-import { closeLookupPool } from "./busy-pool";
 import { createArticle as insertArticle, createEditor, createTopic, paragraph, uniqueSlug } from "./fixtures";
 
 vi.mock("@/lib/admin/auth", async (importOriginal) => ({
@@ -54,8 +53,6 @@ vi.mock("next/navigation", () => ({
   }),
   unstable_rethrow: vi.fn(),
 }));
-
-afterAll(closeLookupPool);
 
 type Session = AdminSession & { role: "admin" | "editor" };
 

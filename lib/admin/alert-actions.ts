@@ -7,7 +7,8 @@ import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { isAlertId, SITE_ALERTS_TAG } from "@/lib/data/site-alerts";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
-import { keepUnchangedTime, parseSiteAlertForm, type SiteAlert, type SiteAlertFieldErrors } from "@/lib/site-alerts";
+import { keepUnchangedTime } from "@/lib/date-format";
+import { parseSiteAlertForm, type SiteAlert, type SiteAlertFieldErrors } from "@/lib/site-alerts";
 
 export type AlertActionState = {
   error?: string;

@@ -2,7 +2,7 @@
 
 import { AlertDialog, Button } from "@heroui/react";
 import { useActionState } from "react";
-import { discardWorkingDraft } from "@/lib/admin/actions";
+import { discardWorkingDraft } from "@/lib/admin/article-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 
 const discardDraft = keepFormOnFailure(discardWorkingDraft);

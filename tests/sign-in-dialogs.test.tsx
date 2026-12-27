@@ -18,7 +18,7 @@ const actions = vi.hoisted(() => ({
   deleteTopic: vi.fn<Action>(),
 }));
 
-vi.mock("@/lib/admin/actions", () => ({
+vi.mock("@/lib/admin/article-actions", () => ({
   trashArticle: actions.trashArticle,
   unpublishArticle: actions.unpublishArticle,
   discardWorkingDraft: actions.discardWorkingDraft,

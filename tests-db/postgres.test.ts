@@ -1,11 +1,8 @@
 import type { Pool } from "pg";
-import { afterAll, describe, expect, it, vi } from "vitest";
-import { readLockedArticle } from "@/lib/admin/article-editorial";
+import { describe, expect, it, vi } from "vitest";
 import { queryLookupRows, queryRows, withTransaction } from "@/lib/postgres";
-import { closeLookupPool, whilePagePoolIsBusy } from "./busy-pool";
-import { createArticle, createEditor, createTopic, uniqueSlug } from "./fixtures";
-
-afterAll(closeLookupPool);
+import { whilePagePoolIsBusy } from "./busy-pool";
+import { createArticle, createEditor, uniqueSlug } from "./fixtures";
 
 async function setting(name: string) {
   const [row] = await queryRows<Record<string, string>>(`SHOW ${name}`);
@@ -108,24 +105,5 @@ describe("article review version", () => {
     expect(await version()).toBe("1");
     await queryRows("UPDATE articles SET review_due_on = '2030-01-01', last_reviewed_at = now() WHERE slug = $1", [slug]);
     expect(await version()).toBe("2");
-  });
-});
-
-describe("readLockedArticle", () => {
-  it("returns the primary topic first, then additional topics, and refuses a stale version token", async () => {
-    const { slug, topicSlug } = await createArticle();
-    const extra = await createTopic();
-    await queryRows("INSERT INTO article_topics (article_slug, topic_slug) VALUES ($1, $2), ($1, $3)", [slug, topicSlug, extra]);
-    const [{ token }] = await queryRows<{ token: string }>(
-      `SELECT to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS token FROM articles WHERE slug = $1`,
-      [slug],
-    );
-
-    const [current, stale] = await withTransaction(async (client) => [
-      await readLockedArticle(client, slug, token),
-      await readLockedArticle(client, slug, "2000-01-01T00:00:00.000000Z"),
-    ]);
-    expect(current).toMatchObject({ slug, topicSlug, topicSlugs: [topicSlug, extra], published: true, reviewToken: "0" });
-    expect(stale).toBeNull();
   });
 });

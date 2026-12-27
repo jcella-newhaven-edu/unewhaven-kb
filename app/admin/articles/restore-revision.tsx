@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { AlertDialog, Button } from "@heroui/react";
-import { restoreArticleRevision } from "@/lib/admin/actions";
+import { restoreArticleRevision } from "@/lib/admin/article-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 
 const restoreRevision = keepFormOnFailure(restoreArticleRevision);

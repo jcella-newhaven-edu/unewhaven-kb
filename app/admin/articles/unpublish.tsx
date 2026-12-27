@@ -2,7 +2,7 @@
 
 import { AlertDialog, Button } from "@heroui/react";
 import { useActionState } from "react";
-import { unpublishArticle } from "@/lib/admin/actions";
+import { unpublishArticle } from "@/lib/admin/article-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 
 const unpublishLive = keepFormOnFailure(unpublishArticle);

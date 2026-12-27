@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { JSONContent } from "@tiptap/core";
 import { Client } from "pg";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deleteOrphansQuery, orphanCandidatesQuery, removeOrphanedImages } from "@/lib/admin/image-cleanup";
-import { lockArticleImages } from "@/lib/admin/image-references";
+import { deleteOrphansQuery, lockArticleImages, orphanCandidatesQuery, removeOrphanedImages } from "@/lib/admin/image-cleanup";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { createArticle, createEditor, createTopic } from "./fixtures";
 

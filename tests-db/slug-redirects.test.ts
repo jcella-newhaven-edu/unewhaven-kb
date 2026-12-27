@@ -1,13 +1,11 @@
 import { NextRequest } from "next/server";
 import { DatabaseError } from "pg";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { recordRevision } from "@/lib/admin/article-editorial";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { proxy } from "@/proxy";
-import { closeLookupPool, whilePagePoolIsBusy } from "./busy-pool";
+import { whilePagePoolIsBusy } from "./busy-pool";
 import { createArticle, createEditor, createTopic, snapshot, uniqueSlug } from "./fixtures";
-
-afterAll(closeLookupPool);
 
 function rename(from: string, to: string) {
   return queryRows("UPDATE articles SET slug = $2 WHERE slug = $1", [from, to]);

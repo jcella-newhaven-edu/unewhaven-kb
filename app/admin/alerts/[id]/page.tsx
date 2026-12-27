@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getManagedSiteAlert } from "@/lib/data/site-alerts";
-import { dateToWallTime } from "@/lib/site-alerts";
+import { dateToWallTime } from "@/lib/date-format";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import AlertForm from "../alert-form";
 

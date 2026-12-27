@@ -1,4 +1,4 @@
-// Shapes the A to Z page: every published guide once, under the letter its title starts with.
+// Shapes the All guides page: every published guide once, under the letter its title starts with.
 // Pure functions with no server imports, so they can be tested directly.
 import { guideHref, type GuideLink } from "@/lib/browse-links";
 

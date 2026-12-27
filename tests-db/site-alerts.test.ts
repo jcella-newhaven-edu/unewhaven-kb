@@ -3,7 +3,7 @@ import { createSiteAlert, deleteSiteAlert, endSiteAlert, updateSiteAlert } from 
 import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { getManagedSiteAlert, getUpcomingSiteAlerts, listManagedSiteAlerts } from "@/lib/data/site-alerts";
 import { queryRows } from "@/lib/postgres";
-import { dateToWallTime } from "@/lib/site-alerts";
+import { dateToWallTime } from "@/lib/date-format";
 import { createEditor } from "./fixtures";
 
 const { cacheLife, cacheTag, updateTag } = vi.hoisted(() => ({ cacheLife: vi.fn(), cacheTag: vi.fn(), updateTag: vi.fn() }));

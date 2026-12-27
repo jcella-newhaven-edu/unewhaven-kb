@@ -13,7 +13,7 @@ const actions = vi.hoisted(() => ({
   purgeArticle: vi.fn<Action>(),
 }));
 
-vi.mock("@/lib/admin/actions", () => ({ trashArticle: actions.trashArticle }));
+vi.mock("@/lib/admin/article-actions", () => ({ trashArticle: actions.trashArticle }));
 vi.mock("@/lib/admin/trash-actions", () => ({ restoreArticle: actions.restoreArticle, purgeArticle: actions.purgeArticle }));
 
 const now = new Date("2026-12-24T15:00:00Z");

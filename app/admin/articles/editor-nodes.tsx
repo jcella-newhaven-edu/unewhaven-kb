@@ -14,11 +14,11 @@ import {
 import {
   ArticleAccordion,
   ArticleAccordionItem,
-  ArticleAlert as ArticleAlertExtension,
+  ArticleAlertNode,
   ArticleImage,
   ArticleTab,
   ArticleTabs,
-} from "@/components/article-extensions";
+} from "./editor-extensions";
 import ArticleAlert from "@/components/ArticleAlert";
 import {
   articleAlertStatuses,
@@ -231,7 +231,7 @@ export const EditorArticleImage = ArticleImage.extend({
   addNodeView: () => ReactNodeViewRenderer(ImageView),
 });
 
-export const EditorArticleAlert = ArticleAlertExtension.extend({
+export const EditorArticleAlert = ArticleAlertNode.extend({
   addNodeView: () => ReactNodeViewRenderer(AlertView),
 });
 

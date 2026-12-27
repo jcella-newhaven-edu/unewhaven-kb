@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { AlertDialog, Button } from "@heroui/react";
 import { TrashIcon } from "@heroicons/react/24/outline";
-import { trashArticle } from "@/lib/admin/actions";
+import { trashArticle } from "@/lib/admin/article-actions";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";

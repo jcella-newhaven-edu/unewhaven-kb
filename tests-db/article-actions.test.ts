@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { JSONContent } from "@tiptap/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createArticle, restoreArticleRevision, updateArticle } from "@/lib/admin/actions";
+import { createArticle, restoreArticleRevision, updateArticle } from "@/lib/admin/article-actions";
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { redirect } from "next/navigation";
 import { queryRows } from "@/lib/postgres";

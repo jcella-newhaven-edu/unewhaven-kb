@@ -12,7 +12,7 @@ import AToZIndex from "./a-to-z-index";
 // /topics/<slug> by proxy.ts, so this page never reads the query.
 export const metadata: Metadata = { title: "All guides" };
 
-export default function AToZPage() {
+export default function AllGuidesPage() {
   return (
     <main className={styles.shell}>
       <PageBreadcrumbs>
