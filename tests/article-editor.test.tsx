@@ -79,7 +79,7 @@ async function bodyEditor() {
   return screen.findByRole("textbox", { name: "Article body" });
 }
 
-// The Publication card's buttons. Below 58rem the same actions also sit in a bar at the bottom.
+// The Publication card's buttons. The same actions also sit in a bar at the bottom.
 function publication() {
   return screen.getByRole("region", { name: "Publication" });
 }
@@ -143,86 +143,58 @@ describe("AdminArticleForm", () => {
     // The bar comes after the fields, so it never covers the last one once scrolled to the end.
     expect(aside.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(bar.className).toContain("sticky");
-    expect(bar.className).toContain("min-[58rem]:[@media(min-height:40rem)]:hidden");
     expect(within(bar).getAllByRole("button").map((button) => button.textContent)).toEqual(["Save working draft", "Review and publish"]);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
-  it("keeps only the Publication card in view on desktop, letting the other cards scroll with the page", async () => {
+  it("lets every card scroll with the page, so none covers another", async () => {
     renderForm({ ...vpnArticle, published: true });
     await bodyEditor();
 
     const aside = screen.getByRole("complementary");
-    // The aside never clips its cards behind a scroll area of its own.
-    expect(aside.className).not.toMatch(/overflow|max-h-|sticky/);
-    // It's as tall as the body, so the card can stick all the way down.
-    expect(aside.className).toContain("min-[58rem]:self-stretch");
-    expect(aside.className).toContain("content-start");
-    expect(publication().className).toContain("min-[58rem]:[@media(min-height:40rem)]:sticky");
-    for (const section of aside.querySelectorAll("section")) {
-      if (section !== publication()) expect(section.className).not.toContain("sticky");
-    }
+    // A sticky Publication card covered the cards scrolling under it, and a scroll area of the
+    // aside's own clipped them.
+    expect(aside.className).not.toMatch(/overflow|max-h-|sticky|self-stretch/);
+    for (const element of aside.querySelectorAll("*")) expect(String(element.className)).not.toMatch(/(^|:)sticky\b/);
   });
 
-  it("hides the bottom bar only where the Publication card sticks, so one of them is always in view", async () => {
-    renderForm({ ...vpnArticle, published: true });
-    await bodyEditor();
-
-    const classes = (element: Element) => element.className.split(/\s+/);
-    const stickyCondition = classes(publication()).find((name) => name.endsWith(":sticky"))?.slice(0, -"sticky".length);
-    expect(stickyCondition).toBe("min-[58rem]:[@media(min-height:40rem)]:");
-    const hidden = classes(actionBar()).filter((name) => name.endsWith(":hidden") || name === "hidden");
-    // On a window 58rem wide but under 40rem tall the card doesn't stick, so the bar must show.
-    expect(hidden).toEqual([`${stickyCondition}hidden`]);
-    // Fields that get focus keep clear of the bar wherever it shows.
-    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
-    expect(css).toMatch(/@media \(width < 58rem\), \(height < 40rem\) \{\s*html:has\(\[data-kb-sticky-actions\]\)/);
-  });
-
-  it("scrolls the stuck Publication card's contents inside it when they're taller than the window", async () => {
-    renderForm({ ...vpnArticle, published: true });
-    await bodyEditor();
-
-    const card = publication();
-    const contents = card.querySelector("[data-kb-publication-contents]")!;
-    expect(contents.parentElement).toBe(card);
-    // Every control in the card is inside the scroll area, so Tab scrolls it into view there.
-    expect(card.children).toHaveLength(1);
-    const condition = "min-[58rem]:[@media(min-height:40rem)]:";
-    expect(contents.className).toContain(`${condition}max-h-[calc(100dvh-var(--kb-header-height)-2rem-2px)]`);
-    expect(contents.className).toContain(`${condition}overflow-y-auto`);
-    expect(contents.className).toContain(`${condition}overscroll-contain`);
-    // The card itself doesn't clip, so the page-colour strip above it still shows.
-    expect(card.className).not.toMatch(/overflow|max-h-/);
-    expect(card.className).toContain(`${condition}before:bottom-[calc(100%+1px)]`);
-  });
-
-  it("scrolls a settings field out from under the stuck Publication card when it gets focus", async () => {
-    renderForm({ ...vpnArticle, published: true });
-    await bodyEditor();
-    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => undefined);
-    // jsdom has no layout: the card is stuck at 90 to 530 and the slug field has scrolled under it.
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      const [top, bottom] = this === publication() ? [90, 530] : [300, 340];
-      return { top, bottom, left: 0, right: 300, width: 300, height: bottom - top, x: 0, y: top, toJSON: () => ({}) };
+  it("hides the bottom bar from 58rem only while the card's Save button is wholly on screen", async () => {
+    // Other components watch elements too: keep each watched element's callback and options.
+    const watched = new Map<Element, { callback: IntersectionObserverCallback; init?: IntersectionObserverInit }>();
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private callback: IntersectionObserverCallback, private init?: IntersectionObserverInit) {}
+      observe(element: Element) { watched.set(element, { callback: this.callback, init: this.init }); }
+      unobserve() {}
+      disconnect() {}
+      takeRecords() { return []; }
     });
-    const slug = screen.getByRole("textbox", { name: "Article URL slug" });
+    // jsdom doesn't resolve calc(): stand in for the header's height plus 1rem.
+    document.documentElement.style.scrollPaddingTop = "90px";
+    renderForm({ ...vpnArticle, published: true });
+    await bodyEditor();
 
-    // Not stuck, as below 58rem: nothing to do.
-    act(() => slug.focus());
-    expect(scrollBy).not.toHaveBeenCalled();
+    const save = watched.get(saveButton("Save working draft"))!;
+    // The part of the window under the sticky site header doesn't count.
+    expect(save.init?.rootMargin).toBe("-90px 0px 0px 0px");
+    const report = (ratio: number) => save.callback([{ intersectionRatio: ratio } as IntersectionObserverEntry], {} as IntersectionObserver);
+    const bar = actionBar();
+    const condition = "min-[58rem]:data-card-save-in-view:not-focus-within:hidden";
+    expect(bar.className.split(/\s+/).filter((name) => name.endsWith("hidden"))).toEqual([condition]);
+    // The card starts at the top of the page.
+    expect(bar.hasAttribute("data-card-save-in-view")).toBe(true);
 
-    act(() => slug.blur());
-    publication().style.position = "sticky";
-    act(() => slug.focus());
-    // 300 - 530 - 16: the field ends up 16 pixels below the card.
-    expect(scrollBy).toHaveBeenCalledWith({ top: -246 });
+    act(() => report(0.5));
+    expect(bar.hasAttribute("data-card-save-in-view")).toBe(false);
+    act(() => report(1));
+    expect(bar.hasAttribute("data-card-save-in-view")).toBe(true);
+    act(() => report(0));
+    expect(bar.hasAttribute("data-card-save-in-view")).toBe(false);
 
-    // Focus inside the card itself never scrolls.
-    scrollBy.mockClear();
-    act(() => within(publication()).getByRole("button", { name: "Save working draft" }).focus());
-    expect(scrollBy).not.toHaveBeenCalled();
-    vi.restoreAllMocks();
+    // Fields that get focus keep clear of the bar at every size.
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    expect(css).toMatch(/^html:has\(\[data-kb-sticky-actions\]\) \{\s*scroll-padding-bottom: 6rem;/m);
+    document.documentElement.style.scrollPaddingTop = "";
+    vi.unstubAllGlobals();
   });
 
   it("saves from the bottom bar the same way, keeping both Save buttons in step", async () => {

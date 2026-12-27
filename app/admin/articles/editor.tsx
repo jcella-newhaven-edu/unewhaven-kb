@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -54,32 +54,6 @@ const saveMessages = new Map([
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
-// From 58rem, on windows at least 40rem tall, the Publication card sticks under the site header.
-// The strip above it, outside its border, is in the page colour. The bottom bar is hidden under
-// exactly the same condition, so one of the two is always in view. Written out in full so
-// Tailwind finds the classes.
-const stickyPublication = [
-  "min-[58rem]:[@media(min-height:40rem)]:sticky",
-  "min-[58rem]:[@media(min-height:40rem)]:top-[calc(var(--kb-header-height)+1rem)]",
-  "min-[58rem]:[@media(min-height:40rem)]:z-10",
-  "min-[58rem]:[@media(min-height:40rem)]:before:absolute",
-  "min-[58rem]:[@media(min-height:40rem)]:before:-inset-x-px",
-  "min-[58rem]:[@media(min-height:40rem)]:before:bottom-[calc(100%+1px)]",
-  "min-[58rem]:[@media(min-height:40rem)]:before:h-4",
-  "min-[58rem]:[@media(min-height:40rem)]:before:bg-background",
-].join(" ");
-// While stuck, the card's contents are capped at the window height below the header, less a 1rem
-// gap above and below and its 2px of border, and scroll inside it. The card can be taller than
-// that: a long live title, a working draft with Discard and Unpublish, and a save error with
-// Sign in again together come to about 640px in the 15-19rem column. Tabbing to a button below
-// the fold then scrolls it into view inside the card, which a card that moves with the page
-// can't do. The scroll area is inside the card so the strip above it isn't clipped.
-const stuckPublicationContents = [
-  "min-[58rem]:[@media(min-height:40rem)]:max-h-[calc(100dvh-var(--kb-header-height)-2rem-2px)]",
-  "min-[58rem]:[@media(min-height:40rem)]:overflow-y-auto",
-  "min-[58rem]:[@media(min-height:40rem)]:overscroll-contain",
-  "min-[58rem]:[@media(min-height:40rem)]:rounded-[.8125rem]",
-].join(" ");
 const fieldHint = "text-[.8125rem] leading-[1.5] text-kb-muted";
 const editorSurface = [
   "[&_.tiptap]:min-h-60 min-[58rem]:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-[1.65] [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
@@ -184,7 +158,10 @@ export default function AdminArticleForm({
   const [uploading, setUploading] = useState(false);
   // The paste and drop handlers below are kept from the editor's first render, so they read this.
   const uploadingNow = useRef(false);
-  const publicationCard = useRef<HTMLElement>(null);
+  const publicationActions = useRef<HTMLDivElement>(null);
+  // Whether the Publication card's Save button is wholly on screen. Until the observer below
+  // reports, assume so: from 58rem the card starts at the top of the page.
+  const [cardSaveInView, setCardSaveInView] = useState(true);
   // How many pastes and drops came in while an image was uploading and were ignored. Each one
   // gives the notice a new id, so screen readers announce it again.
   const [imagesIgnored, setImagesIgnored] = useState(0);
@@ -211,7 +188,7 @@ export default function AdminArticleForm({
       },
       transformPastedHTML: withoutRejectedLinks,
       // Keep the cursor clear of the sticky site header, formatting toolbar and any link or image
-      // panel open under it above, and the phone action bar below, when typing scrolls the page.
+      // panel open under it above, and the action bar below, when typing scrolls the page.
       scrollThreshold: { top: 192, right: 0, bottom: 112, left: 0 },
       scrollMargin: { top: 192, right: 5, bottom: 112, left: 5 },
       // A pasted or dropped image file opens the image panel, which asks for alt text before it
@@ -252,6 +229,22 @@ export default function AdminArticleForm({
   useEffect(() => {
     editor?.setEditable(!saving, false);
   }, [editor, saving]);
+
+  // Only the card's Save button is watched. Hiding the bottom bar while it's wholly on screen
+  // means the bar never covers it, even at the bottom edge of the window. The part of the window
+  // under the sticky site header doesn't count: the page's top scroll padding is the header's
+  // height plus 1rem.
+  useEffect(() => {
+    const save = publicationActions.current?.querySelector("button[type=submit]");
+    if (!save) return;
+    const headerRoom = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    const observer = new IntersectionObserver(
+      ([entry]) => setCardSaveInView(entry.intersectionRatio > 0.99),
+      { rootMargin: `-${headerRoom}px 0px 0px 0px`, threshold: [0, 1] },
+    );
+    observer.observe(save);
+    return () => observer.disconnect();
+  }, []);
 
   const errors = result.fieldErrors ?? {};
   const saveError = result.error || (Object.keys(errors).length ? "Review the highlighted fields." : undefined);
@@ -295,7 +288,7 @@ export default function AdminArticleForm({
   const showSaved = !!savedMessage && !hasUnsavedChanges && !saving && !saveError;
   // The details stay in the Publication card, where the alert is announced; the bar says where.
   const barStatus = saveError ? "Not saved. The reason is in the Publication section." : showSaved ? savedMessage : undefined;
-  // Shown in the Publication card and in the phone action bar.
+  // Shown in the Publication card and in the bottom action bar.
   const saveButton = (
     <Button type="submit" name="intent" value="working-draft" variant="primary" isPending={saving} isDisabled={actionsDisabled}>
       {saving ? "Saving…" : live ? "Save working draft" : "Save draft"}
@@ -308,19 +301,6 @@ export default function AdminArticleForm({
     topicSlug: topic,
     topicSlugs: [topic, ...extraTopics],
   };
-
-  // The cards after Publication scroll under it while it sticks. If focus moves into one of them
-  // there, by Tab or to a field with an error, scroll the page so the control shows below it.
-  function revealFocusedSetting(event: FocusEvent<HTMLElement>) {
-    const card = publicationCard.current;
-    const target = event.target;
-    // Focus inside a popover is in a portal, outside the aside, and is left alone.
-    if (!card || card.contains(target) || !event.currentTarget.contains(target)) return;
-    if (getComputedStyle(card).position !== "sticky") return;
-    const cardBottom = card.getBoundingClientRect().bottom;
-    const { top } = target.getBoundingClientRect();
-    if (top < cardBottom + 8) window.scrollBy({ top: top - cardBottom - 16 });
-  }
 
   return (
     <Form
@@ -377,94 +357,90 @@ export default function AdminArticleForm({
           />
         </div>
 
-        {/* Publication comes first so Save and Publish are near the top. From 58rem, on windows
-            tall enough for it, the Publication card stays in view while the body scrolls and the
-            other cards scroll with the page under it. The aside stretches to the body's height so
-            the card can stick all the way down, and a strip in the page colour hides the cards
-            passing through the gap above it. */}
-        <aside className="grid min-w-0 content-start gap-4 min-[58rem]:self-stretch" aria-labelledby={settingsId} onFocus={revealFocusedSetting}>
+        {/* Publication comes first so Save and Publish are near the top. Nothing in the aside
+            sticks: a sticky card covered the cards scrolling under it, and a scroll area of the
+            aside's own clipped them. From 58rem the bottom bar takes over Save and Review and
+            publish once the card's Save button scrolls out of view. */}
+        <aside className="grid min-w-0 content-start gap-4" aria-labelledby={settingsId}>
           <section
-            ref={publicationCard}
-            className={`min-w-0 rounded-[.875rem] border border-kb-line bg-kb-panel ${stickyPublication}`}
+            className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5"
             aria-labelledby={publicationId}
           >
-            <div data-kb-publication-contents="" className={`grid min-w-0 gap-3 p-4.5 ${stuckPublicationContents}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
-                <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
-                  <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
-                </Chip>
-              </div>
-              {live && (
-                <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
-                  <span className="font-semibold text-kb-heading">Live version</span>
-                  <span className="text-kb-muted">{live.title}</span>
-                  <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
-                </div>
-              )}
-              {workingDraft ? (
-                <div className="grid min-w-0 gap-0.5 text-sm">
-                  <span className="font-semibold text-kb-heading">Editing the working draft</span>
-                  <span className={fieldHint}>Saved <SiteTime date={workingDraft.updated} /></span>
-                </div>
-              ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
-              {saveError && (
-                <AdminFeedback status="danger">
-                  {saveError}
-                  <SignInAgain state={result} />
-                </AdminFeedback>
-              )}
-              {showSaved && <AdminFeedback status="success">{savedMessage}</AdminFeedback>}
-              <div className={styles.formActions}>
-                {saveButton}
-                <PublishReview
-                  formId={formId}
-                  current={publicationDetails}
-                  body={body ?? initialBody}
-                  live={live}
-                  changesLiveBody={changesLiveBody}
-                  topicOptions={topicOptions}
-                  disabled={actionsDisabled}
-                  saving={saving}
-                  error={saveError}
-                  signInRequired={needsSignIn(result)}
-                  isOpen={reviewOpen}
-                  onOpenChange={setReviewOpen}
-                />
-                <DraftPreview
-                  title={title}
-                  summary={summary}
-                  body={body ?? initialBody}
-                  isDisabled={!editor || saving || uploading}
-                />
-                <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
-              </div>
-              {(live || workingDraft) && (
-                <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
-                  {article && workingDraft && (
-                    <DiscardDraft
-                      slug={article.slug}
-                      title={article.title}
-                      published={article.published}
-                      updatedToken={article.updatedToken}
-                      draftToken={workingDraft.updatedToken}
-                      hasUnsavedChanges={hasUnsavedChanges}
-                      disabled={saving || uploading}
-                    />
-                  )}
-                  {live && (
-                    <UnpublishArticle
-                      slug={live.slug}
-                      title={live.title}
-                      updatedToken={live.updatedToken}
-                      draftToken={workingDraft?.updatedToken ?? ""}
-                      hasUnsavedChanges={hasUnsavedChanges}
-                      disabled={actionsDisabled}
-                    />
-                  )}
-                </div>
-              )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
+              <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
+                <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
+              </Chip>
             </div>
+            {live && (
+              <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
+                <span className="font-semibold text-kb-heading">Live version</span>
+                <span className="text-kb-muted">{live.title}</span>
+                <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
+              </div>
+            )}
+            {workingDraft ? (
+              <div className="grid min-w-0 gap-0.5 text-sm">
+                <span className="font-semibold text-kb-heading">Editing the working draft</span>
+                <span className={fieldHint}>Saved <SiteTime date={workingDraft.updated} /></span>
+              </div>
+            ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
+            {saveError && (
+              <AdminFeedback status="danger">
+                {saveError}
+                <SignInAgain state={result} />
+              </AdminFeedback>
+            )}
+            {showSaved && <AdminFeedback status="success">{savedMessage}</AdminFeedback>}
+            <div ref={publicationActions} className={styles.formActions}>
+              {saveButton}
+              <PublishReview
+                formId={formId}
+                current={publicationDetails}
+                body={body ?? initialBody}
+                live={live}
+                changesLiveBody={changesLiveBody}
+                topicOptions={topicOptions}
+                disabled={actionsDisabled}
+                saving={saving}
+                error={saveError}
+                signInRequired={needsSignIn(result)}
+                isOpen={reviewOpen}
+                onOpenChange={setReviewOpen}
+              />
+              <DraftPreview
+                title={title}
+                summary={summary}
+                body={body ?? initialBody}
+                isDisabled={!editor || saving || uploading}
+              />
+              <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
+            </div>
+            {(live || workingDraft) && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
+                {article && workingDraft && (
+                  <DiscardDraft
+                    slug={article.slug}
+                    title={article.title}
+                    published={article.published}
+                    updatedToken={article.updatedToken}
+                    draftToken={workingDraft.updatedToken}
+                    hasUnsavedChanges={hasUnsavedChanges}
+                    disabled={saving || uploading}
+                  />
+                )}
+                {live && (
+                  <UnpublishArticle
+                    slug={live.slug}
+                    title={live.title}
+                    updatedToken={live.updatedToken}
+                    draftToken={workingDraft?.updatedToken ?? ""}
+                    hasUnsavedChanges={hasUnsavedChanges}
+                    disabled={actionsDisabled}
+                  />
+                )}
+              </div>
+            )}
           </section>
           <div className="grid min-w-0 gap-4 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5">
             <h2 id={settingsId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Article settings</h2>
@@ -587,16 +563,19 @@ export default function AdminArticleForm({
           )}
         </aside>
       </fieldset>
-      {/* Below 58rem the Publication card is below the body, and on windows under 40rem tall it
-          doesn't stick, so Save and Review and publish also sit in a bar along the bottom of the
-          window. The bar is hidden only where the card sticks. It's last in the form, so once
-          scrolled to the end it takes its own space and covers nothing. The buttons are the same ones as in
-          the Publication card: one submits the form, the other opens the same review dialog. */}
+      {/* Save and Review and publish also sit in a bar along the bottom of the window: below 58rem
+          the Publication card is below the body, and from 58rem it scrolls away with the page.
+          From 58rem the bar is hidden while the card's Save button is wholly on screen, so the
+          same buttons don't show twice, unless focus is in the bar. It's last in the form, so once
+          scrolled to the end it takes its own space and covers nothing. The buttons are the same
+          ones as in the Publication card: one submits the form, the other opens the same review
+          dialog. */}
       <div
         role="group"
         aria-label="Save and publish"
         data-kb-sticky-actions=""
-        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] min-[58rem]:[@media(min-height:40rem)]:hidden"
+        data-card-save-in-view={cardSaveInView || undefined}
+        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] min-[58rem]:data-card-save-in-view:not-focus-within:hidden"
       >
         {barStatus && <p className={`basis-full text-[.8125rem] ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}
         {saveButton}
