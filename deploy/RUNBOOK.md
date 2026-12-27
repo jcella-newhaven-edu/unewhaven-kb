@@ -78,6 +78,7 @@ If production uses Nginx Proxy Manager, it is a separate instance from dev's, so
 - Read [Open items](#open-items): production has **no backups** yet.
 - Set up uptime monitoring with Uptime Kuma and Teams alerts, following [monitoring/README.md](monitoring/README.md).
 - Put the client secret's expiry date in the team calendar.
+- Have the University's accessibility office sign off the accessibility statement (see [Open items](#open-items)).
 
 ## Routine deploy
 
@@ -179,6 +180,7 @@ Their articles stay, and the audit log keeps their name. To review what they cha
 - **Backups: none yet.** Backups are deferred. Until they exist, losing the production volume or host loses every article, image, revision, account and search insight. The admin JSON export is **not** a backup: it leaves out working drafts, revision history, review owners and dates, accounts and search insights, and it is taken by hand. Decide where encrypted copies can be stored off the host before production holds content people depend on.
 - **Uptime monitoring: decided, not set up yet.** Production will use Uptime Kuma, run off the app host, with alerts in a Microsoft Teams channel through a Teams Workflows webhook. Until it is set up, nothing alerts anyone when the site or its certificate fails. [monitoring/README.md](monitoring/README.md) lists the checks (`/api/health`, the home page, a known article, the certificate and the admin sign-in page) and the setup.
 - **Production reverse proxy: not decided.** This runbook and the README describe Nginx Proxy Manager, as on dev. If production uses another proxy, reproduce the rate limits, HSTS, and the forwarded host and protocol in it, as [step 4](#4-reverse-proxy) describes, and allow requests of at least 32 MiB to `/api/admin/content-transfer` and 6 MiB to `/api/admin/article-images`, with a read timeout long enough for large imports, as the README's [Bulk import and export](../README.md#bulk-import-and-export) and [Microsoft sign-in and database setup](../README.md#microsoft-sign-in-and-database-setup) describe.
+- **Accessibility statement: draft.** The wording of `/accessibility` was last reviewed on December 23, 2026, but the University's accessibility office hasn't signed it off. Have the office review it before prod, then set `LAST_REVIEWED` in `app/accessibility/last-reviewed.ts` to the sign-off day and drop "(draft)" from the README's heading for it.
 - **Least-privilege database role (optional hardening).** The app connects as `POSTGRES_USER`, which owns the schema and is a PostgreSQL superuser in the official image. The app needs only to read and change rows, so a role with only those rights limits what a flaw in the app could do. Compose and the app are not set up for this; to adopt it, create the role, test on dev, then point `DATABASE_URL` (and only `DATABASE_URL`) at it while migrations keep running as `POSTGRES_USER`. Run as `POSTGRES_USER`, with a new password:
 
   ```sql

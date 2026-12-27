@@ -14,7 +14,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ### Changed
 
-- The accessibility statement now ends with "Last reviewed Dec 23, 2026.", in the same date format as the rest of the site.
+- The accessibility statement now ends with "Last reviewed Dec 23, 2026.", in the same date format as the rest of the site. Its wording is still a draft until the University's accessibility office signs it off; the runbook lists that sign-off as an open item before prod.
 - The README, `deploy/RUNBOOK.md` and `deploy/monitoring/README.md` use the production hostname, `kb.newhaven.edu`, in place of the placeholder hostname, including the Entra redirect URI and `ADMIN_ORIGIN`.
 - `deploy/monitoring/README.md` and the runbook now treat monitoring as decided: Uptime Kuma 2 with alerts in a Microsoft Teams channel. Teams alerts use a Teams Workflows webhook, since Office 365 connector webhooks were retired in May 2026; the guide says to add a co-owner to the workflow so alerts don't stop when its creator leaves, and to replace any workflow URL containing `logic.azure.com`, which stopped working on November 30, 2025. It uses Uptime Kuma 2, since 1.23.x's MessageCard was reported failing with Workflows webhooks and 2.x's Microsoft Teams notification sends an Adaptive Card. The generic Webhook fallback is gone, because its default body isn't a Teams card.
 - The runbook, README and monitoring guide no longer assume Nginx Proxy Manager in production, since the production proxy isn't decided. The runbook's proxy step says what any proxy must do, including the README's rate limits, HSTS and request size limits, and keeps the Nginx Proxy Manager steps for the case where production uses it.
