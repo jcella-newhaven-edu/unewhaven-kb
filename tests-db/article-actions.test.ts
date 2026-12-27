@@ -160,6 +160,52 @@ describe("updateArticle", () => {
     });
   });
 
+  it("changes only the review settings of an unpublished article when its content is unchanged", async () => {
+    const owner = await colleagueOf(await signInAs());
+    const { slug, topicSlug } = await insertArticle({ published: false, bodyText: "Draft body" });
+    const before = await articleState(slug);
+
+    const result = await save(updateArticle({}, await editForm(slug, topicSlug, {
+      ownerId: owner,
+      reviewDueOn: "2027-06-30",
+      reviewToken: before.reviewToken,
+    })));
+
+    expect(result).toEqual({ redirectedTo: `/admin/articles/${slug}?saved=1` });
+    expect(await revisions(slug)).toEqual([]);
+    expect(await articleState(slug)).toMatchObject({
+      ownerId: owner, reviewDueOn: "2027-06-30", bodyText: "Draft body", published: false, updatedToken: before.updatedToken,
+    });
+    const [{ lastEditorId }] = await queryRows<{ lastEditorId: string | null }>(
+      `SELECT last_editor_id::text AS "lastEditorId" FROM articles WHERE slug = $1`,
+      [slug],
+    );
+    expect(lastEditorId).toBeNull();
+    const events = await queryRows<{ action: string }>(
+      "SELECT action FROM audit_events WHERE entity_id = $1 ORDER BY id",
+      [slug],
+    );
+    expect(events.map(({ action }) => action)).toEqual(["article.review_settings_changed"]);
+  });
+
+  it("still merges the working draft of an unpublished article when only the review settings change", async () => {
+    await signInAs();
+    const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
+    await save(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Draft body")) })));
+    // Unpublish keeps the working draft.
+    await queryRows("UPDATE articles SET published = false WHERE slug = $1", [slug]);
+    expect(await workingDraft(slug)).toMatchObject({ bodyText: "Draft body" });
+
+    const result = await save(updateArticle({}, await editForm(slug, topicSlug, {
+      reviewDueOn: "2027-01-15",
+      reviewToken: (await articleState(slug)).reviewToken,
+    })));
+
+    expect(result).toEqual({ redirectedTo: `/admin/articles/${slug}?saved=1` });
+    expect(await workingDraft(slug)).toBeNull();
+    expect(await articleState(slug)).toMatchObject({ reviewDueOn: "2027-01-15", bodyText: "Draft body", published: false });
+  });
+
   it("treats a resubmitted body with reordered keys as unchanged", async () => {
     const owner = await colleagueOf(await signInAs());
     const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });

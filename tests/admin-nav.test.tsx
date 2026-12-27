@@ -60,6 +60,17 @@ describe("admin menu bar", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("shows the administrator-only sections, including Import / Export, to administrators only", () => {
+    const adminOnly = ["Import / Export", "Users", "Search insights", "Service alerts", "Activity", "Trash"];
+    const { unmount } = render(<AdminHeader title="Articles" session={admin} />);
+    for (const name of adminOnly) expect(within(bar()).getByRole("link", { name })).toBeTruthy();
+    unmount();
+
+    render(<AdminHeader title="Articles" session={editor} />);
+    for (const name of adminOnly) expect(within(bar()).queryByRole("link", { name }), name).toBeNull();
+    expect(within(bar()).getAllByRole("link")).toHaveLength(2);
+  });
+
   it("is one sideways-scrolling row on phones, with 44 pixel links", () => {
     render(<AdminHeader title="Articles" session={admin} />);
 

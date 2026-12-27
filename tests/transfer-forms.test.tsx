@@ -29,6 +29,33 @@ describe("import preview", () => {
     const row = (await screen.findByRole("rowheader", { name: "Redirects" })).closest("tr")!;
     expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["2", "1", "3"]);
   });
+
+  it("keeps the summary's heading a heading and announces the counts in a status region", async () => {
+    const summary = {
+      topics: { created: 0, updated: 1, skipped: 0 },
+      articles: { created: 3, updated: 1, skipped: 2 },
+      images: { created: 0, reused: 0 },
+      redirects: { created: 0, updated: 0, skipped: 0 },
+      publishedArticles: 4,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ summary, token: "0".repeat(64) })));
+    const user = userEvent.setup();
+    render(<TransferForms topics={[]} />);
+    // In the page before the result arrives, so screen readers announce the change.
+    const status = screen.getAllByRole("status").find((element) => element.classList.contains("sr-only"))!;
+    expect(status.textContent).toBe("");
+
+    await user.upload(screen.getByLabelText("Import file"), new File(["{}"], "export.json", { type: "application/json" }));
+    await user.click(screen.getByRole("button", { name: "Preview import" }));
+
+    const heading = await screen.findByRole("heading", { level: 3, name: "Import preview" });
+    expect(heading.hasAttribute("role")).toBe(false);
+    expect(screen.getByRole("table", { name: "Import preview" })).toBeTruthy();
+    expect(status.textContent).toBe(
+      "Import preview ready. Topics: 0 new, 1 updated, 0 skipped. Articles: 3 new, 1 updated, 2 skipped. "
+      + "Redirects: 0 new, 0 updated, 0 skipped.",
+    );
+  });
 });
 
 describe("an expired session", () => {
@@ -43,25 +70,25 @@ describe("an expired session", () => {
   }
 
   it("offers a new-tab sign-in when an export fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(expired("Sign in with an editorial account to export content.")));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(expired("Sign in with an administrator account to export content.")));
     const user = userEvent.setup();
     render(<TransferForms topics={[]} />);
 
     await user.click(screen.getByRole("button", { name: "Export JSON" }));
 
-    const alert = (await screen.findByText("Sign in with an editorial account to export content.")).closest<HTMLElement>("[role=alert]")!;
+    const alert = (await screen.findByText("Sign in with an administrator account to export content.")).closest<HTMLElement>("[role=alert]")!;
     expectSignInLink(alert);
   });
 
   it("offers a new-tab sign-in when an import preview fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(expired("Sign in with an editorial account to import content.")));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(expired("Sign in with an administrator account to import content.")));
     const user = userEvent.setup();
     render(<TransferForms topics={[]} />);
 
     await user.upload(screen.getByLabelText("Import file"), new File(["{}"], "export.json", { type: "application/json" }));
     await user.click(screen.getByRole("button", { name: "Preview import" }));
 
-    const alert = (await screen.findByText("Sign in with an editorial account to import content.")).closest<HTMLElement>("[role=alert]")!;
+    const alert = (await screen.findByText("Sign in with an administrator account to import content.")).closest<HTMLElement>("[role=alert]")!;
     expectSignInLink(alert);
   });
 

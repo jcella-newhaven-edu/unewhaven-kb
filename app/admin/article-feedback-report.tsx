@@ -9,7 +9,7 @@ import {
 import { adminStyles, adminTable } from "./admin-styles";
 
 /** Rows in the per-article table; the least helpful list is separate and always complete. */
-export const FEEDBACK_TABLE_LIMIT = 50;
+const FEEDBACK_TABLE_LIMIT = 50;
 
 function editorHref(slug: string) {
   return `/admin/articles/${encodeURIComponent(slug)}`;

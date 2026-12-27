@@ -150,7 +150,7 @@ const singleSpan = { default: 1, parseHTML: () => 1 };
  * A table with a header row. Cells hold paragraphs only, so a table can't contain images, lists or
  * another table, and the article renders it as a plain, scrollable HTML table.
  */
-export const ArticleTable = Table.extend({
+const ArticleTable = Table.extend({
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
@@ -161,7 +161,7 @@ export const ArticleTable = Table.extend({
   },
 });
 
-export const ArticleTableRow = TableRow;
+const ArticleTableRow = TableRow;
 
 // Cells hold paragraphs only. In a pasted table, list items become paragraphs and images are left
 // out, so the table stays whole instead of being split around them.
@@ -173,14 +173,14 @@ const cellContentRules = [
   { tag: "img", context: insideCell, ignore: true, priority: 60 },
 ] as const;
 
-export const ArticleTableHeader = TableHeader.extend({
+const ArticleTableHeader = TableHeader.extend({
   content: "paragraph+",
   addAttributes() {
     return { ...this.parent?.(), colspan: singleSpan, rowspan: singleSpan };
   },
 });
 
-export const ArticleTableCell = TableCell.extend({
+const ArticleTableCell = TableCell.extend({
   content: "paragraph+",
   addAttributes() {
     return { ...this.parent?.(), colspan: singleSpan, rowspan: singleSpan };

@@ -7,7 +7,7 @@ import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { isAlertId, SITE_ALERTS_TAG } from "@/lib/data/site-alerts";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
-import { parseSiteAlertForm, type SiteAlert, type SiteAlertFieldErrors } from "@/lib/site-alerts";
+import { keepUnchangedTime, parseSiteAlertForm, type SiteAlert, type SiteAlertFieldErrors } from "@/lib/site-alerts";
 
 export type AlertActionState = {
   error?: string;
@@ -101,7 +101,7 @@ export async function updateSiteAlert(_previous: AlertActionState, form: FormDat
   if (!isAlertId(id) || !/^\d{1,10}$/.test(updatedToken)) return staleAlert;
   const parsed = parseSiteAlertForm(form, new Date());
   if ("fieldErrors" in parsed) return parsed;
-  const { severity, message, linkUrl, linkText, startsAt, endsAt } = parsed.data;
+  const { severity, message, linkUrl, linkText } = parsed.data;
 
   try {
     const saved = await withTransaction(async (client) => {
@@ -110,18 +110,24 @@ export async function updateSiteAlert(_previous: AlertActionState, form: FormDat
         [id, updatedToken],
       );
       if (!before) return false;
+      // Keep the stored seconds of a time the admin didn't change, so it isn't logged as a change.
+      const after = {
+        ...parsed.data,
+        startsAt: keepUnchangedTime(before.startsAt, parsed.data.startsAt),
+        endsAt: keepUnchangedTime(before.endsAt, parsed.data.endsAt),
+      };
       await client.query(
         `UPDATE site_alerts
          SET severity = $2, message = $3, link_url = $4, link_text = $5, starts_at = $6, ends_at = $7,
              updated_by = $8, updated_at = statement_timestamp()
          WHERE id = $1`,
-        [id, severity, message, linkUrl, linkText, startsAt, endsAt, access.session.id],
+        [id, severity, message, linkUrl, linkText, after.startsAt, after.endsAt, access.session.id],
       );
       await recordAudit(client, auditActor(access.session), {
         action: "alert.updated",
         entityId: id,
         entityLabel: message,
-        details: alertChanges(before, parsed.data),
+        details: alertChanges(before, after),
       });
       return true;
     });

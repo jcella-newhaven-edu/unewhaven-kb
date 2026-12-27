@@ -53,6 +53,45 @@ describe("LinkChoiceRecorder", () => {
     expect(takeLinkChoice()).toBeNull();
   });
 
+  it.each([
+    ["Cmd", { metaKey: true }],
+    ["Ctrl", { ctrlKey: true }],
+    ["Shift", { shiftKey: true }],
+    ["Alt", { altKey: true }],
+    ["right-button", { button: 2 }],
+  ])("doesn't record a %s click, which leaves this page where it is", (_, init) => {
+    const page = render(<OtherPage href="/topics/printing" />);
+    fireEvent.click(page.getByRole("link"));
+    fireEvent.click(page.getByRole("link"), init);
+    expect(takeLinkChoice()).toBeNull();
+  });
+
+  it("doesn't record a link that opens in another tab or downloads", () => {
+    const page = render(<OtherPage href="/topics/printing" />);
+    const link = page.getByRole("link");
+    link.setAttribute("target", "_blank");
+    fireEvent.click(link);
+    expect(takeLinkChoice()).toBeNull();
+    link.setAttribute("target", "_self");
+    fireEvent.click(link);
+    expect(takeLinkChoice()).toEqual({ pathname: "/topics/printing", group: null });
+    link.setAttribute("download", "");
+    fireEvent.click(link);
+    expect(takeLinkChoice()).toBeNull();
+  });
+
+  it("ignores an SVG link instead of failing on its href", () => {
+    const page = render(<OtherPage href="/topics/printing" />);
+    fireEvent.click(page.getByRole("link"));
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const svgLink = document.createElementNS("http://www.w3.org/2000/svg", "a");
+    svgLink.setAttribute("href", "/topics/printing");
+    svg.append(svgLink);
+    page.getByRole("main").append(svg);
+    fireEvent.click(svgLink);
+    expect(takeLinkChoice()).toBeNull();
+  });
+
   it("forgets the link when something that isn't a link is clicked", () => {
     const page = render(<OtherPage href="/topics/printing" />);
     fireEvent.click(page.getByRole("link"));

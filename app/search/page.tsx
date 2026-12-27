@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs, Button } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
-import { FULL_SEARCH_RESULT_LIMIT, searchArticles } from "@/lib/data/search";
+import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery, searchArticles } from "@/lib/data/search";
 import ArticleList from "../article-list";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
 import NoResults from "./no-results";
@@ -11,10 +11,16 @@ import { ResultsHeading, SearchFormElement } from "./search-focus";
 
 export const metadata: Metadata = { title: "Search" };
 
+// The search text as it is searched. A typed or shared link skips the form's server action, so the
+// page normalizes it again and never quotes or fills the box with text that wasn't searched.
+async function searchedQuery(searchParams: PageProps<"/search">["searchParams"]) {
+  const { q } = await searchParams;
+  return normalizeSearchQuery((Array.isArray(q) ? q[0] : q) ?? "");
+}
+
 // searchParams is read inside <Suspense> so the page shell is prerendered and results stream in.
 async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParams">) {
-  const { q } = await searchParams;
-  const query = (Array.isArray(q) ? q[0] : q)?.trim() ?? "";
+  const query = await searchedQuery(searchParams);
 
   if (!query) {
     return <p className={styles.status}>Type a word or two above to search every article.</p>;
@@ -41,15 +47,15 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
           ? `Showing the first ${FULL_SEARCH_RESULT_LIMIT} matches for “${query}”.`
           : `${results.length} ${results.length === 1 ? "article matches" : "articles match"} “${query}”`}
       </ResultsHeading>
-      <ArticleList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} className="mt-6 max-w-[50.625rem]" />
+      {/* h3: the titles sit under the result count's h2. */}
+      <ArticleList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} heading="h3" className="mt-6 max-w-[50.625rem]" />
     </>
   );
 }
 
 // The query box. Reads searchParams too, so it also sits inside <Suspense>.
 async function QueryBox({ searchParams }: Pick<PageProps<"/search">, "searchParams">) {
-  const { q } = await searchParams;
-  return <SearchForm defaultValue={(Array.isArray(q) ? q[0] : q) ?? ""} />;
+  return <SearchForm defaultValue={await searchedQuery(searchParams)} />;
 }
 
 // Server Action submission redirects to a shareable GET results page, which then focuses its result count.

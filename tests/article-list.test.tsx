@@ -8,14 +8,12 @@ const articles = [
     slug: "connect-to-the-vpn",
     title: "Connect to the VPN from off campus",
     summary: "Reach campus-only resources when you're away.",
-    updated: new Date("2026-10-05T14:00:00Z"),
     topicTitle: "Wi-Fi & Network",
   },
   {
     slug: "reset-a-forgotten-password",
     title: "Reset a forgotten password",
     summary: "",
-    updated: new Date("2026-12-19T03:00:00Z"),
     topicTitle: "Password resets",
   },
   { slug: "my account", title: "My account is locked", summary: "What to do if you see a locked account message." },
@@ -37,16 +35,14 @@ describe("ArticleList", () => {
     ]);
   });
 
-  it("shows the summary, topic and update date when there are any", () => {
+  it("shows the summary and topic when there are any", () => {
     render(<ArticleList articles={articles} />);
     const [vpn, reset, locked] = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(vpn.textContent).toBe("Connect to the VPN from off campusReach campus-only resources when you're away.Wi-Fi & Network · Updated Oct 5, 2026");
-    expect(vpn.querySelector("time")?.getAttribute("dateTime")).toBe("2026-10-05T14:00:00.000Z");
-    // No summary paragraph for an empty summary. The date is the day the edit fell on in
-    // Connecticut: 3 AM UTC on Dec 19 is 10 PM on Dec 18 there, on any server.
+    expect(vpn.textContent).toBe("Connect to the VPN from off campusReach campus-only resources when you're away.Wi-Fi & Network");
+    // No summary paragraph for an empty summary.
     expect(reset.querySelectorAll("p")).toHaveLength(1);
-    expect(reset.textContent).toContain("Updated Dec 18, 2026");
-    // No topic or date: no empty meta line.
+    expect(reset.textContent).toBe("Reset a forgotten passwordPassword resets");
+    // No topic: no empty meta line.
     expect(locked.querySelectorAll("p")).toHaveLength(1);
     expect(locked.textContent).toBe("My account is lockedWhat to do if you see a locked account message.");
   });

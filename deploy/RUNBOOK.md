@@ -67,8 +67,8 @@ The production Nginx Proxy Manager is a separate instance from dev's, so it need
 ### 5. Check sign-in and load content
 
 1. Open `https://kb.example.edu/admin` and sign in with an account that has `KB.Admin`. The version line at the end of the admin page should show the release you deployed.
-2. On dev, open **Admin → Import / Export** and export **Entire knowledge base**. Exports include topics, articles (published and unpublished), their images and old-URL redirects. They leave out working drafts of published articles, revision history, and review owners and dates, so publish or discard working drafts on dev first, and set review owners again on production.
-3. On production, open **Admin → Import / Export**, choose the file, preview it, and apply. If the proxy answers `413`, raise its request size limit to 32 MiB for `/api/admin/content-transfer`, as the README's [Bulk import and export](../README.md#bulk-import-and-export) describes.
+2. On dev, sign in with an account that has `KB.Admin` (import and export are for administrators only), open **Admin → Import / Export** and export **Entire knowledge base**. Exports include topics, articles (published and unpublished), their images and old-URL redirects. They leave out working drafts of published articles, revision history, and review owners and dates, so publish or discard working drafts on dev first, and set review owners again on production.
+3. On production, still signed in with `KB.Admin`, open **Admin → Import / Export**, choose the file, preview it, and apply. If the proxy answers `413`, raise its request size limit to 32 MiB for `/api/admin/content-transfer`, as the README's [Bulk import and export](../README.md#bulk-import-and-export) describes.
 4. Open the home page signed out and check a few articles, search, and an image.
 
 ### 6. Before announcing
@@ -80,7 +80,7 @@ The production Nginx Proxy Manager is a separate instance from dev's, so it need
 ## Routine deploy
 
 1. Read the release's `CHANGELOG.md` entry, and check whether it adds files to `db/migrations`.
-2. Optionally, on dev or production, export **Entire knowledge base** from the admin area. It is not a backup, but it keeps the published content if something goes wrong.
+2. Optionally, on dev or production, export **Entire knowledge base** from the admin area, signed in as an administrator. It is not a backup, but it keeps the published content if something goes wrong.
 3. Tag the running app image so you can return to it quickly:
 
    ```bash
@@ -108,7 +108,7 @@ The production Nginx Proxy Manager is a separate instance from dev's, so it need
    docker compose --env-file .env.prod -p unewhaven-kb-prod logs --tail 80 nextjs
    ```
 
-   Sign in and confirm the version line shows the new version. Look for `"level":"error"` lines in the log; each `Request failed.` line names the route and the digest that readers see as **Reference** on the error page.
+   Sign in and confirm the version line shows the new version. Look for `"level":"error"` lines in the log; each `Request failed.` line names the route and the digest that readers see as **Reference** on the error page, and an `Admin sign-in is off: …` line names a sign-in variable in `.env.prod` that is missing or invalid.
 
 ## Rollback
 

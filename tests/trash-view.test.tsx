@@ -156,6 +156,14 @@ describe("MoveToTrash", () => {
     expect(hidden(dialog.querySelector("form")!)).toEqual(Object.fromEntries(form.entries()));
     expect(Object.fromEntries(form.entries())).toEqual({ slug: "vpn", updatedToken: "2026-12-01T15:30:00.000000Z", draftToken: "" });
     expect(await within(dialog).findByText(/Reload the page/)).toBeTruthy();
+    expect(dialog.textContent).not.toContain("unsaved edits");
+  });
+
+  it("warns in the editor that unsaved edits don't go to the trash", async () => {
+    render(<MoveToTrash slug="vpn" title="Connect to the VPN" updatedToken="2026-12-01T15:30:00.000000Z" hasUnsavedChanges />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Move to trash" }));
+    const dialog = await waitFor(() => screen.getByRole("alertdialog"));
+    expect(dialog.textContent).toContain("Your unsaved edits in this editor will be lost.");
   });
 
   it("names the article on the compact list button", async () => {

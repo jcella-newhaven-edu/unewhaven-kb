@@ -6,6 +6,7 @@ import type { PoolClient } from "pg";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { isArticleSlug } from "@/lib/admin/validation";
+import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { topicUsedByTrash } from "@/lib/trash";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
@@ -195,7 +196,7 @@ export async function createTopic(_previous: TopicActionState, form: FormData): 
     });
     if (failure) return failure;
   } catch (error) {
-    console.error("Topic insert failed.", error);
+    log("error", "Topic insert failed.", { error });
     return { error: "The topic could not be saved. Try again." };
   }
 
@@ -241,7 +242,7 @@ export async function updateTopic(_previous: TopicActionState, form: FormData): 
     if (!("priorParent" in outcome)) return outcome;
     priorParent = outcome.priorParent;
   } catch (error) {
-    console.error("Topic update failed.", error);
+    log("error", "Topic update failed.", { error });
     return { error: "The topic could not be saved. Try again." };
   }
 
@@ -288,7 +289,7 @@ export async function deleteTopic(_previous: TopicActionState, form: FormData): 
     if (!("parent" in outcome)) return outcome;
     parent = outcome.parent;
   } catch (error) {
-    console.error("Topic deletion failed.", error);
+    log("error", "Topic deletion failed.", { error });
     return { error: "The topic could not be deleted. Try again." };
   }
 

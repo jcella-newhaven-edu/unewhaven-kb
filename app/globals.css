@@ -152,7 +152,6 @@
 /* Use UNH's Avenir when installed and the locally served preview font otherwise. */
 @theme inline {
   --font-sans: "Avenir Next", Avenir, var(--font-kb-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: Georgia, ui-serif, serif;
   --color-kb-heading: var(--kb-heading);
   --color-kb-muted: var(--kb-muted);
   --color-kb-line: var(--kb-line);

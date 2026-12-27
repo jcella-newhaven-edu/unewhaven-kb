@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
 import { Link } from "@heroui/react";
+import { changelogHref } from "@/lib/build-label";
 import type { ChangelogGroup, ChangelogItem, Inline } from "@/lib/changelog";
 
 // Renders CHANGELOG.md entries, parsed by lib/changelog.ts, as React elements. Works in server
-// and client components. Links go through HeroUI's Link, so internal ones use the app router.
+// and client components. Links go through HeroUI's Link, so internal ones use the app router;
+// relative links other than /paths go to the repository (changelogHref).
 
 export const linkClass =
   "rounded-sm font-medium text-link no-underline hover:underline hover:underline-offset-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
-export function InlineText({ nodes }: { nodes: Inline[] }): ReactNode {
+function InlineText({ nodes }: { nodes: Inline[] }): ReactNode {
   return nodes.map((node, index) => {
     switch (node.type) {
       case "text":
@@ -20,7 +22,7 @@ export function InlineText({ nodes }: { nodes: Inline[] }): ReactNode {
       case "emphasis":
         return <em key={index}><InlineText nodes={node.children} /></em>;
       case "link":
-        return <Link key={index} href={node.href} className={linkClass}><InlineText nodes={node.children} /></Link>;
+        return <Link key={index} href={changelogHref(node.href)} className={linkClass}><InlineText nodes={node.children} /></Link>;
     }
   });
 }

@@ -111,6 +111,62 @@ describe("content import", () => {
     expect(preview).toMatchObject({ issues: [expect.stringContaining(`reserved by a redirect to “${renamed}”`)] });
   });
 
+  it("skips articles and topics that already match in update mode, keeping their Updated date", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const topic = uniqueSlug("topic");
+    const extra = await createTopic();
+    const slug = uniqueSlug("article");
+    const data = (topicTitle: string, additionalTopicSlugs: string[] = []) => transfer(
+      [{ slug, title: "Same", topicSlug: topic, additionalTopicSlugs, bodyText: "Same body", published: true }],
+      [{ slug: topic, title: topicTitle }],
+    );
+    const updated = async () => (await queryRows<{ updated: Date }>(
+      "SELECT updated FROM articles WHERE slug = $1", [slug],
+    ))[0].updated.toISOString();
+    const kinds = async () => (await revisions(slug)).map(({ kind }) => kind);
+
+    await importContent(data("Imported topic"), actor);
+    await queryRows("UPDATE articles SET updated = '2025-01-01T00:00:00Z' WHERE slug = $1", [slug]);
+
+    expect(await importContent(data("Imported topic"), actor)).toMatchObject({ summary: {
+      topics: { created: 0, updated: 0, skipped: 1 },
+      articles: { created: 0, updated: 0, skipped: 1 },
+      publishedArticles: 0,
+    } });
+    expect(await updated()).toBe("2025-01-01T00:00:00.000Z");
+    expect(await kinds()).toEqual(["published"]);
+
+    // A new topic title is a topic update only.
+    expect(await importContent(data("Renamed topic"), actor)).toMatchObject({ summary: {
+      topics: { updated: 1, skipped: 0 },
+      articles: { updated: 0, skipped: 1 },
+    } });
+    expect(await updated()).toBe("2025-01-01T00:00:00.000Z");
+
+    // A change to the article's topics alone is still an article update.
+    expect(await importContent(data("Renamed topic", [extra]), actor))
+      .toMatchObject({ summary: { articles: { updated: 1, skipped: 0 }, publishedArticles: 1 } });
+    expect(await updated()).not.toBe("2025-01-01T00:00:00.000Z");
+    expect(await kinds()).toEqual(["published", "published"]);
+  });
+
+  it("skips an unchanged article whose topic is only on the article row, as an SQL import leaves it", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const { slug, topicSlug } = await createArticle();
+    await queryRows("UPDATE articles SET updated = '2025-01-01T00:00:00Z' WHERE slug = $1", [slug]);
+    const exported = await exportContentTransfer("topic", topicSlug, actor);
+    if (!("json" in exported)) throw new Error(exported.error);
+    const parsed = parseContentTransfer(exported.json);
+    if ("issues" in parsed) throw new Error(parsed.issues.join("\n"));
+
+    expect(await importContent(parsed.data, actor)).toMatchObject({ summary: {
+      articles: { created: 0, updated: 0, skipped: 1 },
+    } });
+    const [{ updated }] = await queryRows<{ updated: Date }>("SELECT updated FROM articles WHERE slug = $1", [slug]);
+    expect(updated.toISOString()).toBe("2025-01-01T00:00:00.000Z");
+    expect(await revisions(slug)).toEqual([]);
+  });
+
   it("skips existing articles in skip mode", async () => {
     const actor = await createEditor("Importer", "admin");
     const { slug, topicSlug } = await createArticle({ bodyText: "Keep me" });

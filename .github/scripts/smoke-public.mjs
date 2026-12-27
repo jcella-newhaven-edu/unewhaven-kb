@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 
-const [base, scenario = "fresh"] = process.argv.slice(2);
+const [base] = process.argv.slice(2);
 const title = "Reset your development password";
 const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 const slug = "cloud-dev-reset-password";
@@ -77,4 +77,4 @@ const { results } = await (await successfulResponse("/api/search?q=reset+pass"))
 const result = results.find((match) => match.slug === slug);
 assert.equal(result?.title, title, "Search should find the seeded article.");
 
-console.log(`Production smoke passed for ${scenario}: health, homepage, no public build label, CSS, topic, article, redirects, 404s, and search.`);
+console.log(`Production smoke passed: health, homepage, no public build label, CSS, topic, article, redirects, 404s, and search.`);

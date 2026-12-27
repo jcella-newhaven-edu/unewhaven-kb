@@ -14,7 +14,7 @@ export const AUDIT_RETENTION_DAYS = 730;
  * A draft save merges into the same person's previous draft save of the article when that save was
  * this recent and nothing else happened to the article since.
  */
-export const AUDIT_DRAFT_MERGE_MINUTES = 30;
+const AUDIT_DRAFT_MERGE_MINUTES = 30;
 /**
  * A merged draft save covers at most this many minutes, from its first save to its last, like a
  * merged revision. Date filters rely on it to find merged saves with an index.
@@ -74,7 +74,7 @@ export function isAuditAction(value: unknown): value is AuditAction {
   return typeof value === "string" && Object.hasOwn(auditActions, value);
 }
 
-export type AuditValue = string | number | boolean | null | AuditValue[] | { [key: string]: AuditValue };
+type AuditValue = string | number | boolean | null | AuditValue[] | { [key: string]: AuditValue };
 export type AuditDetails = { [key: string]: AuditValue };
 
 // Sanitizing ----------------------------------------------------------------------------------------
@@ -332,8 +332,8 @@ function formatValue(key: string, value: AuditValue | undefined): string {
 }
 
 /** "title from “a” to “b”, content" for the fields in details.changed. */
-export function describeChanges(details: AuditDetails, skip: string[] = []) {
-  const parts = stringList(details.changed).filter((key) => !skip.includes(key)).map((key) => {
+function describeChanges(details: AuditDetails) {
+  const parts = stringList(details.changed).map((key) => {
     const name = fieldNames[key] ?? key;
     const change = details[key];
     if (!isChange(change)) return name;
@@ -528,7 +528,7 @@ function single(value: SearchValue) {
 }
 
 /** A calendar date as YYYY-MM-DD, or null. */
-export function validActivityDate(value: string | null) {
+function validActivityDate(value: string | null) {
   const match = value ? datePattern.exec(value) : null;
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
@@ -565,7 +565,7 @@ export function parseActivityFilters(query: Record<string, SearchValue>): Activi
 }
 
 /** The query string for `filters`, leaving out empty filters and page 1. */
-export function activityQuery(filters: ActivityFilters) {
+function activityQuery(filters: ActivityFilters) {
   const params = new URLSearchParams();
   for (const key of ["actor", "action", "article", "topic", "alert", "from", "to"] as const) {
     const value = filters[key];

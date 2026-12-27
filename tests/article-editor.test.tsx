@@ -313,6 +313,29 @@ describe("AdminArticleForm", () => {
     expect(unloadIsBlocked()).toBe(true);
   });
 
+  it("shows Move to trash only when given, and warns there that unsaved edits will be lost", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderForm(vpnArticle);
+    await bodyEditor();
+    expect(screen.queryByRole("button", { name: "Move to trash" })).toBeNull();
+    unmount();
+
+    render(
+      <AdminArticleForm
+        article={vpnArticle}
+        topics={[{ slug: "it", title: "IT Services", parentSlug: null }]}
+        owners={[{ id: "1", name: "Pat Editor" }]}
+        trash={{ draftToken: "draft-token" }}
+      />,
+    );
+    await bodyEditor();
+    await user.type(screen.getByRole("textbox", { name: "Title" }), " now");
+    await user.click(screen.getByRole("button", { name: "Move to trash" }));
+    const dialog = await waitFor(() => screen.getByRole("alertdialog"));
+    expect(dialog.textContent).toContain("Your unsaved edits in this editor will be lost.");
+    expect((dialog.querySelector("input[name=draftToken]") as HTMLInputElement).value).toBe("draft-token");
+  });
+
   it("shows field errors from a new article's save", async () => {
     actions.createArticle.mockResolvedValue({ fieldErrors: { title: "Enter a title." } });
     const user = userEvent.setup();

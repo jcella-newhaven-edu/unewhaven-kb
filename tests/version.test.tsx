@@ -110,8 +110,8 @@ describe("VersionControl", () => {
     const builtAt = view.getByText(/^Dec 23, 2026, 10:42\sAM EST$/);
     expect(builtAt.getAttribute("datetime")).toBe("2026-12-23T15:42:00.000Z");
     expect(view.getByRole("link", { name: sha }).getAttribute("href")).toBe(`https://github.com/jcella-newhaven-edu/unewhaven-kb/commit/${sha}`);
-    expect(view.getByRole("link", { name: "v0.2.0 on GitHub" }).getAttribute("href")).toBe(
-      "https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.2.0",
+    expect(view.getByRole("link", { name: "v0.2.0 notes on GitHub" }).getAttribute("href")).toBe(
+      `https://github.com/jcella-newhaven-edu/unewhaven-kb/blob/${sha}/CHANGELOG.md`,
     );
     expect(view.getByRole("link", { name: "Earlier versions" }).getAttribute("href")).toBe("/admin/versions#v0.2.0");
   });

@@ -13,6 +13,11 @@ const actions = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/admin/topic-actions", () => actions);
+// The form's unsaved-changes warning navigates with the app router.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/navigation")>(),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+}));
 
 const offline = "Couldn’t reach the server. Your changes are still here — try again.";
 

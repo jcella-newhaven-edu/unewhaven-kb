@@ -14,7 +14,6 @@ import {
   type AuditAction,
   type AuditDetails,
 } from "@/lib/audit-events";
-import { withTransaction } from "@/lib/postgres";
 
 /** Who made a change: a signed-in account, or null for a change the app makes itself. */
 export type AuditActor = { id: string; displayName: string; role: "admin" | "editor" } | null;
@@ -39,7 +38,7 @@ function label(value: string | null | undefined) {
 }
 
 /** What the log calls a person whose display name is empty or only an email address. */
-export const UNNAMED_ACCOUNT = "Unnamed account";
+const UNNAMED_ACCOUNT = "Unnamed account";
 
 /**
  * A person's name as the log stores it. When Microsoft Entra sends no name, the account's display
@@ -145,11 +144,6 @@ export async function recordAudit(client: PoolClient, actor: AuditActor, event: 
     [actor?.id ?? null, actor ? auditPersonName(actor.displayName) : null, actor?.role ?? null,
       event.action, entityType, entityId, entityLabel, JSON.stringify(details)],
   );
-}
-
-/** Records an event in a transaction of its own, for actions that change nothing, such as an export. */
-export function recordAuditNow(actor: AuditActor, event: AuditEvent): Promise<void> {
-  return withTransaction((client) => recordAudit(client, actor, event));
 }
 
 /** The audit actor for a signed-in session. */

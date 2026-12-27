@@ -35,9 +35,10 @@ import {
   type ImageRequest,
   type UploadNotice,
 } from "./image-files";
+import { MoveToTrash } from "./move-to-trash";
 import PublishReview from "./publish-review";
 import UnpublishArticle from "./unpublish";
-import UnsavedChangesWarning from "./unsaved-changes";
+import UnsavedChangesWarning from "../unsaved-changes";
 
 type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body">;
 type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken">;
@@ -150,14 +151,15 @@ export default function AdminArticleForm({
   topics,
   owners,
   history,
-  deletion,
+  trash,
   saved,
 }: {
   article?: ExistingArticle;
   topics: AdminTopic[];
   owners: ArticleOwner[];
   history?: ReactNode;
-  deletion?: ReactNode;
+  /** Shows Move to trash, for administrators: the action checks too. */
+  trash?: { draftToken: string };
   saved?: string;
 }) {
   const [result, save, saving] = useActionState(article ? saveExistingArticle : saveNewArticle, {});
@@ -574,7 +576,15 @@ export default function AdminArticleForm({
             )}
           </section>
           {history}
-          {deletion}
+          {article && trash && (
+            <MoveToTrash
+              slug={article.slug}
+              title={article.title}
+              updatedToken={article.updatedToken}
+              draftToken={trash.draftToken}
+              hasUnsavedChanges={hasUnsavedChanges}
+            />
+          )}
         </aside>
       </fieldset>
       {/* Below 58rem the Publication card is below the body, and on windows under 40rem tall it

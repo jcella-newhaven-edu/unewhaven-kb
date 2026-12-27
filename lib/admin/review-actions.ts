@@ -9,6 +9,7 @@ import {
   validateArticleVersion,
   validReviewDate,
 } from "@/lib/admin/validation";
+import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { articleInTrash } from "@/lib/trash";
 
@@ -72,7 +73,7 @@ export async function markArticleReviewed(
     if (recorded === "trashed") return { error: articleInTrash };
     if (!recorded) return { error: "This article or its review schedule changed. Reload the page and try again." };
   } catch (error) {
-    console.error("Recording the article review failed.", error);
+    log("error", "Recording the article review failed.", { error });
     return { error: "The review could not be recorded. Try again." };
   }
 

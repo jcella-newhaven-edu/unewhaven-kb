@@ -3,13 +3,6 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
-# The only scenario is a fresh database; the argument is optional.
-scenario="${1:-fresh}"
-if [[ "$scenario" != fresh ]]; then
-  echo "Usage: bash .github/scripts/deployment-smoke.sh [fresh]" >&2
-  exit 2
-fi
-
 scratch="$(mktemp -d)"
 db_container=
 app_pid=
@@ -92,4 +85,4 @@ psql_fixture < .github/scripts/smoke-fixture.sql
 app_port="${DEPLOYMENT_SMOKE_PORT:-4387}"
 HOSTNAME=127.0.0.1 PORT="$app_port" node .next/standalone/server.js > "$scratch/app.log" 2>&1 &
 app_pid=$!
-node .github/scripts/smoke-public.mjs "http://127.0.0.1:$app_port" "$scenario"
+node .github/scripts/smoke-public.mjs "http://127.0.0.1:$app_port"

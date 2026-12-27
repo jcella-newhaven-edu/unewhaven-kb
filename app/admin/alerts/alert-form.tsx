@@ -15,6 +15,7 @@ import {
 import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
+import UnsavedChangesWarning from "../unsaved-changes";
 
 const saveNewAlert = keepFormOnFailure(createSiteAlert);
 const saveExistingAlert = keepFormOnFailure(updateSiteAlert);
@@ -41,6 +42,12 @@ export default function AlertForm({ alert }: { alert?: AlertFormValues }) {
   const [linkText, setLinkText] = useState(alert?.linkText ?? "");
   const [startsAt, setStartsAt] = useState(alert?.startsAt ?? "");
   const [endsAt, setEndsAt] = useState(alert?.endsAt ?? "");
+  const hasUnsavedChanges = severity !== (alert?.severity ?? "info")
+    || message !== (alert?.message ?? "")
+    || linkUrl !== (alert?.linkUrl ?? "")
+    || linkText !== (alert?.linkText ?? "")
+    || startsAt !== (alert?.startsAt ?? "")
+    || endsAt !== (alert?.endsAt ?? "");
   const errors = result.fieldErrors ?? {};
 
   return (
@@ -131,6 +138,7 @@ export default function AlertForm({ alert }: { alert?: AlertFormValues }) {
         </Button>
         <Link className={styles.backLink} href="/admin/alerts" prefetch={false}>Cancel</Link>
       </div>
+      <UnsavedChangesWarning active={hasUnsavedChanges} />
     </Form>
   );
 }

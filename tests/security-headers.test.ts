@@ -19,7 +19,7 @@ const rules = (await nextConfig(PHASE_PRODUCTION_SERVER).headers?.()) as HeaderR
 describe("security headers", () => {
   it("sends the security headers on every route", () => {
     expect(headersFor(rules, ["/:path*"])).toEqual({
-      "Content-Security-Policy": "frame-ancestors 'none'",
+      "Content-Security-Policy": "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
       "X-Frame-Options": "DENY",
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "strict-origin-when-cross-origin",

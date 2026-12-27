@@ -19,8 +19,21 @@ export function takeLinkChoice(): LinkChoice | null {
   return choice;
 }
 
+/**
+ * True when the click opens the link in this tab. A click with a modifier key held (new tab or
+ * window), with another button, or on a link that opens elsewhere or downloads leaves this page
+ * where it is, so a choice recorded for it could move focus on a later Back or Forward.
+ */
+function opensHere(event: MouseEvent, link: HTMLAnchorElement) {
+  const target = link.target.toLowerCase();
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+    && (target === "" || target === "_self") && !link.hasAttribute("download");
+}
+
 function record(event: MouseEvent) {
-  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+  const element = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  // instanceof: an SVG <a> matches too, but its href isn't a string.
+  const link = element instanceof HTMLAnchorElement && opensHere(event, element) ? element : null;
   last = link
     ? { pathname: new URL(link.href).pathname, group: link.closest("[data-link-group]")?.getAttribute("data-link-group") ?? null }
     : null;

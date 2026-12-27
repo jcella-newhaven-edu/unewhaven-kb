@@ -6,10 +6,10 @@ import { ChangelogGroups, linkClass } from "@/components/ChangelogNotes";
 import type { ChangelogRelease } from "@/lib/changelog";
 import {
   buildLabel,
+  changelogUrl,
   commitUrl,
   formatBuildTime,
   formatReleaseDate,
-  releaseUrl,
   shortCommit,
   VERSION_HISTORY_PATH,
   versionAnchor,
@@ -118,7 +118,7 @@ export function VersionControl({
                         : "Not known"}
                     </dd>
                     <dt>Release</dt>
-                    <dd><Link href={releaseUrl(version)} className={linkClass}>v{version} on GitHub</Link></dd>
+                    <dd><Link href={changelogUrl(commit)} className={linkClass}>v{version} notes on GitHub</Link></dd>
                   </dl>
                 ) : (
                   <p className="text-sm text-kb-muted">Development server (next dev). Builds show their build number, time and commit here.</p>

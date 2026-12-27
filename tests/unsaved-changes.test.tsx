@@ -1,8 +1,14 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import UnsavedChangesWarning from "@/app/admin/articles/unsaved-changes";
+import AlertForm from "@/app/admin/alerts/alert-form";
+import TopicForm from "@/app/admin/topics/editor";
+import UnsavedChangesWarning from "@/app/admin/unsaved-changes";
+import type { ManagedTopic } from "@/lib/admin/topics";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
+
+vi.mock("@/lib/admin/topic-actions", () => ({ createTopic: vi.fn(), updateTopic: vi.fn() }));
+vi.mock("@/lib/admin/alert-actions", () => ({ createSiteAlert: vi.fn(), updateSiteAlert: vi.fn() }));
 
 const router = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),
@@ -189,5 +195,55 @@ describe("UnsavedChangesWarning", () => {
     await user.click(screen.getByRole("link", { name: "Dashboard" }));
     expect(followed).toEqual(["/admin?sort=title#list"]);
     expect(leave).not.toHaveBeenCalled();
+  });
+});
+
+describe("the topic and alert forms", () => {
+  const topic: ManagedTopic = {
+    slug: "wifi",
+    title: "Wi-Fi",
+    icon: "not-an-icon",
+    description: "Get online on campus.",
+    sortOrder: 2,
+    parentSlug: null,
+    parentTitle: null,
+    articleCount: 0,
+    trashedCount: 0,
+    childCount: 0,
+    updatedToken: "1",
+  };
+  const alert = {
+    id: "7f0c2a52-4d9b-4f39-8f5e-6f3bb0f0b0a1",
+    updatedToken: "5",
+    severity: "warning" as const,
+    message: "Planned maintenance tonight.",
+    linkUrl: "",
+    linkText: "",
+    startsAt: "2026-12-24T09:31",
+    endsAt: "2026-12-24T17:00",
+  };
+
+  it.each([
+    ["a topic", () => <TopicForm topic={topic} parentTopics={[]} />, "Description"],
+    ["a new topic", () => <TopicForm parentTopics={[]} />, "Title"],
+    ["an alert", () => <AlertForm alert={alert} />, "Message"],
+    ["a new alert", () => <AlertForm />, "Message"],
+  ])("ask before leaving %s with unsaved changes, and not before", async (_name, form, field) => {
+    const user = userEvent.setup();
+    render(form());
+    expect(unloadIsBlocked()).toBe(false);
+    await user.click(screen.getByRole("link", { name: "Cancel" }));
+    expect(confirmation()).toBeNull();
+
+    const input = screen.getByRole("textbox", { name: new RegExp(`^${field}`) });
+    await user.type(input, "x");
+    expect(unloadIsBlocked()).toBe(true);
+    await user.click(screen.getByRole("link", { name: "Cancel" }));
+    expect(confirmation()).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Stay on page" }));
+
+    // Undoing the change disarms it again.
+    await user.type(input, "{Backspace}");
+    expect(unloadIsBlocked()).toBe(false);
   });
 });

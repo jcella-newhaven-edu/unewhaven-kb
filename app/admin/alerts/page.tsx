@@ -16,6 +16,7 @@ import {
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminGate, AdminHeader, AdminPage } from "../shell";
 import { AdminEditLink } from "../row-actions";
+import { ClearNoticeQuery } from "../clear-notice-query";
 import { DeleteAlert, EndAlert } from "./alert-controls";
 
 export const metadata: Metadata = { title: "Service alerts" };
@@ -110,6 +111,7 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
               )}
             />
             {saved && <p className={adminStyles.notice} role="status">{saved}</p>}
+            <ClearNoticeQuery names={["saved"]} />
             <p className="mb-4 max-w-3xl text-sm text-kb-muted">
               Alerts show in a banner at the top of every page, including these admin pages, from their start time until
               their end time. At most {ALERT_MAX_SHOWN} show at once, outages first. Only administrators can post them.

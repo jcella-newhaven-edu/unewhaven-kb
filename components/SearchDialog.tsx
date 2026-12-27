@@ -302,11 +302,15 @@ function SearchDialog() {
   );
 }
 
-/** Wraps the parts of text that start with a typed word in <mark>. */
+/**
+ * Wraps the parts of text that start with a typed word in <mark>. Only at the start of a word, as
+ * the server's prefix search matches, so "on" marks "online" but not the "on" inside "Connect".
+ */
 function highlight(text: string, query: string): ReactNode {
   const words = query.split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   if (words.length === 0) return text;
-  const pattern = new RegExp(`(${words.join("|")})`, "gi");
+  // The lookbehind isn't captured, so split() still puts the matches at the odd indexes.
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${words.join("|")})`, "giu");
   return text.split(pattern).map((part, i) =>
     i % 2 === 1 ? (
       <mark key={i} className="rounded-sm bg-unh-secondary/40 text-kb-heading dark:bg-unh-secondary/30">

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { LOOKUP_TIMEOUT_MS, queryLookupRows } from "@/lib/postgres";
+import { throttledLog } from "@/lib/throttled-log";
 
 // Matches no route, so a rewrite here renders app/not-found.tsx with a real 404 status.
 const NOT_FOUND_PATH = "/_kb-not-found";
@@ -79,7 +80,7 @@ export async function proxy(request: NextRequest) {
   try {
     current = await withTimeout(currentSlug(section, slug));
   } catch (error) {
-    console.error("Slug lookup in proxy failed:", error instanceof Error ? error.message : error);
+    throttledLog("error", "Slug lookup in proxy failed.", { error });
     return NextResponse.next();
   }
 

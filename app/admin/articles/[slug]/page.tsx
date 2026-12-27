@@ -13,12 +13,12 @@ import {
 } from "@/lib/admin/articles";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import AdminArticleForm from "../editor";
-import { MoveToTrash } from "../move-to-trash";
 import ArticleRevisions from "../revision-history";
 import { adminStyles as styles } from "../../admin-styles";
 import SiteTime from "../../site-time";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "../../admin-feedback";
+import { ClearNoticeQuery } from "../../clear-notice-query";
 
 function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAttribution }: {
   article: AdminArticle;
@@ -160,10 +160,9 @@ export default function EditAdminArticle({
                 />
               }
               saved={typeof query.saved === "string" ? query.saved : undefined}
-              deletion={session.role === "admin" && (
-                <MoveToTrash slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />
-              )}
+              trash={session.role === "admin" ? { draftToken: article.workingDraftToken ?? "" } : undefined}
             />
+            <ClearNoticeQuery names={["saved"]} />
           </>
         );
       }} />

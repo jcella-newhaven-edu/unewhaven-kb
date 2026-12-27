@@ -80,4 +80,4 @@ node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .github/scripts/check-build-
 
 compose exec -T unewhaven-kb-db sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
   < .github/scripts/smoke-fixture.sql
-node .github/scripts/smoke-public.mjs "http://127.0.0.1:$app_port" fresh
+node .github/scripts/smoke-public.mjs "http://127.0.0.1:$app_port"

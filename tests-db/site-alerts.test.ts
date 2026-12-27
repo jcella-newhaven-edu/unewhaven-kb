@@ -158,6 +158,34 @@ describe("alert actions", () => {
     expect(await listManagedSiteAlerts()).toEqual([]);
   });
 
+  it("keeps the start of an alert posted to start now when only its message is edited", async () => {
+    const inAnHour = dateToWallTime(new Date(Date.now() + 3_600_000));
+    await expect(createSiteAlert({}, form({ severity: "warning", message: "Email is slow.", startsAt: "", endsAt: inAnHour })))
+      .rejects.toThrow("redirect /admin/alerts?saved=created");
+    const [created] = await listManagedSiteAlerts();
+
+    // The edit form shows the times to the minute, as the edit page fills them in.
+    await expect(updateSiteAlert({}, form({
+      id: created.id,
+      updatedToken: created.updatedToken,
+      severity: "warning",
+      message: "Email is slow again.",
+      linkUrl: "",
+      linkText: "",
+      startsAt: dateToWallTime(created.startsAt),
+      endsAt: dateToWallTime(created.endsAt),
+    }))).rejects.toThrow("redirect /admin/alerts?saved=updated");
+
+    const [edited] = await listManagedSiteAlerts();
+    expect(edited.startsAt.getTime()).toBe(created.startsAt.getTime());
+    expect(edited.endsAt.getTime()).toBe(created.endsAt.getTime());
+    const [event] = await queryRows<{ details: Record<string, unknown> }>(
+      "SELECT details FROM audit_events WHERE action = 'alert.updated' AND entity_id = $1",
+      [created.id],
+    );
+    expect(event.details).toEqual({ changed: ["message"] });
+  });
+
   it("can't end a scheduled alert, which an admin edits or deletes instead", async () => {
     const id = await insertAlert({ starts: "1 hour", ends: "2 hours" });
     expect(await endSiteAlert({}, form({ id }))).toEqual({ error: expect.stringMatching(/showing now/) });

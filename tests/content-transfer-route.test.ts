@@ -20,7 +20,7 @@ function exportRequest(headers: Record<string, string>) {
 }
 
 beforeEach(() => {
-  mocks.getAdminSession.mockReset().mockResolvedValue({ id: "1", displayName: "Pat", email: null, role: "editor" });
+  mocks.getAdminSession.mockReset().mockResolvedValue({ id: "1", displayName: "Pat", email: null, role: "admin" });
   mocks.isAdminOrigin.mockReset().mockReturnValue(true);
   mocks.exportContentTransfer.mockReset().mockResolvedValue({ json: "{}" });
   mocks.planContentTransfer.mockReset();
@@ -67,7 +67,7 @@ describe("an expired session", () => {
     mocks.getAdminSession.mockResolvedValue(null);
     const response = await GET(exportRequest({ "sec-fetch-dest": "empty", "sec-fetch-site": "same-origin" }));
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: "Sign in with an editorial account to export content.", signInRequired: true });
+    expect(await response.json()).toEqual({ error: "Sign in with an administrator account to export content.", signInRequired: true });
     expect(mocks.exportContentTransfer).not.toHaveBeenCalled();
   });
 
@@ -80,13 +80,40 @@ describe("an expired session", () => {
     mocks.getAdminSession.mockResolvedValue(null);
     let response = await POST(request());
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: "Sign in with an editorial account to import content.", signInRequired: true });
+    expect(await response.json()).toEqual({ error: "Sign in with an administrator account to import content.", signInRequired: true });
 
     mocks.isAdminOrigin.mockReturnValue(false);
     response = await POST(request());
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: "Sign in with an editorial account to import content." });
+    expect(await response.json()).toEqual({ error: "Sign in with an administrator account to import content." });
     expect(mocks.planContentTransfer).not.toHaveBeenCalled();
+  });
+});
+
+describe("an editor", () => {
+  beforeEach(() => {
+    mocks.getAdminSession.mockResolvedValue({ id: "2", displayName: "Sam", email: null, role: "editor" });
+  });
+
+  it("can't export content", async () => {
+    const response = await GET(exportRequest({ "sec-fetch-dest": "empty", "sec-fetch-site": "same-origin" }));
+    expect(response.status).toBe(403);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    // No sign-in offer: signing in again doesn't change the role.
+    expect(await response.json()).toEqual({ error: "Only administrators can export content." });
+    expect(mocks.exportContentTransfer).not.toHaveBeenCalled();
+  });
+
+  it.each(["preview", "apply"])("can't %s an import", async (phase) => {
+    const response = await POST(new Request(`https://kb.example.edu/api/admin/content-transfer?phase=${phase}&mode=update`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-kb-transfer-preview": "0".repeat(64) },
+      body: JSON.stringify({ format: "unewhaven-kb", version: 1, topics: [], articles: [] }),
+    }));
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "Only administrators can import content." });
+    expect(mocks.planContentTransfer).not.toHaveBeenCalled();
+    expect(mocks.revalidateTag).not.toHaveBeenCalled();
   });
 });
 

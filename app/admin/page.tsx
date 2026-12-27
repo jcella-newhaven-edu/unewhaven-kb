@@ -9,6 +9,7 @@ import { shortDate, siteDate } from "@/lib/date-format";
 import { log } from "@/lib/log";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "./admin-feedback";
+import { ClearNoticeQuery } from "./clear-notice-query";
 import ArticleEditCells from "./article-edit-cells";
 import ArticleFeedbackReport from "./article-feedback-report";
 import ArticleStatusChips from "./article-status";
@@ -180,6 +181,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                 </AdminFeedback>
               )}
               {query.reviewed === "1" && <AdminFeedback status="success" className="mb-5 max-w-3xl">Review recorded.</AdminFeedback>}
+              <ClearNoticeQuery names={["trashed", "reviewed"]} />
               <div className={adminStyles.directory}>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-kb-line px-4 py-3.5 max-[42rem]:p-3">
                   <nav aria-label="Publication status" className="flex flex-wrap gap-1 rounded-[0.625rem] border border-kb-line bg-kb-panel p-1">

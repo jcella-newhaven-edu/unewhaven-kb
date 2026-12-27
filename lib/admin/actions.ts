@@ -324,7 +324,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
     });
   } catch (error) {
     if (isSlugConflict(error)) return slugConflict;
-    console.error("Article insert failed.", error);
+    log("error", "Article insert failed.", { error });
     return saveFailed;
   }
   return finishChange(change);
@@ -375,8 +375,14 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
           });
         }
       };
-      if (savesWorkingDraft && sameSnapshot(snapshot, draft ?? prior)) {
-        // Only the review settings changed, so leave the working draft and history alone.
+      // Saving without publishing: a live article keeps its working draft, and a draft stays a draft.
+      // An unpublished article that still has a working draft (kept by Unpublish) takes the full
+      // save, which merges that draft into the article and clears it.
+      const reviewOnly = savesWorkingDraft
+        ? sameSnapshot(snapshot, draft ?? prior)
+        : !prior.published && !published && intent !== "apply" && !draft && sameSnapshot(snapshot, prior);
+      if (reviewOnly) {
+        // Only the review settings changed, so leave the content, the last editor and history alone.
         await saveReviewSettings(client, originalSlug, ownerId, reviewDueOn);
         await recordReview(originalSlug, prior.title);
         return { slug: originalSlug, notice: "1" };
@@ -422,7 +428,7 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
     });
   } catch (error) {
     if (isSlugConflict(error)) return slugConflict;
-    console.error("Article update failed.", error);
+    log("error", "Article update failed.", { error });
     return saveFailed;
   }
   return finishChange(change);
@@ -468,7 +474,7 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
       };
     });
   } catch (error) {
-    console.error("Article unpublish failed.", error);
+    log("error", "Article unpublish failed.", { error });
     return { error: "The article could not be unpublished. Try again." };
   }
   return finishChange(change);
@@ -504,7 +510,7 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
       return { slug, notice: "discarded-draft" };
     });
   } catch (error) {
-    console.error("Working draft discard failed.", error);
+    log("error", "Working draft discard failed.", { error });
     return { error: "The working draft could not be discarded. Try again." };
   }
   return finishChange(change);
@@ -564,7 +570,7 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
       return { slug: canonicalSlug, notice: "restored" };
     });
   } catch (error) {
-    console.error("Article revision restore failed.", error);
+    log("error", "Article revision restore failed.", { error });
     return { error: "The revision could not be restored. Try again." };
   }
   return finishChange(change);
@@ -611,7 +617,7 @@ export async function trashArticle(_previous: ArticleActionState, form: FormData
       return { slug, notice: "trashed", aliases, publicTopics: await affectedTopicRoutes(client, prior.topicSlugs) };
     });
   } catch (error) {
-    console.error("Moving the article to the trash failed.", error);
+    log("error", "Moving the article to the trash failed.", { error });
     return { error: "The article could not be moved to the trash. Try again." };
   }
   if ("failure" in change) return change.failure;

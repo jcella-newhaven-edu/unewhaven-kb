@@ -39,9 +39,6 @@ export const ALERT_MAX_DAYS_AHEAD = 366;
 /** Text for an alert link that has no text of its own. */
 export const ALERT_DEFAULT_LINK_TEXT = "More information";
 
-// Admins enter alert times as wall-clock times in SITE_TIME_ZONE, and the admin pages show them in it.
-export { SITE_TIME_ZONE };
-
 const severityRank: Record<AlertSeverity, number> = { outage: 0, warning: 1, info: 2 };
 
 /**
@@ -147,6 +144,14 @@ export function dateToWallTime(date: Date, timeZone = SITE_TIME_ZONE) {
   const { year, month, day, hour, minute } = zoneParts(date, timeZone);
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${year}-${pad(month)}-${pad(day)}T${pad(hour)}:${pad(minute)}`;
+}
+
+/**
+ * `stored`, if the form showed it and it came back unchanged, otherwise `submitted`. The form keeps
+ * only minutes, so an untouched start such as "now" at 09:31:27 would otherwise come back as 09:31.
+ */
+export function keepUnchangedTime(stored: Date, submitted: Date, timeZone = SITE_TIME_ZONE) {
+  return dateToWallTime(stored, timeZone) === dateToWallTime(submitted, timeZone) ? stored : submitted;
 }
 
 // Form validation ------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { lockTrashedArticles, purgeLockedArticles } from "@/lib/admin/trash";
 import { validateTrashVersion } from "@/lib/admin/validation";
+import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 
 export type TrashActionState = {
@@ -99,7 +100,7 @@ export async function restoreArticle(_previous: TrashActionState, form: FormData
       return { slug };
     });
   } catch (error) {
-    console.error("Restoring the article from the trash failed.", error);
+    log("error", "Restoring the article from the trash failed.", { error });
     return { error: "The article could not be restored. Try again." };
   }
   if ("failure" in outcome) return outcome.failure;
@@ -134,7 +135,7 @@ export async function purgeArticle(_previous: TrashActionState, form: FormData):
       return { slug };
     });
   } catch (error) {
-    console.error("Deleting the article permanently failed.", error);
+    log("error", "Deleting the article permanently failed.", { error });
     return { error: "The article could not be deleted. Try again." };
   }
   if ("failure" in outcome) return outcome.failure;

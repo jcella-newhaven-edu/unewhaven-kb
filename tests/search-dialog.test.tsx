@@ -112,6 +112,15 @@ describe("SearchDialog", () => {
     expect([...marks].map((mark) => mark.textContent)).toEqual(["VPN", "VPN"]);
   });
 
+  it("highlights typed words only where a word starts, as the server's prefix search matches", async () => {
+    const { user, input } = await openWithSuggestions();
+    await search(user, input, "on print", [
+      { ...article("phone", "Connect your phone online"), summary: "Print on campus (reprint jobs)." },
+    ]);
+    const marks = screen.getByRole("option").querySelectorAll("mark");
+    expect([...marks].map((mark) => mark.textContent)).toEqual(["on", "Print", "on"]);
+  });
+
   it("keeps the previous results on screen while a new query is pending", async () => {
     const { user, input } = await openWithSuggestions();
     await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);

@@ -1,18 +1,16 @@
 import Link from "next/link";
-import { siteDate } from "@/lib/date-format";
 
 type ArticleRow = {
   slug: string;
   title: string;
   summary: string;
-  updated?: Date;
   topicTitle?: string;
 };
 
 /**
  * Guides as one column of divided rows: read top to bottom in the order given (A to Z, or
  * search rank), with no uneven card heights. Each row
- * is one link holding the title, summary and, when given, the topic and update date.
+ * is one link holding the title, summary and, when given, the topic.
  */
 export default function ArticleList({
   articles,
@@ -25,7 +23,7 @@ export default function ArticleList({
 }) {
   return (
     <ul role="list" className={`divide-y divide-kb-line overflow-hidden rounded-2xl border border-kb-line ${className}`}>
-      {articles.map(({ slug, title, summary, updated, topicTitle }) => (
+      {articles.map(({ slug, title, summary, topicTitle }) => (
         <li key={slug}>
           <Link
             href={`/articles/${encodeURIComponent(slug)}`}
@@ -37,15 +35,9 @@ export default function ArticleList({
               </Heading>
               {summary && <p className="mt-0.5 text-sm leading-[1.45] text-kb-muted wrap-anywhere">{summary}</p>}
             </div>
-            {(topicTitle || updated) && (
+            {topicTitle && (
               <p className="text-[0.8125rem] leading-[1.45] text-kb-muted wrap-anywhere min-[33.125rem]:max-w-[18rem] min-[33.125rem]:flex-none min-[33.125rem]:text-end">
                 {topicTitle}
-                {topicTitle && updated && <span aria-hidden="true"> · </span>}
-                {updated && (
-                  <span className="whitespace-nowrap">
-                    Updated <time dateTime={updated.toISOString()}>{siteDate.format(updated)}</time>
-                  </span>
-                )}
               </p>
             )}
           </Link>

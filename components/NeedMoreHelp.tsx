@@ -9,8 +9,8 @@ const linkFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-
 const bandFocus = "focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus";
 
 /** The heading and first line of the Help Desk panel and of the home page's band, so they match. */
-export const HELP_DESK_HEADING = "Contact the Help Desk";
-export const HELP_DESK_INTRO = "Can’t find an answer in the guides? Submit a ticket.";
+const HELP_DESK_HEADING = "Contact the Help Desk";
+const HELP_DESK_INTRO = "Can’t find an answer in the guides? Submit a ticket.";
 
 /**
  * "Contact the Help Desk", with the ways to reach it. Static (no database), so it can

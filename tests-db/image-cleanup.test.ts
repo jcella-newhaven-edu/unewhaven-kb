@@ -166,7 +166,8 @@ describe("image references in a save", () => {
       ],
     };
     expect(await withTransaction((client) => lockArticleImages(client, body))).toEqual([removed]);
-    expect(await withTransaction((client) => lockArticleImages(client, [kept, kept, "not-an-id"]))).toEqual(["not-an-id"]);
+    const twice: JSONContent = { type: "doc", content: [...bodyWithImage(kept).content ?? [], ...bodyWithImage(kept).content ?? []] };
+    expect(await withTransaction((client) => lockArticleImages(client, twice))).toEqual([]);
     expect(await withTransaction((client) => lockArticleImages(client, { type: "doc", content: [] }))).toEqual([]);
   });
 
@@ -228,7 +229,7 @@ describe("image references in a save", () => {
       const { rows } = await cleanup.query<{ id: string }>(orphanCandidatesQuery);
       expect((await cleanup.query(deleteOrphansQuery, [rows.map(({ id }) => id)])).rowCount).toBe(1);
       // The save blocks on cleanup's row lock, then finds the image gone.
-      const save = withTransaction((client) => lockArticleImages(client, [image]));
+      const save = withTransaction((client) => lockArticleImages(client, bodyWithImage(image)));
       await new Promise((resolve) => setTimeout(resolve, 200));
       await cleanup.query("COMMIT");
       expect(await save).toEqual([image]);

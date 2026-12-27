@@ -8,6 +8,7 @@ import {
   ALERT_MAX_DAYS_AHEAD,
   alertStatus,
   dateToWallTime,
+  keepUnchangedTime,
   parseSiteAlertForm,
   validAlertLink,
   wallTimeToDate,
@@ -72,6 +73,14 @@ describe("wallTimeToDate and dateToWallTime", () => {
       expect(wallTimeToDate(value)).toBeNull();
     },
   );
+});
+
+describe("keepUnchangedTime", () => {
+  it("keeps a stored time the form showed unchanged, and takes any other time", () => {
+    const stored = new Date("2026-12-24T14:31:27.412Z");
+    expect(keepUnchangedTime(stored, new Date("2026-12-24T14:31:00Z"))).toBe(stored);
+    expect(keepUnchangedTime(stored, new Date("2026-12-24T14:32:00Z"))).toEqual(new Date("2026-12-24T14:32:00Z"));
+  });
 });
 
 describe("validAlertLink", () => {
@@ -338,6 +347,28 @@ describe("alert actions", () => {
           endsAt: { from: stored.endsAt, to: wallTimeToDate(later) },
         },
       });
+    });
+
+    it("keeps the seconds of an untouched start, so a message edit doesn't move or log the start", async () => {
+      // Posted to start now, so the start has seconds the form's minute field can't show.
+      const startedNow = new Date(Date.now() - 60_000);
+      startedNow.setSeconds(27, 412);
+      const endsAt = new Date(Date.now() + 7_200_000);
+      endsAt.setSeconds(0, 0);
+      client.query.mockResolvedValue({ rows: [{ ...stored, startsAt: startedNow, endsAt }] });
+      await expect(updateSiteAlert({}, form({
+        ...valid,
+        severity: stored.severity,
+        startsAt: dateToWallTime(startedNow),
+        endsAt: dateToWallTime(endsAt),
+        id,
+        updatedToken: "5",
+      }))).rejects.toThrow("redirect /admin/alerts?saved=updated");
+      const [, values] = client.query.mock.calls[1];
+      expect(values?.slice(5, 7)).toEqual([startedNow, endsAt]);
+      expect(recordAudit).toHaveBeenCalledWith(client, expect.anything(), expect.objectContaining({
+        details: { changed: ["message"] },
+      }));
     });
 
     it("reports a stale edit, an alert that isn't showing, and a deleted alert", async () => {

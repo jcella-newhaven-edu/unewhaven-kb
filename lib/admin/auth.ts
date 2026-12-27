@@ -6,6 +6,7 @@ import * as oidc from "openid-client";
 import { recordAudit } from "@/lib/admin/audit";
 import { log, type LogFields } from "@/lib/log";
 import { queryRows, withTransaction } from "@/lib/postgres";
+import { throttledLog } from "@/lib/throttled-log";
 
 export type AdminSession = {
   id: string;
@@ -41,24 +42,44 @@ const responseHeaders = {
   "Referrer-Policy": "no-referrer",
 };
 
+/**
+ * Says which setting turned sign-in off, at most once a minute per problem, so an operator can fix
+ * it. Names the variable and the rule it breaks, never its value: the secret must not be logged.
+ */
+function rejectSettings(problem: string): null {
+  throttledLog("error", `Admin sign-in is off: ${problem}`);
+  return null;
+}
+
 function readSettings(): AdminAuthSettings | null {
   const tenantId = process.env.ENTRA_TENANT_ID?.trim().toLowerCase();
   const clientId = process.env.ENTRA_CLIENT_ID?.trim().toLowerCase();
   const clientSecret = process.env.ENTRA_CLIENT_SECRET;
   const configuredOrigin = process.env.ADMIN_ORIGIN?.trim();
-  if (!tenantId || !clientId || !clientSecret?.trim() || !configuredOrigin) return null;
-  if (!idPattern.test(tenantId) || !idPattern.test(clientId)) return null;
+  if (!tenantId || !clientId || !clientSecret?.trim() || !configuredOrigin) {
+    const settings = { ENTRA_TENANT_ID: tenantId, ENTRA_CLIENT_ID: clientId, ENTRA_CLIENT_SECRET: clientSecret?.trim(), ADMIN_ORIGIN: configuredOrigin };
+    const missing = Object.entries(settings).filter(([, value]) => !value).map(([name]) => name);
+    // None set is a site without sign-in, such as local development: nothing to report.
+    if (missing.length === Object.keys(settings).length) return null;
+    return rejectSettings(`${missing.join(", ")} ${missing.length > 1 ? "are" : "is"} not set.`);
+  }
+  if (!idPattern.test(tenantId)) return rejectSettings("ENTRA_TENANT_ID is not a GUID.");
+  if (!idPattern.test(clientId)) return rejectSettings("ENTRA_CLIENT_ID is not a GUID.");
 
   let url: URL;
   try {
     url = new URL(configuredOrigin);
   } catch {
-    return null;
+    return rejectSettings("ADMIN_ORIGIN is not a URL.");
   }
-  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+  if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+    return rejectSettings("ADMIN_ORIGIN must be an origin only, with no path, query, fragment or user name.");
+  }
   const secure = url.protocol === "https:";
   const loopback = url.hostname === "localhost" || url.hostname === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(url.hostname);
-  if (!secure && (url.protocol !== "http:" || !loopback)) return null;
+  if (!secure && (url.protocol !== "http:" || !loopback)) {
+    return rejectSettings("ADMIN_ORIGIN must use https, or http on a loopback address.");
+  }
 
   return {
     tenantId,

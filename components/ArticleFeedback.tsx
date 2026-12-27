@@ -45,9 +45,9 @@ function rememberAnswer(slug: string) {
 }
 
 /**
- * "Was this article helpful?" under an article. The page around it is cached, so this sends the
- * answer with a server action and keeps everything else in the browser. A "No" offers fixed
- * reasons only: there is no text box, so nobody pastes a password or student details here.
+ * "Was this article helpful?" under an article. It sends the answer with a server action and
+ * keeps everything else in the browser. A "No" offers fixed reasons only: there is no text box,
+ * so nobody pastes a password or student details here.
  */
 export default function ArticleFeedback({ slug, className = "" }: { slug: string; className?: string }) {
   const id = useId();

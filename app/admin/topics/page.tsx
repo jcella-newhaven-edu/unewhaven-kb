@@ -7,6 +7,7 @@ import { topicUsedByTrash } from "@/lib/trash";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminEditLink } from "../row-actions";
+import { ClearNoticeQuery } from "../clear-notice-query";
 import {
   compareSortValues,
   MobileSort,
@@ -79,6 +80,7 @@ export default function AdminTopics({
           <>
             <AdminHeader title="Topics" session={session} section="topics" actions={<AdminCreateLink section="topics" />} />
             {query.deleted === "1" && <p className={adminStyles.notice} role="status">Topic deleted.</p>}
+            <ClearNoticeQuery names={["deleted"]} />
 
             <div className={adminStyles.directory}>
               {topics.length ? (

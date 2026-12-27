@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { listTrashedArticles } from "@/lib/admin/trash";
 import { isArticleSlug } from "@/lib/admin/validation";
+import { ClearNoticeQuery } from "../clear-notice-query";
 import { AdminGate, AdminHeader, AdminPage } from "../shell";
 import { TrashView, type TrashNotice } from "./trash-view";
 
@@ -26,6 +27,7 @@ export default function AdminTrash({ searchParams }: { searchParams: Promise<Tra
           <>
             <AdminHeader title="Trash" session={session} section="trash" />
             <TrashView articles={articles} now={new Date()} notice={noticeFor(query)} />
+            <ClearNoticeQuery names={["restored", "purged"]} />
           </>
         );
       }} />

@@ -6,7 +6,7 @@ import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants
 import { afterEach, describe, expect, it, vi } from "vitest";
 import nextConfig from "@/next.config";
 import { getBuildInfo, getChangelog } from "@/lib/build-info";
-import { buildLabel, commitUrl, formatBuildTime, formatReleaseDate, releaseUrl, shortCommit, versionAnchor } from "@/lib/build-label";
+import { buildLabel, changelogHref, changelogUrl, commitUrl, formatBuildTime, formatReleaseDate, shortCommit, versionAnchor } from "@/lib/build-label";
 import { latestRelease, parseChangelog } from "@/lib/changelog";
 import {
   normalizeBuildNumber,
@@ -306,10 +306,21 @@ describe("build label", () => {
 });
 
 describe("build info formatting", () => {
-  it("shortens the commit to 7 characters and links the full hash and the release", () => {
+  it("shortens the commit to 7 characters and links the full hash and the build's changelog", () => {
     expect(shortCommit(sha)).toBe("0123456");
     expect(commitUrl(sha)).toBe(`https://github.com/jcella-newhaven-edu/unewhaven-kb/commit/${sha}`);
-    expect(releaseUrl("0.1.0")).toBe("https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.1.0");
+    // Not the release tag, which exists only once a version reaches main.
+    expect(changelogUrl(sha)).toBe(`https://github.com/jcella-newhaven-edu/unewhaven-kb/blob/${sha}/CHANGELOG.md`);
+    expect(changelogUrl(null)).toBe("https://github.com/jcella-newhaven-edu/unewhaven-kb/blob/dev/CHANGELOG.md");
+  });
+
+  it("sends relative changelog links to the repository, keeping app paths and full addresses", () => {
+    const changelog = "https://github.com/jcella-newhaven-edu/unewhaven-kb/blob/dev/";
+    expect(changelogHref("docs/setup.md")).toBe(`${changelog}docs/setup.md`);
+    expect(changelogHref("./docs/setup.md")).toBe(`${changelog}docs/setup.md`);
+    expect(changelogHref("#unreleased")).toBe(`${changelog}CHANGELOG.md#unreleased`);
+    expect(changelogHref("/admin/versions#v0.1.0")).toBe("/admin/versions#v0.1.0");
+    expect(changelogHref("https://example.com/docs")).toBe("https://example.com/docs");
   });
 
   it("names the anchor of each version", () => {

@@ -50,11 +50,24 @@ export function withoutQuery(path: string): string {
   return path.split(/[?#]/, 1)[0];
 }
 
+// Names of the database objects a PostgreSQL error is about. Never its `detail` or `where`, which
+// can hold row values.
+const databaseNameKeys = ["table", "column", "constraint", "routine"] as const;
+const identifierPattern = /^[A-Za-z_][A-Za-z0-9_$]{0,62}$/;
+
 function errorFields(error: Error, depth: number): LogFields {
   const fields: LogFields = { name: error.name, message: scrubText(error.message) };
-  const { code, digest } = error as Error & { code?: unknown; digest?: unknown };
-  // Error codes such as ECONNREFUSED or OAUTH_RESPONSE_BODY_ERROR, never an authorization code.
-  if (typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) fields.code = code;
+  const details = error as Error & Partial<Record<"code" | "digest" | (typeof databaseNameKeys)[number], unknown>>;
+  const { code, digest } = details;
+  // Error codes such as ECONNREFUSED, OAUTH_RESPONSE_BODY_ERROR or a PostgreSQL SQLSTATE such as
+  // 23505, never an authorization code.
+  if (typeof code === "string" && (/^[A-Z][A-Z0-9_]{1,63}$/.test(code) || /^[0-9A-Z]{5}$/.test(code))) {
+    fields.code = code;
+  }
+  for (const key of databaseNameKeys) {
+    const value = details[key];
+    if (typeof value === "string" && identifierPattern.test(value)) fields[key] = value;
+  }
   if (typeof digest === "string") fields.digest = scrubText(digest);
   if (error.cause instanceof Error && depth < maxDepth) fields.cause = errorFields(error.cause, depth + 1);
   return fields;
@@ -120,9 +133,3 @@ export function log(level: LogLevel, message: string, fields?: LogFields): void 
   else if (level === "warn") console.warn(line);
   else console.log(line);
 }
-
-export const logger = {
-  info: (message: string, fields?: LogFields) => log("info", message, fields),
-  warn: (message: string, fields?: LogFields) => log("warn", message, fields),
-  error: (message: string, fields?: LogFields) => log("error", message, fields),
-};

@@ -23,7 +23,7 @@ export type ChangelogRelease = {
 
 export const UNRELEASED = "Unreleased";
 
-export const CHANGE_TYPES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"] as const;
+const CHANGE_TYPES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"] as const;
 
 // https://semver.org/#is-there-a-suggested-regular-expression-regex-to-check-a-semver-string
 const semverPattern =
@@ -33,18 +33,18 @@ const groupHeadingPattern = /^### (.+?)\s*$/;
 const bulletPattern = /^( *)[-*] (.*)$/;
 const linkDefinitionPattern = /^\[[^\]]+\]: \S+$/;
 
-export class ChangelogError extends Error {
+class ChangelogError extends Error {
   constructor(message: string, line?: number) {
     super(line ? `CHANGELOG.md line ${line}: ${message}` : `CHANGELOG.md: ${message}`);
     this.name = "ChangelogError";
   }
 }
 
-export function isSemver(value: string): boolean {
+function isSemver(value: string): boolean {
   return semverPattern.test(value);
 }
 
-export function isIsoDate(value: string): boolean {
+function isIsoDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
   const [year, month, day] = match.slice(1).map(Number);
@@ -83,6 +83,8 @@ function splitVersion(version: string): [number[], string[]] {
 
 // Links may go to http(s) addresses or be relative (/path, #anchor, ./file, docs/file). Anything
 // with another scheme, such as javascript: or mailto:, or a protocol-relative //host, is not a link.
+// The admin pages open /paths in the app and resolve the other relative links against CHANGELOG.md
+// in the repository (changelogHref in lib/build-label.ts).
 export function isSafeHref(href: string): boolean {
   if (!href || /[\s\\<>"'`]/.test(href) || [...href].some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f)) {
     return false;

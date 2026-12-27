@@ -2,6 +2,7 @@
 
 import { getAdminSession } from "@/lib/admin/auth";
 import { isArticleSlug } from "@/lib/admin/validation";
+import { log } from "@/lib/log";
 import { queryRows } from "@/lib/postgres";
 
 export type RevisionTextResult = { bodyText: string } | { error: string; signInRequired?: boolean };
@@ -29,7 +30,7 @@ export async function readArticleRevisionText(slug: unknown, id: unknown): Promi
     );
     return revision ?? { error: "This revision is no longer available. Reload the page." };
   } catch (error) {
-    console.error("Article revision text lookup failed.", error);
+    log("error", "Article revision text lookup failed.", { error });
     return { error: "The revision could not be loaded. Try again." };
   }
 }

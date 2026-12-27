@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { getRecentArticles } from "@/lib/data/articles";
+import { throttledLog } from "@/lib/throttled-log";
 import ArticleList from "./article-list";
 
 // Loaded at request time, so the build needs no database. Optional, so a failed lookup
@@ -8,7 +9,7 @@ import ArticleList from "./article-list";
 export default async function NotFoundSuggestions({ className = "mt-14 border-t border-kb-line pt-8" }: { className?: string }) {
   await connection();
   const suggestions = await getRecentArticles(4).catch((error: unknown) => {
-    console.error("Could not load suggested articles:", error instanceof Error ? error.message : error);
+    throttledLog("error", "Could not load suggested articles.", { error });
     return [];
   });
   if (suggestions.length === 0) return null;

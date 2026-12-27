@@ -137,6 +137,29 @@ describe("log redaction", () => {
     expect(JSON.stringify(line)).not.toContain("at ");
   });
 
+  it("keeps a PostgreSQL error's SQLSTATE code and object names, but not its row details", () => {
+    const error = Object.assign(new Error("duplicate key value violates unique constraint \"articles_pkey\""), {
+      name: "DatabaseError",
+      code: "23505",
+      table: "articles",
+      constraint: "articles_pkey",
+      routine: "_bt_check_unique",
+      detail: "Key (slug)=(secret-draft) already exists.",
+      where: "SQL statement \"INSERT ...\"",
+    });
+    const logged = parse(formatLogLine("error", "Failed.", { error }, now)).error;
+    expect(logged).toEqual({
+      name: "DatabaseError",
+      message: "duplicate key value violates unique constraint \"articles_pkey\"",
+      code: "23505",
+      table: "articles",
+      constraint: "articles_pkey",
+      routine: "_bt_check_unique",
+    });
+    expect(parse(formatLogLine("error", "Failed.", { error: Object.assign(new Error("x"), { code: "40P01" }) }, now)).error)
+      .toMatchObject({ code: "40P01" });
+  });
+
   it("does not log an error code that looks like an authorization code", () => {
     const error = Object.assign(new Error("Failed."), { code: "0.AXYZabc-def" });
     expect(parse(formatLogLine("error", "Failed.", { error }, now)).error).toEqual({ name: "Error", message: "Failed." });

@@ -1,14 +1,23 @@
 name: Release
 
-# When a new version reaches main, tag it and publish a GitHub release with its notes from
-# CHANGELOG.md. Does nothing when the tag for the newest version already exists.
+# When a new version reaches main and CI passes on it, tag it and publish a GitHub release with
+# its notes from CHANGELOG.md. Does nothing when the tag for the newest version already exists.
+#
+# It waits for the "Deployment smoke tests" workflow (lint, types, unit and database tests, build
+# and smoke tests) to succeed on the pushed commit, so a commit that fails CI is never tagged.
+# GitHub reads a workflow_run workflow from the default branch, so a change here takes effect
+# once it is on main. A manual run releases main's newest commit, and only if CI passed on it.
 on:
-  push:
+  workflow_run:
+    workflows: ["Deployment smoke tests"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
+  # For a manual run to look up the CI result of the commit it releases.
+  actions: read
 
 concurrency:
   group: release
@@ -17,14 +26,35 @@ concurrency:
 jobs:
   release:
     name: Tag and publish the release
-    if: github.ref == 'refs/heads/main'
+    # A CI run for a push to main in this repository that passed. Pull requests into main also
+    # run CI, with the pull request's own branch, and are never released.
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+      || github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'main'
+      && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      # The commit CI passed on; for a manual run, main's newest commit.
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - uses: actions/checkout@v6
+      - name: Check that CI passed on the commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deployment-smoke.yml --commit "$RELEASE_SHA" --event push --status success --limit 1 --json databaseId --jq length)
+          if [[ "$passed" != "1" ]]; then
+            echo "::error::Deployment smoke tests have not passed on $RELEASE_SHA, so it can't be released. Wait for them, or fix them and push again."
+            exit 1
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          ref: ${{ env.RELEASE_SHA }}
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "26"
       - id: changelog
@@ -48,6 +78,6 @@ jobs:
           fi
           prerelease=()
           [[ "$VERSION" == *-* ]] && prerelease=(--prerelease)
-          # Creates the tag on the pushed commit along with the release.
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" "${prerelease[@]}" --notes-file "$RUNNER_TEMP/release-notes.md"
+          # Creates the tag on the commit CI passed on, along with the release.
+          gh release create "$tag" --target "$RELEASE_SHA" --title "$tag" "${prerelease[@]}" --notes-file "$RUNNER_TEMP/release-notes.md"
           echo "Published $tag."

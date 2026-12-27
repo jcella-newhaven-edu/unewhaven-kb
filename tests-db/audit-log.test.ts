@@ -11,7 +11,7 @@ import {
   updateArticle,
 } from "@/lib/admin/actions";
 import { createSiteAlert, deleteSiteAlert, endSiteAlert, updateSiteAlert } from "@/lib/admin/alert-actions";
-import { recordAudit, recordAuditNow } from "@/lib/admin/audit";
+import { recordAudit, type AuditActor, type AuditEvent } from "@/lib/admin/audit";
 import { getAdminSession, readAdminSession, saveAdminSignIn, type AdminSession } from "@/lib/admin/auth";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
@@ -49,6 +49,9 @@ type Session = AdminSession & { role: "admin" | "editor" };
 
 /** A topic made by createTopic() as events store it. */
 const titled = (slug: string) => ({ slug, title: `Topic ${slug}` });
+
+/** Records an event in a transaction of its own, to set up the log a test reads. */
+const recordAuditNow = (actor: AuditActor, event: AuditEvent) => withTransaction((client) => recordAudit(client, actor, event));
 
 async function signInAs(role: "admin" | "editor" = "editor", name = role === "admin" ? "Audit Admin" : "Audit Editor") {
   const id = await createEditor(name, role);
@@ -518,10 +521,13 @@ describe("alert actions", () => {
     const soon = dateToWallTime(new Date(Date.now() + 3_600_000));
     const later = dateToWallTime(new Date(Date.now() + 7_200_000));
     await run(createSiteAlert({}, formOf({ severity: "warning", message: "Maintenance tonight", endsAt: soon })));
-    const [{ id, xmin }] = await queryRows<{ id: string; xmin: string }>(
-      "SELECT id::text, xmin::text FROM site_alerts WHERE created_by = $1", [admin.id],
+    const [{ id, xmin, startsAt }] = await queryRows<{ id: string; xmin: string; startsAt: Date }>(
+      "SELECT id::text, xmin::text, starts_at AS \"startsAt\" FROM site_alerts WHERE created_by = $1", [admin.id],
     );
-    await run(updateSiteAlert({}, formOf({ id, updatedToken: xmin, severity: "outage", message: "Maintenance tonight", endsAt: later })));
+    // The edit form sends back the start it shows, to the minute; an unchanged start isn't a change.
+    await run(updateSiteAlert({}, formOf({
+      id, updatedToken: xmin, severity: "outage", message: "Maintenance tonight", startsAt: dateToWallTime(startsAt), endsAt: later,
+    })));
     await run(endSiteAlert({}, formOf({ id })));
     await run(deleteSiteAlert({}, formOf({ id })));
 
@@ -529,7 +535,7 @@ describe("alert actions", () => {
     expect(actions(rows)).toEqual(["alert.created", "alert.updated", "alert.ended", "alert.deleted"]);
     expect(rows.every(({ entityType, entityId, entityLabel }) => entityType === "alert" && entityId === id && entityLabel === "Maintenance tonight")).toBe(true);
     expect(rows[0].details).toMatchObject({ severity: "warning", link: false });
-    expect(rows[1].details).toMatchObject({ changed: ["severity", "startsAt", "endsAt"], severity: { from: "warning", to: "outage" } });
+    expect(rows[1].details).toMatchObject({ changed: ["severity", "endsAt"], severity: { from: "warning", to: "outage" } });
     expect(rows[2].details).toMatchObject({ changed: ["endsAt"] });
     expect(rows[3].details).toMatchObject({ severity: "outage", message: "Maintenance tonight", linkUrl: null, linkText: null });
   });

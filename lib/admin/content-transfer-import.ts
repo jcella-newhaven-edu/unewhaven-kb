@@ -38,18 +38,62 @@ type TransferPlan = {
   revisions: [StoredTopic[], StoredArticle[], StoredRedirect[], StoredImage[], OldSlugUse[]];
 };
 
+/**
+ * New slugs, and in Update mode existing ones whose content differs. An entry that already matches
+ * is skipped, so re-importing a file doesn't move every article's Updated date or add revisions.
+ */
 function selectChanges<Entry extends { slug: string }>(
   incoming: Entry[],
   stored: { slug: string }[],
   mode: TransferMode,
+  unchanged: ReadonlySet<string>,
 ) {
   const existing = new Set(stored.map(({ slug }) => slug));
-  const changes = incoming.filter(({ slug }) => mode === "update" || !existing.has(slug));
+  const changes = incoming.filter(({ slug }) => !existing.has(slug) || (mode === "update" && !unchanged.has(slug)));
   const created = incoming.filter(({ slug }) => !existing.has(slug)).length;
   return {
     changes,
     counts: { created, updated: changes.length - created, skipped: incoming.length - changes.length },
   };
+}
+
+/** Slugs of the file's topics that already have exactly these fields here. */
+async function unchangedTopics(client: PoolClient, topics: Topic[]) {
+  const { rows } = await client.query<{ slug: string }>(
+    `SELECT t.slug
+     FROM jsonb_to_recordset($1::jsonb) AS incoming(
+       slug text, title text, description text, "sortOrder" integer, "parentSlug" text, icon text
+     )
+     JOIN topics t ON t.slug = incoming.slug
+     WHERE t.title = incoming.title AND t.description = incoming.description AND t.sort_order = incoming."sortOrder"
+       AND t.parent_slug IS NOT DISTINCT FROM incoming."parentSlug" AND t.icon = incoming.icon`,
+    [JSON.stringify(topics)],
+  );
+  return new Set(rows.map(({ slug }) => slug));
+}
+
+/**
+ * Slugs of the file's articles that already have this content, topics and publication status here.
+ * Bodies are compared as jsonb, which ignores key order, and topics as sets. Stored topics come
+ * from article_topic_memberships, which counts articles.topic_slug even without an article_topics row.
+ */
+async function unchangedArticles(client: PoolClient, articles: Article[]) {
+  const { rows } = await client.query<{ slug: string }>(
+    `SELECT a.slug
+     FROM jsonb_to_recordset($1::jsonb) AS incoming(
+       slug text, title text, summary text, "topicSlug" text, "additionalTopicSlugs" text[],
+       body jsonb, "bodyText" text, published boolean
+     )
+     JOIN articles a ON a.slug = incoming.slug
+     WHERE a.title = incoming.title AND a.summary = incoming.summary AND a.topic_slug = incoming."topicSlug"
+       AND a.body = incoming.body AND a.body_text = incoming."bodyText" AND a.published = incoming.published
+       AND ARRAY(SELECT topic_slug FROM article_topic_memberships WHERE article_slug = a.slug ORDER BY topic_slug)
+         = ARRAY(SELECT DISTINCT topic_slug
+                 FROM unnest(array_prepend(incoming."topicSlug", incoming."additionalTopicSlugs")) AS chosen(topic_slug)
+                 ORDER BY topic_slug)`,
+    [JSON.stringify(articles)],
+  );
+  return new Set(rows.map(({ slug }) => slug));
 }
 
 async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: TransferMode): Promise<TransferPlan> {
@@ -83,8 +127,14 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
     [articleSlugs],
   );
 
-  const topics = selectChanges(data.topics, storedTopics, mode);
-  const articles = selectChanges(data.articles, storedArticles, mode);
+  const update = mode === "update";
+  const topics = selectChanges(data.topics, storedTopics, mode, update ? await unchangedTopics(client, data.topics) : new Set());
+  const articles = selectChanges(
+    data.articles,
+    storedArticles,
+    mode,
+    update && storedArticles.length ? await unchangedArticles(client, data.articles) : new Set(),
+  );
   const issues = redirects.slice(0, 20).map(({ oldSlug, articleSlug, trashed }) => (trashed
     ? `Article slug “${oldSlug}” is reserved by a redirect to “${articleSlug}”, which is in the trash. `
       + "Restore that article and rename it, or delete it permanently, then import again."

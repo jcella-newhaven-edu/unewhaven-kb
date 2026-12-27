@@ -27,7 +27,7 @@ const sections = [
 ] as const;
 
 // Sections only administrators see. Their pages and actions check the role too.
-const adminOnlySections: ReadonlySet<AdminSection> = new Set(["users", "search-insights", "alerts", "activity", "trash"]);
+const adminOnlySections: ReadonlySet<AdminSection> = new Set(["content-transfer", "users", "search-insights", "alerts", "activity", "trash"]);
 
 // The links look like the Articles page's status tabs (adminStyles.tab): the current page is a
 // raised pill like HeroUI's selected tab, with a bold label and no line under it. The focus outline

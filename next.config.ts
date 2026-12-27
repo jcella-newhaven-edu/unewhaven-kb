@@ -4,6 +4,7 @@ import packageJson from "./package.json";
 import { readChangelog, resolveBuildInfo, resolveVersion } from "./lib/resolve-build-info";
 
 // Headers set here take precedence over the same headers set by route handlers.
+const sitePolicy = "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'";
 const imagePolicy = "default-src 'none'; sandbox; frame-ancestors 'none'";
 // The app uses none of these browser features, so no page or embedded frame may ask for them.
 const permissionsPolicy = [
@@ -51,11 +52,15 @@ export default function nextConfig(phase: string): NextConfig {
     async headers() {
       return [
         {
-          // Every response. The first two stop other sites, including same-site subdomains, from
-          // framing the app.
+          // Every response. frame-ancestors and X-Frame-Options stop other sites, including
+          // same-site subdomains, from framing the app. The policy also blocks plugins and <base>
+          // tags, and keeps form posts on this site: the only plain form posts to the same-origin
+          // sign-out route, which redirects to /admin, and server actions post to the page itself.
+          // Sign-in is a link, not a form. No script-src yet: the static shell is built without a
+          // nonce, so the policy would need hashes or dynamic rendering.
           source: "/:path*",
           headers: [
-            { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+            { key: "Content-Security-Policy", value: sitePolicy },
             { key: "X-Frame-Options", value: "DENY" },
             // Browsers use the declared Content-Type instead of guessing one.
             { key: "X-Content-Type-Options", value: "nosniff" },

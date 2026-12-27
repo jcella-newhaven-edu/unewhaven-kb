@@ -71,7 +71,7 @@ function ImportSummary({ summary, applied }: { summary: TransferSummary; applied
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="grid min-w-0 gap-3 rounded-lg border border-kb-line bg-kb-panel p-3.5 sm:p-4">
-      <h3 id={headingId} className="text-sm font-semibold text-kb-heading" role="status">
+      <h3 id={headingId} className="text-sm font-semibold text-kb-heading">
         {applied ? "Import complete" : "Import preview"}
       </h3>
       <table aria-labelledby={headingId} className="w-full text-sm">
@@ -106,6 +106,14 @@ function ImportSummary({ summary, applied }: { summary: TransferSummary; applied
       </dl>
     </section>
   );
+}
+
+// What the status region reads out, since the summary itself mounts with its content and a live
+// region announces only changes made after it is in the page.
+function summaryAnnouncement(summary: TransferSummary, applied: boolean) {
+  const counts = ([["Topics", summary.topics], ["Articles", summary.articles], ["Redirects", summary.redirects]] as const)
+    .map(([label, { created, updated, skipped }]) => `${label}: ${created} new, ${updated} updated, ${skipped} skipped.`);
+  return [applied ? "Import complete." : "Import preview ready.", ...counts].join(" ");
 }
 
 function ImportForm() {
@@ -196,12 +204,15 @@ function ImportForm() {
           <p className="text-xs text-kb-muted">
             {mode === "skip"
               ? "Only new slugs are added."
-              : "Matching slugs replace the stored content, topic assignments, and publication status."}
+              : "Matching slugs replace the stored content, topic assignments, and publication status. Content that already matches is skipped."}
           </p>
         </div>
 
         {state.stage === "error" && <TransferError problem={state.problem} />}
         {(ready || state.stage === "done") && <ImportSummary summary={state.summary} applied={state.stage === "done"} />}
+        <p role="status" className="sr-only">
+          {(ready || state.stage === "done") && summaryAnnouncement(state.summary, state.stage === "done")}
+        </p>
 
         <div className={adminStyles.formActions}>
           <Button

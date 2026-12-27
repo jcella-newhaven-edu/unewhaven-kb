@@ -53,7 +53,8 @@ export function normalizeSearchQuery(rawQuery: string): string {
  *     "reset pass" finds "Reset your password".
  *
  * Not cached: each query anyone types would get its own entry in the in-memory cache and push
- * out article and topic data. The search dialog's requests are rate-limited at the reverse proxy.
+ * out article and topic data. The search dialog's requests (/api/search) and the results page
+ * (/search) are rate-limited at the reverse proxy.
  */
 export async function searchArticles(rawQuery: string, limit = 8): Promise<SearchResult[]> {
   const query = normalizeSearchQuery(rawQuery).replace(/[“”＂]/g, '"');

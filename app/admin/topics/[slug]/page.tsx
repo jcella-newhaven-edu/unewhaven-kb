@@ -5,6 +5,7 @@ import { listManagedTopics } from "@/lib/admin/topics";
 import { topicUsedByTrash } from "@/lib/trash";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import { adminStyles } from "../../admin-styles";
+import { ClearNoticeQuery } from "../../clear-notice-query";
 import TopicForm from "../editor";
 import { DeleteTopic } from "../delete";
 
@@ -35,6 +36,7 @@ export default function EditAdminTopic({
               <AdminBackLink section="topics" />
             </AdminHeader>
             {query.saved === "1" && <p className={adminStyles.notice} role="status">Topic saved.</p>}
+            <ClearNoticeQuery names={["saved"]} />
             <div className="grid items-start gap-5 min-[48rem]:grid-cols-[minmax(0,48rem)_minmax(14rem,19rem)]">
               <TopicForm
                 key={`${topic.slug}:${topic.updatedToken}`}

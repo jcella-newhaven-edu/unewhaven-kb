@@ -4,6 +4,7 @@ import { getAdminSession, isAdminOrigin } from "@/lib/admin/auth";
 import { articleImageMaxBytes } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
 import { removeOrphanedImages } from "@/lib/admin/image-cleanup";
+import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { readBoundedBody } from "@/lib/request-body";
 
@@ -12,9 +13,9 @@ const requestLimit = articleImageMaxBytes + 16 * 1024;
 async function cleanUpImages() {
   try {
     const removed = await removeOrphanedImages();
-    if (removed) console.info(`Removed ${removed} unused article images.`);
+    if (removed) log("info", "Removed unused article images.", { removed });
   } catch (error) {
-    console.error("Unused article image cleanup failed.", error);
+    log("error", "Unused article image cleanup failed.", { error });
   }
 }
 
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
       return image;
     });
   } catch (error) {
-    console.error("Article image upload failed.", error);
+    log("error", "Article image upload failed.", { error });
     return Response.json({ error: "The image could not be uploaded. Try again." }, { status: 500 });
   }
 

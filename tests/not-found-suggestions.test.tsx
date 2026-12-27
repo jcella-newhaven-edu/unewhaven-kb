@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NotFoundSuggestions from "@/app/not-found-suggestions";
 import { getRecentArticles } from "@/lib/data/articles";
+import { resetThrottledLogs } from "@/lib/throttled-log";
 import { axeViolations } from "./axe";
 
 vi.mock("@/lib/data/articles", () => ({ getRecentArticles: vi.fn() }));
@@ -43,10 +44,18 @@ describe("NotFoundSuggestions", () => {
   });
 
   it("shows nothing, instead of an error page, when the database can't be reached", async () => {
+    resetThrottledLogs();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(getRecentArticles).mockRejectedValue(new Error("connect ECONNREFUSED"));
     expect(await NotFoundSuggestions({})).toBeNull();
-    expect(error).toHaveBeenCalledWith("Could not load suggested articles:", "connect ECONNREFUSED");
+    // One JSON line through lib/log.ts: the error's name and message, without the stack.
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(error.mock.calls[0][0]))).toMatchObject({
+      level: "error",
+      message: "Could not load suggested articles.",
+      error: { name: "Error", message: "connect ECONNREFUSED" },
+    });
+    expect(String(error.mock.calls[0][0])).not.toContain("    at ");
   });
 
   it("has no axe violations", async () => {

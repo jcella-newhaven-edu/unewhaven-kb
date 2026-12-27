@@ -16,6 +16,9 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
 
   return (
     <main className={errorPageStyles.shell}>
+      {/* Error boundaries can't export metadata; React moves this <title> into the head, ahead of
+          the failed page's own, so the tab no longer names a page that didn't load. */}
+      <title>Something went wrong | IT Knowledge Base</title>
       <p className={errorPageStyles.eyebrow}>
         Error
       </p>

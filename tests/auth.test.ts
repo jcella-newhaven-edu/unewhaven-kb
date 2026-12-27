@@ -11,6 +11,7 @@ import {
   signOutAdmin,
 } from "@/lib/admin/auth";
 import { formatLogLine } from "@/lib/log";
+import { resetThrottledLogs } from "@/lib/throttled-log";
 import { queryRows } from "@/lib/postgres";
 
 vi.mock("@/lib/postgres", () => ({ queryRows: vi.fn(), withTransaction: vi.fn() }));
@@ -169,6 +170,45 @@ describe("admin sign-in settings", () => {
     ]) {
       configure({ origin });
       expect(isAdminAuthConfigured(), origin).toBe(false);
+    }
+  });
+
+  it("logs which setting turned sign-in off, never its value", () => {
+    resetThrottledLogs();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const logged = () => error.mock.calls.map(([line]) => JSON.parse(String(line)) as { level: string; message: string });
+    const cases: [Parameters<typeof configure>[0], string][] = [
+      [{ secret: "" }, "Admin sign-in is off: ENTRA_CLIENT_SECRET is not set."],
+      [{ tenant: "", origin: "" }, "Admin sign-in is off: ENTRA_TENANT_ID, ADMIN_ORIGIN are not set."],
+      [{ tenant: "contoso.onmicrosoft.com" }, "Admin sign-in is off: ENTRA_TENANT_ID is not a GUID."],
+      [{ client: "not-a-guid" }, "Admin sign-in is off: ENTRA_CLIENT_ID is not a GUID."],
+      [{ origin: "kb.example.edu" }, "Admin sign-in is off: ADMIN_ORIGIN is not a URL."],
+      [{ origin: "https://user:hunter2@kb.example.edu/kb" }, "Admin sign-in is off: ADMIN_ORIGIN must be an origin only, with no path, query, fragment or user name."],
+      [{ origin: "http://kb.example.edu" }, "Admin sign-in is off: ADMIN_ORIGIN must use https, or http on a loopback address."],
+    ];
+    try {
+      for (const [fields, message] of cases) {
+        error.mockClear();
+        configure({ secret: "very-secret-value", ...fields });
+        expect(isAdminAuthConfigured()).toBe(false);
+        expect(logged(), message).toEqual([expect.objectContaining({ level: "error", message })]);
+        expect(String(error.mock.calls[0][0])).not.toMatch(/very-secret-value|hunter2|contoso|not-a-guid/);
+      }
+
+      // Once a minute at most, however many requests check the settings.
+      error.mockClear();
+      expect(isAdminAuthConfigured()).toBe(false);
+      expect(error).not.toHaveBeenCalled();
+
+      // A site with none of the settings, such as local development, has nothing to report.
+      configure({ tenant: "", client: "", secret: "", origin: "" });
+      expect(isAdminAuthConfigured()).toBe(false);
+      configure();
+      expect(isAdminAuthConfigured()).toBe(true);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      resetThrottledLogs();
     }
   });
 

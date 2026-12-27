@@ -11,6 +11,7 @@ import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-ico
 import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
+import UnsavedChangesWarning from "../unsaved-changes";
 
 const saveNewTopic = keepFormOnFailure(createTopic);
 const saveExistingTopic = keepFormOnFailure(updateTopic);
@@ -23,12 +24,19 @@ export default function TopicForm({
   parentTopics: Pick<ManagedTopic, "slug" | "title">[];
 }) {
   const [result, save, saving] = useActionState(topic ? saveExistingTopic : saveNewTopic, {});
+  const initialIcon = isTopicIcon(topic?.icon) ? topic.icon : defaultTopicIcon;
   const [title, setTitle] = useState(topic?.title ?? "");
   const [slugOverride, setSlugOverride] = useState<string>();
   const [description, setDescription] = useState(topic?.description ?? "");
-  const [icon, setIcon] = useState(isTopicIcon(topic?.icon) ? topic.icon : defaultTopicIcon);
+  const [icon, setIcon] = useState(initialIcon);
   const [parent, setParent] = useState(topic?.parentSlug ?? "");
   const [sortOrder, setSortOrder] = useState(String(topic?.sortOrder ?? 0));
+  const hasUnsavedChanges = title !== (topic?.title ?? "")
+    || (slugOverride !== undefined && slugOverride !== slugFromTitle(title))
+    || description !== (topic?.description ?? "")
+    || icon !== initialIcon
+    || parent !== (topic?.parentSlug ?? "")
+    || sortOrder !== String(topic?.sortOrder ?? 0);
   const errors = result.fieldErrors ?? {};
   const currentParent = topic?.parentSlug;
   const parentOptions = [
@@ -175,6 +183,7 @@ export default function TopicForm({
         </Button>
         <Link className={styles.backLink} href="/admin/topics" prefetch={false}>Cancel</Link>
       </div>
+      <UnsavedChangesWarning active={hasUnsavedChanges} />
     </Form>
   );
 }

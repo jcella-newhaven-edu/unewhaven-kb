@@ -11,7 +11,7 @@ export type BuildInfo = {
   commit: string | null;
 };
 
-export const REPOSITORY_URL = "https://github.com/jcella-newhaven-edu/unewhaven-kb";
+const REPOSITORY_URL = "https://github.com/jcella-newhaven-edu/unewhaven-kb";
 export const RELEASES_URL = `${REPOSITORY_URL}/releases`;
 export const VERSION_HISTORY_PATH = "/admin/versions";
 
@@ -23,8 +23,19 @@ export function commitUrl(commit: string): string {
   return `${REPOSITORY_URL}/commit/${commit}`;
 }
 
-export function releaseUrl(version: string): string {
-  return `${RELEASES_URL}/tag/v${version}`;
+// CHANGELOG.md as the build's commit has it, which always exists. A release tag would 404 on dev
+// builds: the Release workflow tags a version only once it reaches main. Without a commit, the
+// dev branch, where every version is written up before it is released.
+export function changelogUrl(commit: string | null): string {
+  return `${REPOSITORY_URL}/blob/${commit ?? "dev"}/CHANGELOG.md`;
+}
+
+// A link from CHANGELOG.md as the admin pages render it. Root-relative paths such as /admin/versions
+// are app pages. Other relative links, such as docs/setup.md or #unreleased, resolve against
+// CHANGELOG.md on GitHub, as they do there; on an admin page they would land under /admin.
+export function changelogHref(href: string): string {
+  if (/^[a-z][a-z\d+.-]*:/i.test(href) || (href.startsWith("/") && !href.startsWith("//"))) return href;
+  return new URL(href, changelogUrl(null)).href;
 }
 
 // The anchor of a version on the version history page, such as "v0.1.0" or "unreleased".

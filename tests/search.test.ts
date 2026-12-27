@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeSearchQuery } from "@/lib/data/search";
-import { clientAddress, searchMissLabel } from "@/lib/data/search-insights";
+import { clientAddress } from "@/lib/client-hash";
+import { searchMissLabel } from "@/lib/data/search-insights";
 
 describe("normalizeSearchQuery", () => {
   it("collapses whitespace and trims", () => {

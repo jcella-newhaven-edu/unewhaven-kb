@@ -4,9 +4,39 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- When admin sign-in is off because a sign-in setting is missing or invalid, the server log says which one and why, such as `Admin sign-in is off: ENTRA_CLIENT_SECRET is not set.`, at most once a minute. It never logs the value. Nothing is logged when none of the settings is set.
+
 ### Changed
 
 - The **A to Z** page is now called **All guides** in the header, its heading, its breadcrumb and the browser tab. It still lists every guide alphabetically, at the same address (`/articles`). When a search finds nothing, its link reads **See all guides**.
+- **Import / Export** is now for administrators only. Editors no longer see it in the admin menu, and its page and the import and export route refuse them.
+- An import in **Update existing content** mode skips topics and articles that already match the file, so importing the same file again no longer changes their **Updated** date or adds revisions and audit log entries. The preview counts them as skipped.
+- Changing only the review owner or due date of an unpublished article saves just those, without a new revision and without changing its last editor, as it already did for published articles.
+- The topic and service alert forms now ask before you leave with unsaved edits, as the article editor does, and **Move to trash** in the article editor warns that your unsaved edits will be lost.
+- Success messages in the admin area, such as "Saved", no longer come back when you reload the page or open its address again.
+- The release link in **What's new** now reads, for example, "v0.5.0 notes on GitHub" and opens that version's notes in `CHANGELOG.md`, which exist on dev builds too, instead of a release that exists only once the version reaches `main`.
+- The **Release** workflow now runs only after CI passes on a push to `main`, and tags the commit CI checked. A manual run releases `main`'s newest commit only if CI passed on it. The change takes effect once `release.yml` is on `main`.
+- CI's production smoke test job is now called **Production build smoke test** instead of **PostgreSQL fresh**. Update any branch protection rule that requires the old check.
+- Server errors from admin actions and routes are now logged as JSON lines like the rest of the app's log, with a database error's SQLSTATE code (such as `23505`) and the table, column or constraint it names, and a failure that repeats on every public request, such as search while the database is down, is logged at most once a minute with a count of the lines skipped.
+
+### Fixed
+
+- The not-found and error pages now have their own browser tab titles, "Page not found" and "Something went wrong", instead of keeping the previous page's.
+- Editing a service alert whose start was left as "now" no longer moves its start time or records a start time change in the audit log when only the message changed.
+- **Version history** no longer fails to open from an address with a malformed `#` part.
+- Relative links in the changelog now open on GitHub instead of under `/admin` in **What's new** and **Version history**.
+- The search results page quotes and fills in the search box with the query as it was searched, with extra spaces removed and cut to 100 characters, and treats a query of only spaces or NUL characters as no query.
+- The search dialog highlights matching words only where a word starts, as the search matches them, so "on" is no longer highlighted inside "phone".
+- Opening a link in a new tab or window, with a modifier key or another mouse button, no longer moves keyboard focus on the next topic page this tab shows, such as after going Back, as if you had followed the link here.
+- Search result titles are now headings one level below the result count, so screen readers list them under it. The import summary heading is a heading again, and screen readers announce the import or preview result separately.
+
+### Security
+
+- The `Content-Security-Policy` header now also blocks plugins (`object-src 'none'`) and `<base>` tags (`base-uri 'none'`), and only lets forms submit to this site (`form-action 'self'`).
+- The `/search` results page is now rate-limited at Nginx Proxy Manager with the search dialog's requests, 10 a second with a burst of 50 per client between them. Existing Nginx Proxy Manager instances need the new `/search` line in `http_top.conf` (see "Rate limits" in the README).
+- GitHub Actions in the workflows are pinned to full commit SHAs instead of version tags.
 
 ## [0.5.0] - 2026-12-27
 

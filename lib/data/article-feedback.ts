@@ -7,7 +7,7 @@ import { clientHash } from "@/lib/client-hash";
 import { queryRows } from "@/lib/postgres";
 
 /** Days of counts kept, today included. Older rows are deleted when feedback is recorded or read. */
-export const FEEDBACK_RETENTION_DAYS = 400;
+const FEEDBACK_RETENTION_DAYS = 400;
 /** Days the admin report covers, today included. */
 export const FEEDBACK_REPORT_DAYS = 30;
 /**

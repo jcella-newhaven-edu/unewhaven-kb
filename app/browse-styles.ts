@@ -13,7 +13,4 @@ export const browseStyles = {
   intro: `mt-3 ${introText}`,
   introText,
   status: "mt-6 max-w-[50.625rem] text-sm leading-normal text-kb-muted wrap-anywhere",
-  summary: "mt-[0.3rem] block text-sm leading-[1.45] text-kb-muted",
-  meta: "mt-[0.3rem] block text-[0.8125rem] leading-[1.45] text-kb-muted",
-  arrow: "size-4 flex-none text-kb-muted",
 };

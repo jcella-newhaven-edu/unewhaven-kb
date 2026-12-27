@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import AdminError from "@/app/admin/error";
 import ErrorPage from "@/app/error";
+import { metadata as notFoundMetadata } from "@/app/not-found";
 import NoResults from "@/app/search/no-results";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
 import { axeViolations } from "./axe";
@@ -44,9 +46,30 @@ describe("the error page", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
+  it("gives the tab its own title instead of keeping the failed page's", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    document.title = "Printing | IT Knowledge Base";
+    render(<ErrorPage error={new Error("Database down")} retry={() => {}} />);
+    expect(document.title).toBe("Something went wrong | IT Knowledge Base");
+  });
+
+  it("gives a failed admin page the same tab title", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    document.title = "Version history";
+    render(<AdminError error={new Error("Database down")} retry={() => {}} />);
+    expect(document.title).toBe("Something went wrong | IT Knowledge Base");
+  });
+
   it("has no axe violations", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { container } = render(<ErrorPage error={new Error("Database down")} retry={() => {}} />);
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("the 404 page", () => {
+  it("has its own tab title, not the home page's", () => {
+    // The root layout's title template turns this into "Page not found | IT Knowledge Base".
+    expect(notFoundMetadata).toEqual({ title: "Page not found" });
   });
 });

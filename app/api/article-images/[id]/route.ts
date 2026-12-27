@@ -3,6 +3,7 @@ import { getAdminSession } from "@/lib/admin/auth";
 import { isArticleImageId } from "@/lib/article-media";
 import { articleImageLookupQuery } from "@/lib/article-media-server";
 import { queryRows } from "@/lib/postgres";
+import { throttledLog } from "@/lib/throttled-log";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 // Caches must check each use, which costs a 304 at most, so unpublishing an image takes effect at once.
@@ -31,7 +32,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   } catch (error) {
     unstable_rethrow(error);
     // A database outage is temporary, so it is not cached as a missing image.
-    console.error("Article image lookup failed.", error);
+    throttledLog("error", "Article image lookup failed.", { error });
     return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }

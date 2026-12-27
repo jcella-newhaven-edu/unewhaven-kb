@@ -1,8 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { errorPageStyles } from "./error-styles";
 import NotFoundSuggestions from "./not-found-suggestions";
+
+// Its own tab title, so a broken link isn't announced with the home page's name.
+export const metadata: Metadata = { title: "Page not found" };
 
 // Shown when a page calls notFound() (e.g. an article that doesn't exist) and for any URL
 // that matches no route. Renders inside the root layout, so the navbar and footer stay.

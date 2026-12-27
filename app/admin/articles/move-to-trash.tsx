@@ -18,12 +18,15 @@ export function MoveToTrash({
   updatedToken,
   draftToken = "",
   compact = false,
+  hasUnsavedChanges = false,
 }: {
   slug: string;
   title: string;
   updatedToken: string;
   draftToken?: string;
   compact?: boolean;
+  /** In the editor: edits that aren't saved, which don't go to the trash with the article. */
+  hasUnsavedChanges?: boolean;
 }) {
   const [result, submit, pending] = useActionState(moveToTrash, {});
 
@@ -64,6 +67,7 @@ export function MoveToTrash({
                         An administrator can restore it from Trash for {TRASH_RETENTION_DAYS} days, with its history and
                         working draft. After that it is deleted permanently.
                       </p>
+                      {hasUnsavedChanges && <p className="mt-3">Your unsaved edits in this editor will be lost.</p>}
                       {result.error && (
                         <AdminFeedback status="danger" className="mt-3">
                           {result.error}

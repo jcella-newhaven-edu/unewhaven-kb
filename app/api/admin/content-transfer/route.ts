@@ -6,6 +6,7 @@ import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
 import { transferMaxBytes, transferMaxMiB, type TransferResponse } from "@/lib/admin/content-transfer-types";
 import { isArticleSlug } from "@/lib/admin/validation";
+import { log } from "@/lib/log";
 import { readBoundedBody } from "@/lib/request-body";
 
 const privateHeaders = {
@@ -17,8 +18,12 @@ function json(payload: TransferResponse, status = 200) {
   return Response.json(payload, { status, headers: privateHeaders });
 }
 
+// Import and export are for administrators only: an import can rewrite topics, redirects and
+// publication status across the site, and an export holds every draft.
+const adminOnly = (action: "import" | "export") => json({ error: `Only administrators can ${action} content.` }, 403);
+
 // The export page downloads with fetch(). Refuse <img> and other embedded loads, which a page could
-// use to make a signed-in editor's browser start large exports, and requests from other sites.
+// use to make a signed-in administrator's browser start large exports, and requests from other sites.
 function isPageDownload(request: Request) {
   const dest = request.headers.get("sec-fetch-dest");
   const site = request.headers.get("sec-fetch-site");
@@ -32,8 +37,9 @@ export async function GET(request: Request) {
   }
   const session = await getAdminSession();
   if (!session) {
-    return json({ error: "Sign in with an editorial account to export content.", signInRequired: true }, 403);
+    return json({ error: "Sign in with an administrator account to export content.", signInRequired: true }, 403);
   }
+  if (session.role !== "admin") return adminOnly("export");
 
   const query = new URL(request.url).searchParams;
   const scope = query.get("scope") ?? "all";
@@ -56,16 +62,17 @@ export async function GET(request: Request) {
       },
     });
   } catch (error) {
-    console.error("Knowledge base export failed.", error);
+    log("error", "Knowledge base export failed.", { error });
     return json({ error: "The export could not be created. Try again." }, 500);
   }
 }
 
 export async function POST(request: Request) {
-  const signIn = "Sign in with an editorial account to import content.";
+  const signIn = "Sign in with an administrator account to import content.";
   if (!isAdminOrigin(request)) return json({ error: signIn }, 403);
   const session = await getAdminSession();
   if (!session) return json({ error: signIn, signInRequired: true }, 403);
+  if (session.role !== "admin") return adminOnly("import");
 
   const query = new URL(request.url).searchParams;
   const phase = query.get("phase");
@@ -101,7 +108,7 @@ export async function POST(request: Request) {
   try {
     result = await planContentTransfer(parsed.data, mode, session.id, digest, token);
   } catch (error) {
-    console.error("Knowledge base import failed.", error);
+    log("error", "Knowledge base import failed.", { error });
     return json({ error: "The import could not be completed. Preview the file again." }, 500);
   }
   if ("error" in result) return json(result, phase === "apply" ? 409 : 422);

@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
-import { clientAddress, clientHash } from "@/lib/client-hash";
+import { clientHash } from "@/lib/client-hash";
 import { queryRows } from "@/lib/postgres";
 
 const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
@@ -23,8 +23,6 @@ export function searchMissLabel(query: string) {
 // Client hashes are kept for one day; see lib/client-hash.ts.
 const labelsPerClient = 10;
 const labelsPerDay = 500;
-
-export { clientAddress };
 
 export async function recordSearchMiss(rawQuery: string, forwardedFor: string | null) {
   const label = searchMissLabel(rawQuery);

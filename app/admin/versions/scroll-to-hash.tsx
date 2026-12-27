@@ -6,7 +6,13 @@ import { useEffect } from "react";
 // its target exists and Next.js gives up on the hash. Scroll to it once the list has rendered.
 export function ScrollToHash() {
   useEffect(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    const hash = window.location.hash.slice(1);
+    let id = hash;
+    try {
+      id = decodeURIComponent(hash);
+    } catch {
+      // A malformed escape such as #%E0 can't name a version; look it up as typed.
+    }
     if (id) document.getElementById(id)?.scrollIntoView();
   }, []);
   return null;

@@ -17,6 +17,7 @@ import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords } from "@/components/text-wrap";
 import { resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { getTopics } from "@/lib/data/topics";
+import { throttledLog } from "@/lib/throttled-log";
 
 const commonTasks = [
   {
@@ -79,7 +80,7 @@ function HeroArtwork() {
 // database and the rest of the page stays in the static shell. Each section handles its own
 // lookup failure, so the hero, search and help links still show during a database outage.
 function logSectionError(section: string, error: unknown) {
-  console.error(`Could not load home page ${section}:`, error instanceof Error ? error.message : error);
+  throttledLog("error", `Could not load home page ${section}.`, { error });
 }
 
 async function TopicCards() {
