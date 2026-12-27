@@ -566,7 +566,9 @@ export default function AdminArticleForm({
       {/* Save and Review and publish also sit in a bar along the bottom of the window: below 58rem
           the Publication card is below the body, and from 58rem it scrolls away with the page.
           From 58rem the bar is hidden while the card's Save button is wholly on screen, so the
-          same buttons don't show twice, unless focus is in the bar. It's last in the form, so once
+          same buttons don't show twice, unless focus is in the bar or the review dialog is open:
+          focus moves into the dialog, and when it closes it goes back to the button that opened
+          it, which must still be shown or focus would fall to the page. It's last in the form, so once
           scrolled to the end it takes its own space and covers nothing. The buttons are the same
           ones as in the Publication card: one submits the form, the other opens the same review
           dialog. */}
@@ -574,7 +576,7 @@ export default function AdminArticleForm({
         role="group"
         aria-label="Save and publish"
         data-kb-sticky-actions=""
-        data-card-save-in-view={cardSaveInView || undefined}
+        data-card-save-in-view={(cardSaveInView && !reviewOpen) || undefined}
         className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] min-[58rem]:data-card-save-in-view:not-focus-within:hidden"
       >
         {barStatus && <p className={`basis-full text-[.8125rem] ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}

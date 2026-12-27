@@ -15,6 +15,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - Image files are flushed to disk before their records are saved, so a power cut during an upload, import or the move from the database can't leave a record whose file is empty or missing.
 - **Deploying:** needs database migration `018`, applied before the new app starts, as in the runbook's routine deploy. Compose creates the `article-images` volume on the next `up`. Back up the PostgreSQL volume and the image volume together from now on: each needs the other. Once this version has started, rolling back to 0.6.x shows every uploaded image as missing, because older releases read image bytes from the database; fix forward instead. The server must have an x86-64-v2 CPU (SSE4.2 and POPCNT) for sharp, the image library; on a virtual machine, use the `host` CPU type or `x86-64-v2`, not Proxmox's older `kvm64` or `qemu64`. Without it, uploads fail but the rest of the site keeps working. See "Uploaded images" in the README and `deploy/RUNBOOK.md`.
 
+### Fixed
+
+- The **Publication** card in the article editor no longer sticks to the top of the window on wide screens, where it covered **Article settings**, **Review schedule**, the history cards and **Move to trash** as you scrolled. It now scrolls with the page, and **Save** and **Review and publish** appear in the bar along the bottom of the window whenever the card's **Save** button is out of view. The bar stays shown while the review dialog it opened is open, so closing the dialog returns focus to its button.
+
 ### Security
 
 - New uploads no longer keep their EXIF, GPS location, XMP, IPTC or colour profile data, nor comments, unknown chunks or data after the image, so a photo from a phone doesn't publish where it was taken or with what device. An upload is stored as it was sent only after a check of its structure finds nothing but the image in it. Images uploaded before this release keep theirs.

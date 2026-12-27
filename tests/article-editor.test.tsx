@@ -228,16 +228,23 @@ describe("AdminArticleForm", () => {
     renderForm(vpnArticle);
     await bodyEditor();
 
-    const open = within(actionBar()).getByRole("button", { name: "Review and publish" });
+    // Kept from before the dialog opens: the dialog hides the rest of the page from role queries.
+    const bar = actionBar();
+    const open = within(bar).getByRole("button", { name: "Review and publish" });
     expect(open.getAttribute("aria-haspopup")).toBe("dialog");
+    // The card starts on screen, which would hide the bar from 58rem once focus leaves it.
+    expect(bar.hasAttribute("data-card-save-in-view")).toBe(true);
     await user.click(open);
     const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    // Focus is in the dialog now, so the bar stays shown for focus to come back to.
+    expect(bar.hasAttribute("data-card-save-in-view")).toBe(false);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(within(dialog).getByRole("button", { name: "Publish article" }).getAttribute("type")).toBe("submit");
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(open));
+    expect(bar.hasAttribute("data-card-save-in-view")).toBe(true);
   });
 
   it("wraps a long title and saves a draft on Enter in it, as the one-line field did", async () => {
