@@ -4,9 +4,22 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- An **A to Z** page (`/articles`, where **All guides** was) listing every published guide once, by title, under the letter it starts with, in up to three columns. A row of letters at the top jumps to each letter, letters with no guides are greyed out, and each letter has a **Back to letters** link. Accents are ignored, so "École" is listed under E, and titles that start with a number are listed under 0–9.
+
 ### Changed
 
-- The topic chosen in the **All guides** topic list is marked by its shaded background and bold text only, without the blue bar on its left edge.
+- **Topics** now shows what **All guides** showed: the topic list, with the number of guides in each, beside every published guide's title, grouped under its topics and subtopics. Each topic's page, such as `/topics/printing`, is the same view with that topic chosen and its name as the page heading, and the breadcrumb reads, for example, "Home › Topics › Printing". Topic pages no longer show each guide's summary, so more guides fit on the screen.
+- The header links are now **Topics**, **A to Z** and **Help Desk**. On an article, the header marks **Topics**, where articles are filed, as the section you're in.
+- On the home page, the link beside **Browse by topic** is now **All topics** and goes to **Topics**.
+- When a search finds nothing, the **See all guides** link is now **Browse guides A to Z**.
+- The topic chosen in the topic list is marked by its shaded background and bold text only, without the blue bar on its left edge.
+- After choosing a topic, keyboard focus moves to the same topic in the new topic list, or, after any other link to a topic page (including the home page topic cards and an article's breadcrumb), to the new page heading, so screen readers end on the new topic's name. Screen readers no longer hear a separate "Showing …" message. The topic list's heading is now **Choose a topic**, so it doesn't repeat the **Topics** page heading.
+
+### Removed
+
+- **All guides**. Links to a topic on it, such as `/articles?topic=printing`, now go to that topic's page, `/topics/printing`.
 
 ## [0.4.0] - 2026-12-26
 

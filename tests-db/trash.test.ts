@@ -29,7 +29,6 @@ import { listArticleFeedback, recordArticleFeedback } from "@/lib/data/article-f
 import {
   getAllArticles,
   getArticle,
-  getArticlesByTopics,
   getRecentArticles,
   resolvePublishedArticleSlugs,
 } from "@/lib/data/articles";
@@ -259,7 +258,6 @@ describe("a trashed article", () => {
     expect(await getArticle(slug)).toBeNull();
     expect(await getArticle(oldSlug)).toBeNull();
     expect(await resolvePublishedArticleSlugs([slug, oldSlug])).toEqual([]);
-    expect((await getArticlesByTopics([primary])).map((article) => article.slug)).not.toContain(slug);
     expect((await getAllArticles()).map((article) => article.slug)).not.toContain(slug);
     expect((await getRecentArticles(1000)).map((article) => article.slug)).not.toContain(slug);
     expect(await searchArticles("Unique trashed zebra")).toEqual([]);

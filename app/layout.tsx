@@ -6,6 +6,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SiteAlerts from "@/components/SiteAlerts";
 import AppRouterProvider from "@/components/AppRouterProvider";
+import LinkChoiceRecorder from "@/components/LinkChoice";
 import { SearchProvider } from "@/components/SearchDialog";
 import { themeScript } from "@/lib/theme";
 
@@ -54,6 +55,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </SearchProvider>
           <Footer />
         </AppRouterProvider>
+        {/* Remembers the last link clicked, for pages that move focus after a navigation. */}
+        <LinkChoiceRecorder />
       </body>
     </html>
   );

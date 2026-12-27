@@ -84,18 +84,6 @@ export async function getTopics(): Promise<TopicTree[]> {
     });
 }
 
-/** Subtopics of a topic, in display order. */
-export async function getSubtopics(parentSlug: string) {
-  "use cache";
-  cacheLife("days");
-  cacheTag("topics", `topic:${parentSlug}`);
-
-  return queryRows<Topic>(
-    `SELECT ${topicFields} FROM topics WHERE parent_slug = $1 ORDER BY sort_order, title, slug`,
-    [parentSlug],
-  );
-}
-
 /**
  * The topic and, for a subtopic, its parent, outermost first, e.g. [Email, Distribution Lists].
  * Empty if the topic doesn't exist. Used for breadcrumbs.

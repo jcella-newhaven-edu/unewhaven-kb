@@ -1,8 +1,9 @@
-// Shapes the All guides page: every published guide grouped by topic and subtopic, and the topic
-// chosen with ?topic=. Pure functions with no server imports, so they can be tested directly.
-import { guideHref } from "./guides-href";
+// Shapes the Topics pages: every published guide grouped by topic and subtopic, and the topic
+// chosen by /topics/<slug>. Pure functions with no server imports, so they can be tested directly.
+import { guideHref, type GuideLink } from "@/lib/browse-links";
 
-export type GuideLink = { slug: string; title: string; href: string };
+export { guideCount } from "@/lib/browse-links";
+export type { GuideLink };
 
 export type SubtopicGroup = { slug: string; title: string; icon: string; description: string; guides: GuideLink[] };
 
@@ -76,15 +77,14 @@ export function groupGuides(tree: readonly TreeTopic[], guides: readonly GuideIn
   return { topics, otherGuides, total: unique.length };
 }
 
-
 export type Selection<T, S> =
   | { kind: "all" }
   | { kind: "topic"; topic: T }
   | { kind: "subtopic"; topic: T; subtopic: S }
-  /** ?topic= names no topic in the tree: every guide is shown, with a message. */
+  /** The slug names no topic in the tree: the topic page is a 404. */
   | { kind: "unknown"; slug: string };
 
-/** The topic or subtopic that ?topic= names. No value, or an empty one, means all guides. */
+/** The topic or subtopic a slug names. No slug, or an empty one, means every topic. */
 export function selectTopic<T extends { slug: string; subtopics: readonly { slug: string }[] }>(
   tree: readonly T[],
   slug: string | undefined,
@@ -120,10 +120,3 @@ export function visibleTopics(topics: readonly TopicGroup[], selection: Selectio
       subtopics: topic.subtopics.filter((s) => s.guides.length > 0 || s.slug === chosenSubtopic),
     }));
 }
-
-/** The first value of a search parameter that may be repeated (?topic=a&topic=b). */
-export function firstParam(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-export const guideCount = (n: number) => `${n} ${n === 1 ? "guide" : "guides"}`;

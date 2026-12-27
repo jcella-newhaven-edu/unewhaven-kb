@@ -201,10 +201,10 @@ export default function Home() {
             <div className="mb-4.25 flex items-baseline justify-between gap-2.5">
               <h2 id="topics-heading" className={sectionHeading}>Browse by topic</h2>
               <Link
-                href="/articles"
+                href="/topics"
                 className={`inline-flex items-center gap-1.5 text-sm font-[650] whitespace-nowrap text-link underline-offset-4 hover:underline ${linkFocus}`}
               >
-                All guides <ArrowRightIcon aria-hidden="true" className="size-4 flex-none" />
+                All topics <ArrowRightIcon aria-hidden="true" className="size-4 flex-none" />
               </Link>
             </div>
             <Suspense fallback={<p className="mt-1 text-sm leading-[1.48] text-kb-muted">Loading topics…</p>}>

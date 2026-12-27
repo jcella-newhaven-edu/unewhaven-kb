@@ -6,7 +6,6 @@ import { SearchProvider } from "@/components/SearchDialog";
 import { IT_SUPPORT_URL } from "@/lib/site-links";
 import { axeViolations } from "./axe";
 
-const query = vi.hoisted(() => ({ search: "" }));
 const router = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),
 }));
@@ -15,7 +14,6 @@ vi.mock("next/navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/navigation")>(),
   useRouter: () => router,
   usePathname: () => "/",
-  useSearchParams: () => new URLSearchParams(query.search),
 }));
 vi.mock("@/app/search/actions", () => ({ submitSearch: vi.fn() }));
 
@@ -33,24 +31,24 @@ async function openMenu() {
   return { user, dialog: await screen.findByRole("dialog", { name: "Navigation menu" }) };
 }
 
+const item = (label: string) => NAV_ITEMS.find((navItem) => navItem.label === label)!;
+
 describe("navCurrent", () => {
   it.each([
-    ["/topics", "/topics", "page"],
-    ["/topics", "/topics/wifi-network", "true"],
-    ["/articles", "/articles", "page"],
-    ["/articles", "/articles/connect-to-campus-wifi", "true"],
-    ["/topics", "/topicsx", undefined],
-    ["/topics", "/articles", undefined],
-    ["/topics", null, undefined],
-    [IT_SUPPORT_URL, "/", undefined],
-  ])("marks %s on %s as %s", (href, pathname, expected) => {
-    expect(navCurrent(href, pathname)).toBe(expected);
-  });
-
-  it("marks a section's page narrowed to a topic as inside the section, not the page itself", () => {
-    expect(navCurrent("/articles", "/articles", "printing")).toBe("true");
-    expect(navCurrent("/articles", "/articles", "")).toBe("page");
-    expect(navCurrent("/topics", "/articles", "printing")).toBeUndefined();
+    ["Topics", "/topics", "page"],
+    ["Topics", "/topics/wifi-network", "true"],
+    // Articles are filed under topics.
+    ["Topics", "/articles/connect-to-campus-wifi", "true"],
+    ["Topics", "/articles", undefined],
+    ["Topics", "/topicsx", undefined],
+    ["Topics", null, undefined],
+    ["A to Z", "/articles", "page"],
+    ["A to Z", "/articles/connect-to-campus-wifi", undefined],
+    ["A to Z", "/topics", undefined],
+    ["A to Z", "/articlesx", undefined],
+    ["Help Desk", "/", undefined],
+  ])("marks %s on %s as %s", (label, pathname, expected) => {
+    expect(navCurrent(item(label), pathname)).toBe(expected);
   });
 });
 
@@ -58,58 +56,27 @@ describe("Navbar", () => {
   it("uses one name per destination, and Help Desk is the IT Support page", () => {
     expect(NAV_ITEMS.map(({ label, href }) => [label, href])).toEqual([
       ["Topics", "/topics"],
-      ["All guides", "/articles"],
+      ["A to Z", "/articles"],
       ["Help Desk", IT_SUPPORT_URL],
     ]);
   });
 
-  it("shows every item in the desktop nav, marking the section you're in", () => {
-    renderNavbar("/articles/connect-to-campus-wifi");
+  it.each([
+    ["/topics", "page", null],
+    ["/topics/wifi-network", "true", null],
+    ["/articles", null, "page"],
+    ["/articles/connect-to-campus-wifi", "true", null],
+  ])("on %s marks Topics %s and A to Z %s, underlining the marked link", (pathname, topics, aToZ) => {
+    renderNavbar(pathname);
     expect(linkSummary(desktopNav())).toEqual([
-      ["Topics", "/topics", null],
-      ["All guides", "/articles", "true"],
+      ["Topics", "/topics", topics],
+      ["A to Z", "/articles", aToZ],
       ["Help Desk", IT_SUPPORT_URL, null],
     ]);
-  });
-
-  it("marks a section's own page as the current page", () => {
-    renderNavbar("/topics");
-    expect(within(desktopNav()).getByRole("link", { name: "Topics" }).getAttribute("aria-current")).toBe("page");
-  });
-
-  it("marks All guides as the section, underlined, when it's narrowed to a topic", () => {
-    query.search = "topic=printing";
-    try {
-      renderNavbar("/articles");
-      const link = within(desktopNav()).getByRole("link", { name: "All guides" });
-      expect(link.getAttribute("aria-current")).toBe("true");
-      expect(link.className).toContain("underline");
-    } finally {
-      query.search = "";
+    for (const link of within(desktopNav()).getAllByRole("link")) {
+      expect(link.className.split(" ").includes("underline")).toBe(link.hasAttribute("aria-current"));
     }
-  });
-
-  it.each(["topic=", "utm_source=newsletter", "topic=&utm_source=newsletter"])(
-    "keeps All guides as the current page when the query doesn't narrow it (?%s)",
-    (search) => {
-      query.search = search;
-      try {
-        renderNavbar("/articles");
-        expect(within(desktopNav()).getByRole("link", { name: "All guides" }).getAttribute("aria-current")).toBe("page");
-      } finally {
-        query.search = "";
-      }
-    },
-  );
-
-  it("doesn't read ?topic= on Topics, which it doesn't narrow", () => {
-    query.search = "topic=printing";
-    try {
-      renderNavbar("/topics");
-      expect(within(desktopNav()).getByRole("link", { name: "Topics" }).getAttribute("aria-current")).toBe("page");
-    } finally {
-      query.search = "";
-    }
+    expect(desktopNav().querySelectorAll("[aria-current=page]").length).toBeLessThanOrEqual(1);
   });
 
   it("names the home link by its visible text", () => {
@@ -157,7 +124,7 @@ describe("Navbar", () => {
     const nav = within(dialog).getByRole("navigation", { name: "Main navigation" });
     expect(linkSummary(nav)).toEqual([
       ["Topics", "/topics", "true"],
-      ["All guides", "/articles", null],
+      ["A to Z", "/articles", null],
       ["Help Desk", IT_SUPPORT_URL, null],
     ]);
     expect(within(nav).getByRole("link", { name: "Help Desk" }).querySelector("svg[aria-hidden='true']")).not.toBeNull();
@@ -177,7 +144,7 @@ describe("Navbar", () => {
   it("closes the phone menu when a link is chosen", async () => {
     renderNavbar("/");
     const { user, dialog } = await openMenu();
-    const link = within(dialog).getByRole("link", { name: "All guides" });
+    const link = within(dialog).getByRole("link", { name: "A to Z" });
     link.addEventListener("click", (event) => event.preventDefault());
     await user.click(link);
     expect(screen.queryByRole("dialog", { name: "Navigation menu" })).toBeNull();

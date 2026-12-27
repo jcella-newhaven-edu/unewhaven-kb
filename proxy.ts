@@ -36,11 +36,30 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+/**
+ * /articles?topic=<slug> was a topic's list on the All guides page in 0.4.0; it is now the topic's
+ * own page, /topics/<slug>. The topic parameter is dropped and any other query kept. An empty
+ * ?topic= is left on /articles, the A to Z page. next.config.js redirects can't do this: they
+ * pass the whole query on, so the new address would keep ?topic=.
+ */
+function oldTopicListRedirect(request: NextRequest) {
+  const topic = request.nextUrl.searchParams.get("topic");
+  if (!topic) return NextResponse.next();
+  // "." and ".." would be dot segments in the new path, so the redirect would land on /topics or
+  // the home page, and browsers keep a 308. No topic has either slug, so it's a 404 instead.
+  if (topic === "." || topic === "..") return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
+  const url = request.nextUrl.clone();
+  url.pathname = `/topics/${encodeURIComponent(topic)}`;
+  url.searchParams.delete("topic");
+  return NextResponse.redirect(url, 308);
+}
+
 // Article and topic pages stream with a 200 status once rendering starts, so check the slug
 // here first: renamed articles get a permanent redirect and unknown slugs a real 404.
 // If the lookup fails the request goes through and the page does the same checks.
 export async function proxy(request: NextRequest) {
   if (request.method !== "GET" && request.method !== "HEAD") return NextResponse.next();
+  if (request.nextUrl.pathname === "/articles") return oldTopicListRedirect(request);
 
   const [, section, encodedSlug] = request.nextUrl.pathname.split("/");
   let slug: string;
@@ -79,6 +98,8 @@ export const config = {
   // Router prefetches skip the lookup; the navigation that follows still runs it. A prefetch
   // always has the RSC header too, so a page request that only adds the prefetch header is checked.
   matcher: [
+    // Only old topic links, so the A to Z page itself never waits for the proxy.
+    { source: "/articles", has: [{ type: "query", key: "topic" }] },
     { source: "/articles/:slug", missing: [{ type: "header", key: "next-router-prefetch" }] },
     { source: "/articles/:slug", missing: [{ type: "header", key: "rsc" }] },
     { source: "/topics/:topic", missing: [{ type: "header", key: "next-router-prefetch" }] },

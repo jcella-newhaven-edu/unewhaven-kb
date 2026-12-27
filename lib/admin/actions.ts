@@ -248,13 +248,14 @@ function refreshArticle(slug: string, affectedTopics: string[], aliases: string[
   for (const topic of new Set(affectedTopics)) {
     const tag = `topic:${topic}`;
     if (tag.length <= 256) updateTag(tag);
-    const path = `/topics/${encodeURIComponent(topic)}`;
-    if (path.length <= 1024) revalidatePath(path);
   }
 
   revalidatePath("/");
+  // The A to Z page.
   revalidatePath("/articles");
+  // Every topic's page lists the topics with their guide counts, so all of them change, not only affectedTopics'.
   revalidatePath("/topics");
+  revalidatePath("/topics/[topic]", "page");
   revalidatePath("/search");
   revalidatePath("/api/search");
   revalidatePath("/_not-found");

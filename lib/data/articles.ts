@@ -65,21 +65,6 @@ export async function resolvePublishedArticleSlugs(slugs: string[]) {
   );
 }
 
-/** Published articles in any of several topics (e.g. a topic and its subtopics), A to Z. */
-export async function getArticlesByTopics(topicSlugs: string[]) {
-  "use cache";
-  cacheLife("days");
-  cacheTag("articles", ...topicSlugs.map((s) => `topic:${s}`));
-
-  return queryRows<ArticleSummary>(
-    `SELECT ${summaryFields} FROM articles a
-     WHERE a.published AND EXISTS (
-       SELECT 1 FROM article_topic_memberships m WHERE m.article_slug = a.slug AND m.topic_slug = ANY($1::text[])
-     ) ORDER BY a.title, a.slug`,
-    [topicSlugs],
-  );
-}
-
 /** Every published article, A to Z. */
 export async function getAllArticles() {
   "use cache";

@@ -1,37 +1,34 @@
 "use client";
 
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Button, Popover } from "@heroui/react";
 import { ArrowUpRightIcon, Bars3Icon, BookOpenIcon } from "@heroicons/react/24/outline";
 import { IT_SUPPORT_URL } from "@/lib/site-links";
 import { NavbarSearchTrigger } from "./SearchDialog";
 import ThemeToggle from "./ThemeToggle";
 
-/** The site's main links, in the order both the desktop nav and the phone menu show them. */
+/**
+ * The site's main links, in the order both the desktop nav and the phone menu show them. within
+ * lists the paths of pages inside a section: articles are filed under topics, and their
+ * breadcrumb leads back to their topic, so an article page marks Topics, not A to Z.
+ */
 export const NAV_ITEMS = [
-  { label: "Topics", href: "/topics" },
-  // ?topic= narrows All guides to one topic; see navCurrent.
-  { label: "All guides", href: "/articles", narrowedBy: "topic" },
+  { label: "Topics", href: "/topics", within: ["/topics/", "/articles/"] },
+  { label: "A to Z", href: "/articles" },
   { label: "Help Desk", href: IT_SUPPORT_URL, external: true },
-] as const satisfies readonly { label: string; href: string; external?: true; narrowedBy?: string }[];
+] as const satisfies readonly { label: string; href: string; external?: true; within?: readonly string[] }[];
 
 type NavItem = (typeof NAV_ITEMS)[number];
 
 type NavCurrent = "page" | "true" | undefined;
 
-/**
- * "page" on the section's own page, "true" anywhere inside it: an article under /articles, or
- * the page narrowed to a topic, such as /articles?topic=printing. narrowing is the value of the
- * query parameter that narrows the page, so an empty ?topic= or an unrelated query, such as
- * ?utm_source=, still marks the page itself. The header can't tell whether a topic exists, so
- * a mistyped one, which the page answers with the full list, also reads "true".
- */
-export function navCurrent(href: string, pathname: string | null, narrowing = ""): NavCurrent {
-  if (!pathname || !href.startsWith("/")) return undefined;
-  if (pathname === href) return narrowing ? "true" : "page";
-  return pathname.startsWith(`${href}/`) ? "true" : undefined;
+/** "page" on the section's own page, "true" on a page inside it, such as a topic or an article. */
+export function navCurrent(item: NavItem, pathname: string | null): NavCurrent {
+  if (!pathname || "external" in item) return undefined;
+  if (pathname === item.href) return "page";
+  return "within" in item && item.within.some((prefix) => pathname.startsWith(prefix)) ? "true" : undefined;
 }
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-focus";
@@ -53,29 +50,12 @@ function NavLink({ item, pathname, className, onNavigate }: {
       </a>
     );
   }
-  const current = navCurrent(item.href, pathname);
-  const link = (value: NavCurrent) => (
-    <Link href={item.href} aria-current={value} className={`${className} ${value ? "underline" : ""}`} onClick={onNavigate}>
+  const current = navCurrent(item, pathname);
+  return (
+    <Link href={item.href} aria-current={current} className={`${className} ${current ? "underline" : ""}`} onClick={onNavigate}>
       {item.label}
     </Link>
   );
-  if (current !== "page" || !("narrowedBy" in item)) return link(current);
-  // Only the section's own page reads the query, so the rest of the header stays in the static
-  // shell. Both values underline the link, so nothing moves when the real one streams in.
-  return (
-    <Suspense fallback={link(current)}>
-      <QueryAwareLink href={item.href} pathname={pathname} param={item.narrowedBy} render={link} />
-    </Suspense>
-  );
-}
-
-function QueryAwareLink({ href, pathname, param, render }: {
-  href: string;
-  pathname: string | null;
-  param: string;
-  render: (value: NavCurrent) => ReactNode;
-}) {
-  return render(navCurrent(href, pathname, useSearchParams().get(param) ?? ""));
 }
 
 export default function Navbar() {

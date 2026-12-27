@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { firstParam, groupGuides, guideCount, selectionTrail, selectTopic, visibleTopics } from "@/app/articles/guide-groups";
-import { allGuidesHref, guideHref } from "@/app/articles/guides-href";
+import { groupGuides, guideCount, selectionTrail, selectTopic, visibleTopics } from "@/app/topics/guide-groups";
+import { guideHref, topicHref } from "@/lib/browse-links";
 
 const sub = (slug: string) => ({ slug, title: slug.toUpperCase(), icon: "key", description: slug === "mfa" ? "Approve sign-ins." : "" });
 const tree = [
@@ -74,7 +74,7 @@ describe("groupGuides", () => {
 });
 
 describe("selectTopic", () => {
-  it("means all guides with no value or an empty one", () => {
+  it("means every topic with no slug or an empty one", () => {
     expect(selectTopic(tree, undefined)).toEqual({ kind: "all" });
     expect(selectTopic(tree, "")).toEqual({ kind: "all" });
   });
@@ -95,7 +95,7 @@ describe("selectTopic", () => {
 describe("selectionTrail", () => {
   const trail = (slug?: string) => selectionTrail(selectTopic(tree, slug)).map((t) => t.slug);
 
-  it("is empty for all guides and for a slug that isn't in the tree", () => {
+  it("is empty for every topic and for a slug that isn't in the tree", () => {
     expect(trail(undefined)).toEqual([]);
     expect(trail("")).toEqual([]);
     expect(trail("deleted-topic")).toEqual([]);
@@ -128,16 +128,10 @@ describe("visibleTopics", () => {
 });
 
 describe("helpers", () => {
-  it("links to the page or one topic, encoding the slug", () => {
-    expect(allGuidesHref()).toBe("/articles");
-    expect(allGuidesHref("wi-fi & network")).toBe("/articles?topic=wi-fi%20%26%20network");
+  it("links to Topics or one topic's page, encoding the slug", () => {
+    expect(topicHref()).toBe("/topics");
+    expect(topicHref("wi-fi & network")).toBe("/topics/wi-fi%20%26%20network");
     expect(guideHref("a/b")).toBe("/articles/a%2Fb");
-  });
-
-  it("takes the first of repeated parameters", () => {
-    expect(firstParam(["a", "b"])).toBe("a");
-    expect(firstParam("a")).toBe("a");
-    expect(firstParam(undefined)).toBeUndefined();
   });
 
   it("says guide or guides", () => {
