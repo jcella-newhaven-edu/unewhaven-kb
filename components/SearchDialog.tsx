@@ -262,7 +262,10 @@ function SearchDialog() {
 
           <p role="status" className="sr-only">{announcement}</p>
           {results.length === 0 && (
-            <div className="min-w-0 px-5 py-8 text-center text-sm text-muted">
+            // Scrolls on its own, like the results list, so the search field and footer stay in view.
+            // At least half the screen's height, so the whole dialog still fits on a 320 by 568 phone,
+            // and on taller screens all but 24rem, the room the dialog's other parts need.
+            <div className="max-h-[max(50dvh,calc(100dvh-24rem))] min-w-0 overflow-y-auto px-5 py-8 text-center text-sm text-muted">
               <p className="wrap-anywhere">{emptyMessage}</p>
               {failed && <Button type="button" size="sm" variant="secondary" onPress={retrySearch} className="mt-3">Retry search</Button>}
               {noMatches && <NeedMoreHelp headingId="search-dialog-help-heading" headingLevel={3} showCopyLink={false} className="mt-5" />}

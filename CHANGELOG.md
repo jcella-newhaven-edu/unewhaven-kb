@@ -10,6 +10,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ### Changed
 
+- The **Contact the Help Desk** panel and the accessibility statement's **Report a barrier** section now list who to call or email: the **Help Desk** for faculty and staff ((203) 932-8324, option 4, help@newhaven.edu, Monday to Friday, 8:30 a.m. to 4:30 p.m.) and **Student Technical Support** for students ((203) 932-8324, option 3, studenttechsupport@newhaven.edu). The phone numbers and addresses are links that start a call or an email. The link to the IT support page now reads **All IT support contacts**, since that page lists the other IT teams. In the search dialog, the message and panel shown when nothing matches scroll on their own, so the search field and footer stay in view.
 - The **A to Z** page is now called **All guides** in the header, its heading, its breadcrumb and the browser tab. It still lists every guide alphabetically, at the same address (`/articles`). When a search finds nothing, its link reads **See all guides**.
 - **Import / Export** is now for administrators only. Editors no longer see it in the admin menu, and its page and the import and export route refuse them.
 - An import in **Update existing content** mode skips topics and articles that already match the file, so importing the same file again no longer changes their **Updated** date or adds revisions and audit log entries. The preview counts them as skipped.

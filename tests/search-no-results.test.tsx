@@ -41,7 +41,7 @@ describe("the error page", () => {
     render(<ErrorPage error={Object.assign(new Error("Database down"), { digest: "abc123" })} retry={() => {}} />);
     expect(screen.getByText("Reference: abc123")).toBeTruthy();
     expect(within(helpPanel()).getByRole("link", { name: "Submit a ticket" })).toHaveProperty("href", KACE_PORTAL_URL);
-    expect(within(helpPanel()).getByRole("link", { name: /contact information/ })).toHaveProperty("href", IT_SUPPORT_URL);
+    expect(within(helpPanel()).getByRole("link", { name: "All IT support contacts" })).toHaveProperty("href", IT_SUPPORT_URL);
     expect(screen.queryByRole("button", { name: "Copy link to this page" })).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });

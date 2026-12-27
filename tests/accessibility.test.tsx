@@ -11,6 +11,7 @@ import Footer from "@/components/Footer";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { SearchProvider, SearchTrigger } from "@/components/SearchDialog";
 import type { SearchResult } from "@/lib/data/search";
+import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
 import { axeViolations } from "./axe";
 import { setClipboard } from "./clipboard";
 
@@ -220,7 +221,7 @@ describe("search dialog", () => {
 
 describe("support, footer and static pages", () => {
   it("NeedMoreHelp has no axe violations, including after a failed copy", async () => {
-    const { container } = render(<main><NeedMoreHelp phone="(000) 000-0000" hours="Weekdays" /></main>);
+    const { container } = render(<main><NeedMoreHelp /></main>);
     expect(await axeViolations(container)).toEqual([]);
 
     const user = userEvent.setup();
@@ -248,7 +249,21 @@ describe("support, footer and static pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Accessibility" })).toBeTruthy();
     const report = screen.getByRole("region", { name: "Report a barrier" });
     expect(within(report).getByRole("link", { name: "Submit a ticket" })).toBeTruthy();
-    expect(within(report).getByRole("link", { name: "Help Desk contact information" })).toBeTruthy();
+    expect(within(report).getByRole("link", { name: "all IT support contacts" })).toHaveProperty("href", IT_SUPPORT_URL);
+    // The same contacts as the Help Desk panel, under the section's level 2 heading.
+    expect(within(report).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Faculty and staff: Help Desk",
+      "Students: Student Technical Support",
+    ]);
+    expect(within(report).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      KACE_PORTAL_URL,
+      "tel:+12039328324",
+      "mailto:help@newhaven.edu",
+      "tel:+12039328324",
+      "mailto:studenttechsupport@newhaven.edu",
+      IT_SUPPORT_URL,
+    ]);
+    expect(report.textContent).toContain("Monday to Friday, 8:30 a.m. to 4:30 p.m.");
     expect(screen.getByText(/WCAG\) 2\.2/)).toBeTruthy();
     expect(await axeViolations(document.body, { page: true })).toEqual([]);
   });

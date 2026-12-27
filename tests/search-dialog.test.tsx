@@ -193,6 +193,15 @@ describe("SearchDialog", () => {
     expect(within(help).getByRole("link", { name: "Submit a ticket" })).toBeTruthy();
     // The page behind the dialog isn't what the visitor needs help with.
     expect(within(help).queryByRole("button", { name: "Copy link to this page" })).toBeNull();
+    // The teams sit one level below the panel's heading.
+    expect(within(help).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
+      "Faculty and staff: Help Desk",
+      "Students: Student Technical Support",
+    ]);
+    expect(within(help).getByRole("link", { name: "help@newhaven.edu, Help Desk" })).toHaveProperty("href", "mailto:help@newhaven.edu");
+    // The message and panel scroll on their own, so the search field and footer stay in view.
+    expect(help.parentElement!.className).toContain("overflow-y-auto");
+    expect(help.parentElement!.className).toContain("max-h-[max(50dvh,calc(100dvh-24rem))]");
   });
 
   it("drops the typed query's results when the query is cleared", async () => {

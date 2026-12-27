@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
+import SupportContacts from "@/components/SupportContacts";
 import { browseStyles as styles } from "../browse-styles";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
 import { LAST_REVIEWED, reviewDate } from "./last-reviewed";
@@ -78,8 +79,11 @@ export default function AccessibilityPage() {
           <h2 id="report-heading" className={sectionHeading}>Report a barrier</h2>
           <p className={paragraph}>
             If something on this site is hard to use or doesn’t work with the technology you use, please let us know.{" "}
-            <a href={KACE_PORTAL_URL} className={link}>Submit a ticket</a> or see{" "}
-            <a href={IT_SUPPORT_URL} className={link}>Help Desk contact information</a>.
+            <a href={KACE_PORTAL_URL} className={link}>Submit a ticket</a>, or call or email the team that supports you:
+          </p>
+          <SupportContacts headingLevel={3} className="mt-4 max-w-[72ch]" />
+          <p className={paragraph}>
+            The IT department’s support page lists <a href={IT_SUPPORT_URL} className={link}>all IT support contacts</a>.
           </p>
           <p className={paragraph}>
             It helps to include the address of the page, what you were trying to do, and the browser and any assistive
