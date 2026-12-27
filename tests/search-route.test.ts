@@ -22,7 +22,7 @@ describe("search API", () => {
     mocks.searchArticles.mockRejectedValue(Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" }));
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const response = await GET(new NextRequest("https://kb.example.edu/api/search?q=jane.doe%40newhaven.edu"));
+      const response = await GET(new NextRequest("https://kb.newhaven.edu/api/search?q=jane.doe%40newhaven.edu"));
       expect(response.status).toBe(503);
     }
 

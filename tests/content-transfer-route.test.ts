@@ -16,7 +16,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: mocks.rev
 const { GET, POST } = await import("@/app/api/admin/content-transfer/route");
 
 function exportRequest(headers: Record<string, string>) {
-  return new Request("https://kb.example.edu/api/admin/content-transfer?scope=all", { headers });
+  return new Request("https://kb.newhaven.edu/api/admin/content-transfer?scope=all", { headers });
 }
 
 beforeEach(() => {
@@ -72,7 +72,7 @@ describe("an expired session", () => {
   });
 
   it("asks the import form to offer sign-in, but not for a request from another origin", async () => {
-    const request = () => new Request("https://kb.example.edu/api/admin/content-transfer?phase=preview&mode=skip", {
+    const request = () => new Request("https://kb.newhaven.edu/api/admin/content-transfer?phase=preview&mode=skip", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",
@@ -105,7 +105,7 @@ describe("an editor", () => {
   });
 
   it.each(["preview", "apply"])("can't %s an import", async (phase) => {
-    const response = await POST(new Request(`https://kb.example.edu/api/admin/content-transfer?phase=${phase}&mode=update`, {
+    const response = await POST(new Request(`https://kb.newhaven.edu/api/admin/content-transfer?phase=${phase}&mode=update`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-kb-transfer-preview": "0".repeat(64) },
       body: JSON.stringify({ format: "unewhaven-kb", version: 1, topics: [], articles: [] }),
@@ -121,7 +121,7 @@ describe("content import POST", () => {
   const none = { created: 0, updated: 0, skipped: 0 };
 
   function applyRequest() {
-    return new Request("https://kb.example.edu/api/admin/content-transfer?phase=apply&mode=update", {
+    return new Request("https://kb.newhaven.edu/api/admin/content-transfer?phase=apply&mode=update", {
       method: "POST",
       headers: { "content-type": "application/json", "x-kb-transfer-preview": "0".repeat(64) },
       body: JSON.stringify({ format: "unewhaven-kb", version: 1, topics: [], articles: [] }),

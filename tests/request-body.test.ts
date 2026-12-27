@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readBoundedBody } from "@/lib/request-body";
 
-const url = "https://kb.example.edu/api/admin/content/import";
+const url = "https://kb.newhaven.edu/api/admin/content/import";
 const encoder = new TextEncoder();
 
 function streamed(chunks: string[], onCancel?: () => void) {

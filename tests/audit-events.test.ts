@@ -303,7 +303,7 @@ describe("parseActivityFilters", () => {
     const filters = parseActivityFilters({ actor: "system", article: "vpn setup & more", page: "2" });
     const href = activityHref(filters);
     expect(href).toBe("/admin/activity?actor=system&article=vpn+setup+%26+more&page=2");
-    expect(parseActivityFilters(Object.fromEntries(new URL(href, "https://kb.example.edu").searchParams))).toEqual(filters);
+    expect(parseActivityFilters(Object.fromEntries(new URL(href, "https://kb.newhaven.edu").searchParams))).toEqual(filters);
     expect(activityHref(parseActivityFilters({}))).toBe("/admin/activity");
   });
 });

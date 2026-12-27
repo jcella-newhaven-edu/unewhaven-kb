@@ -8,6 +8,7 @@ import SiteAlerts from "@/components/SiteAlerts";
 import AppRouterProvider from "@/components/AppRouterProvider";
 import LinkChoiceRecorder from "@/components/LinkChoice";
 import { SearchProvider } from "@/components/SearchDialog";
+import { SITE_DESCRIPTION, SITE_ORIGIN } from "@/lib/site-links";
 import { themeScript } from "@/lib/theme";
 
 const geist = localFont({
@@ -18,10 +19,14 @@ const geist = localFont({
 });
 
 export const metadata: Metadata = {
+  // Relative metadata URLs resolve against the production site, on dev too (see SITE_ORIGIN).
+  metadataBase: new URL(SITE_ORIGIN),
   title: {
     default: "IT Knowledge Base | University of New Haven",
     template: "%s | IT Knowledge Base",
   },
+  // Pages without a description of their own, such as Topics and All guides, use the home page's intro.
+  description: SITE_DESCRIPTION,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

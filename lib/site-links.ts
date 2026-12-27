@@ -1,11 +1,29 @@
-// Every support channel the public pages link to. Change them here, not in the pages.
+// The public site's own address and description, and every support channel the public pages link
+// to. Change them here, not in the pages.
+
+/**
+ * The production site's origin. Page metadata, robots.txt and the sitemap use it for absolute
+ * URLs on every stack, dev included: dev is internal-only, so search engines never see its copy.
+ */
+export const SITE_ORIGIN = "https://kb.newhaven.edu";
+
+/** An absolute URL on the production site for a path such as "/topics". "/" is the home page. */
+export function siteUrl(path: string) {
+  return new URL(path, SITE_ORIGIN).href;
+}
+
+/**
+ * The site's description for search results and link previews, and the home page's intro line.
+ * Pages with a description of their own, such as articles, use theirs instead.
+ */
+export const SITE_DESCRIPTION = "Guides for your University account, campus Wi-Fi, printing, and classroom technology.";
 
 /** The service desk portal (KACE) where visitors submit a ticket. KACE can't pre-fill a ticket from a link. */
 export const KACE_PORTAL_URL = "https://supportservices.newhaven.edu/";
 
 /**
  * The IT department's support page on newhaven.edu. It lists more IT contacts than the panel
- * does, such as Campus Card and Smart Classrooms, and where Student Technical Support is.
+ * does, such as Campus Card and Smart Classrooms.
  */
 export const IT_SUPPORT_URL = "https://www.newhaven.edu/about/departments/information-technology/support.php";
 
@@ -22,12 +40,14 @@ export type SupportContact = {
   email: string;
   /** Opening hours as one line, written in full words so screen readers read them well. Empty shows no hours. */
   hours: string;
+  /** Where to find the team in person, such as a building and room. Leave it out when there's no walk-in desk. */
+  location?: string;
 };
 
 /**
  * The teams the "Contact the Help Desk" panel and the accessibility statement list, in this order.
- * Copy changes from the IT department; don't guess. Student Technical Support has no hours here
- * because none were given for it.
+ * Copy changes from the IT department; don't guess. The Help Desk has no location because it has
+ * no walk-in desk listed.
  */
 export const SUPPORT_CONTACTS: readonly SupportContact[] = [
   {
@@ -44,7 +64,8 @@ export const SUPPORT_CONTACTS: readonly SupportContact[] = [
     phone: "(203) 932-8324",
     phoneOption: "3",
     email: "studenttechsupport@newhaven.edu",
-    hours: "",
+    hours: "Monday to Friday, 8:30 a.m. to 4:30 p.m.",
+    location: "Maxcy Hall, Room 109",
   },
 ];
 

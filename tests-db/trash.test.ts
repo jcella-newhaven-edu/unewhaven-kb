@@ -264,13 +264,13 @@ describe("a trashed article", () => {
     expect((await getTopics()).find((topic) => topic.slug === primary)?.articleCount ?? 0).toBe(0);
 
     for (const path of [`/articles/${slug}`, `/articles/${oldSlug}`]) {
-      const response = await proxy(new NextRequest(new URL(path, "https://kb.example.edu")));
+      const response = await proxy(new NextRequest(new URL(path, "https://kb.newhaven.edu")));
       expect(response.headers.get("x-middleware-rewrite"), path).toMatch(/\/_kb-not-found$/);
     }
 
     expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, "192.0.2.10")).toBe("not-found");
 
-    const response = await getImage(new Request(`https://kb.example.edu/api/article-images/${image}`), { params: Promise.resolve({ id: image }) });
+    const response = await getImage(new Request(`https://kb.newhaven.edu/api/article-images/${image}`), { params: Promise.resolve({ id: image }) });
     expect(response.status).toBe(404);
   });
 

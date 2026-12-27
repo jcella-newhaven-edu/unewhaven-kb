@@ -413,31 +413,31 @@ describe("parseArticleBody", () => {
     afterEach(() => vi.unstubAllEnvs());
 
     it("stores an uploaded image's full address as its path, which cleanup and export look for", () => {
-      const result = parseArticleBody(doc(image(`https://kb.example.edu/api/article-images/${id}`)), "https://kb.example.edu");
+      const result = parseArticleBody(doc(image(`https://kb.newhaven.edu/api/article-images/${id}`)), "https://kb.newhaven.edu");
       expect(result.body.content?.[0].attrs).toEqual({ src: `/api/article-images/${id}`, alt: "Screenshot" });
     });
 
     it("refuses images that point at other addresses on this site", () => {
       expect(() => parseArticleBody(doc(
         image("https://example.com/a.png"),
-        image("https://kb.example.edu/api/admin/content-transfer?scope=all"),
-      ), "https://kb.example.edu")).toThrow(
-        "Image 2 points at “https://kb.example.edu/api/admin/content-transfer?scope=all” on this site. Upload the image instead.",
+        image("https://kb.newhaven.edu/api/admin/content-transfer?scope=all"),
+      ), "https://kb.newhaven.edu")).toThrow(
+        "Image 2 points at “https://kb.newhaven.edu/api/admin/content-transfer?scope=all” on this site. Upload the image instead.",
       );
     });
 
     it("reads this site's origin from ADMIN_ORIGIN", () => {
-      vi.stubEnv("ADMIN_ORIGIN", " https://kb.example.edu ");
-      expect(body(image(`https://kb.example.edu/api/article-images/${id}`)).body.content?.[0].attrs?.src)
+      vi.stubEnv("ADMIN_ORIGIN", " https://kb.newhaven.edu ");
+      expect(body(image(`https://kb.newhaven.edu/api/article-images/${id}`)).body.content?.[0].attrs?.src)
         .toBe(`/api/article-images/${id}`);
-      expect(() => body(image("https://kb.example.edu/admin"))).toThrow("on this site. Upload the image instead.");
-      expect(validateArticle(form({ ...newArticle, body: doc(image("https://kb.example.edu/admin")) })))
-        .toEqual({ fieldErrors: { body: "Image 1 points at “https://kb.example.edu/admin” on this site. Upload the image instead." } });
+      expect(() => body(image("https://kb.newhaven.edu/admin"))).toThrow("on this site. Upload the image instead.");
+      expect(validateArticle(form({ ...newArticle, body: doc(image("https://kb.newhaven.edu/admin")) })))
+        .toEqual({ fieldErrors: { body: "Image 1 points at “https://kb.newhaven.edu/admin” on this site. Upload the image instead." } });
 
       // Without a usable ADMIN_ORIGIN no address counts as this site's, and the usual rules apply.
-      for (const origin of ["", "not a url", "ftp://kb.example.edu"]) {
+      for (const origin of ["", "not a url", "ftp://kb.newhaven.edu"]) {
         vi.stubEnv("ADMIN_ORIGIN", origin);
-        expect(body(image("https://kb.example.edu/admin")).body.content?.[0].attrs?.src).toBe("https://kb.example.edu/admin");
+        expect(body(image("https://kb.newhaven.edu/admin")).body.content?.[0].attrs?.src).toBe("https://kb.newhaven.edu/admin");
       }
     });
   });

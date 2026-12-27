@@ -4,6 +4,7 @@ import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import SupportContacts from "@/components/SupportContacts";
 import { browseStyles as styles } from "../browse-styles";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
+import { shortDate } from "@/lib/date-format";
 import { LAST_REVIEWED, reviewDate } from "./last-reviewed";
 
 export const metadata: Metadata = {
@@ -11,15 +12,15 @@ export const metadata: Metadata = {
   description: "How the IT Knowledge Base supports accessibility and how to report a barrier.",
 };
 
-// A static page: no database. The review date, once there is one, is set in ./last-reviewed.ts.
-const reviewedDate = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
-
+// A static page: no database. The review date is set in ./last-reviewed.ts. It is a calendar day
+// with no time, so it uses the site's date format in UTC, as review due dates do: "2026-12-23"
+// reads "Dec 23, 2026" whatever the server's or the reader's time zone.
 function LastReviewed({ day }: { day: string | null }) {
   const date = reviewDate(day);
   if (!day || !date) return null;
   return (
     <p className="mt-9 text-sm">
-      Last reviewed <time dateTime={day}>{reviewedDate.format(date)}</time>.
+      Last reviewed <time dateTime={day}>{shortDate.format(date)}</time>.
     </p>
   );
 }

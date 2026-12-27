@@ -61,14 +61,14 @@ describe("validArticleImageSrc", () => {
 });
 
 describe("siteArticleImageSrc", () => {
-  const site = "https://kb.example.edu";
+  const site = "https://kb.newhaven.edu";
 
   it("stores an uploaded image's full address on this site as its path", () => {
     for (const src of [
-      `https://kb.example.edu/api/article-images/${id}`,
-      `HTTPS://KB.EXAMPLE.EDU/api/article-images/${id}`,
-      `https://kb.example.edu:443/api/article-images/${id}`,
-      `https://kb.example.edu./api/article-images/${id}`,
+      `https://kb.newhaven.edu/api/article-images/${id}`,
+      `HTTPS://KB.NEWHAVEN.EDU/api/article-images/${id}`,
+      `https://kb.newhaven.edu:443/api/article-images/${id}`,
+      `https://kb.newhaven.edu./api/article-images/${id}`,
     ]) {
       expect(siteArticleImageSrc(src, site), src).toBe(`/api/article-images/${id}`);
     }
@@ -79,16 +79,16 @@ describe("siteArticleImageSrc", () => {
 
   it("refuses any other address on this site, whatever the port", () => {
     for (const src of [
-      "https://kb.example.edu/api/admin/content-transfer?scope=all",
-      "https://kb.example.edu/admin",
-      "https://kb.example.edu:8443/admin",
-      "https://kb.example.edu./api/admin/content-transfer",
-      `https://kb.example.edu/api/article-images/${id}?scope=all`,
-      `https://kb.example.edu/api/article-images/${id}#x`,
-      `https://kb.example.edu/api/article-images/${id.toUpperCase()}`,
-      `https://kb.example.edu/api/article-images/${id}/extra`,
-      `https://user@kb.example.edu/api/article-images/${id}`,
-      `http://kb.example.edu/api/article-images/${id}`,
+      "https://kb.newhaven.edu/api/admin/content-transfer?scope=all",
+      "https://kb.newhaven.edu/admin",
+      "https://kb.newhaven.edu:8443/admin",
+      "https://kb.newhaven.edu./api/admin/content-transfer",
+      `https://kb.newhaven.edu/api/article-images/${id}?scope=all`,
+      `https://kb.newhaven.edu/api/article-images/${id}#x`,
+      `https://kb.newhaven.edu/api/article-images/${id.toUpperCase()}`,
+      `https://kb.newhaven.edu/api/article-images/${id}/extra`,
+      `https://user@kb.newhaven.edu/api/article-images/${id}`,
+      `http://kb.newhaven.edu/api/article-images/${id}`,
     ]) {
       expect(siteArticleImageSrc(src, site), src).toBeNull();
     }
@@ -97,7 +97,7 @@ describe("siteArticleImageSrc", () => {
   it("leaves other hosts, relative paths and unparseable values to validArticleImageSrc", () => {
     for (const src of [
       "https://example.com/a.png",
-      `https://cdn.kb.example.edu/api/article-images/${id}`,
+      `https://cdn.kb.newhaven.edu/api/article-images/${id}`,
       `/api/article-images/${id}`,
       "/admin",
       "https://",
@@ -105,8 +105,8 @@ describe("siteArticleImageSrc", () => {
     ]) {
       expect(siteArticleImageSrc(src, site), src).toBe(src);
     }
-    expect(siteArticleImageSrc("https://kb.example.edu/admin", null)).toBe("https://kb.example.edu/admin");
-    expect(siteArticleImageSrc("https://kb.example.edu/admin", "")).toBe("https://kb.example.edu/admin");
+    expect(siteArticleImageSrc("https://kb.newhaven.edu/admin", null)).toBe("https://kb.newhaven.edu/admin");
+    expect(siteArticleImageSrc("https://kb.newhaven.edu/admin", "")).toBe("https://kb.newhaven.edu/admin");
   });
 });
 
@@ -120,7 +120,7 @@ describe("uploaded image IDs", () => {
 
   it("reads the ID from an uploaded image path", () => {
     expect(localArticleImageId(`/api/article-images/${id}`)).toBe(id);
-    expect(localArticleImageId(`https://kb.example.edu/api/article-images/${id}`)).toBeNull();
+    expect(localArticleImageId(`https://kb.newhaven.edu/api/article-images/${id}`)).toBeNull();
     expect(localArticleImageId("/api/article-images/not-an-id")).toBeNull();
     expect(localArticleImageId(undefined)).toBeNull();
   });

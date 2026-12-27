@@ -2,7 +2,7 @@
 
 How to deploy the knowledge base to production for the first time, deploy later releases, roll back, rotate the Microsoft Entra client secret, and upgrade PostgreSQL. The [README](../README.md) explains each setting in detail; this file is the checklist.
 
-Production runs on its own Docker host, separate from dev, with its own Nginx Proxy Manager. The commands below use the project name `unewhaven-kb-prod`, the environment file `.env.prod`, and `kb.example.edu` as a placeholder for the production hostname. Replace the hostname with the real one everywhere, including the Entra redirect URI. Run the commands from a checkout of the release on the production host, in a shell without exported database or port settings (Compose gives shell variables precedence over the environment file).
+Production runs on its own Docker host, separate from dev, at `kb.newhaven.edu`. Which reverse proxy it uses is not decided yet: [step 4](#4-reverse-proxy) says what any proxy must do and gives the steps for Nginx Proxy Manager, which dev uses. The commands below use the project name `unewhaven-kb-prod` and the environment file `.env.prod`. Run the commands from a checkout of the release on the production host, in a shell without exported database or port settings (Compose gives shell variables precedence over the environment file).
 
 ## First production deployment
 
@@ -11,7 +11,7 @@ Production runs on its own Docker host, separate from dev, with its own Nginx Pr
 Use a separate app registration for production, so dev's client secret and role assignments cannot sign anyone in to production.
 
 1. In the Microsoft Entra admin center, open **App registrations → New registration**. Choose **Accounts in this organizational directory only (single tenant)**.
-2. Under **Authentication**, add a **Web** redirect URI: `https://kb.example.edu/api/admin/auth/callback`. It must match `ADMIN_ORIGIN` exactly, including `https` and no trailing path.
+2. Under **Authentication**, add a **Web** redirect URI: `https://kb.newhaven.edu/api/admin/auth/callback`. It must match `ADMIN_ORIGIN` exactly, including `https` and no trailing path.
 3. Under **App roles**, create two roles with **Users/Groups** as the allowed member type:
 
    | Value | Who gets it |
@@ -36,7 +36,7 @@ Use a separate app registration for production, so dev's client secret and role 
    POSTGRES_PASSWORD='replace-with-prod-password'
    DATABASE_URL='postgresql://kb_prod:replace-with-prod-password@unewhaven-kb-db:5432/knowledge_base_prod'
    POSTGRES_SEED_FILE=./db/prod-seed.sql
-   ADMIN_ORIGIN=https://kb.example.edu
+   ADMIN_ORIGIN=https://kb.newhaven.edu
    ENTRA_TENANT_ID=replace-with-tenant-id
    ENTRA_CLIENT_ID=replace-with-client-id
    ENTRA_CLIENT_SECRET='replace-with-client-secret'
@@ -53,20 +53,22 @@ docker compose --env-file .env.prod -p unewhaven-kb-prod ps
 
 The first start initializes the database volume: the schema, any migrations, then the empty seed. If initialization fails, PostgreSQL leaves a partly initialized volume. With no data in it yet, remove it with `docker compose --env-file .env.prod -p unewhaven-kb-prod down --volumes`, fix the cause, and start again. Never run `down --volumes` once production has content.
 
-### 4. Nginx Proxy Manager
+### 4. Reverse proxy
 
-The production Nginx Proxy Manager is a separate instance from dev's, so it needs its own copy of the rate-limit zones.
+Whichever proxy production uses, it must serve `kb.newhaven.edu` over HTTPS with HSTS, forward requests to `unewhaven-kb-prod-app:3000` with the public host and protocol, and apply the per-client rate limits in the README's [Rate limits](../README.md#rate-limits) before content is loaded in step 5. The app does not rate-limit requests itself, so a proxy without those limits leaves sign-in, search and every form post unlimited. `deploy/nginx-proxy-manager` has them for Nginx Proxy Manager only; another proxy needs the same limits written in its own configuration.
+
+If production uses Nginx Proxy Manager, it is a separate instance from dev's, so it needs its own copy of the rate-limit zones:
 
 1. Attach Nginx Proxy Manager to the `proxy` network.
 2. Add `deploy/nginx-proxy-manager/http_top.conf` to `/data/nginx/custom/http_top.conf` in its container, then run `nginx -t` and `nginx -s reload`, as in steps 1 and 2 of the README's [Rate limits](../README.md#rate-limits). Do this **before** step 5 below: a proxy host whose Advanced settings refer to missing zones goes offline.
-3. Create the proxy host for `kb.example.edu`: scheme `http`, forward host `unewhaven-kb-prod-app`, port `3000`.
+3. Create the proxy host for `kb.newhaven.edu`: scheme `http`, forward host `unewhaven-kb-prod-app`, port `3000`.
 4. In its **SSL** tab, request or select the certificate, turn on **Force SSL**, and once HTTPS works, turn on **HSTS Enabled**. Leave **HSTS Subdomains** off unless every subdomain of the host serves HTTPS. Browsers remember HSTS, so a host that later drops HTTPS stays unreachable for them until the HSTS time runs out.
 5. In its **Advanced** tab, paste `deploy/nginx-proxy-manager/advanced.conf`. If a load balancer or CDN sits in front of Nginx Proxy Manager, replace the `set_real_ip_from` line with its addresses.
 6. Check from inside the proxy: `docker exec "$NPM_CONTAINER" curl --fail --max-time 5 http://unewhaven-kb-prod-app:3000/api/health` should print `{"status":"ok"}`.
 
 ### 5. Check sign-in and load content
 
-1. Open `https://kb.example.edu/admin` and sign in with an account that has `KB.Admin`. The version line at the end of the admin page should show the release you deployed.
+1. Open `https://kb.newhaven.edu/admin` and sign in with an account that has `KB.Admin`. The version line at the end of the admin page should show the release you deployed.
 2. On dev, sign in with an account that has `KB.Admin` (import and export are for administrators only), open **Admin → Import / Export** and export **Entire knowledge base**. Exports include topics, articles (published and unpublished), their images and old-URL redirects. They leave out working drafts of published articles, revision history, and review owners and dates, so publish or discard working drafts on dev first, and set review owners again on production.
 3. On production, still signed in with `KB.Admin`, open **Admin → Import / Export**, choose the file, preview it, and apply. If the proxy answers `413`, raise its request size limit to 32 MiB for `/api/admin/content-transfer`, as the README's [Bulk import and export](../README.md#bulk-import-and-export) describes.
 4. Open the home page signed out and check a few articles, search, and an image.
@@ -74,7 +76,7 @@ The production Nginx Proxy Manager is a separate instance from dev's, so it need
 ### 6. Before announcing
 
 - Read [Open items](#open-items): production has **no backups** yet.
-- Set up uptime monitoring, following [monitoring/README.md](monitoring/README.md).
+- Set up uptime monitoring with Uptime Kuma and Teams alerts, following [monitoring/README.md](monitoring/README.md).
 - Put the client secret's expiry date in the team calendar.
 
 ## Routine deploy
@@ -175,7 +177,8 @@ Their articles stay, and the audit log keeps their name. To review what they cha
 ## Open items
 
 - **Backups: none yet.** Backups are deferred. Until they exist, losing the production volume or host loses every article, image, revision, account and search insight. The admin JSON export is **not** a backup: it leaves out working drafts, revision history, review owners and dates, accounts and search insights, and it is taken by hand. Decide where encrypted copies can be stored off the host before production holds content people depend on.
-- **Uptime monitoring: not set up yet.** Nothing alerts anyone when the site or its certificate fails. Which monitoring system to use is undecided; [monitoring/README.md](monitoring/README.md) lists the checks (`/api/health`, the home page, a known article, the certificate and the admin sign-in page) and an example Uptime Kuma setup to run off the app host.
+- **Uptime monitoring: decided, not set up yet.** Production will use Uptime Kuma, run off the app host, with alerts in a Microsoft Teams channel through a Teams Workflows webhook. Until it is set up, nothing alerts anyone when the site or its certificate fails. [monitoring/README.md](monitoring/README.md) lists the checks (`/api/health`, the home page, a known article, the certificate and the admin sign-in page) and the setup.
+- **Production reverse proxy: not decided.** This runbook and the README describe Nginx Proxy Manager, as on dev. If production uses another proxy, reproduce the rate limits, HSTS, and the forwarded host and protocol in it, as [step 4](#4-reverse-proxy) describes, and allow requests of at least 32 MiB to `/api/admin/content-transfer` and 6 MiB to `/api/admin/article-images`, with a read timeout long enough for large imports, as the README's [Bulk import and export](../README.md#bulk-import-and-export) and [Microsoft sign-in and database setup](../README.md#microsoft-sign-in-and-database-setup) describe.
 - **Least-privilege database role (optional hardening).** The app connects as `POSTGRES_USER`, which owns the schema and is a PostgreSQL superuser in the official image. The app needs only to read and change rows, so a role with only those rights limits what a flaw in the app could do. Compose and the app are not set up for this; to adopt it, create the role, test on dev, then point `DATABASE_URL` (and only `DATABASE_URL`) at it while migrations keep running as `POSTGRES_USER`. Run as `POSTGRES_USER`, with a new password:
 
   ```sql

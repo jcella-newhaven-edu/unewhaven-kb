@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { config, proxy } from "@/proxy";
 
 const runsProxy = (url: string, headers: Record<string, string> = {}) =>
-  unstable_doesMiddlewareMatch({ config, url: `https://kb.example.edu${url}`, headers });
+  unstable_doesMiddlewareMatch({ config, url: `https://kb.newhaven.edu${url}`, headers });
 
 describe("proxy matcher", () => {
   it("checks article and topic pages, including client-side navigations", () => {
@@ -20,6 +20,13 @@ describe("proxy matcher", () => {
     expect(runsProxy("/articles?topic=printing")).toBe(true);
     expect(runsProxy("/articles?topic=printing", { rsc: "1" })).toBe(true);
     expect(runsProxy("/articles?utm_source=newsletter")).toBe(false);
+  });
+
+  it("leaves robots.txt and the sitemap alone, so they never get the proxy's not-found rewrite", () => {
+    for (const path of ["/robots.txt", "/sitemap.xml"]) {
+      expect(runsProxy(path), path).toBe(false);
+      expect(runsProxy(`${path}?utm_source=crawler`), path).toBe(false);
+    }
   });
 
   it("leaves the banner's alert refresh alone", () => {
@@ -40,21 +47,21 @@ describe("proxy matcher", () => {
 });
 
 describe("old All guides topic links", () => {
-  const visit = (path: string) => proxy(new NextRequest(new URL(path, "https://kb.example.edu")));
+  const visit = (path: string) => proxy(new NextRequest(new URL(path, "https://kb.newhaven.edu")));
 
   it("send /articles?topic=<slug> on to the topic's page for good, without the topic parameter", async () => {
     const response = await visit("/articles?topic=printing");
     expect(response.status).toBe(308);
-    expect(response.headers.get("location")).toBe("https://kb.example.edu/topics/printing");
+    expect(response.headers.get("location")).toBe("https://kb.newhaven.edu/topics/printing");
   });
 
   it("keep any other query and encode the slug", async () => {
     const response = await visit("/articles?utm_source=news&topic=wi-fi%20%26%20network");
-    expect(response.headers.get("location")).toBe("https://kb.example.edu/topics/wi-fi%20%26%20network?utm_source=news");
+    expect(response.headers.get("location")).toBe("https://kb.newhaven.edu/topics/wi-fi%20%26%20network?utm_source=news");
   });
 
   it("use the first of repeated topics", async () => {
-    expect((await visit("/articles?topic=printing&topic=accounts")).headers.get("location")).toBe("https://kb.example.edu/topics/printing");
+    expect((await visit("/articles?topic=printing&topic=accounts")).headers.get("location")).toBe("https://kb.newhaven.edu/topics/printing");
   });
 
   it("leave an empty topic on the All guides page", async () => {
@@ -67,11 +74,11 @@ describe("old All guides topic links", () => {
     const response = await visit(`/articles?topic=${topic}&x=1`);
     expect(response.status).not.toBe(308);
     expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("x-middleware-rewrite")).toBe("https://kb.example.edu/_kb-not-found");
+    expect(response.headers.get("x-middleware-rewrite")).toBe("https://kb.newhaven.edu/_kb-not-found");
   });
 
   it("still send other odd topics to their own (missing) topic page in one path segment", async () => {
-    expect((await visit("/articles?topic=...")).headers.get("location")).toBe("https://kb.example.edu/topics/...");
-    expect((await visit("/articles?topic=a%2F..")).headers.get("location")).toBe("https://kb.example.edu/topics/a%2F..");
+    expect((await visit("/articles?topic=...")).headers.get("location")).toBe("https://kb.newhaven.edu/topics/...");
+    expect((await visit("/articles?topic=a%2F..")).headers.get("location")).toBe("https://kb.newhaven.edu/topics/a%2F..");
   });
 });

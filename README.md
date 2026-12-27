@@ -50,6 +50,8 @@ The app needs `DATABASE_URL` only at runtime. Before starting a new version, app
 
 Requests for article and topic pages check the slug first. A previous URL of a published article returns a permanent `308` redirect to its current URL. Unknown or unpublished articles and unknown topics return `404`. The lookup uses its own two PostgreSQL connections, separate from the ones pages use, and PostgreSQL cancels it after 400 ms. If it fails or takes longer, the request continues and the page runs the same checks. Old links to a topic on the 0.4.0 All guides page, `/articles?topic=<slug>`, return a permanent `308` redirect to `/topics/<slug>`, with the `topic` parameter dropped and any other query kept; `/articles` without `topic` doesn't run this check.
 
+`/robots.txt` (`app/robots.ts`) lets crawlers in except to `/api/`, apart from guide images under `/api/article-images/`, and points them at `https://kb.newhaven.edu/sitemap.xml`. It is the same on every stack and is built without a database. Dev is internal-only, so no crawler reaches it, and a rule that changed with the host or an environment variable could hide production from search engines if it were set wrong. `/admin` is left crawlable on purpose: admin pages send `noindex, nofollow`, and a crawler has to fetch a page to see that. If `/robots.txt` blocked `/admin`, a search engine could still list `https://kb.newhaven.edu/admin`, which every page's footer links to, as a bare link with no snippet. Signing in is still required, so a crawler only reaches the sign-in page. `/sitemap.xml` (`app/sitemap.ts`) lists the home page, **Topics**, each topic and subtopic with published guides, **All guides**, every published guide with its **Updated** time as `lastmod`, and the accessibility statement. It renders at request time from the same cached queries as the pages, so the build stays free of the database and the sitemap follows publishing without a rebuild. Neither file goes through the slug check above.
+
 `GET /api/health` runs `SELECT 1` against PostgreSQL on every request. It returns `200` with `{"status":"ok"}` when the database answers within 2 seconds, and `503` with `{"status":"unavailable"}` when it fails or takes longer, so a database that accepts connections but never answers cannot hang the check. The body never includes the version, build or error details; the app logs the failure instead. The Compose health check uses it, and so should an uptime monitor: see [deploy/monitoring/README.md](deploy/monitoring/README.md) for what to monitor and an example setup.
 
 While PostgreSQL is unavailable, `/api/search` and article images also return `503`, which is not cached. `/api/site-alerts` keeps answering from the last alerts the app process read, and returns `503` only if that process hasn't read them since it started.
@@ -76,7 +78,7 @@ The logger never writes request bodies, headers, cookies, tokens, authorization 
 | Variable | Used by | Value |
 | --- | --- | --- |
 | `DATABASE_URL` | App, at runtime | PostgreSQL connection string. Not needed to build. |
-| `ADMIN_ORIGIN` | App, admin sign-in | The public origin, such as `https://kb.example.edu`. Use `https` except for `localhost` or `127.0.0.1`. |
+| `ADMIN_ORIGIN` | App, admin sign-in | The public origin, such as `https://kb.newhaven.edu`. Use `https` except for `localhost` or `127.0.0.1`. |
 | `ENTRA_TENANT_ID` | App, admin sign-in | The directory (tenant) ID |
 | `ENTRA_CLIENT_ID` | App, admin sign-in | The application (client) ID |
 | `ENTRA_CLIENT_SECRET` | App, admin sign-in | The client secret value from the app registration |
@@ -157,7 +159,7 @@ POSTGRES_PASSWORD='replace-with-prod-password'
 DATABASE_URL='postgresql://kb_prod:replace-with-prod-password@unewhaven-kb-db:5432/knowledge_base_prod'
 APP_PORT=3081
 POSTGRES_SEED_FILE=./db/prod-seed.sql
-ADMIN_ORIGIN=https://kb.example.edu
+ADMIN_ORIGIN=https://kb.newhaven.edu
 ENTRA_TENANT_ID=replace-with-tenant-id
 ENTRA_CLIENT_ID=replace-with-client-id
 ENTRA_CLIENT_SECRET='replace-with-client-secret'
@@ -192,7 +194,7 @@ Attach Nginx Proxy Manager to the same external `proxy` Docker network as the ap
 | Forward Hostname / IP | `unewhaven-kb-dev-app` |
 | Forward Port | `3000` |
 
-Use `<project>-app` for other project names. Configure public HTTPS in the Proxy Host's SSL tab. On the production proxy host, also turn on **Force SSL** and **HSTS Enabled** there once HTTPS works, so browsers use HTTPS for later visits. Leave **HSTS Subdomains** off unless every subdomain of the host serves HTTPS. If Nginx Proxy Manager runs on a separate Docker host, set `APP_BIND` to an address on the app host that only the proxy host can reach, such as a private interface, and allow only the proxy host to that port in the firewall. Then use that address and the stack's `APP_PORT` instead. Docker's published ports bypass some host firewalls such as `ufw`, so filter in the `DOCKER-USER` chain or a network firewall. [Docker packet filtering](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
+Use `<project>-app` for other project names. Configure public HTTPS in the Proxy Host's SSL tab. If production also uses Nginx Proxy Manager, turn on **Force SSL** and **HSTS Enabled** on its proxy host once HTTPS works, so browsers use HTTPS for later visits; any other production proxy needs HTTPS with HSTS too (see step 4 of the [production runbook](deploy/RUNBOOK.md#4-reverse-proxy)). Leave **HSTS Subdomains** off unless every subdomain of the host serves HTTPS. If Nginx Proxy Manager runs on a separate Docker host, set `APP_BIND` to an address on the app host that only the proxy host can reach, such as a private interface, and allow only the proxy host to that port in the firewall. Then use that address and the stack's `APP_PORT` instead. Docker's published ports bypass some host firewalls such as `ufw`, so filter in the `DOCKER-USER` chain or a network firewall. [Docker packet filtering](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
 
 The app starts in a few seconds once PostgreSQL is healthy. The `--wait` option waits for the Compose health checks to pass. The app's health check fails while it cannot reach PostgreSQL. If 502 persists, check the application logs and confirm the proxy can reach the upstream. Set `NPM_CONTAINER` to the name of your Nginx Proxy Manager container.
 
@@ -215,7 +217,7 @@ The app does not rate-limit requests itself. `deploy/nginx-proxy-manager` has pe
 
 Server actions post to whichever page is open, so the last limit matches the request method on every path rather than one location. A search form submitted before JavaScript loads has no `Next-Action` header, so the header alone would miss it. Other `GET` requests, such as reading articles, are not limited. `GET /search?q=` is limited with the search dialog's requests because it runs the same uncached search for any query in its address.
 
-`http_top.conf` defines the limits and is shared by every proxy host on one Nginx Proxy Manager instance. `advanced.conf` turns them on for one proxy host. Each Nginx Proxy Manager instance needs its own copy of `http_top.conf`: production runs on a separate host with its own Nginx Proxy Manager, so do the steps below on both instances. Set them up in this order. If the Advanced settings refer to zones that do not exist yet, the configuration check fails and Nginx Proxy Manager takes the proxy host offline.
+`http_top.conf` defines the limits and is shared by every proxy host on one Nginx Proxy Manager instance. `advanced.conf` turns them on for one proxy host. Each Nginx Proxy Manager instance needs its own copy of `http_top.conf`. Production runs on a separate host and its proxy is not decided yet: if it uses Nginx Proxy Manager too, do the steps below on both instances; if it uses another proxy, write the same limits in that proxy's configuration. Set them up in this order. If the Advanced settings refer to zones that do not exist yet, the configuration check fails and Nginx Proxy Manager takes the proxy host offline.
 
 1. Add the contents of `http_top.conf` to `/data/nginx/custom/http_top.conf` in the Nginx Proxy Manager container. On the host, that is `nginx/custom/http_top.conf` under the folder or volume mounted at `/data`, often `./data` next to Nginx Proxy Manager's compose file. Other proxy hosts may already have lines in that file, so add to it rather than replace it. From a checkout on the same Docker host, first check whether the file exists and whether it already defines these zones:
 
@@ -250,7 +252,7 @@ Server actions post to whichever page is open, so the last limit matches the req
 To test, send more requests than the burst allows. The command below sends 120 searches, 20 at a time, so they arrive faster than the limit. Sent one after another over HTTPS, they would be too slow to reach it. Roughly 50 to 70 return `200` and the rest `429`. Nginx Proxy Manager logs each rejected request as `limiting requests` in `/data/logs/proxy-host-<id>_error.log`. The test briefly blocks searches from everyone who shares your address, so run it from somewhere other than a busy campus network.
 
 ```bash
-seq 120 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "https://kb.example.edu/api/search?q=test" | sort | uniq -c
+seq 120 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' "https://kb.newhaven.edu/api/search?q=test" | sort | uniq -c
 ```
 
 Many readers on campus can share a few NAT addresses, and each address counts as one client. The search limit is set well above what one person types for that reason. If readers on campus get `429` responses or the error log shows rejections from a campus address, raise `rate` in `http_top.conf` and `burst` in `advanced.conf`, then repeat steps 1 to 3. There is no limit on page views, since one would block shared addresses first.
@@ -273,17 +275,19 @@ docker run --rm --init -p 127.0.0.1:3080:3000 \
 
 ## Support links and "Contact the Help Desk"
 
-`lib/site-links.ts` holds every support channel the public pages link to, so change them there and not in the pages:
+`lib/site-links.ts` holds the site's own address and description and every support channel the public pages link to, so change them there and not in the pages:
 
 | Constant | Used for |
 | --- | --- |
+| `SITE_ORIGIN` | The production site, `https://kb.newhaven.edu`: the base for relative URLs in page metadata (`metadataBase`), and the address of every URL in `/robots.txt` and `/sitemap.xml`. Dev uses it too; dev is internal-only, so search engines never see it |
+| `SITE_DESCRIPTION` | The home page's intro line, "Guides for your University account, campus Wi-Fi, printing, and classroom technology.", which is also the site's meta description. Articles, topics with a description and the accessibility statement use their own |
 | `KACE_PORTAL_URL` | The KACE service desk portal (`https://supportservices.newhaven.edu/`): **Submit a ticket** in the **Contact the Help Desk** panel and on the home page |
 | `IT_SUPPORT_URL` | The IT department's support page on newhaven.edu, which lists the other IT teams too: **Help Desk** in the navigation and footer, and **All IT support contacts** in the panel and on the accessibility statement |
-| `SUPPORT_CONTACTS` | The teams to call or email, in the order they appear: the **Help Desk** for faculty and staff and **Student Technical Support** for students. Each has `audience`, `team`, `phone`, `phoneOption`, `email` and `hours` |
+| `SUPPORT_CONTACTS` | The teams to call or email, in the order they appear: the **Help Desk** for faculty and staff and **Student Technical Support** for students. Each has `audience`, `team`, `phone`, `phoneOption`, `email`, `hours` and, for a walk-in desk, `location` |
 
-Write each `SUPPORT_CONTACTS` value as it should appear, and copy changes from the IT department rather than guessing. The phone shows as "(203) 932-8324, option 4"; its `tel:` link dials the number alone, with `+1` added to a 10-digit number, and the caller then chooses the option. The email is a `mailto:` link. `hours` is one line in full words, such as "Monday to Friday, 8:30 a.m. to 4:30 p.m.", so screen readers read it well; leave it empty to show no hours line, as for Student Technical Support, whose hours weren't given. `components/SupportContacts.tsx` renders the list for both the panel and the accessibility statement.
+Write each `SUPPORT_CONTACTS` value as it should appear, and copy changes from the IT department rather than guessing. The phone shows as "(203) 932-8324, option 4"; its `tel:` link dials the number alone, with `+1` added to a 10-digit number, and the caller then chooses the option. The email is a `mailto:` link. `hours` is one line in full words, such as "Monday to Friday, 8:30 a.m. to 4:30 p.m.", so screen readers read it well; leave it empty to show no hours line. `location` says where to find a team in person, such as "Maxcy Hall, Room 109" for Student Technical Support; leave it out, as for the Help Desk, when there's no walk-in desk. `components/SupportContacts.tsx` renders the list for both the panel and the accessibility statement.
 
-The **Contact the Help Desk** panel (`components/NeedMoreHelp.tsx`) appears after every article, when a search on the results page or in the search dialog finds nothing, and on the not-found and error pages. The home page has a simpler band (`HelpDeskBand`, in the same file) with the same heading and first line and only a **Submit a ticket** button. It links to the KACE portal, lists the two teams from `SUPPORT_CONTACTS` with their phone, email and any hours, and ends with **All IT support contacts**, the IT support page; links open in the same tab. In the search dialog the empty state scrolls on its own, so the search field and the footer stay in view. KACE can't pre-fill a ticket from a link, so the panel has a **Copy link to this page** button and asks visitors to paste the link into their ticket. Without clipboard access, for example on an `http://` address, it shows the address in a box to copy by hand. The search dialog, the search results page and the error page leave the button out, since there the page's link wouldn't help. The panel uses no database, so it renders in cached and prerendered pages.
+The **Contact the Help Desk** panel (`components/NeedMoreHelp.tsx`) appears after every article, when a search on the results page or in the search dialog finds nothing, and on the not-found and error pages. The home page has a simpler band (`HelpDeskBand`, in the same file) with the same heading and first line and only a **Submit a ticket** button. It links to the KACE portal, lists the two teams from `SUPPORT_CONTACTS` with their phone, email, hours and any location, and ends with **All IT support contacts**, the IT support page; links open in the same tab. In the search dialog the empty state scrolls on its own, so the search field and the footer stay in view. KACE can't pre-fill a ticket from a link, so the panel has a **Copy link to this page** button and asks visitors to paste the link into their ticket. Without clipboard access, for example on an `http://` address, it shows the address in a box to copy by hand. The search dialog, the search results page and the error page leave the button out, since there the page's link wouldn't help. The panel uses no database, so it renders in cached and prerendered pages.
 
 The home page's **Common tasks** link to `studentsupport.newhaven.edu` pages when no published article matches. Those are fallbacks for the articles, not support channels, so they stay in `app/page.tsx`.
 
@@ -291,7 +295,7 @@ The home page's **Common tasks** link to `studentsupport.newhaven.edu` pages whe
 
 The site aims to meet WCAG 2.2 Level AA. The University is private, so ADA Title III and Section 504 apply rather than the ADA Title II deadline for public institutions; the statement page makes no legal claims.
 
-**Accessibility statement (draft):** `/accessibility` (`app/accessibility/page.tsx`, linked from the footer) states the WCAG 2.2 AA goal, the known limitations and how to report a barrier: through the KACE portal, by calling or emailing the teams in `SUPPORT_CONTACTS`, or through the IT support page, all from `lib/site-links.ts`. Its wording is a draft: have the University's accessibility office review it before prod. The page shows no review date until one is set: after the accessibility office reviews the wording, set `LAST_REVIEWED` in `app/accessibility/last-reviewed.ts` to the review day (`"YYYY-MM-DD"`), and update it after each later review.
+**Accessibility statement:** `/accessibility` (`app/accessibility/page.tsx`, linked from the footer) states the WCAG 2.2 AA goal, the known limitations and how to report a barrier: through the KACE portal, by calling or emailing the teams in `SUPPORT_CONTACTS`, or through the IT support page, all from `lib/site-links.ts`. It was last reviewed on December 23, 2026, and ends with "Last reviewed Dec 23, 2026." That date is `LAST_REVIEWED` in `app/accessibility/last-reviewed.ts`, a `"YYYY-MM-DD"` day shown in the site's date format (`shortDate` in `lib/date-format.ts`), so it reads as the same day in every time zone. Update it after each later review of the wording.
 
 What the public pages do:
 
@@ -436,7 +440,7 @@ In Microsoft Entra, create a single-tenant app registration. Add a **Web** redir
 
 Set `ADMIN_ORIGIN`, `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, and `ENTRA_CLIENT_SECRET` (see [Environment variables](#environment-variables)) in the stack's environment file, or in `.env.local` for local development with `ADMIN_ORIGIN=http://localhost:3000`. Compose passes them to the app at runtime.
 
-For example, the redirect URI for `https://kb.example.edu` is `https://kb.example.edu/api/admin/auth/callback`. Forward the public host and protocol through your reverse proxy so browser requests and server actions use the same origin.
+For example, the redirect URI for `https://kb.newhaven.edu` is `https://kb.newhaven.edu/api/admin/auth/callback`. Forward the public host and protocol through your reverse proxy so browser requests and server actions use the same origin.
 
 If the reverse proxy enforces an upload limit, allow at least 6 MiB for requests to `/api/admin/article-images` to accommodate image uploads and multipart headers.
 

@@ -60,7 +60,7 @@ describe("NeedMoreHelp", () => {
     expect(within(panel()).getByRole("link", { name: "help@newhaven.edu, Help Desk" }).querySelector("wbr")).not.toBeNull();
   });
 
-  it("shows the Help Desk's hours and no hours for Student Technical Support", () => {
+  it("shows each team's hours, and a location only for Student Technical Support", () => {
     render(<NeedMoreHelp />);
     const [helpDesk, students] = within(panel()).getAllByRole("heading", { level: 3 }).map((h) => h.parentElement!);
     const rows = (group: HTMLElement) =>
@@ -74,6 +74,8 @@ describe("NeedMoreHelp", () => {
     expect(rows(students)).toEqual([
       ["Phone", "(203) 932-8324, option\u00a03"],
       ["Email", "studenttechsupport@newhaven.edu"],
+      ["Hours", "Monday to Friday, 8:30 a.m. to 4:30 p.m."],
+      ["Location", "Maxcy Hall, Room 109"],
     ]);
   });
 
@@ -94,7 +96,8 @@ describe("NeedMoreHelp", () => {
         phone: "(203) 932-8324",
         phoneOption: "3",
         email: "studenttechsupport@newhaven.edu",
-        hours: "",
+        hours: "Monday to Friday, 8:30 a.m. to 4:30 p.m.",
+        location: "Maxcy Hall, Room 109",
       },
     ]);
   });
@@ -184,9 +187,9 @@ describe("HelpDeskBand", () => {
 });
 
 describe("SupportContacts", () => {
-  it("leaves out the hours line and the tel: link when they're empty", () => {
+  it("leaves out the hours and location lines and the tel: link when they're empty", () => {
     render(<SupportContacts headingLevel={3} contacts={[
-      { audience: "Everyone", team: "Example team", phone: "Ask at the desk", phoneOption: "", email: "team@example.edu", hours: " " },
+      { audience: "Everyone", team: "Example team", phone: "Ask at the desk", phoneOption: "", email: "team@example.edu", hours: " ", location: " " },
     ]} />);
     expect([...document.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Phone", "Email"]);
     expect(screen.getByText("Ask at the desk").closest("a")).toBeNull();

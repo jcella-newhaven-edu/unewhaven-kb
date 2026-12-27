@@ -34,7 +34,7 @@ async function expectSlugConflict(statement: Promise<unknown>) {
 async function visit(path: string) {
   const consoleError = vi.spyOn(console, "error");
   try {
-    const response = await proxy(new NextRequest(new URL(path, "https://kb.example.edu")));
+    const response = await proxy(new NextRequest(new URL(path, "https://kb.newhaven.edu")));
     expect(consoleError.mock.calls, "the proxy's slug lookup failed").toEqual([]);
     return response;
   } finally {

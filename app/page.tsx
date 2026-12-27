@@ -17,6 +17,7 @@ import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords } from "@/components/text-wrap";
 import { resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { getTopics } from "@/lib/data/topics";
+import { SITE_DESCRIPTION } from "@/lib/site-links";
 import { throttledLog } from "@/lib/throttled-log";
 
 const commonTasks = [
@@ -174,7 +175,7 @@ export default function Home() {
               Find your IT answers.
             </h1>
             <p className="mt-3.75 max-w-[35rem] text-[clamp(0.9375rem,1.45vw,1.125rem)] leading-[1.55] text-[#e1e9f7] max-[33.125rem]:mt-2.5">
-              Guides for your University account, campus Wi-Fi, printing, and classroom technology.
+              {SITE_DESCRIPTION}
             </p>
             {/* No aria-label: the visible hint names the button, so what screen readers say matches what is shown. */}
             <SearchTrigger

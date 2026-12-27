@@ -102,8 +102,8 @@ describe("log redaction", () => {
 
   it("drops the query string and fragment from paths and URLs", () => {
     expect(withoutQuery("/search?q=my+name#top")).toBe("/search");
-    const line = parse(formatLogLine("info", "Paths.", { path: "/search?q=x", url: "https://kb.example.edu/api/admin/auth/callback?code=abc&state=def", referrer: "/a#b" }, now));
-    expect(line).toMatchObject({ path: "/search", url: "https://kb.example.edu/api/admin/auth/callback", referrer: "/a" });
+    const line = parse(formatLogLine("info", "Paths.", { path: "/search?q=x", url: "https://kb.newhaven.edu/api/admin/auth/callback?code=abc&state=def", referrer: "/a#b" }, now));
+    expect(line).toMatchObject({ path: "/search", url: "https://kb.newhaven.edu/api/admin/auth/callback", referrer: "/a" });
   });
 
   it("masks email addresses, tokens and sensitive URL parameters inside text", () => {

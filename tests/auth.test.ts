@@ -27,8 +27,8 @@ const settings: Settings = {
   clientId,
   clientSecret: "test-secret",
   issuer: new URL(`https://login.microsoftonline.com/${tenantId}/v2.0`),
-  origin: "https://kb.example.edu",
-  callbackUrl: "https://kb.example.edu/api/admin/auth/callback",
+  origin: "https://kb.newhaven.edu",
+  callbackUrl: "https://kb.newhaven.edu/api/admin/auth/callback",
   secure: true,
 };
 
@@ -127,7 +127,7 @@ describe("admin sign-in settings", () => {
     vi.stubEnv("ENTRA_TENANT_ID", fields.tenant ?? tenantId);
     vi.stubEnv("ENTRA_CLIENT_ID", fields.client ?? clientId);
     vi.stubEnv("ENTRA_CLIENT_SECRET", fields.secret ?? "test-secret");
-    vi.stubEnv("ADMIN_ORIGIN", fields.origin ?? "https://kb.example.edu");
+    vi.stubEnv("ADMIN_ORIGIN", fields.origin ?? "https://kb.newhaven.edu");
   }
 
   afterEach(() => {
@@ -155,18 +155,18 @@ describe("admin sign-in settings", () => {
   });
 
   it("needs a bare HTTPS origin, or HTTP on a loopback address", () => {
-    for (const origin of ["https://kb.example.edu", "https://kb.example.edu/", "http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"]) {
+    for (const origin of ["https://kb.newhaven.edu", "https://kb.newhaven.edu/", "http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"]) {
       configure({ origin });
       expect(isAdminAuthConfigured(), origin).toBe(true);
     }
     for (const origin of [
-      "http://kb.example.edu",
-      "https://kb.example.edu/kb",
-      "https://kb.example.edu/?a=1",
-      "https://kb.example.edu/#a",
-      "https://user:pass@kb.example.edu",
-      "ftp://kb.example.edu",
-      "kb.example.edu",
+      "http://kb.newhaven.edu",
+      "https://kb.newhaven.edu/kb",
+      "https://kb.newhaven.edu/?a=1",
+      "https://kb.newhaven.edu/#a",
+      "https://user:pass@kb.newhaven.edu",
+      "ftp://kb.newhaven.edu",
+      "kb.newhaven.edu",
     ]) {
       configure({ origin });
       expect(isAdminAuthConfigured(), origin).toBe(false);
@@ -182,9 +182,9 @@ describe("admin sign-in settings", () => {
       [{ tenant: "", origin: "" }, "Admin sign-in is off: ENTRA_TENANT_ID, ADMIN_ORIGIN are not set."],
       [{ tenant: "contoso.onmicrosoft.com" }, "Admin sign-in is off: ENTRA_TENANT_ID is not a GUID."],
       [{ client: "not-a-guid" }, "Admin sign-in is off: ENTRA_CLIENT_ID is not a GUID."],
-      [{ origin: "kb.example.edu" }, "Admin sign-in is off: ADMIN_ORIGIN is not a URL."],
-      [{ origin: "https://user:hunter2@kb.example.edu/kb" }, "Admin sign-in is off: ADMIN_ORIGIN must be an origin only, with no path, query, fragment or user name."],
-      [{ origin: "http://kb.example.edu" }, "Admin sign-in is off: ADMIN_ORIGIN must use https, or http on a loopback address."],
+      [{ origin: "kb.newhaven.edu" }, "Admin sign-in is off: ADMIN_ORIGIN is not a URL."],
+      [{ origin: "https://user:hunter2@kb.newhaven.edu/kb" }, "Admin sign-in is off: ADMIN_ORIGIN must be an origin only, with no path, query, fragment or user name."],
+      [{ origin: "http://kb.newhaven.edu" }, "Admin sign-in is off: ADMIN_ORIGIN must use https, or http on a loopback address."],
     ];
     try {
       for (const [fields, message] of cases) {
@@ -213,17 +213,17 @@ describe("admin sign-in settings", () => {
   });
 
   it("matches the Origin header against the configured origin", () => {
-    configure({ origin: "https://KB.example.edu/" });
+    configure({ origin: "https://KB.newhaven.edu/" });
     const request = (origin?: string) =>
-      new Request("https://kb.example.edu/api/admin/auth/logout", { method: "POST", headers: origin ? { origin } : {} });
-    expect(isAdminOrigin(request("https://kb.example.edu"))).toBe(true);
-    expect(isAdminOrigin(request("https://kb.example.edu.evil.example"))).toBe(false);
-    expect(isAdminOrigin(request("http://kb.example.edu"))).toBe(false);
+      new Request("https://kb.newhaven.edu/api/admin/auth/logout", { method: "POST", headers: origin ? { origin } : {} });
+    expect(isAdminOrigin(request("https://kb.newhaven.edu"))).toBe(true);
+    expect(isAdminOrigin(request("https://kb.newhaven.edu.evil.example"))).toBe(false);
+    expect(isAdminOrigin(request("http://kb.newhaven.edu"))).toBe(false);
     expect(isAdminOrigin(request("null"))).toBe(false);
     expect(isAdminOrigin(request())).toBe(false);
 
     configure({ origin: "" });
-    expect(isAdminOrigin(request("https://kb.example.edu"))).toBe(false);
+    expect(isAdminOrigin(request("https://kb.newhaven.edu"))).toBe(false);
   });
 });
 
@@ -231,9 +231,9 @@ describe("sign-out", () => {
   const token = randomBytes(32).toString("base64url");
 
   function signOutRequest() {
-    return new NextRequest("https://kb.example.edu/api/admin/auth/logout", {
+    return new NextRequest("https://kb.newhaven.edu/api/admin/auth/logout", {
       method: "POST",
-      headers: { origin: "https://kb.example.edu", cookie: `__Host-kb-admin-session=${token}` },
+      headers: { origin: "https://kb.newhaven.edu", cookie: `__Host-kb-admin-session=${token}` },
     });
   }
 
@@ -255,7 +255,7 @@ describe("sign-out", () => {
     vi.stubEnv("ENTRA_TENANT_ID", tenantId);
     vi.stubEnv("ENTRA_CLIENT_ID", clientId);
     vi.stubEnv("ENTRA_CLIENT_SECRET", "test-secret");
-    vi.stubEnv("ADMIN_ORIGIN", "https://kb.example.edu");
+    vi.stubEnv("ADMIN_ORIGIN", "https://kb.newhaven.edu");
   }
 
   it("deletes the session and clears the cookie", async () => {

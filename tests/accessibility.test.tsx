@@ -19,7 +19,8 @@ const router = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),
 }));
 const submitSearch = vi.hoisted(() => vi.fn<(form: FormData) => Promise<void>>());
-const review = vi.hoisted(() => ({ lastReviewed: null as string | null }));
+// undefined: the page uses the real LAST_REVIEWED. A test sets another value to try it.
+const review = vi.hoisted(() => ({ lastReviewed: undefined as string | null | undefined }));
 
 vi.mock("next/navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/navigation")>(),
@@ -28,12 +29,15 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/app/search/actions", () => ({ submitSearch }));
-vi.mock("@/app/accessibility/last-reviewed", async (importOriginal) => ({
-  reviewDate: (await importOriginal<typeof import("@/app/accessibility/last-reviewed")>()).reviewDate,
-  get LAST_REVIEWED() {
-    return review.lastReviewed;
-  },
-}));
+vi.mock("@/app/accessibility/last-reviewed", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/app/accessibility/last-reviewed")>();
+  return {
+    reviewDate: actual.reviewDate,
+    get LAST_REVIEWED() {
+      return review.lastReviewed === undefined ? actual.LAST_REVIEWED : review.lastReviewed;
+    },
+  };
+});
 // The suggestions load from the database at request time.
 vi.mock("@/app/not-found-suggestions", () => ({ default: () => null }));
 
@@ -264,17 +268,30 @@ describe("support, footer and static pages", () => {
       IT_SUPPORT_URL,
     ]);
     expect(report.textContent).toContain("Monday to Friday, 8:30 a.m. to 4:30 p.m.");
+    expect(report.textContent).toContain("Maxcy Hall, Room 109");
     expect(screen.getByText(/WCAG\) 2\.2/)).toBeTruthy();
     expect(await axeViolations(document.body, { page: true })).toEqual([]);
   });
 
-  it("the accessibility statement says nothing about a review until one has happened", async () => {
+  it("the accessibility statement shows its last review, December 23, 2026, in the site's date format", async () => {
     const { LAST_REVIEWED } = await vi.importActual<typeof import("@/app/accessibility/last-reviewed")>("@/app/accessibility/last-reviewed");
-    expect(LAST_REVIEWED).toBeNull();
-    review.lastReviewed = null;
+    expect(LAST_REVIEWED).toBe("2026-12-23");
     render(<AccessibilityPage />);
-    expect(document.body.textContent).not.toMatch(/reviewed/i);
-    expect(document.querySelector("time")).toBeNull();
+    const time = screen.getByText("Dec 23, 2026");
+    expect(time.tagName).toBe("TIME");
+    expect(time.getAttribute("datetime")).toBe("2026-12-23");
+    expect(time.parentElement?.textContent).toBe("Last reviewed Dec 23, 2026.");
+  });
+
+  it("the accessibility statement says nothing about a review when there is no review date", () => {
+    review.lastReviewed = null;
+    try {
+      render(<AccessibilityPage />);
+      expect(document.body.textContent).not.toMatch(/reviewed/i);
+      expect(document.querySelector("time")).toBeNull();
+    } finally {
+      review.lastReviewed = undefined;
+    }
   });
 
   it.each(["2026-02-31", "2027-02-29", "2026-04-31", "2026-13-01", "2026-00-10", "2026-1-05", "26-01-05"])(
@@ -286,7 +303,7 @@ describe("support, footer and static pages", () => {
         expect(document.body.textContent).not.toMatch(/reviewed/i);
         expect(document.querySelector("time")).toBeNull();
       } finally {
-        review.lastReviewed = null;
+        review.lastReviewed = undefined;
       }
     },
   );
@@ -299,16 +316,18 @@ describe("support, footer and static pages", () => {
     expect(reviewDate(null)).toBeNull();
   });
 
-  it("the accessibility statement shows the review date once it is set", () => {
-    review.lastReviewed = "2027-02-15";
+  it("the accessibility statement shows a later review date as that calendar day, whatever the time zone", () => {
+    // Tests run in America/New_York. Midnight UTC on January 1 is still December 31 there, so a
+    // date read as midnight UTC and shown in local time would be a day early.
+    review.lastReviewed = "2028-01-01";
     try {
       render(<AccessibilityPage />);
-      const time = screen.getByText("February 15, 2027");
+      const time = screen.getByText("Jan 1, 2028");
       expect(time.tagName).toBe("TIME");
-      expect(time.getAttribute("datetime")).toBe("2027-02-15");
-      expect(time.parentElement?.textContent).toBe("Last reviewed February 15, 2027.");
+      expect(time.getAttribute("datetime")).toBe("2028-01-01");
+      expect(time.parentElement?.textContent).toBe("Last reviewed Jan 1, 2028.");
     } finally {
-      review.lastReviewed = null;
+      review.lastReviewed = undefined;
     }
   });
 });

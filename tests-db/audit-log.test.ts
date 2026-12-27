@@ -581,7 +581,7 @@ describe("content transfer, images and sign-in", () => {
     const editor = await signInAs();
     const form = new FormData();
     form.set("image", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], "secret-name.png"));
-    const response = await uploadImage(new Request("https://kb.example.edu/api/admin/article-images", { method: "POST", body: form }));
+    const response = await uploadImage(new Request("https://kb.newhaven.edu/api/admin/article-images", { method: "POST", body: form }));
     expect(response.status).toBe(201);
     const { src } = await response.json() as { src: string };
     const id = src.split("/").at(-1);

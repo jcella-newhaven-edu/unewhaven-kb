@@ -18,7 +18,7 @@ function EmailText({ email }: { email: string }) {
 
 /**
  * The teams to call or email, from SUPPORT_CONTACTS in lib/site-links.ts: a heading per team,
- * naming who it helps, then its phone, email and hours as a description list. Static, so it
+ * naming who it helps, then its phone, email, hours and location as a description list. Static, so it
  * renders in cached pages and in the search dialog. Sizes are relative to the surrounding text.
  * Two columns when there's room for two 24em columns, so in the 14px panel on a wide article but
  * not in the 16px text of the accessibility statement, where the hours and addresses would wrap.
@@ -46,6 +46,7 @@ export default function SupportContacts({
           const phone = phoneText(contact);
           const tel = telHref(contact.phone);
           const hours = contact.hours.trim();
+          const location = contact.location?.trim();
           return (
             <div key={`${contact.audience} ${contact.team}`} className="min-w-0">
               <Heading className="leading-[1.3] text-kb-heading">
@@ -70,6 +71,12 @@ export default function SupportContacts({
                   <>
                     <dt>Hours</dt>
                     <dd className={`flex min-w-0 items-center text-kb-heading ${touchRow}`}>{hours}</dd>
+                  </>
+                )}
+                {location && (
+                  <>
+                    <dt>Location</dt>
+                    <dd className={`flex min-w-0 items-center text-kb-heading ${touchRow}`}>{location}</dd>
                   </>
                 )}
               </dl>

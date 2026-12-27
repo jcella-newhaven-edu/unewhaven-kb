@@ -16,7 +16,7 @@ const { POST } = await import("@/app/api/admin/article-images/route");
 function upload() {
   const form = new FormData();
   form.set("image", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "a.png", { type: "image/png" }));
-  return new Request("https://kb.example.edu/api/admin/article-images", { method: "POST", body: form });
+  return new Request("https://kb.newhaven.edu/api/admin/article-images", { method: "POST", body: form });
 }
 
 beforeEach(() => {
