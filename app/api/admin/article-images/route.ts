@@ -1,23 +1,28 @@
+import { createHash, randomUUID } from "node:crypto";
 import { after } from "next/server";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { getAdminSession, isAdminOrigin } from "@/lib/admin/auth";
+import { runImageMaintenance } from "@/lib/admin/image-cleanup";
+import { ImageRejectedError, processArticleImage, type ProcessedImage } from "@/lib/admin/image-processing";
+import { removeImageFiles } from "@/lib/admin/image-storage";
+import { articleImageStore } from "@/lib/article-image-store";
 import { articleImageMaxBytes } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
-import { removeOrphanedImages } from "@/lib/admin/image-cleanup";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { readBoundedBody } from "@/lib/request-body";
 
 const requestLimit = articleImageMaxBytes + 16 * 1024;
 
-async function cleanUpImages() {
-  try {
-    const removed = await removeOrphanedImages();
-    if (removed) log("info", "Removed unused article images.", { removed });
-  } catch (error) {
-    log("error", "Unused article image cleanup failed.", { error });
-  }
-}
+const rejected = {
+  unreadable: { error: "This image couldn't be read. Use a PNG, JPEG, GIF, or WebP image.", status: 415 },
+  "too-many-pixels": { error: "This image has too many pixels. Use one up to 50 megapixels, such as 8000 × 6000.", status: 400 },
+  // sharp counts every frame of an animation, so a long screen recording can be over the limit.
+  "animation-too-large": {
+    error: "This animation is too large. Use one up to 50 megapixels across all its frames, such as 100 frames at 800 × 600.",
+    status: 400,
+  },
+} as const;
 
 export async function POST(request: Request) {
   const signIn = "Sign in with an editorial account to upload images.";
@@ -51,27 +56,51 @@ export async function POST(request: Request) {
   const type = detectArticleImageType(bytes);
   if (!type) return Response.json({ error: "Use a PNG, JPEG, GIF, or WebP image." }, { status: 415 });
 
-  let saved: { id: string };
+  // Upright, resized and without metadata such as GPS location; see lib/admin/image-processing.ts.
+  let processed: ProcessedImage;
   try {
-    saved = await withTransaction(async (client) => {
-      const { rows: [image] } = await client.query<{ id: string }>(
-        "INSERT INTO article_images (content_type, content) VALUES ($1, $2) RETURNING id::text",
-        [type, bytes],
+    processed = await processArticleImage(bytes, type);
+  } catch (error) {
+    if (error instanceof ImageRejectedError) {
+      const { error: message, status } = rejected[error.reason];
+      return Response.json({ error: message }, { status });
+    }
+    log("error", "Article image processing failed.", { error });
+    return Response.json({ error: "The image could not be uploaded. Try again." }, { status: 500 });
+  }
+
+  // The file first, then its row: a row never points at a file that isn't there. A file left
+  // behind by a failed insert is removed by the store's sweep a day later.
+  const id = randomUUID();
+  try {
+    await articleImageStore().put(id, processed.bytes, type);
+    await withTransaction(async (client) => {
+      await client.query(
+        `INSERT INTO article_images (id, content_type, byte_size, sha256, width, height)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, type, processed.bytes.length, createHash("sha256").update(processed.bytes).digest(), processed.width, processed.height],
       );
-      // The type and size only, never the image or its file name.
+      // The type, sizes and dimensions only, never the image or its file name.
       await recordAudit(client, auditActor(session), {
         action: "image.uploaded",
-        entityId: image.id,
-        details: { contentType: type, bytes: bytes.length },
+        entityId: id,
+        details: {
+          contentType: type,
+          bytes: processed.bytes.length,
+          originalBytes: bytes.length,
+          width: processed.width,
+          height: processed.height,
+        },
       });
-      return image;
     });
   } catch (error) {
     log("error", "Article image upload failed.", { error });
+    // Removes the file only if no row was committed for it after all; otherwise the sweep will.
+    await removeImageFiles([id]).catch(() => undefined);
     return Response.json({ error: "The image could not be uploaded. Try again." }, { status: 500 });
   }
 
   // Clean up after the response so a cleanup problem never affects the upload.
-  after(cleanUpImages);
-  return Response.json({ src: `/api/article-images/${saved.id}` }, { status: 201 });
+  after(() => runImageMaintenance());
+  return Response.json({ src: `/api/article-images/${id}` }, { status: 201 });
 }

@@ -179,11 +179,21 @@ CREATE INDEX IF NOT EXISTS article_revisions_image_sources
     ON article_revisions USING gin ((jsonb_path_query_array(body, '$.** ? (@.type == "image").attrs.src')) jsonb_path_ops);
 
 -- Uploaded images, served from /api/article-images/<id>. Cleanup removes old ones no body uses.
+-- The bytes are files in the image store (lib/article-image-store.ts), named by id; this row holds
+-- what is known about them and is what saves and cleanup lock. content holds the bytes only for an
+-- image uploaded before 0.7.0 that the app has not moved to the store yet, which it does at startup.
 CREATE TABLE IF NOT EXISTS article_images (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     content_type text NOT NULL CHECK (content_type IN ('image/png', 'image/jpeg', 'image/gif', 'image/webp')),
-    content bytea NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 5242880),
-    created_at timestamptz NOT NULL DEFAULT now()
+    content bytea CHECK (octet_length(content) BETWEEN 1 AND 5242880),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    -- Size and SHA-256 of the stored bytes. Import compares the checksum to spot a conflicting image.
+    byte_size integer CHECK (byte_size BETWEEN 1 AND 5242880),
+    sha256 bytea CHECK (octet_length(sha256) = 32),
+    -- Shown size in pixels. Unknown for some images uploaded before 0.7.0.
+    width integer CHECK (width > 0),
+    height integer CHECK (height > 0),
+    CONSTRAINT article_images_bytes_known CHECK (content IS NOT NULL OR (byte_size IS NOT NULL AND sha256 IS NOT NULL))
 );
 
 CREATE INDEX IF NOT EXISTS article_images_created

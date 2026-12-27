@@ -4,6 +4,22 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+### Changed
+
+- Uploaded images are now compressed on the server before they are stored. Photos are turned upright and scaled down to at most 1,600 pixels wide (6,400 high); JPEG is saved at quality 80 and WebP at 82; PNG stays lossless, so screenshot text stays sharp, and is scaled down only when that makes it smaller; animated GIFs and WebPs keep every frame. Each image keeps its format, and its own bytes are kept only when saving it again would gain nothing and the file holds nothing but the image. In tests, a 12-megapixel photo went from 3.1 MB to 144 KB, a Retina screenshot shrank by 30%, and full-size screenshots by 4% to 44%. The 5 MB upload limit is unchanged.
+- Uploaded images' files are now stored on a new `article-images` volume (`/app/data/article-images`, or `ARTICLE_IMAGE_DIR`) instead of in PostgreSQL, which keeps the database and its backups small. The database keeps a record of each image with its type, size, SHA-256 checksum, and width and height. Image addresses don't change. Only `lib/article-image-store.ts` reads and writes the files, so an object store or CDN can replace it later. The audit log's upload entries also record the size the image was uploaded at and its width and height.
+- Images uploaded before this release are moved from the database to the image volume when the new version first starts, byte for byte: they are not compressed again and keep their original size and metadata, since browsers keep an image by its address. Until each is moved it is served from the database. The server logs `Checked the article image store.` at each start with how many it moved.
+- Cleanup of unused images now also removes their files, after their records are deleted, and removes files more than a day old that have no record, such as from an upload or import that failed partway.
+- Image files are flushed to disk before their records are saved, so a power cut during an upload, import or the move from the database can't leave a record whose file is empty or missing.
+- **Deploying:** needs database migration `018`, applied before the new app starts, as in the runbook's routine deploy. Compose creates the `article-images` volume on the next `up`. Back up the PostgreSQL volume and the image volume together from now on: each needs the other. Once this version has started, rolling back to 0.6.x shows every uploaded image as missing, because older releases read image bytes from the database; fix forward instead. The server must have an x86-64-v2 CPU (SSE4.2 and POPCNT) for sharp, the image library; on a virtual machine, use the `host` CPU type or `x86-64-v2`, not Proxmox's older `kvm64` or `qemu64`. Without it, uploads fail but the rest of the site keeps working. See "Uploaded images" in the README and `deploy/RUNBOOK.md`.
+
+### Security
+
+- New uploads no longer keep their EXIF, GPS location, XMP, IPTC or colour profile data, nor comments, unknown chunks or data after the image, so a photo from a phone doesn't publish where it was taken or with what device. An upload is stored as it was sent only after a check of its structure finds nothing but the image in it. Images uploaded before this release keep theirs.
+- Uploads are now fully decoded before they are stored, so a file that only starts like an image, or is cut short, is refused with "This image couldn't be read. Use a PNG, JPEG, GIF, or WebP image." Images over 50 megapixels are refused before decoding, as are animations over 50 megapixels across all their frames (such as more than 100 frames at 800 × 600), with "This animation is too large.", and uploads are processed one at a time, so large images can't exhaust the app container's memory.
+
 ## [0.6.1] - 2026-12-27
 
 ### Changed
@@ -243,7 +259,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.7.0
 [0.6.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.6.1
 [0.6.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.6.0
 [0.5.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.5.0

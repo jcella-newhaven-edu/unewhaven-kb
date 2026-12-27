@@ -75,6 +75,28 @@ compose exec -T nextjs sh -c '! command -v git >/dev/null' || {
   echo "The app image should not include git." >&2
   exit 1
 }
+# The image library loads and works in the app image, which needs its Linux binaries in the
+# standalone output, and the app user can write to the image volume.
+compose exec -T nextjs node -e "require('sharp')({ create: { width: 2, height: 2, channels: 3, background: '#fff' } }).png().toBuffer().then(() => process.exit(0), (error) => { console.error(error); process.exit(1); })" || {
+  echo "The app image could not load sharp." >&2
+  exit 1
+}
+compose exec -T nextjs sh -c 'probe=/app/data/article-images/.write-test && touch "$probe" && rm "$probe"' || {
+  echo "The app user should be able to write to /app/data/article-images." >&2
+  exit 1
+}
+image_mount="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/data/article-images"}}{{.Type}} {{.Name}}{{end}}{{end}}' "$(compose ps -q nextjs)")"
+if [[ "$image_mount" != "volume ${project}_article-images" ]]; then
+  echo "Images should be stored on the article-images volume, not: $image_mount" >&2
+  exit 1
+fi
+# Captured first: with pipefail, grep -q stopping early could fail the pipe.
+app_log="$(compose logs nextjs)"
+if [[ "$app_log" != *'"message":"Checked the article image store."'*'"writable":true'* ]]; then
+  echo "The app did not log a writable image store at startup." >&2
+  exit 1
+fi
+
 compose cp nextjs:/app "$scratch/app" >/dev/null
 node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .github/scripts/check-build-stamp.mjs "$scratch/app"
 

@@ -1,6 +1,7 @@
 // The audit log, run against PostgreSQL: the real actions and data functions with the session and
 // Next.js calls stubbed.
 import type { JSONContent } from "@tiptap/core";
+import sharp from "sharp";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createArticle,
@@ -580,14 +581,21 @@ describe("content transfer, images and sign-in", () => {
   it("records an image upload by type and size, and the cleanup of unused images as the system", async () => {
     const editor = await signInAs();
     const form = new FormData();
-    form.set("image", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])], "secret-name.png"));
+    const png = await sharp({ create: { width: 2000, height: 1000, channels: 3, background: "#336699" } }).png().toBuffer();
+    form.set("image", new File([new Uint8Array(png)], "secret-name.png"));
     const response = await uploadImage(new Request("https://kb.newhaven.edu/api/admin/article-images", { method: "POST", body: form }));
     expect(response.status).toBe(201);
     const { src } = await response.json() as { src: string };
     const id = src.split("/").at(-1);
 
     const [row] = await byActor(editor.id);
-    expect(row).toMatchObject({ action: "image.uploaded", entityType: "image", entityId: id, details: { contentType: "image/png", bytes: 12 } });
+    const [stored] = await queryRows<{ byteSize: number }>('SELECT byte_size AS "byteSize" FROM article_images WHERE id = $1', [id]);
+    expect(row).toMatchObject({
+      action: "image.uploaded",
+      entityType: "image",
+      entityId: id,
+      details: { contentType: "image/png", bytes: stored.byteSize, originalBytes: png.length, width: 1600, height: 800 },
+    });
     expect(JSON.stringify(row)).not.toContain("secret-name");
 
     await queryRows("UPDATE article_images SET created_at = now() - interval '2 days' WHERE id = $1", [id]);

@@ -74,7 +74,10 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit_events"];
 // Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
 // drops its constraints and indexes too.
-const columnsAddedByMigrations = { articles: ["deleted_at", "deleted_by", "was_published"] };
+const columnsAddedByMigrations = {
+  articles: ["deleted_at", "deleted_by", "was_published"],
+  article_images: ["byte_size", "sha256", "width", "height"],
+};
 
 /** Takes a fresh schema back to before the migrations, so they can be applied to it. */
 async function dropMigratedObjects(client: Client) {
@@ -82,6 +85,8 @@ async function dropMigratedObjects(client: Client) {
   for (const [table, columns] of Object.entries(columnsAddedByMigrations)) {
     await client.query(`ALTER TABLE ${table} ${columns.map((column) => `DROP COLUMN ${column}`).join(", ")}`);
   }
+  // Before 018, every image's bytes were in the row.
+  await client.query("ALTER TABLE article_images ALTER COLUMN content SET NOT NULL");
 }
 
 const sampleSlug = "cloud-dev-reset-password";
@@ -182,6 +187,36 @@ describe("db/schema.sql and migrations", () => {
       return schemaSnapshot(client);
     });
     expect(actual).toEqual(expected);
+  });
+
+  it("fill in the size and checksum of images already in the database, and let their bytes move out", async () => {
+    const upgraded = await freshDatabase([schemaFile]);
+    await withClient(upgraded, async (client) => {
+      await dropMigratedObjects(client);
+      const { rows: [{ id }] } = await client.query<{ id: string }>(
+        "INSERT INTO article_images (content_type, content) VALUES ('image/png', '\\x89504e470d0a1a0a'::bytea) RETURNING id::text",
+      );
+      for (const file of migrationFiles) await applySqlFile(client, file);
+      // Running it again leaves the filled-in values alone.
+      await applySqlFile(client, migrationFiles.find((file) => file.endsWith("018-article-image-files.sql"))!);
+
+      const { rows: [row] } = await client.query(
+        "SELECT byte_size, encode(sha256, 'hex') AS sha256, width, height FROM article_images WHERE id = $1",
+        [id],
+      );
+      expect(row).toEqual({
+        byte_size: 8,
+        sha256: "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6",
+        width: null,
+        height: null,
+      });
+      await client.query("UPDATE article_images SET content = NULL WHERE id = $1", [id]);
+      await expect(client.query("INSERT INTO article_images (content_type) VALUES ('image/png')"))
+        .rejects.toThrow(/article_images_bytes_known/);
+      await expect(client.query(
+        "INSERT INTO article_images (content_type, byte_size, sha256) VALUES ('image/png', 8, '\\x00'::bytea)",
+      )).rejects.toThrow(/article_images_sha256_check/);
+    });
   });
 
   it("add distinct_clients to an article_feedback_daily made by an earlier draft of 014, keeping its counts", async () => {

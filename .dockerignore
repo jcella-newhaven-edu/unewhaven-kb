@@ -14,6 +14,7 @@ npm-debug.log*
 
 README.md
 coverage
+data
 deploy
 tests
 tests-db

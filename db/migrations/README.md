@@ -4,7 +4,7 @@
 
 To change the schema:
 
-1. Add a file here named `NNN-description.sql`: three digits, then lowercase letters, digits and hyphens. Use the next number after the highest one here (the next is `018`), so a new file never has the name of one an existing database already ran and runs after the migrations it may depend on. Nothing checks for a repeated number, so look before choosing one.
+1. Add a file here named `NNN-description.sql`: three digits, then lowercase letters, digits and hyphens. Use the next number after the highest one here (the next is `019`), so a new file never has the name of one an existing database already ran and runs after the migrations it may depend on. Nothing checks for a repeated number, so look before choosing one.
 2. Make it idempotent and safe to run again, like `db/schema.sql`: `CREATE ... IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `CREATE OR REPLACE`, constraints added in a guarded `DO` block, and data changes that leave rows already in shape alone. Wrap it in `BEGIN;` and `COMMIT;`.
 3. Make the same change in `db/schema.sql`, so fresh databases get it.
 

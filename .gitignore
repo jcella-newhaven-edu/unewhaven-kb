@@ -9,6 +9,9 @@
 # next.js
 /.next/
 
+# uploaded images when running locally (data/article-images)
+/data/
+
 # misc
 .DS_Store
 *.pem

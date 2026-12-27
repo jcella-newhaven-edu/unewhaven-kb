@@ -79,10 +79,24 @@ SELECT query_date, query, hits FROM search_no_result_daily LIMIT 0;
 SELECT last_reviewed_at, last_reviewer_id, review_version FROM articles LIMIT 0;
 SELECT mergeable, merged_since FROM article_revisions LIMIT 0;
 SELECT query_date, client_hash, query FROM search_no_result_clients LIMIT 0;
+SELECT byte_size, sha256, width, height FROM article_images LIMIT 0;
 SQL
 psql_fixture < .github/scripts/smoke-fixture.sql
 
 app_port="${DEPLOYMENT_SMOKE_PORT:-4387}"
+# The standalone server runs in production mode, whose default image directory is the Docker
+# image's /app/data/article-images; outside Docker, use a scratch directory.
+export ARTICLE_IMAGE_DIR="$scratch/article-images"
 HOSTNAME=127.0.0.1 PORT="$app_port" node .next/standalone/server.js > "$scratch/app.log" 2>&1 &
 app_pid=$!
 node .github/scripts/smoke-public.mjs "http://127.0.0.1:$app_port"
+
+# The server checked the image store at startup (instrumentation.ts), which loads sharp.
+for attempt in {1..20}; do
+  if grep -q '"message":"Checked the article image store.".*"writable":true' "$scratch/app.log"; then break; fi
+  sleep 1
+done
+grep -q '"message":"Checked the article image store.".*"writable":true' "$scratch/app.log" || {
+  echo "The server did not log a writable image store at startup." >&2
+  exit 1
+}

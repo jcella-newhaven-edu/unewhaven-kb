@@ -1,6 +1,9 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import type { PoolClient, QueryResultRow } from "pg";
+import { articleImageStore } from "@/lib/article-image-store";
 import { articleImageIds } from "@/lib/article-media-server";
+import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { auditActorById, recordAudit } from "./audit";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
@@ -19,7 +22,7 @@ import {
   type TransferTopic,
 } from "./content-transfer-types";
 
-type StoredImage = { id: string; contentType: string; content: Buffer };
+type StoredImage = { id: string; contentType: string; content: Buffer | null; sha256: Buffer | null };
 type ExportFailure = { error: string };
 
 const limitError = {
@@ -75,10 +78,10 @@ async function readImages(
   if (ids.length > transferMaxRecords) return limitError;
   if (!ids.length) return [];
 
-  // Bound the base64 output before fetching the image bytes.
+  // Bound the base64 output before reading the image bytes.
   const { rows: [stats] } = await client.query<{ found: string[] | null; bytes: string }>(
     `SELECT array_agg(id::text) AS found,
-            COALESCE(sum(4 * ((octet_length(content)::bigint + 2) / 3) + 100), 0)::text AS bytes
+            COALESCE(sum(4 * ((COALESCE(byte_size, octet_length(content))::bigint + 2) / 3) + 100), 0)::text AS bytes
      FROM article_images WHERE id = ANY($1::uuid[])`,
     [ids],
   );
@@ -86,12 +89,29 @@ async function readImages(
   if (found.size !== ids.length) return missingImages(articles, found);
   if (Number(stats.bytes) > budget) return limitError;
 
+  // Bytes still in the database (images uploaded before 0.7.0 and not moved yet) come with the row;
+  // the rest are read from the image store and checked against the recorded checksum.
   const { rows } = await client.query<StoredImage>(
-    `SELECT id::text, content_type AS "contentType", content
+    `SELECT id::text, content_type AS "contentType", content, sha256
      FROM article_images WHERE id = ANY($1::uuid[]) ORDER BY id`,
     [ids],
   );
-  return rows.map(({ id, contentType, content }) => ({ id, contentType, data: content.toString("base64") }));
+  const store = articleImageStore();
+  const images: TransferImage[] = [];
+  for (const { id, contentType, content, sha256 } of rows) {
+    const bytes = content ?? await store.read(id);
+    if (!bytes) {
+      log("error", "An article image's file is missing from the image store.", { id });
+      found.delete(id);
+    } else if (!content && (!sha256 || !createHash("sha256").update(bytes).digest().equals(sha256))) {
+      log("error", "An article image's file doesn't match its checksum.", { id });
+      found.delete(id);
+    } else {
+      images.push({ id, contentType, data: bytes.toString("base64") });
+    }
+  }
+  if (found.size !== ids.length) return missingImages(articles, found);
+  return images;
 }
 
 /**

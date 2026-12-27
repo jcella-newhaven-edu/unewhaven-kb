@@ -60,6 +60,10 @@ services:
     ports:
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3080}:3000"
 
+    # Uploaded images' files. Their records are in PostgreSQL, so back up both volumes together.
+    volumes:
+      - article-images:/app/data/article-images
+
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL for this stack}
       ADMIN_ORIGIN: ${ADMIN_ORIGIN:-}
@@ -87,6 +91,7 @@ services:
 
 volumes:
   postgres-19-data:
+  article-images:
 
 networks:
   default:

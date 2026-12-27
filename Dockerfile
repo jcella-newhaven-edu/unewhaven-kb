@@ -49,6 +49,10 @@ COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 
+# Uploaded images are stored here, on the article-images volume in compose.yaml. A new named volume
+# takes this directory's owner, so the app, which runs as node, can write to it.
+RUN mkdir -p /app/data/article-images && chown -R node:node /app/data
+
 USER node
 
 EXPOSE 3000

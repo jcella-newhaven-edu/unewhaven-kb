@@ -1,11 +1,13 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { DatabaseError, type PoolClient } from "pg";
+import { articleImageStore } from "@/lib/article-image-store";
 import { articleImageIds } from "@/lib/article-media-server";
 import { AUDIT_IMPORT_SLUG_LIMIT } from "@/lib/audit-events";
 import { withTransaction } from "@/lib/postgres";
 import { recordBaselines } from "./article-editorial";
 import { auditActorById, recordAudit } from "./audit";
+import { imageDimensions } from "./image-processing";
 import type { ValidatedTransfer } from "./content-transfer-format";
 import type { TransferMode, TransferResponse, TransferSummary } from "./content-transfer-types";
 
@@ -261,7 +263,7 @@ async function resolveImages(client: PoolClient, articles: Article[], images: Im
   const incoming = new Map(images.filter(({ id }) => imageArticles.has(id)).map((image) => [image.id, image]));
   const { rows: stored } = await client.query<StoredImage>(
     `SELECT id::text, xmin::text AS revision, content_type AS "contentType",
-            CASE WHEN id = ANY($2::uuid[]) THEN encode(sha256(content), 'hex') END AS digest
+            CASE WHEN id = ANY($2::uuid[]) THEN encode(COALESCE(sha256, sha256(content)), 'hex') END AS digest
      FROM article_images WHERE id = ANY($1::uuid[]) ORDER BY id`,
     [[...imageArticles.keys()], [...incoming.keys()]],
   );
@@ -307,13 +309,7 @@ async function applyPlan(client: PoolClient, plan: TransferPlan, actorId: string
     );
   }
 
-  if (plan.images.length) {
-    await client.query(
-      `INSERT INTO article_images (id, content_type, content)
-       SELECT * FROM unnest($1::uuid[], $2::text[], $3::bytea[])`,
-      [plan.images.map(({ id }) => id), plan.images.map(({ contentType }) => contentType), plan.images.map(({ content }) => content)],
-    );
-  }
+  if (plan.images.length) await saveImages(client, plan.images);
 
   if (plan.articles.length) await saveArticles(client, plan.articles, actorId);
 
@@ -326,6 +322,37 @@ async function applyPlan(client: PoolClient, plan: TransferPlan, actorId: string
       [JSON.stringify(plan.redirects)],
     );
   }
+}
+
+/**
+ * Stores the file's images as they are, without compressing them again: exports hold images as
+ * stored, and the conflict check compares checksums. Each file is written before its row, as
+ * uploads do. If the import then rolls back, the files have no rows and the store's sweep removes
+ * them a day later. The import's lock on article_images keeps that sweep away until it ends.
+ */
+async function saveImages(client: PoolClient, images: Image[]) {
+  const store = articleImageStore();
+  const rows = [];
+  for (const { id, contentType, content } of images) {
+    await store.put(id, content, contentType);
+    const dimensions = await imageDimensions(content);
+    rows.push({
+      id,
+      contentType,
+      byteSize: content.length,
+      sha256: createHash("sha256").update(content).digest("hex"),
+      width: dimensions?.width ?? null,
+      height: dimensions?.height ?? null,
+    });
+  }
+  await client.query(
+    `INSERT INTO article_images (id, content_type, byte_size, sha256, width, height)
+     SELECT id, "contentType", "byteSize", decode(sha256, 'hex'), width, height
+     FROM jsonb_to_recordset($1::jsonb) AS incoming(
+       id uuid, "contentType" text, "byteSize" integer, sha256 text, width integer, height integer
+     )`,
+    [JSON.stringify(rows)],
+  );
 }
 
 async function saveArticles(client: PoolClient, articles: Article[], actorId: string) {

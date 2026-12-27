@@ -51,7 +51,11 @@ docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait
 docker compose --env-file .env.prod -p unewhaven-kb-prod ps
 ```
 
-The first start initializes the database volume: the schema, any migrations, then the empty seed. If initialization fails, PostgreSQL leaves a partly initialized volume. With no data in it yet, remove it with `docker compose --env-file .env.prod -p unewhaven-kb-prod down --volumes`, fix the cause, and start again. Never run `down --volumes` once production has content.
+The first start creates two volumes: `unewhaven-kb-prod_postgres-19-data` for the database and `unewhaven-kb-prod_article-images` for uploaded images' files, whose records are in the database. It initializes the database volume: the schema, any migrations, then the empty seed. If initialization fails, PostgreSQL leaves a partly initialized volume. With no data in it yet, remove both with `docker compose --env-file .env.prod -p unewhaven-kb-prod down --volumes`, fix the cause, and start again. Never run `down --volumes` once production has content: it deletes the images too.
+
+The app logs `Checked the article image store.` once it has started, with `"directory":"/app/data/article-images"` and `"writable":true`. If it logs `The article image store can't be written to.` and `"writable":false` instead, the volume isn't writable by the app's `node` user, and uploads will fail until it is.
+
+Upload a small image in the editor (it needn't be saved) to check that sharp, the image library, works on this host. If the upload fails and the log shows `Article image processing failed.` with `Could not load the "sharp" module` or `require v2 microarchitecture`, the host's CPU doesn't offer x86-64-v2 (SSE4.2 and POPCNT), which sharp's prebuilt Linux x64 binaries need. Every server CPU of the last decade has it, but a virtual machine shows only the CPU type it is set to: set the VM's CPU type to `host` or `x86-64-v2` (or later), not Proxmox's older `kvm64` or `qemu64` default, or raise a VMware cluster's EVC baseline. The rest of the site keeps working meanwhile.
 
 ### 4. Reverse proxy
 
@@ -75,7 +79,7 @@ If production uses Nginx Proxy Manager, it is a separate instance from dev's, so
 
 ### 6. Before announcing
 
-- Read [Open items](#open-items): production has **no backups** yet.
+- Read [Open items](#open-items): production has **no backups** yet, and they must cover both volumes.
 - Set up uptime monitoring with Uptime Kuma and Teams alerts, following [monitoring/README.md](monitoring/README.md).
 - Put the client secret's expiry date in the team calendar.
 - Have the University's accessibility office sign off the accessibility statement (see [Open items](#open-items)).
@@ -113,6 +117,8 @@ If production uses Nginx Proxy Manager, it is a separate instance from dev's, so
 
    Sign in and confirm the version line shows the new version. Look for `"level":"error"` lines in the log; each `Request failed.` line names the route and the digest that readers see as **Reference** on the error page, and an `Admin sign-in is off: …` line names a sign-in variable in `.env.prod` that is missing or invalid.
 
+   Each start logs one `Checked the article image store.` line. On the first start of 0.7.0 or later, the app moves images uploaded before 0.7.0 from the database to the `article-images` volume, a batch at a time, and the line's `moved` says how many. `"movingDone":true` means none are left in the database. Images still waiting are served from the database, so the site works during the move. If it says `false`, look for an error line just before it; the move carries on after the next upload or restart. The upgrade to 0.7.0 needs its migration (`018-article-image-files.sql`) applied in step 5 first.
+
 ## Rollback
 
 Roll back the app, not the database.
@@ -127,6 +133,8 @@ Roll back the app, not the database.
 - **From source:** check out the previous release's commit or tag and run `docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait nextjs`.
 
 Database changes are forward-only: migrations have no "down" scripts, and the rollback leaves the schema as the new release left it. Migrations should only add things, so the previous app keeps working with the newer schema. A release whose migration removes or changes something the previous version uses must say so in `CHANGELOG.md`; rolling it back would need a database restore, which is not possible until backups exist (see [Open items](#open-items)).
+
+**Rolling back from 0.7.0 or later to 0.6.x breaks every uploaded image.** Releases before 0.7.0 read image bytes from the database. Once 0.7.0 has started, it has moved them to the `article-images` volume and cleared them from the database, and images uploaded since then were never in it, so an older release shows every uploaded image as missing. Text, search and sign-in keep working. Fix forward instead, or, if the older release is needed, first copy each file back into `article_images.content`, which there is no script for.
 
 ## Rotating the Entra client secret
 
@@ -164,8 +172,8 @@ Their articles stay, and the audit log keeps their name. To review what they cha
      sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom' > kb-prod-before-upgrade.dump
    ```
 
-3. In a branch, change the `FROM` line in `db/Dockerfile` to the new major version and its digest (CI's smoke test reads the image from that line, so nothing else needs the digest), and rename the `postgres-19-data` volume in `compose.yaml`, such as to `postgres-20-data`, so the new version starts on a new, empty volume. Let CI pass.
-4. Deploy that branch. The new volume initializes with the schema, migrations and the empty production seed.
+3. In a branch, change the `FROM` line in `db/Dockerfile` to the new major version and its digest (CI's smoke test reads the image from that line, so nothing else needs the digest), and rename the `postgres-19-data` volume in `compose.yaml`, such as to `postgres-20-data`, so the new version starts on a new, empty volume. Leave the `article-images` volume as it is: image files don't depend on the PostgreSQL version. Let CI pass.
+4. Deploy that branch. The new volume initializes with the schema, migrations and the empty production seed. The app shows every image as missing until the restore in the next step, and leaves the files on the `article-images` volume alone while the database has no images (it logs `Skipped sweeping the article image store`).
 5. Restore the dump over it. `--clean --if-exists` replaces what initialization created with the dumped objects and data:
 
    ```bash
@@ -177,7 +185,7 @@ Their articles stay, and the audit log keeps their name. To review what they cha
 
 ## Open items
 
-- **Backups: none yet.** Backups are deferred. Until they exist, losing the production volume or host loses every article, image, revision, account and search insight. The admin JSON export is **not** a backup: it leaves out working drafts, revision history, review owners and dates, accounts and search insights, and it is taken by hand. Decide where encrypted copies can be stored off the host before production holds content people depend on.
+- **Backups: none yet.** Backups are deferred. Until they exist, losing the production volumes or host loses every article, image, revision, account and search insight. A backup needs **both** volumes, `unewhaven-kb-prod_postgres-19-data` (or a `pg_dump`) and `unewhaven-kb-prod_article-images`, taken together: the database holds each image's record and the image volume its file, so a database copy newer than the image copy has images whose files are missing. The admin JSON export is **not** a backup: it leaves out working drafts, revision history, review owners and dates, accounts and search insights, and it is taken by hand. Decide where encrypted copies can be stored off the host before production holds content people depend on.
 - **Uptime monitoring: decided, not set up yet.** Production will use Uptime Kuma, run off the app host, with alerts in a Microsoft Teams channel through a Teams Workflows webhook. Until it is set up, nothing alerts anyone when the site or its certificate fails. [monitoring/README.md](monitoring/README.md) lists the checks (`/api/health`, the home page, a known article, the certificate and the admin sign-in page) and the setup.
 - **Production reverse proxy: not decided.** This runbook and the README describe Nginx Proxy Manager, as on dev. If production uses another proxy, reproduce the rate limits, HSTS, and the forwarded host and protocol in it, as [step 4](#4-reverse-proxy) describes, and allow requests of at least 32 MiB to `/api/admin/content-transfer` and 6 MiB to `/api/admin/article-images`, with a read timeout long enough for large imports, as the README's [Bulk import and export](../README.md#bulk-import-and-export) and [Microsoft sign-in and database setup](../README.md#microsoft-sign-in-and-database-setup) describe.
 - **Accessibility statement: draft.** The wording of `/accessibility` was last reviewed on December 23, 2026, but the University's accessibility office hasn't signed it off. Have the office review it before prod, then set `LAST_REVIEWED` in `app/accessibility/last-reviewed.ts` to the sign-off day and drop "(draft)" from the README's heading for it.

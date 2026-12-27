@@ -373,6 +373,16 @@ function size(bytes: AuditValue | undefined) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
+/** Pixel size and the upload's own size, which uploads from 0.7.0 record. */
+function uploadDetail(details: AuditDetails) {
+  const { width, height, originalBytes } = details;
+  const parts = [
+    typeof width === "number" && typeof height === "number" ? `${width.toLocaleString("en-US")} × ${height.toLocaleString("en-US")} pixels` : null,
+    size(originalBytes) ? `uploaded as ${size(originalBytes)}` : null,
+  ].filter(Boolean);
+  return parts.length ? `${parts.join(", ")}.`.replace(/^./, (first) => first.toUpperCase()) : null;
+}
+
 /**
  * What an event says on the Activity page: a plain-English summary, such as Published “VPN setup”,
  * and an optional detail line, such as which fields changed. Unknown actions, for example from a
@@ -483,7 +493,7 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
       return { summary: `Exported ${what}`, detail: counts.length ? `${counts.join(", ")}.` : null };
     }
     case "image.uploaded":
-      return { summary: `Uploaded ${imageType(details.contentType)} image${size(details.bytes) ? ` (${size(details.bytes)})` : ""}`, detail: null };
+      return { summary: `Uploaded ${imageType(details.contentType)} image${size(details.bytes) ? ` (${size(details.bytes)})` : ""}`, detail: uploadDetail(details) };
     case "image.cleanup":
       return { summary: `Removed ${plural(count(details.removed), "unused image")}`, detail: "Uploads no article, draft or revision used for 24 hours." };
     case "account.created":
