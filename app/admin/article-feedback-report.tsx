@@ -6,7 +6,9 @@ import {
   FEEDBACK_REPORT_DAYS,
   type ArticleFeedbackSummary,
 } from "@/lib/data/article-feedback";
+import { noViews, VIEW_REPORT_DAYS, type ArticleViewCounts } from "@/lib/data/article-views";
 import { adminStyles, adminTable } from "./admin-styles";
+import { ViewCount } from "./article-views";
 
 /** Rows in the per-article table; the least helpful list is separate and always complete. */
 const FEEDBACK_TABLE_LIMIT = 50;
@@ -50,15 +52,19 @@ function ReasonBreakdown({ article }: { article: ArticleFeedbackSummary }) {
 }
 
 /**
- * "Was this article helpful?" answers on the admin dashboard, for editors and administrators.
- * `articles` is null when the counts couldn't be loaded.
+ * "Was this article helpful?" answers on the admin dashboard, for every admin role, with each
+ * article's anonymous views over the same period beside them, so a few answers can be read against
+ * how many people saw the page. `feedback` or `views` is null when its counts couldn't be loaded.
  */
 export default function ArticleFeedbackReport({
   feedback,
+  views,
 }: {
   feedback: { articles: ArticleFeedbackSummary[]; leastHelpful: ArticleFeedbackSummary[] } | null;
+  views: Map<string, ArticleViewCounts> | null;
 }) {
   const shown = feedback?.articles.slice(0, FEEDBACK_TABLE_LIMIT) ?? [];
+  const viewsOf = (slug: string) => (views ? views.get(slug) ?? noViews : null);
 
   return (
     <section aria-labelledby="article-feedback-report" className="mt-10 grid gap-4">
@@ -71,7 +77,8 @@ export default function ArticleFeedbackReport({
           times, and one address can add up to {FEEDBACK_PER_ADDRESS_PER_ARTICLE} answers a day. The least helpful list
           needs at least {FEEDBACK_MIN_SAMPLE} reader-days, which stops one address from listing an article in a single
           day. Treat it as a sign to check the article, not proof that {FEEDBACK_MIN_SAMPLE} different people found it
-          unhelpful. No names, addresses or comments are collected.
+          unhelpful. Views are anonymous page views of the article in the same {VIEW_REPORT_DAYS} days, so a handful of
+          answers can be weighed against how many people opened it. No names, addresses or comments are collected.
         </p>
       </div>
 
@@ -87,9 +94,10 @@ export default function ArticleFeedbackReport({
               <table className={adminTable.table} aria-label="Least helpful articles">
                 <thead className={adminTable.head}>
                   <tr>
-                    <th scope="col" className={`${adminTable.column} w-[38%]`}>Article</th>
+                    <th scope="col" className={`${adminTable.column} w-[34%]`}>Article</th>
                     <th scope="col" className={adminTable.column}>Helpful</th>
-                    <th scope="col" className={`${adminTable.column} w-[38%]`}>Why not</th>
+                    <th scope="col" className={`${adminTable.column} w-[34%]`}>Why not</th>
+                    <th scope="col" className={adminTable.column}>Views</th>
                   </tr>
                 </thead>
                 <tbody className={adminTable.body}>
@@ -103,6 +111,7 @@ export default function ArticleFeedbackReport({
                         </span>
                       </td>
                       <td data-label="Why not" className={adminTable.cell}><ReasonBreakdown article={article} /></td>
+                      <td data-label="Views" className={adminTable.cell}><ViewCount views={viewsOf(article.slug)} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -119,11 +128,12 @@ export default function ArticleFeedbackReport({
             <table className={adminTable.table} aria-label="Reader feedback by article">
               <thead className={adminTable.head}>
                 <tr>
-                  <th scope="col" className={`${adminTable.column} w-[40%]`}>Article</th>
+                  <th scope="col" className={`${adminTable.column} w-[36%]`}>Article</th>
                   <th scope="col" className={adminTable.column}>Helpful</th>
                   <th scope="col" className={adminTable.column}>Yes</th>
                   <th scope="col" className={adminTable.column}>No</th>
                   <th scope="col" className={adminTable.column}>Reader-days</th>
+                  <th scope="col" className={adminTable.column}>Views</th>
                 </tr>
               </thead>
               <tbody className={adminTable.body}>
@@ -134,6 +144,7 @@ export default function ArticleFeedbackReport({
                     <td data-label="Yes" className={adminTable.cell}>{article.helpful}</td>
                     <td data-label="No" className={adminTable.cell}>{article.notHelpful}</td>
                     <td data-label="Reader-days" className={adminTable.cell}>{article.readers}</td>
+                    <td data-label="Views" className={adminTable.cell}><ViewCount views={viewsOf(article.slug)} /></td>
                   </tr>
                 ))}
               </tbody>

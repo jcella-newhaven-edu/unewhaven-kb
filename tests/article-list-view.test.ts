@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleSortValues, isPlainVisit, myReviewCount, opensOnMyReviews } from "@/app/admin/article-list-view";
+import { articleSortValues, isPlainVisit, myReviewCount, opensOnMyReviews, type SortableArticle } from "@/app/admin/article-list-view";
 import { compareSortValues } from "@/app/admin/table-sort";
 import type { AdminArticleSummary } from "@/lib/admin/articles";
 
@@ -63,5 +63,21 @@ describe("the Last reviewed sort", () => {
 
   it("puts the most recently reviewed first and the never reviewed last the other way", () => {
     expect(sorted("desc")).toEqual(["recent", "middle", "old", "never", "never-too"]);
+  });
+});
+
+describe("the Views sort", () => {
+  const viewed = (slug: string, total: number | null) => ({
+    slug,
+    views: total === null ? null : { total, recent: 0 },
+  }) as SortableArticle;
+  const list = [viewed("some", 40), viewed("unknown", null), viewed("none", 0), viewed("many", 900)];
+  const sorted = (direction: "asc" | "desc") => [...list].sort((left, right) => compareSortValues(
+    articleSortValues.views(left), articleSortValues.views(right), direction,
+  )).map(({ slug }) => slug);
+
+  it("orders by views in the last 30 days, with counts that couldn't be loaded last either way", () => {
+    expect(sorted("desc")).toEqual(["many", "some", "none", "unknown"]);
+    expect(sorted("asc")).toEqual(["none", "some", "many", "unknown"]);
   });
 });

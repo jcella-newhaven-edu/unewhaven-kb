@@ -109,6 +109,15 @@ function cookieOptions(settings: AdminAuthSettings) {
   return { httpOnly: true, secure: settings.secure, sameSite: "lax" as const, path: "/" };
 }
 
+/**
+ * Whether the request carries something shaped like an admin session cookie, under either of its
+ * names, without reading the settings or the database. Only for cheap decisions that don't grant
+ * anything, such as not counting article views by signed-in staff: never use it for access.
+ */
+export function hasAdminSessionCookie(request: Pick<NextRequest, "cookies">): boolean {
+  return ["__Host-kb-admin-session", "kb-admin-session"].some((name) => validCookie(request.cookies.get(name)?.value));
+}
+
 function digest(token: string): Buffer {
   return createHash("sha256").update(token).digest();
 }

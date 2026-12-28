@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { feedbackReasons, isFeedbackReason, type ArticleFeedbackInput, type FeedbackReason } from "@/lib/article-feedback";
-import { clientHash } from "@/lib/client-hash";
+import { createDailyClientCaps, type DailyClaim } from "@/lib/daily-client-caps";
 import { queryRows } from "@/lib/postgres";
 
 /** Days of counts kept, today included. Older rows are deleted when feedback is recorded or read. */
@@ -55,13 +55,15 @@ export function parseArticleFeedback(input: unknown): Required<ArticleFeedbackIn
 }
 
 // How many answers each client address sent for each article today, keyed by keyed hash (see
-// lib/client-hash.ts). Kept only in this process: the database only counts how many addresses
-// answered, and never holds anything that could tell answers apart. A restart forgets it, which at
-// most lets an address send more that day and be counted as one more reader.
-const answered = { day: "", counts: new Map<string, number>() };
-// The count of an address whose answers were used up by exhaust(). Past every cap, and release()
-// never lowers it.
-const EXHAUSTED = Number.POSITIVE_INFINITY;
+// lib/client-hash.ts and lib/daily-client-caps.ts). Kept only in this process: the database only
+// counts how many addresses answered, and never holds anything that could tell answers apart. A
+// restart forgets it, which at most lets an address send more that day and be counted as one more
+// reader.
+const answered = createDailyClientCaps({
+  purpose: "article-feedback",
+  perScope: FEEDBACK_PER_ADDRESS_PER_ARTICLE,
+  maxKeys: MAX_REMEMBERED_ANSWERS,
+});
 
 /**
  * The UTC day of `now`, as YYYY-MM-DD. The app decides the day and passes it to the database, so
@@ -71,62 +73,20 @@ function utcDay(now: Date) {
   return now.toISOString().slice(0, 10);
 }
 
-type Claim =
-  | {
-    status: "claimed";
-    /** The address's first answer for the article today, which makes it one more reader. */
-    first: boolean;
-    /** Gives the answer back, when nothing was counted. */
-    release: () => void;
-    /** Uses up the address's answers for the article today, when the article refused it as a reader. */
-    exhaust: () => void;
-  }
-  | { status: "limited" };
-
 /**
  * Reserves one of this address's answers for the article today, or "limited" past
  * FEEDBACK_PER_ADDRESS_PER_ARTICLE or the memory bound. Synchronous, so concurrent requests can't
- * pass the cap together.
+ * pass the cap together. `first` says it is the address's first answer for the article today,
+ * which makes it one more reader; `exhaust()` uses up its answers when the article refused it as
+ * a reader.
  */
-export function claimFeedbackSlot(slug: string, forwardedFor: string | null, now = new Date()): Claim {
-  const day = utcDay(now);
-  if (answered.day !== day) {
-    answered.day = day;
-    answered.counts = new Map();
-  }
-  // 16 bytes of the hash keep collisions negligible at this size and the map small.
-  const key = clientHash(forwardedFor, `article-feedback:${slug}`).subarray(0, 16).toString("base64url");
-  const count = answered.counts.get(key) ?? 0;
-  if (count >= FEEDBACK_PER_ADDRESS_PER_ARTICLE) return { status: "limited" };
-  if (count === 0 && answered.counts.size >= MAX_REMEMBERED_ANSWERS) return { status: "limited" };
-  const counts = answered.counts;
-  counts.set(key, count + 1);
-  let settled = false;
-  return {
-    status: "claimed",
-    first: count === 0,
-    release: () => {
-      if (settled) return;
-      settled = true;
-      const current = counts.get(key) ?? 0;
-      // Another answer from this address used up its answers for the day (exhaust()) while this
-      // one was in flight: giving one back would let the address answer again.
-      if (current === EXHAUSTED) return;
-      if (current <= 1) counts.delete(key);
-      else counts.set(key, current - 1);
-    },
-    exhaust: () => {
-      if (settled) return;
-      settled = true;
-      counts.set(key, EXHAUSTED);
-    },
-  };
+export function claimFeedbackSlot(slug: string, forwardedFor: string | null, now = new Date()): DailyClaim {
+  return answered.claim(slug, forwardedFor, utcDay(now));
 }
 
 /** Forgets today's answers. For tests. */
 export function resetFeedbackSlots() {
-  answered.day = "";
-  answered.counts = new Map();
+  answered.reset();
 }
 
 /**

@@ -9,6 +9,7 @@ import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, MobileOutline, OutlineHelpLink, OutlineLinks } from "@/components/ArticlePresentation";
 import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
 import ArticleFeedback from "@/components/ArticleFeedback";
+import ArticleViewBeacon from "@/components/ArticleViewBeacon";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import RelatedGuides from "@/components/RelatedGuides";
 import TopicSidebar from "@/components/TopicSidebar";
@@ -60,6 +61,8 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
           <RelatedGuides guides={relatedGuides} className="mt-10" />
           <ArticleFeedback key={article.slug} slug={article.slug} className="mt-10" />
           <NeedMoreHelp headingId={HELP_HEADING_ID} className="mt-6" />
+          {/* Counts an anonymous view from the browser once the page is shown; renders nothing. */}
+          <ArticleViewBeacon key={article.slug} slug={article.slug} />
         </article>
 
         <TopicSidebar rootSlug={trail[0]?.slug} currentSlug={slug} />

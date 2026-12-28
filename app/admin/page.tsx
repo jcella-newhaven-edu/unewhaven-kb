@@ -8,6 +8,7 @@ import { submissionState, type ReviewRequest } from "@/lib/admin/review-request"
 import { canPublish } from "@/lib/admin/roles";
 import { isReviewDue, reviewDueState } from "@/lib/admin/review-due";
 import { listArticleFeedback } from "@/lib/data/article-feedback";
+import { listArticleViews, noViews } from "@/lib/data/article-views";
 import { shortDate, siteDate } from "@/lib/date-format";
 import { log } from "@/lib/log";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
@@ -16,6 +17,7 @@ import { ClearNoticeQuery } from "./clear-notice-query";
 import ArticleEditCells from "./article-edit-cells";
 import ArticleFeedbackReport from "./article-feedback-report";
 import ArticleStatusChips from "./article-status";
+import { ArticleViewsCell } from "./article-views";
 import { articleSortValues, hasMyReviews, myReviewCount, opensOnMyReviews, type ArticleSortKey } from "./article-list-view";
 import { articleStatuses, matchesStatus, statusCounts, type ArticleStatus } from "./article-status-filters";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
@@ -56,6 +58,8 @@ const columns: (SortColumn<ArticleSortKey> & { className?: string })[] = [
   { key: "updated", label: "Last edited", initialDirection: "desc" },
   // Oldest first: the articles that have gone longest without a review.
   { key: "reviewed", label: "Last reviewed", initialDirection: "asc" },
+  // Most viewed first.
+  { key: "views", label: "Views (30 days)", initialDirection: "desc" },
 ];
 
 const defaultSort: SortState<ArticleSortKey> = { key: "updated", direction: "desc" };
@@ -142,18 +146,36 @@ async function readArticleFeedback() {
   }
 }
 
+// Like the feedback report: a failed view count query only blanks the Views column.
+async function readArticleViews() {
+  try {
+    return await listArticleViews();
+  } catch (error) {
+    unstable_rethrow(error);
+    log("error", "Article view counts could not be loaded.", { error });
+    return null;
+  }
+}
+
 export default function AdminIndex({ searchParams }: { searchParams: Promise<AdminSearch> }) {
   return (
     <AdminPage>
       <AdminGate
         searchParams={searchParams}
         render={async (session) => {
-          const [query, listed, feedback] = await Promise.all([searchParams, listAdminArticles(), readArticleFeedback()]);
+          const [query, listed, feedback, views] = await Promise.all([
+            searchParams, listAdminArticles(), readArticleFeedback(), readArticleViews(),
+          ]);
           // One clock for the whole list, so the filter, its count and the chips agree.
           const now = new Date();
           const articles = listed.map((article) => {
             const reviewState = reviewDueState(article.reviewDueOn, now);
-            return { ...article, reviewState, reviewDue: isReviewDue(reviewState) };
+            return {
+              ...article,
+              reviewState,
+              reviewDue: isReviewDue(reviewState),
+              views: views ? views.get(article.slug) ?? noViews : null,
+            };
           });
           const showAttribution = session.role === "admin";
           // My reviews is Owner = me together with Due for review. A plain visit opens on it for
@@ -334,6 +356,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                               reviewerName={article.lastReviewerName}
                               showAttribution={showAttribution}
                             />
+                            <ArticleViewsCell views={article.views} />
                             <td className={adminTable.actions}>
                               <div className={adminTable.actionList}>
                                 <AdminEditLink href={href} title={article.title} />
@@ -387,7 +410,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                   </div>
                 )}
               </div>
-              <ArticleFeedbackReport feedback={feedback} />
+              <ArticleFeedbackReport feedback={feedback} views={views} />
             </>
           );
         }}

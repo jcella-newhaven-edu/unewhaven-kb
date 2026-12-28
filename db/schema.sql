@@ -326,6 +326,22 @@ CREATE TABLE IF NOT EXISTS article_feedback_daily (
 CREATE INDEX IF NOT EXISTS article_feedback_daily_day
     ON article_feedback_daily (day);
 
+-- Article views -----------------------------------------------------------------------------------
+
+-- Views of published article pages, counted per article per Connecticut day. Only the count is
+-- stored: no address, cookie, browser, account or time of day. The app caps what one client
+-- address can add in memory only, skips signed-in administrators and likely bots, and deletes rows
+-- older than 400 days.
+CREATE TABLE IF NOT EXISTS article_view_daily (
+    article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    day date NOT NULL,
+    views integer NOT NULL DEFAULT 0 CHECK (views >= 0),
+    PRIMARY KEY (article_slug, day)
+);
+
+CREATE INDEX IF NOT EXISTS article_view_daily_day
+    ON article_view_daily (day);
+
 -- Service alerts ---------------------------------------------------------------------------------
 
 -- Service alerts shown in a banner on every page between starts_at and ends_at, such as a planned

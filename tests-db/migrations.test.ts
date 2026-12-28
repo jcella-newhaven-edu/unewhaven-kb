@@ -73,6 +73,7 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 // a database as it was before those migrations, which the migrations must bring back exactly.
 const tablesAddedByMigrations = [
   "article_feedback_daily", "site_alerts", "audit_events", "article_review_requests", "search_synonym_groups", "article_related_guides",
+  "article_view_daily",
 ];
 // Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
 // drops its constraints and indexes too.
@@ -140,7 +141,9 @@ describe("db/schema.sql and migrations", () => {
                 to_regclass('public.article_review_requests')::text AS "reviewRequests",
                 to_regclass('public.search_synonym_groups')::text AS synonyms,
                 to_regclass('public.article_search')::text AS "searchIndex",
-                to_regclass('public.article_related_guides')::text AS "relatedGuides"`,
+                to_regclass('public.article_related_guides')::text AS "relatedGuides",
+                to_regclass('public.article_view_daily')::text AS views,
+                to_regclass('public.article_view_daily_day')::text AS "viewsByDay"`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
@@ -159,6 +162,8 @@ describe("db/schema.sql and migrations", () => {
         synonyms: "search_synonym_groups",
         searchIndex: "article_search",
         relatedGuides: "article_related_guides",
+        views: "article_view_daily",
+        viewsByDay: "article_view_daily_day",
       });
       // The built-in synonym groups are added once, by whichever of db/schema.sql and 020 runs first.
       const { rows: synonymGroups } = await client.query("SELECT terms FROM search_synonym_groups ORDER BY id");

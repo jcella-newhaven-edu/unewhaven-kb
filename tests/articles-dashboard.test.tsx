@@ -9,7 +9,11 @@ import { axeViolations } from "./axe";
 // The Articles dashboard, rendered with its data mocked: AdminGate's render callback is called
 // directly with a session, since jsdom can't render async server components.
 
-const data = vi.hoisted(() => ({ articles: [] as AdminArticleSummary[] }));
+const data = vi.hoisted(() => ({
+  articles: [] as AdminArticleSummary[],
+  // Null makes the view count query fail.
+  views: new Map<string, { total: number; recent: number }>() as Map<string, { total: number; recent: number }> | null,
+}));
 
 vi.mock("@/lib/admin/articles", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/admin/articles")>(),
@@ -19,6 +23,14 @@ vi.mock("@/lib/data/article-feedback", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/data/article-feedback")>(),
   listArticleFeedback: async () => ({ articles: [], leastHelpful: [] }),
 }));
+vi.mock("@/lib/data/article-views", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/data/article-views")>(),
+  listArticleViews: async () => {
+    if (!data.views) throw new Error("views unavailable");
+    return data.views;
+  },
+}));
+vi.mock("@/lib/log", () => ({ log: vi.fn() }));
 vi.mock("@/lib/admin/review-actions", () => ({ markArticleReviewed: vi.fn() }));
 vi.mock("@/lib/admin/article-actions", () => ({ trashArticle: vi.fn(), duplicateArticle: vi.fn() }));
 vi.mock("@/app/admin/shell", () => ({
@@ -96,6 +108,7 @@ const myReviews = () => screen.getByRole("link", { name: /^My reviews/ });
 const dueForReview = () => screen.getByRole("link", { name: /^Due for review/ });
 
 beforeEach(() => {
+  data.views = new Map();
   data.articles = [
     article("mine-overdue", { ...ownedBy(pat, overdue), lastReviewedAt: new Date("2025-01-10T15:00:00Z") }),
     article("mine-upcoming", ownedBy(pat, upcoming)),
@@ -263,5 +276,62 @@ describe("the Articles dashboard's Duplicate row action", () => {
     expect(dialog.textContent).toContain("This copies the working draft of Article drafted into a new private draft called Drafted title (copy)");
     expect((dialog.querySelector("input[name=draftToken]") as HTMLInputElement).value).toBe("2026-12-02T15:00:00.000000Z");
     expect(await axeViolations(dialog)).toEqual([]);
+  });
+});
+
+describe("the Articles dashboard's Views column", () => {
+  beforeEach(() => {
+    data.articles = [article("quiet"), article("busy"), article("never"), article("some")];
+    data.views = new Map([
+      ["busy", { total: 1234, recent: 300 }],
+      ["some", { total: 40, recent: 0 }],
+      ["quiet", { total: 2, recent: 1 }],
+    ]);
+  });
+
+  const viewCells = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>('td[data-label="Views (30 days)"]')]
+    .map((cell) => cell.textContent);
+
+  it.each([["student workers", sam], ["editors", pat], ["administrators", alex]])("shows %s each article's views, labelled for phone cards", async (_name, session) => {
+    const { container } = await renderDashboard({ owner: "all" }, session);
+    expect(screen.getByRole("columnheader", { name: /Views \(30 days\)/ })).toBeTruthy();
+    expect(viewCells(container)).toEqual([
+      "2Last 7 days: 1", "1,234Last 7 days: 300", "0Last 7 days: 0", "40Last 7 days: 0",
+    ]);
+  });
+
+  it("sorts most viewed first, then least viewed first", async () => {
+    await renderDashboard({ owner: "all" }, alex);
+    const header = screen.getByRole("columnheader", { name: /Views \(30 days\)/ });
+    expect(within(header).getByRole("link").getAttribute("href")).toBe("/admin?sort=views&dir=desc");
+    document.body.replaceChildren();
+
+    await renderDashboard({ sort: "views", dir: "desc" }, alex);
+    expect(screen.getByRole("columnheader", { name: /Views \(30 days\)/ }).getAttribute("aria-sort")).toBe("descending");
+    expect(rowTitles()).toEqual(["Article busy", "Article some", "Article quiet", "Article never"]);
+    document.body.replaceChildren();
+
+    await renderDashboard({ sort: "views", dir: "asc" }, alex);
+    expect(rowTitles()).toEqual(["Article never", "Article quiet", "Article some", "Article busy"]);
+  });
+
+  it("offers the sort on phones too", async () => {
+    const user = userEvent.setup();
+    await renderDashboard({ owner: "all" }, pat);
+    await user.click(screen.getByRole("button", { name: /^Sort by Last edited/ }));
+    const option = await waitFor(() => screen.getByRole("menuitem", { name: /Views \(30 days\)/ }));
+    expect(option.getAttribute("href")).toBe("/admin?sort=views&dir=desc");
+  });
+
+  it("says the counts aren't available when they couldn't be loaded, and still lists every article", async () => {
+    data.views = null;
+    const { container } = await renderDashboard({ owner: "all" }, pat);
+    expect(rowTitles()).toHaveLength(4);
+    expect(viewCells(container)).toEqual(Array(4).fill("Not available"));
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = await renderDashboard({ owner: "all" }, alex);
+    expect(await axeViolations(container)).toEqual([]);
   });
 });

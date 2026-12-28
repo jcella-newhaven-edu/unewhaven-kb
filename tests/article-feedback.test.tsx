@@ -247,17 +247,27 @@ describe("ArticleFeedbackReport", () => {
 
   it("shows how many reader-days the answers came from", () => {
     const article = summary({ slug: "vpn" });
-    render(<ArticleFeedbackReport feedback={{ articles: [article, summary({ slug: "wifi", readers: 1, total: 1, helpful: 1, notHelpful: 0, helpfulPercent: 100 })], leastHelpful: [article] }} />);
+    const views = new Map([["vpn", { total: 1234, recent: 56 }]]);
+    render(<ArticleFeedbackReport views={views} feedback={{ articles: [article, summary({ slug: "wifi", readers: 1, total: 1, helpful: 1, notHelpful: 0, helpfulPercent: 100 })], leastHelpful: [article] }} />);
     const least = screen.getByRole("table", { name: "Least helpful articles" });
     expect(within(least).getByText("4 of 10 answers from 5 reader-days")).toBeTruthy();
+    expect(within(least).getByRole("columnheader", { name: "Views" })).toBeTruthy();
+    expect(within(within(least).getByRole("row", { name: /VPN/ }).querySelector("[data-label=Views]")!).getByText("1,234")).toBeTruthy();
     const all = screen.getByRole("table", { name: "Reader feedback by article" });
     expect(within(all).getByRole("columnheader", { name: "Reader-days" })).toBeTruthy();
+    // An article with no views in the period shows 0.
     const wifi = within(all).getByRole("row", { name: /WIFI/ });
-    expect(within(wifi).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["100%", "1", "0", "1"]);
+    expect(within(wifi).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["100%", "1", "0", "1", "0"]);
+  });
+
+  it("says when the view counts couldn't be loaded, and keeps the answers", () => {
+    render(<ArticleFeedbackReport views={null} feedback={{ articles: [summary({ slug: "wifi" })], leastHelpful: [] }} />);
+    const wifi = within(screen.getByRole("table", { name: "Reader feedback by article" })).getByRole("row", { name: /WIFI/ });
+    expect(within(wifi).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["40%", "4", "6", "5", "Not available"]);
   });
 
   it("explains that the least helpful list needs answers on enough reader-days", () => {
-    render(<ArticleFeedbackReport feedback={{ articles: [summary({ slug: "vpn", readers: 1 })], leastHelpful: [] }} />);
+    render(<ArticleFeedbackReport views={new Map()} feedback={{ articles: [summary({ slug: "vpn", readers: 1 })], leastHelpful: [] }} />);
     expect(screen.getByText("No article has answers on at least 5 reader-days including a “No” yet.")).toBeTruthy();
     // Reader-days aren't people, and the report says so.
     const intro = screen.getByText(/Reader-days are the network addresses that answered each day/);
