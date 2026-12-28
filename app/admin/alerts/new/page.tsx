@@ -8,11 +8,11 @@ export const metadata: Metadata = { title: "New service alert" };
 export default function NewAdminAlert() {
   return (
     <AdminPage>
-      <AdminGate render={(session) => {
+      <AdminGate section="alerts" render={(session) => {
         if (session.role !== "admin") redirect("/admin");
         return (
           <>
-            <AdminHeader title="New service alert" session={session} section="alerts">
+            <AdminHeader title="New service alert">
               <AdminBackLink section="alerts" />
             </AdminHeader>
             <AlertForm />

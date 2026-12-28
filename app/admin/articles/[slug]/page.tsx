@@ -104,7 +104,7 @@ export default function EditAdminArticle({
 }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="articles" render={async (session) => {
         const { slug } = await params;
         const [article, topics, owners, { revisions, hasOlder }, query] = await Promise.all([
           getAdminArticle(slug), listAdminTopics(), listArticleOwners(slug), listArticleRevisions(slug), searchParams,
@@ -114,7 +114,7 @@ export default function EditAdminArticle({
           // A trashed article can't be edited; every action refuses it too.
           return (
             <>
-              <AdminHeader title="Article in the trash" session={session}>
+              <AdminHeader title="Article in the trash">
                 <AdminBackLink section="articles" />
               </AdminHeader>
               <AdminFeedback status="warning" className="max-w-3xl">
@@ -143,7 +143,7 @@ export default function EditAdminArticle({
 
         return (
           <>
-            <AdminHeader title="Edit article" session={session}>
+            <AdminHeader title="Edit article">
               <AdminBackLink section="articles" />
             </AdminHeader>
             <AdminArticleForm

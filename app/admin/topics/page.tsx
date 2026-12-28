@@ -65,7 +65,7 @@ export default function AdminTopics({
 }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="topics" render={async (session) => {
         const [topics, query] = await Promise.all([listManagedTopics(), searchParams]);
         const sort = parseSort<TopicSortKey>(query, columns, treeSort);
         const tree = isTreeSort(sort);
@@ -78,7 +78,7 @@ export default function AdminTopics({
 
         return (
           <>
-            <AdminHeader title="Topics" session={session} section="topics" actions={<AdminCreateLink section="topics" />} />
+            <AdminHeader title="Topics" actions={<AdminCreateLink section="topics" />} />
             {query.deleted === "1" && <p className={adminStyles.notice} role="status">Topic deleted.</p>}
             <ClearNoticeQuery names={["deleted"]} />
 

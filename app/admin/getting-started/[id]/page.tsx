@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Edit getting started group" };
 export default function EditGettingStartedGroup({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="getting-started" render={async (session) => {
         if (!canPublish(session.role)) redirect("/admin");
         const group = await getManagedGettingStartedGroup((await params).id);
         if (!group) notFound();
@@ -20,7 +20,7 @@ export default function EditGettingStartedGroup({ params }: { params: Promise<{ 
 
         return (
           <>
-            <AdminHeader title="Edit getting started group" session={session} section="getting-started">
+            <AdminHeader title="Edit getting started group">
               <AdminBackLink section="getting-started" />
             </AdminHeader>
             <GroupForm

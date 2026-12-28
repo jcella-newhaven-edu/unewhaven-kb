@@ -12,14 +12,14 @@ export const metadata: Metadata = { title: "New getting started group" };
 export default function NewGettingStartedGroup({ searchParams }: { searchParams: Promise<{ title?: string | string[] }> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="getting-started" render={async (session) => {
         if (!canPublish(session.role)) redirect("/admin");
         const [{ title }, options] = await Promise.all([searchParams, listRelatedGuideOptions()]);
         const initialTitle = typeof title === "string" && title.isWellFormed() ? title.trim().slice(0, GETTING_STARTED_TITLE_MAX) : "";
 
         return (
           <>
-            <AdminHeader title="New getting started group" session={session} section="getting-started">
+            <AdminHeader title="New getting started group">
               <AdminBackLink section="getting-started" />
             </AdminHeader>
             <GroupForm options={options} initialTitle={initialTitle} />

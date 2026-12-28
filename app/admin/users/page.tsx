@@ -11,13 +11,13 @@ export const metadata: Metadata = { title: "Users" };
 export default function AdminUsers() {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="users" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const users = await listManagedUsers();
 
         return (
           <>
-            <AdminHeader title="Users" session={session} section="users" />
+            <AdminHeader title="Users" />
             <p className="mb-4 text-sm text-kb-muted">Accounts that have signed in to this knowledge base.</p>
             <div className={adminStyles.directory}>
               {users.length ? (

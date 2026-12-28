@@ -89,7 +89,7 @@ function AlertTable({ alerts, status, title }: { alerts: ManagedSiteAlert[]; sta
 export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ saved?: string | string[] }> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="alerts" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const [alerts, query] = await Promise.all([listManagedSiteAlerts(), searchParams]);
         const now = new Date();
@@ -101,8 +101,6 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
           <>
             <AdminHeader
               title="Service alerts"
-              session={session}
-              section="alerts"
               actions={(
                 <Link href="/admin/alerts/new" className={adminStyles.primaryLink} prefetch={false}>
                   <PlusIcon aria-hidden="true" />

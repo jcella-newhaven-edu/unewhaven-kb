@@ -11,7 +11,7 @@ export const adminStyles = {
   rowDetail: "mt-0.5 block text-[0.8125rem] font-normal text-kb-muted",
   rowLink: `justify-self-start wrap-anywhere text-[0.9375rem] font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 ${focusOutline}`,
   detailsPanel: "min-w-0 rounded-xl border border-kb-line bg-kb-panel p-4 [&_h2]:mb-3 [&_h2]:text-[0.9375rem] [&_h2]:font-semibold [&_h2]:text-kb-heading [&_dl]:grid [&_dl]:gap-2.5 [&_dt]:text-xs [&_dt]:text-kb-muted [&_dd]:wrap-anywhere [&_dd]:text-sm [&_dd]:text-kb-heading",
-  // A tab in a row of tabs on a --kb-panel track: the admin menu and the Articles page's status
+  // A tab in a row of tabs on a --kb-panel track: the Articles page's status
   // tabs. The current one (aria-current="page") looks like HeroUI's selected tab: its indicator's
   // fill (white in light, a lighter grey in dark) and shadow, with no outline and no line under it.
   // Its label is also bold (TabLabel) and heading-coloured, so it isn't marked by the faint fill

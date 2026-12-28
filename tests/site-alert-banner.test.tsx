@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import LiveSiteAlerts, { ALERT_REFRESH_INTERVAL_MS } from "@/components/LiveSiteAlerts";
 import SiteAlertBanner from "@/components/SiteAlertBanner";
 import SiteAlerts from "@/components/SiteAlerts";
-import { AdminHeader } from "@/app/admin/shell";
+import { AdminFrame } from "@/app/admin/shell";
 import { getUpcomingSiteAlerts } from "@/lib/data/site-alerts";
 import { log } from "@/lib/log";
 import { bannerAlerts, parseBannerAlerts, type BannerAlert, type SiteAlert } from "@/lib/site-alerts";
@@ -415,12 +415,12 @@ describe("admin navigation", () => {
 
   it("shows Service alerts to administrators only", () => {
     const { unmount } = render(
-      <AdminHeader title="Articles" session={{ id: "a", displayName: "Admin", email: null, role: "admin" }} />,
+      <AdminFrame section="articles" session={{ id: "a", displayName: "Admin", email: null, role: "admin" }}>Articles</AdminFrame>,
     );
     expect(within(navigation()).getByRole("link", { name: "Service alerts" }).getAttribute("href")).toBe("/admin/alerts");
     unmount();
 
-    render(<AdminHeader title="Articles" session={{ id: "e", displayName: "Student editor", email: null, role: "editor" }} />);
+    render(<AdminFrame section="articles" session={{ id: "e", displayName: "Student editor", email: null, role: "editor" }}>Articles</AdminFrame>);
     expect(within(navigation()).queryByRole("link", { name: "Service alerts" })).toBeNull();
     expect(within(navigation()).getByRole("link", { name: "Articles" })).toBeTruthy();
   });

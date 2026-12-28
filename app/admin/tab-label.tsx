@@ -1,4 +1,4 @@
-// The label of an admin tab (adminStyles.tab): the admin menu and the Articles page's status tabs.
+// The label of an admin tab (adminStyles.tab): the Articles page's status tabs.
 // The current tab's label is bold, so it's marked by its weight as well as its fill and colour. A
 // hidden bold copy under every label reserves the bold width, so the tabs don't shift when another
 // one becomes current. The copy is invisible, so screen readers and find in page skip it.

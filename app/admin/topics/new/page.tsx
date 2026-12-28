@@ -5,11 +5,11 @@ import TopicForm from "../editor";
 export default function NewAdminTopic() {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="topics" render={async () => {
         const topics = await listManagedTopics();
         return (
           <>
-            <AdminHeader title="New topic" session={session} section="topics">
+            <AdminHeader title="New topic">
               <AdminBackLink section="topics" />
             </AdminHeader>
             <TopicForm parentTopics={topics.filter((topic) => !topic.parentSlug)} />

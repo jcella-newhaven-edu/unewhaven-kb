@@ -14,7 +14,7 @@ export default function EditSynonymGroup({ params, searchParams }: {
 }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="search-synonyms" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const [{ id }, query] = await Promise.all([params, searchParams]);
         const group = await getSynonymGroup(id);
@@ -24,7 +24,7 @@ export default function EditSynonymGroup({ params, searchParams }: {
 
         return (
           <>
-            <AdminHeader title="Edit synonym group" session={session} section="search-synonyms">
+            <AdminHeader title="Edit synonym group">
               <AdminBackLink section="search-synonyms" />
             </AdminHeader>
             {terms !== group.terms && (

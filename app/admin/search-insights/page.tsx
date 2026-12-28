@@ -15,13 +15,13 @@ const rowLink = `${adminStyles.backLink} inline-flex min-h-8 items-center max-[5
 export default function AdminSearchInsights() {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="search-insights" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const misses = await listSearchMisses();
 
         return (
           <>
-            <AdminHeader title="Search insights" session={session} section="search-insights" />
+            <AdminHeader title="Search insights" />
             <p className="mb-4 text-sm text-kb-muted">Most frequent submitted searches with no results in the last 30 days. Counts are grouped by search term, and each visitor counts once per term per day.</p>
             <p className="mb-4 max-w-3xl text-sm text-kb-muted">
               To make a search find something, add the term to a synonym group with words that already find guides, or

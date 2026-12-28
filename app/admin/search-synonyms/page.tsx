@@ -22,7 +22,7 @@ const savedMessages: Record<string, string> = {
 export default function AdminSearchSynonyms({ searchParams }: { searchParams: Promise<{ saved?: string | string[] }> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="search-synonyms" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const [groups, query] = await Promise.all([listSynonymGroups(), searchParams]);
         const saved = typeof query.saved === "string" ? savedMessages[query.saved] : undefined;
@@ -32,8 +32,6 @@ export default function AdminSearchSynonyms({ searchParams }: { searchParams: Pr
           <>
             <AdminHeader
               title="Search synonyms"
-              session={session}
-              section="search-synonyms"
               actions={full ? undefined : (
                 <Link href="/admin/search-synonyms/new" className={adminStyles.primaryLink} prefetch={false}>
                   <PlusIcon aria-hidden="true" />

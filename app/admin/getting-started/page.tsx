@@ -24,7 +24,7 @@ const SUGGESTED_TITLE = "Faculty and staff";
 export default function AdminGettingStarted({ searchParams }: { searchParams: Promise<{ saved?: string | string[] }> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="getting-started" render={async (session) => {
         if (!canPublish(session.role)) redirect("/admin");
         const [groups, query] = await Promise.all([listManagedGettingStartedGroups(), searchParams]);
         const saved = typeof query.saved === "string" ? savedMessages[query.saved] : undefined;
@@ -35,8 +35,6 @@ export default function AdminGettingStarted({ searchParams }: { searchParams: Pr
           <>
             <AdminHeader
               title="Getting started"
-              session={session}
-              section="getting-started"
               actions={full ? undefined : (
                 <Link href="/admin/getting-started/new" className={adminStyles.primaryLink} prefetch={false}>
                   <PlusIcon aria-hidden="true" />

@@ -170,6 +170,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
   return (
     <AdminPage>
       <AdminGate
+        section="articles"
         searchParams={searchParams}
         render={async (session) => {
           const [query, listed, feedback, views] = await Promise.all([
@@ -230,7 +231,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
 
           return (
             <>
-              <AdminHeader title="Articles" session={session} actions={<AdminCreateLink section="articles" />} />
+              <AdminHeader title="Articles" actions={<AdminCreateLink section="articles" />} />
               {query.trashed === "1" && (
                 <AdminFeedback status="success" className="mb-5 max-w-3xl">
                   Article moved to the trash. An administrator can restore it for {TRASH_RETENTION_DAYS} days.{" "}

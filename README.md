@@ -354,7 +354,22 @@ Open `/admin` to sign in with Microsoft. The knowledge base creates or updates t
 
 Someone assigned more than one of these roles gets the one with the most access: `KB.Admin`, then `KB.Editor`, then `KB.StudentWorker`. Roles are read at each sign-in, so a change in Entra takes effect at the person's next sign-in, and the audit log records it. Every action and admin page checks the role on the server; the admin area also hides what a role can't use and says why. To add the student worker role to an existing app registration, see "Adding the student worker role" in [deploy/RUNBOOK.md](deploy/RUNBOOK.md#adding-the-student-worker-role).
 
-Article URLs are set in the editor. When the URL of a published article changes, its previous URL redirects permanently to the new one. Still update links that used the previous URL. Editors and administrators use **Topics** in the admin navigation to manage topics and subtopics; student workers choose topics in the editor but don't see **Topics**. Before deleting a topic, reassign its articles and move or delete its subtopics, and restore or permanently delete any article in the trash that still uses it.
+### Admin menu
+
+Every signed-in admin page has the same grouped menu (`app/admin/admin-nav.ts` lists the pages and groups; `AdminFrame` in `app/admin/shell.tsx` draws it):
+
+| Group | Pages |
+| --- | --- |
+| Content | **Articles**, **Topics**, **Getting started**, **Trash** |
+| Search | **Search insights**, **Search synonyms** |
+| Site | **Service alerts** |
+| Administration | **Users**, **Activity**, **Import / Export** |
+
+Each role sees only the pages it can use, and a group with none of them isn't shown: editors get **Articles**, **Topics** and **Getting started** under **Content**, and student workers only **Articles**. The signed-in name, role and **Sign out** come after the links. The current page is marked with `aria-current="page"`, a shaded background and a bold label. **Version history** isn't in the menu: the version line at the end of each admin page links to it.
+
+From 64rem (1024 pixels) wide the menu is a 14rem column to the left of the page that stays in view while the page scrolls, and the site's frame widens from 76rem to 88rem on these pages, header and footer included, so the page beside the menu keeps its room. Narrower than that, the menu is one **Menu** button above the page that names the current page and opens the same grouped list under it, with 44-pixel rows; it closes when a link is followed, and Escape closes it and returns focus to the button. The sign-in page has no menu.
+
+Article URLs are set in the editor. When the URL of a published article changes, its previous URL redirects permanently to the new one. Still update links that used the previous URL. Editors and administrators use **Topics** in the admin menu to manage topics and subtopics; student workers choose topics in the editor but don't see **Topics**. Before deleting a topic, reassign its articles and move or delete its subtopics, and restore or permanently delete any article in the trash that still uses it.
 
 On each topic or subtopic, choose an icon for its public listing. Topics use the open-book icon until an editor or administrator chooses another.
 

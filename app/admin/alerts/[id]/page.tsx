@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Edit service alert" };
 export default function EditAdminAlert({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="alerts" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const { id } = await params;
         const alert = await getManagedSiteAlert(id);
@@ -18,7 +18,7 @@ export default function EditAdminAlert({ params }: { params: Promise<{ id: strin
 
         return (
           <>
-            <AdminHeader title="Edit service alert" session={session} section="alerts">
+            <AdminHeader title="Edit service alert">
               <AdminBackLink section="alerts" />
             </AdminHeader>
             <AlertForm

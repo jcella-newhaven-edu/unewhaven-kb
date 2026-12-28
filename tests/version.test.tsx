@@ -191,6 +191,16 @@ describe("VersionHistory", () => {
     expect(screen.getByRole("region", { name: "Version 0.1.0" }).querySelector("time")?.getAttribute("datetime")).toBe("2026-12-01");
   });
 
+  it("keeps long notes within the page on phones", () => {
+    const { container } = render(<VersionHistory releases={releases} currentVersion="0.2.0" />);
+    // One column that can't grow past the page, and notes that wrap a long word instead of
+    // pushing the page sideways.
+    expect(container.firstElementChild!.className.split(" ")).toContain("grid-cols-[minmax(0,1fr)]");
+    for (const section of container.querySelectorAll("section[id]")) {
+      expect(section.className.split(" ")).toEqual(expect.arrayContaining(["grid-cols-[minmax(0,1fr)]", "wrap-anywhere"]));
+    }
+  });
+
   it("marks the current build's version", () => {
     render(<VersionHistory releases={releases} currentVersion="0.2.0" />);
     expect(within(screen.getByRole("region", { name: "Version 0.2.0" })).getByText("This build")).toBeTruthy();

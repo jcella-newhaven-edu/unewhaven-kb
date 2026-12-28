@@ -12,7 +12,7 @@ type ActivitySearch = Record<string, string | string[] | undefined>;
 export default function AdminActivity({ searchParams }: { searchParams: Promise<ActivitySearch> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="activity" render={async (session) => {
         // Administrators only; listActivity() checks again.
         if (session.role !== "admin") redirect("/admin");
         const filters = parseActivityFilters(await searchParams);
@@ -20,7 +20,7 @@ export default function AdminActivity({ searchParams }: { searchParams: Promise<
 
         return (
           <>
-            <AdminHeader title="Activity" session={session} section="activity" />
+            <AdminHeader title="Activity" />
             <ActivityView filters={filters} events={events} hasMore={hasMore} people={people} />
           </>
         );

@@ -1,12 +1,15 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AdminHeader } from "@/app/admin/shell";
-import { adminStyles } from "@/app/admin/admin-styles";
+import { navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin/admin-nav";
+import { AdminFrame, AdminGate, AdminHeader } from "@/app/admin/shell";
+import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { axeViolations } from "./axe";
 
 vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn(), isAdminAuthConfigured: vi.fn() }));
-vi.mock("@/app/admin/version", () => ({ AdminVersion: () => null }));
+vi.mock("@/app/admin/version", () => ({ AdminVersion: () => <p>Version 0.8.0</p> }));
 
 const admin = { id: "a", displayName: "Jordan Rivera", email: null, role: "admin" } as const;
 const editor = { ...admin, role: "editor" } as const;
@@ -16,192 +19,248 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// The row of links, which scrolls sideways on phones.
-function bar() {
-  return screen.getByRole("navigation", { name: "Administration" });
+const menu = () => screen.getByRole("navigation", { name: "Administration" });
+const menuButton = () => screen.getByRole("button", { name: /^Menu/ });
+// Each group is a list named by its label.
+const groupNames = () => within(menu()).getAllByRole("list").map((list) => list.getAttribute("aria-labelledby") && document.getElementById(list.getAttribute("aria-labelledby")!)!.textContent);
+const linkNames = (list: HTMLElement) => within(list).getAllByRole("link").map((link) => link.textContent);
+const classes = (element: Element) => element.className.split(/\s+/);
+
+function renderFrame(session: Parameters<typeof AdminFrame>[0]["session"] = admin, section: Parameters<typeof AdminFrame>[0]["section"] = "articles") {
+  return render(
+    <AdminFrame session={session} section={section}>
+      <AdminHeader title="Page title" />
+      <p>Page content</p>
+    </AdminFrame>,
+  );
 }
 
-describe("admin menu bar", () => {
-  it("marks the current page and keeps the name and Sign out after the links", async () => {
-    const { container } = render(<AdminHeader title="Trash" session={admin} section="trash" />);
+describe("admin menu groups", () => {
+  it("groups an administrator's pages under Content, Search, Site and Administration, in that order", async () => {
+    const { container } = renderFrame();
 
-    const navigation = screen.getByRole("navigation", { name: "Administration" });
-    const current = within(navigation).getByRole("link", { name: "Trash" });
-    expect(current.getAttribute("aria-current")).toBe("page");
-    // Marked the same way as the Articles page's status tabs: HeroUI's selected tab, a raised pill
-    // with no outline and no line under it, and a bold label so it isn't marked by the fill alone.
-    const classes = current.className.split(" ");
-    expect(classes).toEqual(expect.arrayContaining(adminStyles.tab.split(" ")));
-    expect(classes).toEqual(expect.arrayContaining([
-      "rounded-md",
-      "aria-[current=page]:bg-segment",
-      "aria-[current=page]:shadow-surface",
-      "aria-[current=page]:text-kb-heading",
-    ]));
-    for (const link of within(navigation).getAllByRole("link")) {
-      // No outline, so the current page can't be mistaken for an outlined row button, and no line
-      // under it.
-      expect(link.className).not.toMatch(/(^|\s)(\S+:)?border(-|\s|$)|inset|underline/);
-      // A hovered link gets the tint, but the current one doesn't, so the two never look alike.
-      expect(link.className.split(" ")).toEqual(expect.arrayContaining(["not-aria-[current=page]:hover:bg-kb-hover"]));
-      expect(link.className).not.toMatch(/(^|\s)hover:bg-|aria-\[current=page\]:bg-kb-hover/);
-      // Only the current page's label is bold, and every label reserves the bold width, so the
-      // links don't move when another page is current.
-      const [shown, spacer] = link.querySelectorAll<HTMLElement>("span > span");
-      expect(shown.classList.contains("font-bold")).toBe(link === current);
-      expect(spacer.textContent).toBe(shown.textContent);
-      expect(spacer.getAttribute("aria-hidden")).toBe("true");
-      expect(spacer.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "font-bold"]));
-    }
-    expect(within(navigation).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(1);
-
-    const signOut = screen.getByRole("button", { name: "Sign out" });
-    expect(navigation.compareDocumentPosition(screen.getByText("Jordan Rivera")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(navigation.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(groupNames()).toEqual(["Content", "Search", "Site", "Administration"]);
+    const [content, search, site, administration] = within(menu()).getAllByRole("list");
+    expect(linkNames(content)).toEqual(["Articles", "Topics", "Getting started", "Trash"]);
+    expect(linkNames(search)).toEqual(["Search insights", "Search synonyms"]);
+    expect(linkNames(site)).toEqual(["Service alerts"]);
+    expect(linkNames(administration)).toEqual(["Users", "Activity", "Import / Export"]);
+    expect(within(menu()).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/admin", "/admin/topics", "/admin/getting-started", "/admin/trash", "/admin/search-insights", "/admin/search-synonyms",
+      "/admin/alerts", "/admin/users", "/admin/activity", "/admin/content-transfer",
+    ]);
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("shows the administrator-only sections, including Import / Export, to administrators only", () => {
-    const adminOnly = ["Import / Export", "Users", "Search insights", "Search synonyms", "Service alerts", "Activity", "Trash"];
-    const { unmount } = render(<AdminHeader title="Articles" session={admin} />);
-    for (const name of adminOnly) expect(within(bar()).getByRole("link", { name })).toBeTruthy();
-    unmount();
+  it("gives editors the same menu with only their pages, and drops the groups left empty", async () => {
+    const { container } = renderFrame(editor);
 
-    render(<AdminHeader title="Articles" session={editor} />);
-    for (const name of adminOnly) expect(within(bar()).queryByRole("link", { name }), name).toBeNull();
-    // Editors manage topics and the Getting started page.
-    expect(within(bar()).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/admin", "/admin/topics", "/admin/getting-started",
-    ]);
+    expect(groupNames()).toEqual(["Content"]);
+    expect(linkNames(menu())).toEqual(["Articles", "Topics", "Getting started"]);
+    for (const name of ["Search", "Site", "Administration"]) expect(within(menu()).queryByText(name)).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it("shows student workers only Articles, since they don't manage topics or Getting started, and names their role", async () => {
-    const { container } = render(<AdminHeader title="Articles" session={studentWorker} />);
-    expect(within(bar()).getAllByRole("link").map((link) => link.textContent)).toEqual(["ArticlesArticles"]);
+    const { container } = renderFrame(studentWorker);
+
+    expect(groupNames()).toEqual(["Content"]);
+    expect(linkNames(menu())).toEqual(["Articles"]);
     expect(screen.getByText("Student worker")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("is one sideways-scrolling row on phones, with 44 pixel links", () => {
-    render(<AdminHeader title="Articles" session={admin} />);
+  it("keeps each role's sections as before", () => {
+    const adminOnly = ["content-transfer", "users", "search-insights", "search-synonyms", "alerts", "activity", "trash"] as const;
+    for (const id of adminOnly) {
+      expect(showsSection(id, "admin"), id).toBe(true);
+      expect(showsSection(id, "editor"), id).toBe(false);
+      expect(showsSection(id, "student_worker"), id).toBe(false);
+    }
+    for (const id of ["topics", "getting-started"] as const) {
+      expect(showsSection(id, "editor"), id).toBe(true);
+      expect(showsSection(id, "student_worker"), id).toBe(false);
+    }
+    expect(showsSection("articles", "student_worker")).toBe(true);
+    expect(visibleNavGroups("student_worker")).toEqual([{ label: "Content", items: [navItems.articles] }]);
+  });
 
-    expect(bar().className).toContain("max-[42rem]:flex-nowrap");
-    expect(bar().className).toContain("max-[42rem]:overflow-x-auto");
-    for (const link of within(bar()).getAllByRole("link")) {
-      expect(link.className).toContain("max-[42rem]:min-h-11");
-      expect(link.className).toContain("whitespace-nowrap");
+  it("lists every menu page in exactly one group", () => {
+    const grouped = navGroups.flatMap(({ ids }) => ids);
+    expect([...grouped].sort()).toEqual(Object.keys(navItems).sort());
+    expect(new Set(grouped).size).toBe(grouped.length);
+  });
+});
+
+describe("the current page", () => {
+  it("is marked with aria-current and only a shaded background and a bold label", () => {
+    renderFrame(admin, "trash");
+
+    const links = within(menu()).getAllByRole("link");
+    const current = within(menu()).getByRole("link", { name: "Trash" });
+    expect(links.filter((link) => link.hasAttribute("aria-current"))).toEqual([current]);
+    expect(current.getAttribute("aria-current")).toBe("page");
+    expect(classes(current)).toEqual(expect.arrayContaining([
+      "aria-[current=page]:bg-kb-highlight",
+      "aria-[current=page]:font-bold",
+      "aria-[current=page]:text-kb-heading",
+      // A step darker inside the phone menu's shaded panel.
+      "max-[64rem]:aria-[current=page]:bg-kb-line",
+    ]));
+    for (const link of links) {
+      // Never an edge bar, a border, an inset shadow or a line under it.
+      expect(link.className).not.toMatch(/(^|\s)(\S+:)?(border|shadow|ring|underline|decoration|before:|after:)/);
+      expect(link.className).not.toMatch(/inset/);
+      // A hovered link gets the tint, but the current one doesn't, so the two never look alike.
+      expect(classes(link)).toEqual(expect.arrayContaining(["not-aria-[current=page]:hover:bg-kb-hover"]));
+      expect(link.className).not.toMatch(/(^|\s)hover:bg-/);
+      // The focus outline is drawn inside the link, so the menu's scrolling column can't clip it.
+      expect(classes(link)).toEqual(expect.arrayContaining(["focus-visible:outline-2", "focus-visible:-outline-offset-2", "focus-visible:outline-focus"]));
     }
   });
 
-  it.each([["administrators", admin], ["editors", editor]])("keeps the name and Sign out out of the scrolling row for %s", (_, session) => {
-    render(<AdminHeader title="Articles" session={session} />);
+  it("has no menu item on the version history page, which the version line links to", () => {
+    renderFrame(admin, "versions");
+
+    expect(within(menu()).getAllByRole("link").some((link) => link.hasAttribute("aria-current"))).toBe(false);
+    expect(menuButton().textContent).toContain("Version history");
+  });
+});
+
+describe("the menu's layout", () => {
+  it("is a 14rem column beside the page from 64rem, staying in view while the page scrolls", () => {
+    const { container } = renderFrame();
+
+    const frame = container.querySelector("[data-admin-frame]")!;
+    expect(classes(frame)).toEqual(expect.arrayContaining(["min-[64rem]:grid", "min-[64rem]:grid-cols-[14rem_minmax(0,1fr)]"]));
+    const [column, page] = Array.from(frame.children);
+    expect(column.contains(menu())).toBe(true);
+    expect(page.textContent).toContain("Page content");
+    expect(classes(page)).toContain("min-w-0");
+    const sticky = menu().closest("[class*='min-[64rem]:sticky']")!;
+    expect(sticky).toBeTruthy();
+    expect(classes(sticky)).toEqual(expect.arrayContaining(["min-[64rem]:overflow-y-auto", "min-[64rem]:max-h-[calc(100dvh-var(--kb-header-height)-3rem)]"]));
+  });
+
+  it("widens the site's frame to 88rem on signed-in admin pages from 64rem, header and footer included", () => {
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    expect(css).toMatch(/@media \(min-width: 64rem\) \{\s*body:has\(\[data-admin-frame\]\) \.kb-shell \{\s*width: min\(88rem, calc\(100% - 4rem\)\);/);
+  });
+
+  it("keeps the name, role and Sign out at the end of the menu, outside the list of links", () => {
+    renderFrame();
 
     const signOut = screen.getByRole("button", { name: "Sign out" });
-    expect(bar().contains(signOut)).toBe(false);
-    expect(bar().contains(screen.getByText("Jordan Rivera"))).toBe(false);
-    // On phones it's a row of its own under the links, with a 44 pixel button.
-    const account = signOut.closest("form")!.parentElement!;
-    expect(account.parentElement).toBe(bar().parentElement);
-    expect(account.className).toContain("max-[42rem]:border-t");
-    expect(signOut.className).toContain("max-[42rem]:min-h-11");
-    expect(bar().parentElement!.className).toContain("max-[42rem]:grid");
+    expect(menu().contains(signOut)).toBe(false);
+    expect(menu().compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(menu().compareDocumentPosition(screen.getByText("Jordan Rivera")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Administrator")).toBeTruthy();
+    expect(signOut.closest("form")!.getAttribute("action")).toBe("/api/admin/auth/logout");
+    expect(signOut.closest("form")!.getAttribute("method")).toBe("post");
+    // 44 pixels where the menu is the phone and tablet panel.
+    expect(classes(signOut)).toContain("max-[64rem]:min-h-11");
   });
-  it("scrolls the row so the current page's link shows", () => {
-    // jsdom has no layout: give the row a width and the links positions.
-    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      const box = this.getAttribute("aria-current") ? { left: 700, width: 80 } : { left: 0, width: 360 };
-      return { ...box, right: box.left + box.width, top: 0, bottom: 44, height: 44, x: box.left, y: 0, toJSON: () => box };
+
+  it("gives every link a 44 pixel row below 64rem", () => {
+    renderFrame();
+    for (const link of within(menu()).getAllByRole("link")) expect(classes(link)).toContain("max-[64rem]:min-h-11");
+    expect(classes(menuButton())).toEqual(expect.arrayContaining(["min-h-12", "min-[64rem]:hidden"]));
+  });
+});
+
+describe("the phone and tablet Menu button", () => {
+  const panel = () => document.getElementById(menuButton().getAttribute("aria-controls")!)!;
+
+  it("names the current page and starts closed", async () => {
+    const { container } = renderFrame(admin, "search-insights");
+
+    expect(menuButton().getAttribute("aria-expanded")).toBe("false");
+    expect(menuButton().textContent).toBe("Menu, current page: Search insights");
+    expect(panel().contains(menu())).toBe(true);
+    // Hidden only below 64rem, where the button shows; always shown beside the page from 64rem.
+    expect(classes(panel())).toContain("max-[64rem]:hidden");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("opens and closes the menu", async () => {
+    const { container } = renderFrame();
+
+    fireEvent.click(menuButton());
+    expect(menuButton().getAttribute("aria-expanded")).toBe("true");
+    expect(classes(panel())).not.toContain("max-[64rem]:hidden");
+    expect(await axeViolations(container)).toEqual([]);
+
+    fireEvent.click(menuButton());
+    expect(menuButton().getAttribute("aria-expanded")).toBe("false");
+    expect(classes(panel())).toContain("max-[64rem]:hidden");
+  });
+
+  it("closes on Escape and puts focus back on the button", () => {
+    renderFrame();
+
+    fireEvent.click(menuButton());
+    const link = within(menu()).getByRole("link", { name: "Topics" });
+    act(() => link.focus());
+    fireEvent.keyDown(link, { key: "Escape" });
+    expect(menuButton().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(menuButton());
+  });
+
+  it("leaves Escape alone while it's closed", () => {
+    renderFrame();
+
+    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => {
+      menuButton().dispatchEvent(event);
     });
-
-    render(<AdminHeader title="Trash" session={admin} section="trash" />);
-
-    // Centred: 700 - 0 - (360 - 80) / 2.
-    expect(bar().scrollLeft).toBe(560);
+    expect(event.defaultPrevented).toBe(false);
   });
 
-  it("leaves the row alone when it all fits", () => {
-    render(<AdminHeader title="Trash" session={admin} section="trash" />);
-    expect(bar().scrollLeft).toBe(0);
-    expect(bar().hasAttribute("data-more")).toBe(false);
+  it("closes when a link in it is followed", () => {
+    renderFrame();
+
+    fireEvent.click(menuButton());
+    const link = within(menu()).getByRole("link", { name: "Users" });
+    // Stop jsdom from trying to navigate.
+    link.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(menuButton().getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("AdminHeader", () => {
+  it("shows the page's title, a back link above it and actions beside it", () => {
+    render(<AdminHeader title="Edit article" actions={<button type="button">Act</button>}><a href="/admin">Back</a></AdminHeader>);
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Edit article" });
+    expect(heading.previousElementSibling!.textContent).toBe("Back");
+    expect(screen.getByRole("button", { name: "Act" })).toBeTruthy();
+    expect(screen.queryByRole("navigation")).toBeNull();
+  });
+});
+
+describe("AdminGate", () => {
+  it("puts a signed-in page and its version line beside the menu, with the page's section current", async () => {
+    vi.mocked(isAdminAuthConfigured).mockReturnValue(true);
+    vi.mocked(getAdminSession).mockResolvedValue(admin);
+
+    render(await AdminGate({ section: "activity", render: () => <AdminHeader title="Activity" /> }));
+
+    expect(within(menu()).getByRole("link", { name: "Activity" }).getAttribute("aria-current")).toBe("page");
+    const page = screen.getByRole("heading", { level: 1, name: "Activity" }).closest("[data-admin-frame] > div:last-child")!;
+    expect(page.textContent).toContain("Version 0.8.0");
   });
 
-  it("fades each end of the row while links are hidden past it", () => {
-    let scrollWidth = 900;
-    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => scrollWidth);
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
+  it("shows the sign-in card without a menu when signed out", async () => {
+    vi.mocked(isAdminAuthConfigured).mockReturnValue(true);
+    vi.mocked(getAdminSession).mockResolvedValue(null);
 
-    render(<AdminHeader title="Articles" session={admin} />);
-    expect(bar().hasAttribute("data-before")).toBe(false);
-    expect(bar().hasAttribute("data-more")).toBe(true);
-    // One mask, whose two fades are switched on by the two data attributes.
-    expect(bar().className).toContain("max-[42rem]:[mask-image:linear-gradient(to_right,transparent,#000_var(--kb-fade-start,0px),#000_calc(100%-var(--kb-fade-end,0px)),transparent)]");
-    expect(bar().className).toContain("data-[before]:[--kb-fade-start:3rem]");
-    expect(bar().className).toContain("data-[more]:[--kb-fade-end:3rem]");
+    const { container } = render(await AdminGate({ section: "articles", render: () => <p>Secret</p> }));
 
-    bar().scrollLeft = 540;
-    fireEvent.scroll(bar());
-    expect(bar().hasAttribute("data-more")).toBe(false);
-    expect(bar().hasAttribute("data-before")).toBe(true);
-
-    bar().scrollLeft = 100;
-    fireEvent.scroll(bar());
-    expect(bar().hasAttribute("data-more")).toBe(true);
-    expect(bar().hasAttribute("data-before")).toBe(true);
-
-    // Everything fits.
-    scrollWidth = 360;
-    bar().scrollLeft = 0;
-    fireEvent.scroll(bar());
-    expect(bar().hasAttribute("data-more")).toBe(false);
-    expect(bar().hasAttribute("data-before")).toBe(false);
-  });
-
-  // The row is 0-360 wide and 900 wide inside; each link is 120 wide, laid out from the row's scroll
-  // position.
-  function layOutRow() {
-    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(900);
-    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(360);
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
-      const row = this.closest("nav")!;
-      const links = Array.from(row.querySelectorAll("a"));
-      const index = links.indexOf(this as HTMLAnchorElement);
-      const box = index < 0 ? { left: 0, width: 360 } : { left: index * 120 - row.scrollLeft, width: 120 };
-      return { ...box, right: box.left + box.width, top: 0, bottom: 44, height: 44, x: box.left, y: 0, toJSON: () => box };
-    });
-  }
-
-  it("scrolls a link that gets keyboard focus clear of the fades, using the row's scroll padding", () => {
-    layOutRow();
-    render(<AdminHeader title="Articles" session={admin} />);
-    expect(bar().className).toContain("max-[42rem]:scroll-px-12");
-    bar().style.scrollPaddingInline = "48px";
-
-    // The third link, 240-360, ends under the right-hand fade: scroll it 48px to the left.
-    act(() => within(bar()).getAllByRole("link")[2].focus());
-    expect(bar().scrollLeft).toBe(48);
-
-    // The first link, now at -48, is under the left-hand fade: scroll back 96px so it starts 48px
-    // in (jsdom doesn't stop at 0 the way a browser does).
-    act(() => within(bar()).getAllByRole("link")[0].focus());
-    expect(bar().scrollLeft).toBe(-48);
-  });
-
-  it("leaves the row still when a click or tap focuses a link under a fade, so the click lands on it", () => {
-    layOutRow();
-    // jsdom counts every focus as visible; a browser doesn't match :focus-visible after a click or tap.
-    const matches = Element.prototype.matches;
-    vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
-      return selector === ":focus-visible" ? false : matches.call(this, selector);
-    });
-    render(<AdminHeader title="Articles" session={admin} />);
-    bar().style.scrollPaddingInline = "48px";
-
-    const third = within(bar()).getAllByRole("link")[2];
-    fireEvent.pointerDown(third);
-    act(() => third.focus());
-    expect(document.activeElement).toBe(third);
-    expect(bar().scrollLeft).toBe(0);
+    expect(screen.getByRole("heading", { level: 1, name: "Knowledge base administration" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in with Microsoft" })).toBeTruthy();
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(container.querySelector("[data-admin-frame]")).toBeNull();
+    expect(screen.queryByText("Secret")).toBeNull();
   });
 });

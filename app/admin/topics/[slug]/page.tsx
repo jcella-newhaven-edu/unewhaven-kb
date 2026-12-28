@@ -18,7 +18,7 @@ export default function EditAdminTopic({
 }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="topics" render={async (session) => {
         const [{ slug }, topics, query] = await Promise.all([params, listManagedTopics(), searchParams]);
         const topic = topics.find((candidate) => candidate.slug === slug);
         if (!topic) notFound();
@@ -32,7 +32,7 @@ export default function EditAdminTopic({
 
         return (
           <>
-            <AdminHeader title="Edit topic" session={session} section="topics">
+            <AdminHeader title="Edit topic">
               <AdminBackLink section="topics" />
             </AdminHeader>
             {query.saved === "1" && <p className={adminStyles.notice} role="status">Topic saved.</p>}

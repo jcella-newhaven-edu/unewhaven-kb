@@ -10,7 +10,9 @@ import { ScrollToHash } from "./scroll-to-hash";
 export function VersionHistory({ releases, currentVersion }: { releases: ChangelogRelease[]; currentVersion: string }) {
   const shown = releases.filter((release) => release.version !== UNRELEASED || release.groups.length > 0);
   return (
-    <div className="grid max-w-3xl gap-4">
+    // One column that never grows past the page: a long address or code name in the notes wraps
+    // instead of pushing the page sideways on a phone.
+    <div className="grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-4">
       <p className="text-sm text-kb-muted">What changed in each version of the knowledge base, from CHANGELOG.md.</p>
       {shown.map((release) => {
         const unreleased = release.version === UNRELEASED;
@@ -21,7 +23,7 @@ export function VersionHistory({ releases, currentVersion }: { releases: Changel
             key={release.version}
             id={versionAnchor(release.version)}
             aria-labelledby={headingId}
-            className={`grid gap-3 rounded-xl border bg-kb-panel p-4 sm:p-5 ${unreleased ? "border-dashed border-kb-line" : current ? "border-accent" : "border-kb-line"}`}
+            className={`grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border bg-kb-panel p-4 wrap-anywhere sm:p-5 ${unreleased ? "border-dashed border-kb-line" : current ? "border-accent" : "border-kb-line"}`}
           >
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 id={headingId} className="m-0 text-lg font-[680] tracking-[-0.02em] text-kb-heading">

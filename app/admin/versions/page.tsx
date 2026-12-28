@@ -9,9 +9,9 @@ export const metadata: Metadata = { title: "Version history" };
 export default function AdminVersions() {
   return (
     <AdminPage>
-      <AdminGate render={(session) => (
+      <AdminGate section="versions" render={() => (
         <>
-          <AdminHeader title="Version history" session={session} section="versions" />
+          <AdminHeader title="Version history" />
           <VersionHistory releases={getChangelog()} currentVersion={getBuildInfo().version} />
         </>
       )} />

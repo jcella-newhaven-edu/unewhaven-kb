@@ -73,13 +73,21 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 - The two search synonym groups that were built into the app (Wi-Fi, and multi-factor authentication) are now rows in the database, added by migration `020` with the same words, so administrators can change or delete them. Every word that used to bring in a group still does. Two things differ: any term of a group now brings it in, so searches with the phrases "wi fi", "multi factor authentication" or "two factor authentication" now also find the group's other terms, and "twofactor", which used to only bring in the multi-factor group, is now searched for with the group's other terms.
 - Unselected article tab panels are now in the page, inert and hidden, instead of left out until their tab is chosen, so printing can show them. On screen they still can't be seen, focused or read by screen readers.
-- The admin bar's links now wrap beside the account name and **Sign out** on wider screens, so an administrator's ten sections take two rows at 1440 pixels wide with the account on the right, instead of three rows with **Trash** alone and the account under it. Phones keep the single scrolling row.
+- **A grouped admin menu** replaces the admin bar, whose ten links for administrators took two crowded rows. Its links are grouped under **Content** (**Articles**, **Topics**, **Getting started**, **Trash**), **Search** (**Search insights**, **Search synonyms**), **Site** (**Service alerts**) and **Administration** (**Users**, **Activity**, **Import / Export**), with the signed-in name, role and **Sign out** after them.
+  - Each role sees only its pages, as before, and a group left empty isn't shown: editors and student workers get the same menu with only **Content**.
+  - From 64rem wide it's a column to the left of the page that stays in view while the page scrolls, and the site's frame widens from 76rem to 88rem on signed-in admin pages, header and footer included, so tables keep their room. The article editor's **Save** bar lines up with the page beside the menu.
+  - Narrower, it's one **Menu** button above the page that names the current page and opens the grouped list, with 44-pixel rows. It closes when a link is followed, and Escape closes it and puts focus back on the button.
+  - The current page is marked with a shaded background and a bold label. The sign-in page, the public site and the home page don't change.
 - `deploy/RUNBOOK.md` says what each of migrations `019` to `024` does in the routine deploy and what rolling back past each means, including deleting student workers' sessions when rolling back past `019` and the clean-up after rolling forward again. Its dev-to-production steps and backup note list what content exports leave out: **Getting started** groups, search synonym groups, service alerts, review requests, and view and feedback counts, which are recreated by hand on production.
 - **Deploying:**
   - Apply database migrations `019`, `020`, `021`, `022`, `023` and `024` before the new app starts, as in the runbook's routine deploy. Migration `019` adds the student worker role to the role checks, the review requests table and a column on working drafts. Migration `020` rewrites the articles table once to add keywords to the search index (under a second for 2,000 articles in a test) and adds the synonym groups table. Migration `021` adds the related guides table and columns without rewriting any table. Migration `022` adds the `article_view_daily` table. Migration `023` adds the getting started tables with the **Students** link, and lets the audit log record changes to them. Migration `024` adds an `audience` column, `everyone` for every existing article, to articles, working drafts and revisions; it is a fast metadata change that rewrites no table.
   - On each Nginx Proxy Manager instance, update the `kb_` zones in `http_top.conf` (the new `kb_views` zone and the changed `kb_write_client` map), reload, then paste the new `advanced.conf`, in that order, as the README's "Rate limits" describes.
   - Add the **Student worker** app role to each app registration and assign it, as "Adding the student worker role" in `deploy/RUNBOOK.md` describes. Until then there are just no student workers.
   - Content export doesn't include review requests, which are workflow state.
+
+### Fixed
+
+- **Version history** no longer runs off the side of a phone screen when a release's notes hold a long address or code name: the notes wrap within the page.
 
 ## [0.7.0] - 2026-12-27
 

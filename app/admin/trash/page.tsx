@@ -18,14 +18,14 @@ function noticeFor({ restored, purged }: TrashSearch): TrashNotice {
 export default function AdminTrash({ searchParams }: { searchParams: Promise<TrashSearch> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="trash" render={async (session) => {
         // Administrators only; listTrashedArticles() and the actions check again.
         if (session.role !== "admin") redirect("/admin");
         const [articles, query] = await Promise.all([listTrashedArticles(), searchParams]);
 
         return (
           <>
-            <AdminHeader title="Trash" session={session} section="trash" />
+            <AdminHeader title="Trash" />
             <TrashView articles={articles} now={new Date()} notice={noticeFor(query)} />
             <ClearNoticeQuery names={["restored", "purged"]} />
           </>

@@ -69,7 +69,7 @@ function ArticleActivity({ articles }: { articles: ManagedUserArticle[] }) {
 export default function AdminUserDetails({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="users" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const { id } = await params;
         const account = await getManagedUser(id);
@@ -78,7 +78,7 @@ export default function AdminUserDetails({ params }: { params: Promise<{ id: str
 
         return (
           <>
-            <AdminHeader title={user.displayName} session={session} section="users">
+            <AdminHeader title={user.displayName}>
               <Link href="/admin/users" className={`${adminStyles.backLink} inline-flex items-center gap-1.5`} prefetch={false}>
                 <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
                 Back to users

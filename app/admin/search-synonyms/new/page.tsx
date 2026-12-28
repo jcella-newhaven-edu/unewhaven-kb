@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "New synonym group" };
 export default function NewSynonymGroup({ searchParams }: { searchParams: Promise<{ term?: string | string[] }> }) {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="search-synonyms" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const linked = (await searchParams).term;
         const term = linkedSynonymTerm(linked);
@@ -30,7 +30,7 @@ export default function NewSynonymGroup({ searchParams }: { searchParams: Promis
 
         return (
           <>
-            <AdminHeader title="New synonym group" session={session} section="search-synonyms">
+            <AdminHeader title="New synonym group">
               <AdminBackLink section="search-synonyms" />
             </AdminHeader>
             {unusable && (

@@ -9,11 +9,11 @@ import { adminStyles as styles } from "../../admin-styles";
 export default function NewAdminArticle() {
   return (
     <AdminPage>
-      <AdminGate render={async (session) => {
+      <AdminGate section="articles" render={async (session) => {
         const [topics, owners, relatedOptions] = await Promise.all([listAdminTopics(), listArticleOwners(), listRelatedGuideOptions()]);
         return (
           <>
-            <AdminHeader title="New article" session={session}>
+            <AdminHeader title="New article">
               <AdminBackLink section="articles" />
             </AdminHeader>
             {topics.length
