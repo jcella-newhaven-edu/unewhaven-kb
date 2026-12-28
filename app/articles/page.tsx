@@ -8,7 +8,7 @@ import { audienceFilterPhrase, matchesAudienceFilter, parseAudienceFilter, type 
 import { guideCount } from "@/lib/browse-links";
 import { getAllArticles } from "@/lib/data/articles";
 import AudienceSelect from "../audience-filter";
-import { browseFocus, browseStyles as styles } from "../browse-styles";
+import { browseStyles as styles } from "../browse-styles";
 import { groupByLetter } from "./a-to-z";
 import AToZIndex from "./a-to-z-index";
 
@@ -17,7 +17,7 @@ import AToZIndex from "./a-to-z-index";
 // filter, which the proxy never sees.
 export const metadata: Metadata = { title: "All guides" };
 
-const filterLink = `rounded-sm font-bold text-link underline underline-offset-4 ${browseFocus}`;
+const filterLink = `rounded-sm font-bold text-link underline underline-offset-4 kb-focus`;
 
 export default function AllGuidesPage({ searchParams }: PageProps<"/articles">) {
   return (
@@ -52,7 +52,7 @@ function AudienceForm({ audience }: { audience: AudienceFilter }) {
       <Button
         type="submit"
         variant="secondary"
-        className={`h-auto min-h-11 rounded-[0.625rem] border border-kb-line bg-kb-panel font-bold text-kb-heading data-[hovered]:bg-kb-hover ${browseFocus}`}
+        className={`h-auto min-h-11 rounded-[0.625rem] border border-kb-line bg-kb-panel font-bold text-kb-heading data-[hovered]:bg-kb-hover`}
       >
         Show guides
       </Button>

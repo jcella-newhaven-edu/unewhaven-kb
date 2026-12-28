@@ -17,6 +17,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **Unpublish**, **Discard working draft** and **Move to trash**, the **Warning** chip on **Service alerts**, the trash countdown chips and HeroUI's grey labels (such as "Select a topic" and the slug's "/articles/" prefix) reach 4.5:1 in light mode. The **Review overdue** chip no longer needs a colour of its own to pass.
 - **Selected items in side lists are bolder on Macs.** On **Topics**, a topic's page, **Refine results** on **Search** and an article's **Topics** list, the other items are medium weight and the selected one bold. Before, Avenir Next drew most of them in the same bold face, so only the pale shading marked the selection.
 - The Topics page and an article page switch to their side columns at the same width. At exactly 790 pixels, one used its wide layout and the other its narrow one.
+- **One keyboard focus outline everywhere.** Links and controls the site styles itself show the same 2-pixel outline in UNH blue (gold in dark mode) as HeroUI's controls, drawn just inside where an outline outside would be cut off, as in the admin menu and the article **Topics** list. Links in an article's text, **On this page** and an article's **Topics** list showed the browser's own ring instead, and HeroUI's accordion and toolbar menus showed two rings at once. The panel under an article's tabs, which Tab reaches when it holds no links, had no outline at all.
+- The home page's search box shows its gold focus outline. It was set up but never drawn, because HeroUI's styles turned the outline off.
 - **Placeholders** such as "Search articles…" and the search dialog's ↑, ↓ and ↵ key hints reach 4.5:1 in light mode.
 
 ## [0.10.0] - 2026-12-28

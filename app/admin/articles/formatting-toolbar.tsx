@@ -277,7 +277,7 @@ export default function FormattingToolbar({
           <div className={toolbarGroup}>
             <Dropdown>
               <Dropdown.Trigger
-                className="inline-flex min-h-8 min-w-24 items-center justify-between gap-[0.4rem] rounded-md px-2 text-sm font-bold text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus data-[open]:bg-kb-hover"
+                className="inline-flex min-h-8 min-w-24 items-center justify-between gap-[0.4rem] rounded-md px-2 text-sm font-bold text-kb-heading hover:bg-kb-hover data-[open]:bg-kb-hover"
                 type="button"
                 aria-label={`Text style: ${textStyle.label}`}
               >
@@ -411,7 +411,7 @@ export default function FormattingToolbar({
           <div className={toolbarGroup}>
             <Dropdown>
               <Dropdown.Trigger
-                className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-sm font-bold text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
+                className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-sm font-bold text-kb-heading hover:bg-kb-hover disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
                 type="button"
                 aria-label="Table options"
                 isDisabled={!active.insideTable}

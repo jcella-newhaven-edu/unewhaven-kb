@@ -33,7 +33,7 @@ export default function CopyPageLink() {
         <button
           type="button"
           onClick={copy}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover kb-focus"
         >
           <LinkIcon aria-hidden="true" className="size-4 flex-none" />
           Copy link to this page
@@ -57,7 +57,7 @@ export default function CopyPageLink() {
             readOnly
             value={state.url}
             onFocus={(event) => event.currentTarget.select()}
-            className="mt-1.5 min-h-10 w-full min-w-0 rounded-field border border-field-border bg-field px-2.5 py-2 text-sm text-foreground touch:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="mt-1.5 min-h-10 w-full min-w-0 rounded-field border border-field-border bg-field px-2.5 py-2 text-sm text-foreground touch:min-h-11 kb-focus"
           />
         </>
       )}

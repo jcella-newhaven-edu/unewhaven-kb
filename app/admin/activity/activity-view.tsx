@@ -21,8 +21,8 @@ const entityNames: Record<string, string> = {
   getting_started: "getting started group",
 };
 
-const input = "min-h-10 min-w-0 w-full rounded-field border border-field-border bg-field px-3 py-2 text-sm text-kb-heading touch:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const secondaryButton = "inline-flex min-h-10 items-center justify-center rounded-lg border border-kb-line bg-kb-panel px-3.5 py-2 text-sm font-semibold text-kb-heading hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const input = "min-h-10 min-w-0 w-full rounded-field border border-field-border bg-field px-3 py-2 text-sm text-kb-heading touch:min-h-11 kb-focus";
+const secondaryButton = "inline-flex min-h-10 items-center justify-center rounded-lg border border-kb-line bg-kb-panel px-3.5 py-2 text-sm font-semibold text-kb-heading hover:bg-kb-hover kb-focus";
 
 function Actor({ event }: { event: ActivityEvent }) {
   if (event.actorName === null) {

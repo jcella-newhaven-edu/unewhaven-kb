@@ -34,11 +34,10 @@ export function navCurrent(item: NavItem, pathname: string | null): NavCurrent {
   return "within" in item && item.within.some((prefix) => pathname.startsWith(prefix)) ? "true" : undefined;
 }
 
-const focusRing = "focus-visible:outline-2 focus-visible:outline-focus";
 const desktopLink =
-  `inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-kb-heading underline-offset-4 hover:underline focus-visible:outline-offset-4 ${focusRing}`;
+  `inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-kb-heading underline-offset-4 hover:underline kb-focus`;
 const menuLink =
-  `flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-md font-semibold text-kb-heading underline-offset-4 hover:bg-kb-hover hover:underline focus-visible:-outline-offset-2 ${focusRing}`;
+  `flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-md font-semibold text-kb-heading underline-offset-4 hover:bg-kb-hover hover:underline kb-focus-inset`;
 
 function NavLink({ item, pathname, className, onNavigate }: {
   item: NavItem;
@@ -80,7 +79,7 @@ export function NavbarView({ pathname }: { pathname: string | null }) {
         {/* Named by its visible text, plus "home" for screen readers (WCAG 2.5.3). */}
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 rounded-lg text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus sm:gap-3"
+          className="flex shrink-0 items-center gap-2 rounded-lg text-kb-heading kb-focus sm:gap-3"
         >
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-unh-primary text-unh-secondary sm:size-10 sm:rounded-xl">
             <BookOpenIcon aria-hidden="true" className="size-4.5 sm:size-5.5" />

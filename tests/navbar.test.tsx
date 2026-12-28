@@ -163,3 +163,11 @@ describe("Navbar", () => {
     expect(await axeViolations(dialog)).toEqual([]);
   });
 });
+
+describe("the header's focus outline", () => {
+  it("is the site's kb-focus on the home link and the desktop links, drawn inside on the phone menu's", () => {
+    renderNavbar("/topics");
+    expect(screen.getByRole("link", { name: /Knowledge Base/ }).className.split(" ")).toContain("kb-focus");
+    for (const link of within(desktopNav()).getAllByRole("link")) expect(link.className.split(" ")).toContain("kb-focus");
+  });
+});

@@ -35,7 +35,7 @@ export function SignInAgain({ state, retry = "save again", keepsChanges = true }
   if (!needsSignIn(state)) return null;
   return (
     <span className="mt-1.5 block">
-      <a href={signInPath} target="_blank" rel="noopener" className="font-semibold text-link underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+      <a href={signInPath} target="_blank" rel="noopener" className="font-semibold text-link underline underline-offset-4 kb-focus">
         Sign in again
       </a>
       {` in a new tab, then ${retry}.`}

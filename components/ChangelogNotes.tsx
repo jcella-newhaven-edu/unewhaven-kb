@@ -8,7 +8,7 @@ import type { ChangelogGroup, ChangelogItem, Inline } from "@/lib/changelog";
 // relative links other than /paths go to the repository (changelogHref).
 
 export const linkClass =
-  "rounded-sm font-medium text-link no-underline hover:underline hover:underline-offset-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "rounded-sm font-medium text-link no-underline hover:underline hover:underline-offset-[0.15em] kb-focus";
 
 function InlineText({ nodes }: { nodes: Inline[] }): ReactNode {
   return nodes.map((node, index) => {

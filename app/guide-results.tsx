@@ -4,7 +4,6 @@ import Highlighted from "@/components/Highlighted";
 import TopicIcon from "@/components/TopicIcon";
 import { guideHref } from "@/lib/browse-links";
 import type { ArticleAudience } from "@/lib/article-audience";
-import { browseFocus } from "./browse-styles";
 
 export type GuideResult = {
   slug: string;
@@ -48,7 +47,7 @@ export default function GuideResults({
           <Heading className="max-w-[75ch] text-lg leading-snug font-bold text-pretty wrap-anywhere">
             <Link
               href={guideHref(slug)}
-              className={`rounded-sm text-link underline-offset-4 hover:underline max-lg:py-3 pointer-coarse:py-3 ${browseFocus}`}
+              className={`rounded-sm text-link underline-offset-4 hover:underline max-lg:py-3 pointer-coarse:py-3 kb-focus`}
             >
               {title}
               <AudienceChip audience={audience} separated className="ms-1 align-[0.0625rem]" />

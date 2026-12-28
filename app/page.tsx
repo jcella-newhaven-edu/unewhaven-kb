@@ -187,7 +187,7 @@ export default function Home() {
             </p>
             {/* No aria-label: the visible hint names the button, so what screen readers say matches what is shown. */}
             <SearchTrigger
-              className="group/search mt-6.5 flex h-auto min-h-15.25 w-full max-w-[33.4375rem] items-center gap-3 rounded-[0.8125rem] border border-white bg-white p-1.75 ps-4 text-start text-[#14243e] scheme-light focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-unh-secondary data-[focus-visible]:outline-3 data-[focus-visible]:outline-offset-4 data-[focus-visible]:outline-unh-secondary data-[hovered]:bg-white data-[pressed]:bg-white max-phone:mt-4.5 max-phone:min-h-13 max-phone:gap-1.75 max-phone:p-1.25 max-phone:ps-2.5"
+              className="group/search mt-6.5 flex h-auto min-h-15.25 w-full max-w-[33.4375rem] items-center gap-3 rounded-[0.8125rem] border border-white bg-white p-1.75 ps-4 text-start text-[#14243e] scheme-light focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-4 focus-visible:outline-unh-secondary data-[focus-visible]:outline-3 data-[focus-visible]:outline-solid data-[focus-visible]:outline-offset-4 data-[focus-visible]:outline-unh-secondary data-[hovered]:bg-white data-[pressed]:bg-white max-phone:mt-4.5 max-phone:min-h-13 max-phone:gap-1.75 max-phone:p-1.25 max-phone:ps-2.5"
             >
               <MagnifyingGlassIcon aria-hidden="true" className="size-5 flex-none text-[#496184]" />
               {/* A shorter hint on the narrowest phones, where the full one would be cut off. */}

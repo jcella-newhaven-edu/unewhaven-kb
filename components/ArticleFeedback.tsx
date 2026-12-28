@@ -8,8 +8,7 @@ import { endCard, endCardHeading } from "./end-card-styles";
 
 type Step = "ask" | "reasons" | "done";
 
-const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const button = `inline-flex min-h-10 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover disabled:cursor-not-allowed disabled:opacity-60 motion-safe:transition-colors ${focusRing}`;
+const button = `inline-flex min-h-10 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover disabled:cursor-not-allowed disabled:opacity-60 motion-safe:transition-colors kb-focus`;
 
 const thanks = {
   helpful: "Thank you for your feedback.",
@@ -150,7 +149,7 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
       <h2 id={headingId} className={endCardHeading}>Was this article helpful?</h2>
 
       {finished !== null && (
-        <p ref={thanksRef} tabIndex={-1} className={`mt-2.5 rounded-sm font-bold text-kb-heading ${focusRing}`}>
+        <p ref={thanksRef} tabIndex={-1} className={`mt-2.5 rounded-sm font-bold text-kb-heading kb-focus`}>
           {finished}
         </p>
       )}
@@ -168,7 +167,7 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
 
       {finished === null && step === "reasons" && (
         <form onSubmit={submitReasons} aria-busy={sending} className="mt-2.5 grid justify-items-start gap-3">
-          <fieldset ref={reasonsRef} tabIndex={-1} disabled={sending} className={`grid gap-1.5 rounded-sm ${focusRing}`}>
+          <fieldset ref={reasonsRef} tabIndex={-1} disabled={sending} className={`grid gap-1.5 rounded-sm kb-focus`}>
             <legend className="mb-1.5 font-bold text-kb-heading">What went wrong? Choose one, or send without a reason.</legend>
             {feedbackReasons.map(({ id: value, label }) => (
               <label key={value} className="flex min-h-8 cursor-pointer items-center gap-2.5 text-kb-heading">
@@ -178,7 +177,7 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
                   value={value}
                   checked={reason === value}
                   onChange={() => setReason(value)}
-                  className={`size-4 flex-none accent-[var(--link)] ${focusRing}`}
+                  className={`size-4 flex-none accent-[var(--link)] kb-focus`}
                 />
                 {label}
               </label>

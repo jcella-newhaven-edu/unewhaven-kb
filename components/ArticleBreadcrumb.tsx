@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { BREADCRUMBS_LABEL } from "./PageBreadcrumbs";
 
-const crumbLink = "rounded-sm text-link underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const crumbLink = "rounded-sm text-link underline-offset-4 hover:underline kb-focus";
 
 /**
  * The article's place in the topics, without the article itself: the h1 right below already

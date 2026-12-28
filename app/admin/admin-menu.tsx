@@ -22,14 +22,12 @@ import { minWidthQuery } from "@/lib/breakpoints";
 // is already shaded, its shade is a step darker. Only the other links get the hover tint, so a
 // hovered link can't look current. The focus outline is drawn inside the link, so the menu's
 // scrolling column doesn't clip it. 44px tall in the phone menu and on touch screens.
-const menuLink = "flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold aria-[current=page]:text-kb-heading max-lg:min-h-11 pointer-coarse:min-h-11 max-lg:aria-[current=page]:bg-kb-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const menuLink = "flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold aria-[current=page]:text-kb-heading max-lg:min-h-11 pointer-coarse:min-h-11 max-lg:aria-[current=page]:bg-kb-line kb-focus-inset";
 // In the icon rail a link is a 48px-wide square-ish button, centred, with only its icon showing.
 const railItem = "lg:mx-auto lg:w-12 lg:justify-center lg:gap-0 lg:px-0";
 // A label that's visible in the full menu and read by screen readers only in the rail, so the link
 // or button keeps it as its accessible name. One line, so it doesn't wrap while the column widens.
 const railLabel = (collapsed: boolean) => `min-w-0 truncate ${collapsed ? "lg:sr-only" : ""}`;
-const focusRing = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
-
 // The browser's copy of the choice. Kept here as well as in the cookie, so it still applies on this
 // page, and on pages the router shows from its cache, if the browser refuses the cookie.
 let chosen: boolean | null = null;
@@ -170,7 +168,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen((shown) => !shown)}
-            className="group flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus lg:hidden"
+            className="group flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-start kb-focus-inset lg:hidden"
           >
             <Bars3Icon aria-hidden="true" className="size-5 shrink-0 text-kb-muted" />
             <span className="text-sm font-semibold text-kb-muted">Menu</span>
@@ -194,7 +192,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
                 aria-expanded={!collapsed}
                 aria-controls={navId}
                 onPress={toggleCollapsed}
-                className={`flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm font-semibold text-kb-muted hover:bg-kb-hover hover:text-kb-heading pointer-coarse:min-h-11 max-lg:hidden ${focusRing} ${collapsed ? railItem : ""}`}
+                className={`flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm font-semibold text-kb-muted hover:bg-kb-hover hover:text-kb-heading pointer-coarse:min-h-11 max-lg:hidden kb-focus-inset ${collapsed ? railItem : ""}`}
               >
                 <ToggleIcon aria-hidden="true" className="size-5 shrink-0 rtl:-scale-x-100" />
                 <span className={railLabel(collapsed)}>{toggleLabel}</span>
@@ -237,7 +235,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
                       tabIndex={0}
                       aria-label={`Signed in as ${displayName}, ${roleText}`}
                       data-menu-avatar=""
-                      className={`hidden size-9 shrink-0 cursor-default items-center justify-center rounded-full bg-kb-highlight text-xs font-bold text-kb-heading pointer-coarse:size-11 lg:inline-flex ${focusRing}`}
+                      className={`hidden size-9 shrink-0 cursor-default items-center justify-center rounded-full bg-kb-highlight text-xs font-bold text-kb-heading pointer-coarse:size-11 lg:inline-flex kb-focus-inset`}
                     >
                       {initials ? <span aria-hidden="true">{initials}</span> : <UserIcon aria-hidden="true" className="size-5" />}
                     </span>

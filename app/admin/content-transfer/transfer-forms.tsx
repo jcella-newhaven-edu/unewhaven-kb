@@ -182,7 +182,7 @@ function ImportForm() {
             accept=".json,application/json"
             aria-describedby={`${fieldId}-help`}
             disabled={busy}
-            className="min-h-10 w-full min-w-0 overflow-hidden rounded-field border border-field-border bg-field text-sm file:me-3 file:min-h-10 file:cursor-pointer file:border-0 file:border-e file:border-field-border file:bg-kb-panel touch:min-h-11 touch:file:min-h-11 file:px-3 file:font-semibold file:text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="min-h-10 w-full min-w-0 overflow-hidden rounded-field border border-field-border bg-field text-sm file:me-3 file:min-h-10 file:cursor-pointer file:border-0 file:border-e file:border-field-border file:bg-kb-panel touch:min-h-11 touch:file:min-h-11 file:px-3 file:font-semibold file:text-kb-heading kb-focus"
             onChange={(event) => chooseFile(event.currentTarget.files?.[0] ?? null)}
           />
           <p id={`${fieldId}-help`} className="text-xs text-kb-muted">JSON files up to {maxFileSize} MiB.</p>

@@ -28,7 +28,7 @@ function LastReviewed({ day }: { day: string | null }) {
 const sectionHeading = "mt-9 text-2xl leading-tight font-extrabold tracking-[-0.045em] text-kb-heading";
 const paragraph = "mt-3 max-w-[72ch]";
 const list = "mt-3 max-w-[72ch] list-disc space-y-1.5 ps-6";
-const link = "rounded-sm font-bold text-link underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const link = "rounded-sm font-bold text-link underline underline-offset-4 kb-focus";
 
 export default function AccessibilityPage() {
   return (

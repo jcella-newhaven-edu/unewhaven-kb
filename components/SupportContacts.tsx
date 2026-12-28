@@ -1,6 +1,6 @@
 import { SUPPORT_CONTACTS, phoneText, telHref, type SupportContact } from "@/lib/site-links";
 
-const linkFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const linkFocus = "kb-focus";
 // 44px tall on phones and touch screens, like the other small links on the site.
 const touchRow = "max-tablet:min-h-11 pointer-coarse:min-h-11";
 export const contactLink =

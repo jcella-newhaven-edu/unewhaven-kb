@@ -1,5 +1,5 @@
 import { ArrowUpIcon } from "@heroicons/react/24/outline";
-import { browseFocus, browseStyles } from "../browse-styles";
+import { browseStyles } from "../browse-styles";
 import GuideColumns from "../guide-columns";
 import { guideCount } from "@/lib/browse-links";
 import { DIGITS, LETTERS, OTHER, letterId, type LetterGroup } from "./a-to-z";
@@ -48,7 +48,7 @@ export default function AToZIndex({ groups, filtered = false }: { groups: Letter
               <li key={letter}>
                 <a
                   href={`#${letterId(letter)}`}
-                  className={`${tile} border border-kb-line font-bold text-link no-underline hover:bg-kb-hover hover:underline underline-offset-4 ${browseFocus}`}
+                  className={`${tile} border border-kb-line font-bold text-link no-underline hover:bg-kb-hover hover:underline underline-offset-4 kb-focus`}
                 >
                   <LetterLabel letter={letter} />
                 </a>
@@ -77,7 +77,7 @@ export default function AToZIndex({ groups, filtered = false }: { groups: Letter
               {/* 44px tall on phones and touch screens, with negative margins so the row keeps its height. */}
               <a
                 href={`#${LETTERS_ID}`}
-                className={`inline-flex flex-none min-h-8 items-center gap-1 rounded-sm text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline max-tablet:-my-1.5 max-tablet:min-h-11 pointer-coarse:-my-1.5 pointer-coarse:min-h-11 ${browseFocus}`}
+                className={`inline-flex flex-none min-h-8 items-center gap-1 rounded-sm text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline max-tablet:-my-1.5 max-tablet:min-h-11 pointer-coarse:-my-1.5 pointer-coarse:min-h-11 kb-focus`}
               >
                 Back to letters
                 <ArrowUpIcon aria-hidden="true" className="size-3.5 flex-none" />

@@ -85,7 +85,7 @@ export function SortHeader({
         href={href}
         prefetch={false}
         aria-label={`Sort by ${column.label} ${directionLabel(nextSort(column, active).direction)}`}
-        className={`hidden max-w-full items-center gap-1.5 rounded-sm text-start hover:text-link hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus table:inline-flex ${isActive ? "text-kb-heading" : ""}`}
+        className={`hidden max-w-full items-center gap-1.5 rounded-sm text-start hover:text-link hover:underline underline-offset-4 kb-focus table:inline-flex ${isActive ? "text-kb-heading" : ""}`}
       >
         <span className="min-w-0">{column.label}</span>
         <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${isActive ? "text-link" : "text-kb-muted"}`} />

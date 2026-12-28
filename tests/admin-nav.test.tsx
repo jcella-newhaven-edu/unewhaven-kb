@@ -127,12 +127,12 @@ describe("the current page", () => {
     for (const link of links) {
       // Never an edge bar, a border, an inset shadow or a line under it.
       expect(link.className).not.toMatch(/(^|\s)(\S+:)?(border|shadow|ring|underline|decoration|before:|after:)/);
-      expect(link.className).not.toMatch(/inset/);
+      expect(link.className.replace("kb-focus-inset", "")).not.toMatch(/inset/);
       // A hovered link gets the tint, but the current one doesn't, so the two never look alike.
       expect(classes(link)).toEqual(expect.arrayContaining(["not-aria-[current=page]:hover:bg-kb-hover"]));
       expect(link.className).not.toMatch(/(^|\s)hover:bg-/);
       // The focus outline is drawn inside the link, so the menu's scrolling column can't clip it.
-      expect(classes(link)).toEqual(expect.arrayContaining(["focus-visible:outline-2", "focus-visible:-outline-offset-2", "focus-visible:outline-focus"]));
+      expect(classes(link)).toContain("kb-focus-inset");
     }
   });
 
@@ -399,7 +399,7 @@ describe("collapsing the menu", () => {
     expect(classes(current)).toEqual(expect.arrayContaining(["aria-[current=page]:bg-kb-highlight", "aria-[current=page]:font-bold"]));
     for (const link of links) {
       expect(link.className).not.toMatch(/(^|\s)(\S+:)?(border|shadow|ring|underline|decoration|before:|after:)/);
-      expect(link.className).not.toMatch(/inset/);
+      expect(link.className.replace("kb-focus-inset", "")).not.toMatch(/inset/);
     }
   });
 

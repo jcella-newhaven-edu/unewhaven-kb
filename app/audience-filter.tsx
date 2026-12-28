@@ -1,5 +1,4 @@
 import { audienceFilters, type AudienceFilter } from "@/lib/article-audience";
-import { browseFocus } from "./browse-styles";
 
 /**
  * The Audience filter's label and native select, for the All guides form. The form
@@ -20,7 +19,7 @@ export default function AudienceSelect({ id, value, className = "" }: { id: stri
         id={id}
         name="audience"
         defaultValue={value}
-        className={`min-h-11 min-w-0 rounded-field border border-field-border bg-field px-3 text-md text-foreground ${browseFocus}`}
+        className={`min-h-11 min-w-0 rounded-field border border-field-border bg-field px-3 text-md text-foreground kb-focus`}
       >
         {audienceFilters.map(({ value: option, label }) => (
           <option key={option} value={option}>{label}</option>

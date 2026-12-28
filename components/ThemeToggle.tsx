@@ -35,7 +35,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       aria-label="Dark mode"
       aria-checked={isDark}
       onClick={toggle}
-      className={`group relative flex h-8 w-12 shrink-0 cursor-pointer items-center rounded-full bg-kb-panel ring-1 ring-kb-muted/40 ring-inset hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:h-9 sm:w-14 ${className}`}
+      className={`group relative flex h-8 w-12 shrink-0 cursor-pointer items-center rounded-full bg-kb-panel ring-1 ring-kb-muted/40 ring-inset hover:bg-kb-hover kb-focus sm:h-9 sm:w-14 ${className}`}
     >
       <MoonIcon
         aria-hidden="true"

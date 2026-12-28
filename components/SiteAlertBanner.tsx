@@ -51,7 +51,7 @@ export default function SiteAlertBanner({ alerts }: { alerts: BannerAlert[] }) {
                   {" "}
                   <a
                     href={alert.linkUrl}
-                    className="rounded-sm font-bold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    className="rounded-sm font-bold underline underline-offset-4 kb-focus"
                   >
                     {alert.linkText || ALERT_DEFAULT_LINK_TEXT}
                   </a>

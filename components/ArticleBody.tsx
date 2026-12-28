@@ -94,7 +94,7 @@ const nodeMapping = {
         tabIndex={0}
         role="region"
         aria-label={language ? `Code example (${language})` : "Code example"}
-        className="my-4 overflow-x-auto rounded-lg bg-kb-panel px-4 py-3.5 text-sm text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="my-4 overflow-x-auto rounded-lg bg-kb-panel px-4 py-3.5 text-sm text-kb-heading kb-focus"
       >
         <code>{children}</code>
       </pre>
@@ -140,7 +140,7 @@ const nodeMapping = {
             under their labels (globals.css). On screen the unselected ones are inert and hidden,
             so they're out of view, out of the tab order and hidden from screen readers. */}
         {tabs.map(({ id, label }, index) => (
-          <Tabs.Panel id={id} key={id} shouldForceMount className="px-4 py-[0.8rem] data-[inert]:hidden">
+          <Tabs.Panel id={id} key={id} shouldForceMount className="px-4 py-[0.8rem] kb-focus-inset data-[inert]:hidden">
             {/* Only on paper, where the tab list isn't, to say which panel is which. */}
             <p className="mb-2 hidden text-lg leading-snug font-bold text-kb-heading print:block">{label}</p>
             {panels[index]}
@@ -192,7 +192,7 @@ const nodeMapping = {
           return (
             <Accordion.Item key={index}>
               <Accordion.Heading>
-                <Accordion.Trigger className="min-w-0 gap-3 px-4 py-3.5 text-base font-semibold text-kb-heading wrap-anywhere hover:bg-kb-hover focus-visible:-outline-offset-2">
+                <Accordion.Trigger className="min-w-0 gap-3 px-4 py-3.5 text-base font-semibold text-kb-heading wrap-anywhere hover:bg-kb-hover">
                   <span className="min-w-0">{title}</span>
                   <Accordion.Indicator className="print:hidden" />
                 </Accordion.Trigger>
@@ -237,7 +237,7 @@ const markMapping = {
       <a
         href={href}
         data-no-print-address={!printsAddress || undefined}
-        className="font-semibold text-link underline underline-offset-[0.2em]"
+        className="rounded-sm font-semibold text-link underline underline-offset-[0.2em] kb-focus"
       >
         {children}
       </a>

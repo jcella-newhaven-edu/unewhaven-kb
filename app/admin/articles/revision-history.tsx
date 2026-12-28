@@ -78,7 +78,7 @@ function RevisionComparison({ current, revision, topicsBySlug, guideTitles }: {
     <div className="grid gap-3">
       {richTextDiffers && <p className="text-xs text-kb-muted">Formatting, links, or media differ from the current saved version.</p>}
       {changes.map(({ label, before, after, scrollable }) => {
-        const valueClass = scrollable ? `${comparisonValue} max-h-48 overflow-y-auto focus-visible:outline-2 focus-visible:outline-focus` : comparisonValue;
+        const valueClass = scrollable ? `${comparisonValue} max-h-48 overflow-y-auto kb-focus-inset` : comparisonValue;
         return (
           <div key={label} className="grid gap-1.5">
             <h5 className="text-sm font-semibold text-kb-heading">{label}</h5>
@@ -120,7 +120,7 @@ function RevisionDetails({ current, revision, text, topicsBySlug, guideTitles, o
           {text.message}
           <SignInAgain state={text} retry="try again" keepsChanges={false} />
         </AdminFeedback>
-        <button type="button" onClick={onRetry} className="justify-self-start rounded-md px-1.5 py-1 text-xs font-semibold text-kb-heading underline hover:bg-kb-hover">
+        <button type="button" onClick={onRetry} className="justify-self-start rounded-md px-1.5 py-1 text-xs font-semibold text-kb-heading underline hover:bg-kb-hover kb-focus">
           Try again
         </button>
       </div>

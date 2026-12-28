@@ -72,6 +72,26 @@
   }
 }
 
+/* Keyboard focus: a 2px outline in --focus (UNH blue, gold in dark mode), 2px clear of the
+   control, the same size as HeroUI's ring. kb-focus-inset draws it just inside instead, for links
+   in a scrolling column or a menu, where an outline outside would be cut off. outline-style is
+   set too, since HeroUI's outline-none sets Tailwind's outline-style variable to none. */
+@utility kb-focus {
+  &:focus-visible,
+  &[data-focus-visible] {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+@utility kb-focus-inset {
+  &:focus-visible,
+  &[data-focus-visible] {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+}
+
 /* HeroUI and the documentation layout share the UNH palette. */
 :root {
   --background: #ffffff;

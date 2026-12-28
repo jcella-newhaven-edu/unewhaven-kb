@@ -6,7 +6,7 @@ import { ChevronRightIcon, SparklesIcon } from "@heroicons/react/24/outline";
 import { getAllArticles } from "@/lib/data/articles";
 import { getTopics } from "@/lib/data/topics";
 import { gettingStartedHref } from "@/lib/getting-started";
-import { browseFocus, browseStyles as styles } from "../browse-styles";
+import { browseStyles as styles } from "../browse-styles";
 import { groupGuides } from "./guide-groups";
 import TopicBrowser, { TOPICS_HEADING_ID } from "./topic-browser";
 import TopicsBreadcrumbs from "./topics-breadcrumbs";
@@ -18,7 +18,7 @@ export default function TopicsPage() {
     <main className={styles.shell}>
       <TopicsBreadcrumbs />
       {/* tabIndex: takes focus when a link on a topic's page leads back here. */}
-      <h1 id={TOPICS_HEADING_ID} tabIndex={-1} className={`${styles.heading} rounded-sm ${browseFocus}`}>Topics</h1>
+      <h1 id={TOPICS_HEADING_ID} tabIndex={-1} className={`${styles.heading} rounded-sm kb-focus`}>Topics</h1>
       <p className={styles.intro}>Every published guide, grouped by topic.</p>
       <NewHereLink />
 
@@ -47,7 +47,7 @@ function NewHereLink() {
     <p className="mt-4 max-phone:mt-3">
       <Link
         href={gettingStartedHref()}
-        className={`group inline-flex min-h-9 items-center gap-2 rounded-full border border-kb-line bg-background py-1 ps-1.5 pe-3 text-sm leading-snug text-kb-heading no-underline hover:border-link hover:bg-kb-panel max-tablet:min-h-11 pointer-coarse:min-h-11 ${browseFocus}`}
+        className={`group inline-flex min-h-9 items-center gap-2 rounded-full border border-kb-line bg-background py-1 ps-1.5 pe-3 text-sm leading-snug text-kb-heading no-underline hover:border-link hover:bg-kb-panel max-tablet:min-h-11 pointer-coarse:min-h-11 kb-focus`}
       >
         <span aria-hidden="true" className="grid size-6 flex-none place-items-center rounded-full bg-kb-highlight text-link">
           <SparklesIcon className="size-3.5" />

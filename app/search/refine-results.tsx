@@ -26,8 +26,6 @@ export type RefineProps = {
   cappedNote: string;
 };
 
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-
 // The Topics page's "Choose a topic" rows: 36px tall, 44px on phones and touch screens. The chosen
 // row is marked by its shaded background and bold text only, never by a coloured bar on its edge;
 // the others are medium (500), so bold (700) stands out, in Avenir Next's real faces on Macs too.
@@ -208,7 +206,7 @@ export function FiltersDisclosure({ activeCount, summary, ...props }: RefineProp
   return (
     <Disclosure className="mb-5 rounded-xl border border-kb-line bg-background data-[expanded=true]:bg-kb-panel/40 lg:hidden">
       <Disclosure.Heading level={2}>
-        <Disclosure.Trigger className={`flex min-h-13 w-full items-center gap-3 rounded-xl px-3.75 py-2 text-start hover:bg-kb-hover ${focus}`}>
+        <Disclosure.Trigger className={`flex min-h-13 w-full items-center gap-3 rounded-xl px-3.75 py-2 text-start hover:bg-kb-hover`}>
           <AdjustmentsHorizontalIcon aria-hidden="true" className="size-5 flex-none text-link" />
           <span className="grid min-w-0 flex-1">
             <span className="flex items-center gap-2 text-md leading-snug font-bold text-kb-heading">

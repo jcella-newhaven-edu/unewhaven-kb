@@ -7,7 +7,7 @@ import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery } from "@/lib/data/searc
 import { searchWithFilters } from "@/lib/data/search-page";
 import { allAudiencesSearchHref, audienceSearchNotice } from "@/lib/search-audience";
 import { activeFilterCount, audienceChoiceHref, parseTopicParam, topicChoiceHref } from "@/lib/search-facets";
-import { browseFocus, browseStyles as styles, clearButtonTouch } from "../browse-styles";
+import { browseStyles as styles, clearButtonTouch } from "../browse-styles";
 import GuideResults from "../guide-results";
 import NoResults, { NoResultsInTopic } from "./no-results";
 import { FiltersDisclosure, RefineColumn, type RefineProps } from "./refine-results";
@@ -16,7 +16,7 @@ import { ResultsHeading, SearchFormElement, SearchResultsLink } from "./search-f
 export const metadata: Metadata = { title: "Search" };
 
 // 44 pixels tall on phones, where it is a target of its own at the end of its line.
-const audienceLink = `rounded-sm font-bold text-link underline underline-offset-4 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center ${browseFocus}`;
+const audienceLink = `rounded-sm font-bold text-link underline underline-offset-4 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center kb-focus`;
 const note = "mt-1.5 max-w-[75ch] text-sm leading-normal text-kb-muted";
 
 // The search text as it is searched. A typed or shared link skips the form's server action, so the
@@ -82,7 +82,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   if (found.allTopicsCount === 0) {
     return (
       <>
-        <ResultsHeading key={key} describedBy={describedBy} className={`mt-8 max-w-[50.625rem] rounded-sm text-2xl leading-tight font-extrabold tracking-[-0.045em] text-kb-heading wrap-anywhere ${browseFocus}`}>
+        <ResultsHeading key={key} describedBy={describedBy} className={`mt-8 max-w-[50.625rem] rounded-sm text-2xl leading-tight font-extrabold tracking-[-0.045em] text-kb-heading wrap-anywhere kb-focus`}>
           No articles{forWhom} match “{query}”
         </ResultsHeading>
         {notice}
@@ -110,7 +110,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
       <RefineColumn {...refine} />
       <div className="min-w-0">
         <FiltersDisclosure {...refine} activeCount={activeFilterCount(found.audience, topic?.slug ?? null)} summary={filterSummary} />
-        <ResultsHeading key={key} describedBy={describedBy} className={`max-w-[75ch] rounded-sm text-base leading-snug font-bold text-kb-heading wrap-anywhere ${browseFocus}`}>
+        <ResultsHeading key={key} describedBy={describedBy} className={`max-w-[75ch] rounded-sm text-base leading-snug font-bold text-kb-heading wrap-anywhere kb-focus`}>
           {shown.length === 0
             ? `No articles${forWhom} match “${query}”`
             : hasMore
@@ -170,7 +170,7 @@ function SearchForm({ defaultValue, audience }: { defaultValue: string; audience
       {audience && audience !== "all" && <input type="hidden" name="audience" value={audience} />}
       <Button
         type="submit"
-        className={`h-auto min-h-11 rounded-[0.625rem] bg-unh-secondary font-bold text-unh-primary hover:bg-unh-secondary-dark data-[hovered]:bg-unh-secondary-dark ${browseFocus}`}
+        className={`h-auto min-h-11 rounded-[0.625rem] bg-unh-secondary font-bold text-unh-primary hover:bg-unh-secondary-dark data-[hovered]:bg-unh-secondary-dark`}
       >
         Search
       </Button>

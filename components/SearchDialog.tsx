@@ -274,7 +274,7 @@ function SearchDialog() {
       <button
         type="button"
         onClick={() => searchAllAudiences(shownQuery)}
-        className="inline-flex min-h-11 items-center rounded-sm font-medium text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:min-h-6"
+        className="inline-flex min-h-11 items-center rounded-sm font-medium text-link underline underline-offset-2 kb-focus sm:min-h-6"
       >
         Search all audiences
       </button>
@@ -370,7 +370,7 @@ function SearchDialog() {
               <button
                 type="button"
                 onClick={() => seeAll(trimmed)}
-                className="rounded-sm font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="rounded-sm font-medium text-link hover:underline kb-focus"
               >
                 See all results
               </button>

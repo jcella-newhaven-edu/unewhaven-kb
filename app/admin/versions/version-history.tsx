@@ -48,7 +48,7 @@ export function VersionHistory({ releases, currentVersion }: { releases: Changel
       <p className="text-sm">
         <a
           href={RELEASES_URL}
-          className="inline-flex items-center gap-1 rounded-sm font-semibold text-link hover:underline hover:underline-offset-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="inline-flex items-center gap-1 rounded-sm font-semibold text-link hover:underline hover:underline-offset-[0.15em] kb-focus"
         >
           All releases on GitHub <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
         </a>

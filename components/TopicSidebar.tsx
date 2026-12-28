@@ -4,7 +4,8 @@ import { getAllArticles, type ArticleSummary } from "@/lib/data/articles";
 import { getAllTopics } from "@/lib/data/topics";
 
 const topicLinks = "my-0 grid list-none gap-0.5 border-s border-kb-line ps-1.5";
-const topicLink = "block rounded-md px-1.5 py-[0.4375rem] text-sm leading-snug wrap-anywhere hover:bg-kb-panel hover:text-kb-heading";
+// kb-focus-inset: the outline sits inside the link, so the sidebar's scrolling column can't cut it off.
+const topicLink = "kb-focus-inset block rounded-md px-1.5 py-[0.4375rem] text-sm leading-snug wrap-anywhere hover:bg-kb-panel hover:text-kb-heading";
 
 export default async function TopicSidebar({
   rootSlug,

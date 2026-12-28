@@ -1,10 +1,6 @@
-import { browseFocus } from "../browse-styles";
-
-const focusOutline = browseFocus;
-
 export const adminStyles = {
-  primaryLink: `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-center text-sm font-semibold text-accent-foreground hover:bg-accent/90 [&_svg]:size-4 [&_svg]:shrink-0 ${focusOutline}`,
-  backLink: `justify-self-start text-sm font-semibold text-link underline underline-offset-4 ${focusOutline}`,
+  primaryLink: `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-center text-sm font-semibold text-accent-foreground hover:bg-accent/90 [&_svg]:size-4 [&_svg]:shrink-0 kb-focus`,
+  backLink: `justify-self-start text-sm font-semibold text-link underline underline-offset-4 kb-focus`,
   // A heading over a card or panel on an admin page (the editor's Publication, Article settings and
   // Review schedule cards, review requests, existing synonym groups), and one over a table inside a
   // bordered list (Service alerts' groups, the feedback report's tables).
@@ -14,7 +10,7 @@ export const adminStyles = {
   notice: "mb-5 max-w-3xl rounded-lg border border-kb-line bg-kb-highlight px-3.5 py-3 text-sm font-semibold text-kb-heading",
   directory: "rounded-xl border border-kb-line bg-background",
   rowDetail: "mt-0.5 block text-sm font-normal text-kb-muted",
-  rowLink: `justify-self-start wrap-anywhere text-md font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 ${focusOutline}`,
+  rowLink: `justify-self-start wrap-anywhere text-md font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 kb-focus`,
   detailsPanel: "min-w-0 rounded-xl border border-kb-line bg-kb-panel p-4 [&_h2]:mb-3 [&_h2]:text-md [&_h2]:font-semibold [&_h2]:text-kb-heading [&_dl]:grid [&_dl]:gap-2.5 [&_dt]:text-xs [&_dt]:text-kb-muted [&_dd]:wrap-anywhere [&_dd]:text-sm [&_dd]:text-kb-heading",
   // A tab in a row of tabs on a --kb-panel track: the Articles page's status
   // tabs. The current one (aria-current="page") looks like HeroUI's selected tab: its indicator's

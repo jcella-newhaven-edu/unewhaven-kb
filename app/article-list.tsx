@@ -49,7 +49,7 @@ export default function ArticleList({
         <li key={slug} className={columns ? cardItem : undefined}>
           <Link
             href={`/articles/${encodeURIComponent(slug)}`}
-            className="group flex h-full items-baseline justify-between gap-x-6 gap-y-1 px-4.75 py-3.5 text-kb-heading no-underline hover:bg-kb-hover focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus max-phone:flex-col max-phone:px-3.75"
+            className="group flex h-full items-baseline justify-between gap-x-6 gap-y-1 px-4.75 py-3.5 text-kb-heading no-underline hover:bg-kb-hover kb-focus-inset max-phone:flex-col max-phone:px-3.75"
           >
             {/* The list itself tells screen readers each guide's place, so the number is for the eye only. */}
             {ordered && (

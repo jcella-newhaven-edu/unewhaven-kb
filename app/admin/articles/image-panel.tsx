@@ -253,7 +253,7 @@ export default function ImagePanel({
           <input
             ref={sourceInput}
             id={`${formId}-source`}
-            className="min-w-0 max-w-full text-sm text-kb-heading file:me-2 file:min-h-9 file:cursor-pointer file:rounded-md file:border file:border-kb-line file:bg-background file:px-2.5 file:font-bold file:text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="min-w-0 max-w-full text-sm text-kb-heading file:me-2 file:min-h-9 file:cursor-pointer file:rounded-md file:border file:border-kb-line file:bg-background file:px-2.5 file:font-bold file:text-kb-heading kb-focus"
             type="file"
             accept={articleImageAccept}
             aria-invalid={sourceError || undefined}

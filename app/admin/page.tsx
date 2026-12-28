@@ -133,7 +133,7 @@ function SubmissionDetail({ request }: { request: ReviewRequest }) {
 // is filled with the heading colour (at least 12:1 against an off toggle in both themes), bold and
 // ticked, so it doesn't depend on a faint tint or on colour alone. Only off toggles get the hover
 // tint, so hovering one can't make it look on.
-const filterToggle = "inline-flex items-center max-table:min-h-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm font-medium text-kb-muted not-aria-[current=true]:hover:bg-kb-hover not-aria-[current=true]:hover:text-kb-heading aria-[current=true]:border-transparent aria-[current=true]:bg-kb-heading aria-[current=true]:font-bold aria-[current=true]:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const filterToggle = "inline-flex items-center max-table:min-h-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm font-medium text-kb-muted not-aria-[current=true]:hover:bg-kb-hover not-aria-[current=true]:hover:text-kb-heading aria-[current=true]:border-transparent aria-[current=true]:bg-kb-heading aria-[current=true]:font-bold aria-[current=true]:text-background kb-focus";
 
 function FilterToggle({ href, on, label, count }: { href: string; on: boolean; label: string; count: number }) {
   return (
@@ -255,7 +255,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                         href={listHref({ ...filters, status: value })}
                         aria-current={value === current ? "page" : undefined}
                         prefetch={false}
-                        className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-sm:px-2`}
+                        className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] kb-focus max-sm:px-2`}
                       >
                         <TabLabel current={value === current}>{label}</TabLabel>
                         <span className="min-w-[1.2rem] text-end text-xs text-kb-muted max-sm:min-w-0">{counts[value]}</span>

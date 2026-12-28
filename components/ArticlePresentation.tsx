@@ -65,7 +65,7 @@ export function OutlineLinks({
               event.preventDefault();
               onJump(id);
             } : undefined}
-            className="block py-[0.3125rem] text-sm leading-normal wrap-anywhere text-kb-muted hover:text-link hover:underline"
+            className="block rounded-sm py-[0.3125rem] text-sm leading-normal wrap-anywhere text-kb-muted hover:text-link hover:underline kb-focus-inset"
           >
             {title}
           </a>
@@ -75,7 +75,7 @@ export function OutlineLinks({
   );
 }
 
-const outlineHelpLink = "rounded-sm text-sm leading-normal font-bold text-link wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const outlineHelpLink = "rounded-sm text-sm leading-normal font-bold text-link wrap-anywhere hover:underline kb-focus";
 
 /**
  * The link under an article's outline to its Help Desk panel. Only for pages that have the panel,
@@ -108,7 +108,7 @@ export function MobileOutline({
 }) {
   return (
     <details className={`group rounded-lg border border-kb-line bg-kb-panel print:hidden ${className}`}>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-[0.8125rem] text-sm font-bold text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-[0.8125rem] text-sm font-bold text-kb-heading kb-focus [&::-webkit-details-marker]:hidden">
         On this page
         <IconChevronDown aria-hidden="true" className="size-4 flex-none text-kb-muted group-open:rotate-180 motion-safe:transition-transform" />
       </summary>

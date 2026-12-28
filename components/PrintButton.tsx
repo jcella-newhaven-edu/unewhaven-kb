@@ -12,7 +12,7 @@ export default function PrintButton({ className = "" }: { className?: string }) 
     <button
       type="button"
       onClick={() => window.print()}
-      className={`inline-flex min-h-9 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-tablet:min-h-11 pointer-coarse:min-h-11 print:hidden ${className}`}
+      className={`inline-flex min-h-9 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover kb-focus max-tablet:min-h-11 pointer-coarse:min-h-11 print:hidden ${className}`}
     >
       <PrinterIcon aria-hidden="true" className="size-4 flex-none" />
       Print <span className="sr-only">this guide</span>

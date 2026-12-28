@@ -3,7 +3,7 @@ import { ChevronDownIcon, ChevronRightIcon, Squares2X2Icon } from "@heroicons/re
 import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords, withLastWord } from "@/components/text-wrap";
 import { topicHref } from "@/lib/browse-links";
-import { browseFocus, browseStyles } from "../browse-styles";
+import { browseStyles } from "../browse-styles";
 import GuideColumns from "../guide-columns";
 import {
   guideCount,
@@ -64,7 +64,7 @@ export default function TopicBrowser({ groups, selectedSlug }: { groups: GuideGr
         {/* Phones: the same list, opened on purpose, so it shows every subtopic. Each choice is a new
             page, so the menu is closed again after one. */}
         <details className="group/picker mb-6 rounded-xl border border-kb-line bg-background open:bg-kb-panel/40 tablet:hidden">
-          <summary className={`flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-xl px-3.75 py-2 group-open/picker:rounded-b-none hover:bg-kb-hover [&::-webkit-details-marker]:hidden ${browseFocus}`}>
+          <summary className={`flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-xl px-3.75 py-2 group-open/picker:rounded-b-none hover:bg-kb-hover [&::-webkit-details-marker]:hidden kb-focus`}>
             <span className="grid min-w-0 flex-1">
               <span className="text-xs leading-snug font-bold text-kb-muted">Showing</span>
               <span className="text-md leading-snug font-bold text-kb-heading wrap-anywhere">
@@ -101,7 +101,7 @@ const navLink = [
   "flex min-h-9 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm leading-snug text-kb-heading no-underline hover:bg-kb-hover",
   "max-tablet:min-h-11 max-tablet:text-md pointer-coarse:min-h-11",
   "aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold",
-  browseFocus,
+  "kb-focus",
 ].join(" ");
 const navCount = "ms-auto ps-2 text-xs tabular-nums text-kb-muted max-tablet:text-sm";
 
@@ -191,7 +191,7 @@ function TopicSection({ topic }: { topic: TopicGroup }) {
         {/* 44px tall on touch screens, with negative margins so the row stays 32px tall. Small phones show just the chevron. */}
         <Link
           href={topicHref(topic.slug)}
-          className={`inline-flex flex-none min-h-8 items-center gap-1 rounded-sm text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline max-tablet:min-h-11 pointer-coarse:min-h-11 max-tablet:-my-1.5 pointer-coarse:-my-1.5 max-phone:-me-2.5 max-phone:size-11 max-phone:justify-center max-phone:rounded-lg ${browseFocus}`}
+          className={`inline-flex flex-none min-h-8 items-center gap-1 rounded-sm text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline max-tablet:min-h-11 pointer-coarse:min-h-11 max-tablet:-my-1.5 pointer-coarse:-my-1.5 max-phone:-me-2.5 max-phone:size-11 max-phone:justify-center max-phone:rounded-lg kb-focus`}
         >
           <span className="max-phone:sr-only">Only this topic</span>
           <span className="sr-only">: {topic.title}</span>
@@ -238,7 +238,7 @@ function TopicGuides({ topic, subheading: Subheading, linkSubtopics = false }: {
             {linkSubtopics ? (
               <Link
                 href={topicHref(s.slug)}
-                className={`rounded-sm text-kb-heading no-underline underline-offset-4 hover:text-link hover:underline max-tablet:py-3 pointer-coarse:py-3 ${browseFocus}`}
+                className={`rounded-sm text-kb-heading no-underline underline-offset-4 hover:text-link hover:underline max-tablet:py-3 pointer-coarse:py-3 kb-focus`}
               >
                 {keepHyphenatedWords(s.title)}
               </Link>
@@ -270,7 +270,7 @@ function ChosenTopicHeader({ topic, subtopic }: { topic: TopicGroup; subtopic?: 
         <span aria-hidden="true" className="mt-0.5 grid size-12 flex-none place-items-center rounded-xl bg-kb-highlight text-link max-tablet:mt-0 max-tablet:size-10">
           <TopicIcon icon={shown.icon} className="size-6 max-tablet:size-5" />
         </span>
-        <h1 id={TOPICS_HEADING_ID} tabIndex={-1} className={`${browseStyles.headingText} min-w-0 rounded-sm ${browseFocus}`}>{shown.title}</h1>
+        <h1 id={TOPICS_HEADING_ID} tabIndex={-1} className={`${browseStyles.headingText} min-w-0 rounded-sm kb-focus`}>{shown.title}</h1>
       </div>
       {/* Lined up with the title on wider screens; the full width on phones, where every word counts. */}
       <div className="ps-16 max-tablet:ps-0">

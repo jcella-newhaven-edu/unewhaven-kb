@@ -140,7 +140,7 @@ export function AdminHeader({
 export function AdminBackLink({ section }: { section: EditableSection | "getting-started" | "alerts" | "search-synonyms" }) {
   const { href, label } = navItems[section];
   return (
-    <Link href={href} className="inline-flex items-center justify-self-start gap-[0.35rem] text-sm font-semibold text-link hover:underline hover:underline-offset-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" prefetch={false}>
+    <Link href={href} className="inline-flex items-center justify-self-start gap-[0.35rem] text-sm font-semibold text-link hover:underline hover:underline-offset-[0.15em] kb-focus" prefetch={false}>
       <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
       Back to {label.toLowerCase()}
     </Link>

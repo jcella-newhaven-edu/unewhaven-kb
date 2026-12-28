@@ -74,7 +74,7 @@ const saveExistingArticle = keepFormOnFailure(updateArticle);
 const fieldHint = "text-sm leading-normal text-kb-muted";
 // The Audience choices: 44px rows on phones and touch screens.
 const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-table:min-h-11 pointer-coarse:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
-const choiceInput = "size-4 flex-none accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const choiceInput = "size-4 flex-none accent-accent kb-focus";
 const editorSurface = [
   "[&_.tiptap]:min-h-60 lg:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-relaxed [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
   "[&_.tiptap:focus-visible]:-outline-offset-2 [&_.tiptap:focus-visible]:outline-2 [&_.tiptap:focus-visible]:outline-focus",
@@ -577,7 +577,7 @@ export default function AdminArticleForm({
                       className="flex items-baseline gap-2 py-1.5 text-sm leading-snug text-kb-heading [overflow-wrap:anywhere] has-[:disabled]:text-kb-muted"
                     >
                       <input
-                        className="flex-none accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        className="flex-none accent-accent kb-focus"
                         type="checkbox"
                         name="additionalTopicSlug"
                         value={item.slug}

@@ -59,7 +59,7 @@ const kinds: { value: GettingStartedKind; label: string; description: string }[]
 // Native controls, like the editor's topic checkboxes, with rows 44px tall on phones.
 // The hint sits under the label, not in it, so each control's name is just its label.
 const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-table:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
-const choiceInput = "size-4 flex-none accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const choiceInput = "size-4 flex-none accent-accent kb-focus";
 const choiceHint = "ps-6.5 text-sm leading-normal text-kb-muted";
 
 /**

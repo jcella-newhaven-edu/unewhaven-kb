@@ -1,5 +1,3 @@
-export const browseFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-
 /**
  * For HeroUI SearchField's clear button, 20px by default: a 44px target on phones and touch screens
  * (the site's 44px rule), its icon unchanged, with a negative margin so the field is no taller. The

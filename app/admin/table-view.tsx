@@ -258,7 +258,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
       onLostPointerCapture={endDrag}
       onDoubleClick={() => update(setColumnWidth(config, state, id, null))}
       onKeyDown={onKeyDown}
-      className="group/resize absolute inset-y-0 -start-1.5 z-[1] flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus max-table:hidden"
+      className="group/resize absolute inset-y-0 -start-1.5 z-[1] flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none kb-focus max-table:hidden"
     >
       {/* A short divider at rest; the full height in the link colour while hovered, focused or dragged. */}
       <span
@@ -295,7 +295,7 @@ export function HiddenSortNote({ column, label, direction }: { column: string; l
           <button
             type="button"
             onClick={show}
-            className="cursor-pointer font-semibold text-link underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="cursor-pointer font-semibold text-link underline underline-offset-4 kb-focus"
           >
             Show {label}
           </button>
@@ -305,8 +305,8 @@ export function HiddenSortNote({ column, label, direction }: { column: string; l
   );
 }
 
-const menuButton = "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-kb-line bg-kb-panel px-2.5 text-sm font-semibold text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-kb-panel pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const sizeButton = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-kb-control-line text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-transparent pointer-coarse:size-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&_svg]:size-4";
+const menuButton = "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-kb-line bg-kb-panel px-2.5 text-sm font-semibold text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-kb-panel pointer-coarse:min-h-11 kb-focus";
+const sizeButton = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-kb-control-line text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-transparent pointer-coarse:size-11 kb-focus [&_svg]:size-4";
 const groupLabel = "text-xs font-semibold tracking-[0.06em] text-kb-muted uppercase";
 
 /**
@@ -367,7 +367,7 @@ export function TableViewMenu() {
                     checked={!state.hidden.includes(column.id)}
                     disabled={!column.hideable}
                     onChange={() => update(toggleColumn(config, state, column.id))}
-                    className="size-4 shrink-0 accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    className="size-4 shrink-0 accent-accent kb-focus"
                   />
                   <span>
                     {column.label}
