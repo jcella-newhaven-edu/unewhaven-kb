@@ -56,7 +56,9 @@ describe("parseSynonymTerms", () => {
 });
 
 describe("synonymSearchTerms", () => {
-  it("expands the groups that were built in exactly as before", () => {
+  // The built-in groups were carried over with the same words. Unlike before, "twofactor" is also
+  // searched for, not only a trigger, and terms of several words trigger their group (below).
+  it("expands the carried-over groups from each of the words that used to trigger them", () => {
     for (const word of ["MFA", "2FA", "authenticator", "multi-factor", "two-factor", "twofactor"]) {
       expect(synonymSearchTerms([word], seeded), word).toEqual(seeded[0]);
     }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { listSynonymGroups } from "@/lib/data/search-synonyms";
-import { linkedSynonymTerm, SYNONYM_TERMS_MAX } from "@/lib/search-synonyms";
+import { linkedSynonymTerm, SYNONYM_TERM_MAX_LENGTH, SYNONYM_TERMS_MAX } from "@/lib/search-synonyms";
 import { adminStyles } from "../../admin-styles";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import SynonymForm from "../synonym-form";
@@ -11,14 +11,19 @@ export const metadata: Metadata = { title: "New synonym group" };
 
 /**
  * A new group. Search insights' Add as synonym opens this with ?term=, which starts the terms field
- * with that term, and lists the existing groups it could go in instead.
+ * with that term, and lists the existing groups it could go in instead. Search insights offers the
+ * link only for searches that can be a term.
  */
 export default function NewSynonymGroup({ searchParams }: { searchParams: Promise<{ term?: string | string[] }> }) {
   return (
     <AdminPage>
       <AdminGate render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
-        const term = linkedSynonymTerm((await searchParams).term);
+        const linked = (await searchParams).term;
+        const term = linkedSynonymTerm(linked);
+        // A link with a term that can't be one, such as a hand-edited one, says so rather than
+        // opening an empty form without a word.
+        const unusable = linked !== undefined && term === null;
         const groups = term ? await listSynonymGroups() : [];
         const containing = term ? groups.find(({ terms }) => terms.includes(term)) : undefined;
         const others = groups.filter((group) => group !== containing && group.terms.length < SYNONYM_TERMS_MAX);
@@ -28,6 +33,12 @@ export default function NewSynonymGroup({ searchParams }: { searchParams: Promis
             <AdminHeader title="New synonym group" session={session} section="search-synonyms">
               <AdminBackLink section="search-synonyms" />
             </AdminHeader>
+            {unusable && (
+              <p className={adminStyles.notice} role="status">
+                That search can’t be used as a synonym term. Terms are up to {SYNONYM_TERM_MAX_LENGTH} characters and need a
+                letter or number. Enter the terms below instead.
+              </p>
+            )}
             {containing && (
               <p className={adminStyles.notice} role="status">
                 “{term}” is already in the group {containing.terms.join(", ")}.{" "}

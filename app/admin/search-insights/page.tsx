@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { shortDate } from "@/lib/date-format";
 import { listSearchMisses } from "@/lib/data/search-insights";
+import { linkedSynonymTerm } from "@/lib/search-synonyms";
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminGate, AdminHeader, AdminPage } from "../shell";
 
@@ -47,9 +48,13 @@ export default function AdminSearchInsights() {
                         </td>
                         <td className={adminTable.actions}>
                           <div className={adminTable.actionList}>
-                            <Link href={`/admin/search-synonyms/new?${new URLSearchParams({ term: query })}`} className={rowLink} prefetch={false}>
-                              Add as synonym<span className="sr-only">: {query}</span>
-                            </Link>
+                            {/* Only for searches that can be a term: a long question or punctuation
+                                alone can't, and the link would open an empty form. */}
+                            {linkedSynonymTerm(query) !== null && (
+                              <Link href={`/admin/search-synonyms/new?${new URLSearchParams({ term: query })}`} className={rowLink} prefetch={false}>
+                                Add as synonym<span className="sr-only">: {query}</span>
+                              </Link>
+                            )}
                             {/* The Articles list's search, which also matches keywords, to find the
                                 guide that answers it. */}
                             <Link href={`/admin?${new URLSearchParams({ q: query })}`} className={rowLink} prefetch={false}>
