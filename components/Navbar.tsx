@@ -12,13 +12,14 @@ import ThemeToggle from "./ThemeToggle";
 /**
  * The site's main links, in the order both the desktop nav and the phone menu show them. within
  * lists the paths of pages inside a section: articles are filed under topics, and their
- * breadcrumb leads back to their topic, so an article page marks Topics, not All guides, and a
- * group's getting started page marks Getting started.
+ * breadcrumb leads back to their topic, so an article page marks Topics, not All guides.
+ * Getting started isn't here: the footer links to it, and so does the top of the Topics page
+ * ("New here? Getting started"), so the header keeps to the ways of finding any guide. Its pages
+ * mark nothing in the header.
  */
 export const NAV_ITEMS = [
   { label: "Topics", href: "/topics", within: ["/topics/", "/articles/"] },
   { label: "All guides", href: "/articles" },
-  { label: "Getting started", href: "/getting-started", within: ["/getting-started/"] },
   { label: "Help Desk", href: IT_SUPPORT_URL, external: true },
 ] as const satisfies readonly { label: string; href: string; external?: true; within?: readonly string[] }[];
 

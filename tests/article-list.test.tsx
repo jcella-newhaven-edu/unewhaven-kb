@@ -53,6 +53,37 @@ describe("ArticleList", () => {
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   });
 
+  it("stays one column of divided rows unless asked for columns", () => {
+    render(<ArticleList articles={articles} />);
+    const list = screen.getByRole("list");
+    expect(list.className).toContain("divide-y");
+    expect(list.className).not.toContain("grid-cols-2");
+    for (const item of within(list).getAllByRole("listitem")) expect(item.getAttribute("class")).toBeNull();
+  });
+
+  it("with columns, becomes cards two to a row from 56rem, in the same order, each still one link", async () => {
+    const { container } = render(<main><h1>Getting started</h1><ArticleList articles={articles} ordered columns /></main>);
+    const list = screen.getByRole("list");
+    expect(list.tagName).toBe("OL");
+    const classes = list.className.split(/\s+/);
+    // Narrower than 56rem it's the usual divided list.
+    expect(classes).toEqual(expect.arrayContaining(["divide-y", "rounded-2xl", "border"]));
+    expect(classes).toEqual(expect.arrayContaining(["min-[56rem]:grid", "min-[56rem]:grid-cols-2", "min-[56rem]:divide-y-0", "min-[56rem]:border-0"]));
+    const items = within(list).getAllByRole("listitem");
+    expect(items.map((item) => within(item).getByRole("heading").textContent)).toEqual([
+      "Connect to the VPN from off campus",
+      "Reset a forgotten password",
+      "My account is locked",
+    ]);
+    for (const item of items) {
+      expect(item.className).toContain("min-[56rem]:border");
+      expect(within(item).getAllByRole("link")).toHaveLength(1);
+      // The link fills the card, so the whole card is the target and cards in a row match.
+      expect(within(item).getByRole("link").className).toContain("h-full");
+    }
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
   it("has no axe violations", async () => {
     const { container } = render(<main><h1>All guides</h1><ArticleList articles={articles} /></main>);
     expect(await axeViolations(container)).toEqual([]);

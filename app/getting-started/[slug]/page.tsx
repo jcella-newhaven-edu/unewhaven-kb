@@ -37,7 +37,9 @@ export async function generateMetadata({ params }: PageProps<"/getting-started/[
 
 /**
  * One group's getting started page: its title, its intro, its guides in the order editors chose,
- * and the Help Desk panel. Only published guides are listed.
+ * and the Help Desk panel. Only published guides are listed. The guides and the panel use the
+ * page's full width; the intro keeps its readable measure, and the guides are cards two to a row
+ * on wide screens, so no line of text runs the width of the screen.
  */
 export default function GettingStartedGroupPage({ params }: PageProps<"/getting-started/[slug]">) {
   return (
@@ -68,12 +70,12 @@ async function Group({ params }: Pick<PageProps<"/getting-started/[slug]">, "par
         <p key={index} className={`${index ? "mt-2" : "mt-3"} ${styles.introText} wrap-anywhere`}>{paragraph}</p>
       ))}
 
-      <section aria-labelledby="getting-started-guides" className="mt-8 max-w-[50.625rem] max-[33.125rem]:mt-6">
+      <section aria-labelledby="getting-started-guides" className="mt-8 max-[33.125rem]:mt-6">
         <h2 id="getting-started-guides" className="text-xl leading-[1.2] font-[720] tracking-[-0.035em] text-kb-heading">
           Start with these guides
         </h2>
         {page.guides.length ? (
-          <ArticleList articles={page.guides} heading="h3" ordered className="mt-3" />
+          <ArticleList articles={page.guides} heading="h3" ordered columns className="mt-3" />
         ) : (
           <p className={styles.status}>
             No guides are listed here at the moment. Browse the guides by{" "}
@@ -82,7 +84,7 @@ async function Group({ params }: Pick<PageProps<"/getting-started/[slug]">, "par
         )}
       </section>
 
-      <NeedMoreHelp className="mt-10 max-w-[50.625rem] max-[33.125rem]:mt-8" />
+      <NeedMoreHelp className="mt-10 max-[33.125rem]:mt-8" />
     </>
   );
 }

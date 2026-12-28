@@ -235,9 +235,11 @@ describe("support, footer and static pages", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("the footer has no axe violations and links to the accessibility statement", async () => {
+  it("the footer has no axe violations and links to the accessibility statement and Getting started", async () => {
     const { container } = render(<Footer />);
     expect(screen.getByRole("link", { name: "Accessibility" }).getAttribute("href")).toBe("/accessibility");
+    // The header no longer links to Getting started, so the footer keeps its link.
+    expect(screen.getByRole("link", { name: "Getting started" }).getAttribute("href")).toBe("/getting-started");
     expect(await axeViolations(container)).toEqual([]);
   });
 

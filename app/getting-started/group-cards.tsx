@@ -14,7 +14,7 @@ export const GETTING_STARTED_INTRO = "Guides for your first days at the Universi
  */
 export default function GroupCards({ groups }: { groups: GettingStartedCard[] }) {
   return (
-    <ul role="list" className="mt-7 grid max-w-[66rem] gap-4 max-[33.125rem]:mt-5 min-[40rem]:grid-cols-2 min-[64rem]:grid-cols-3">
+    <ul role="list" className="mt-7 grid gap-4 max-[33.125rem]:mt-5 min-[40rem]:grid-cols-2 min-[64rem]:grid-cols-3">
       {groups.map((group) => {
         const external = group.externalUrl !== null;
         const [intro] = introParagraphs(group.intro);

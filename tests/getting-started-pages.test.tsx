@@ -102,6 +102,8 @@ describe("the Getting started page", () => {
     // The card shows the intro's first paragraph only.
     expect(cards[1].textContent).toContain("Placeholder intro for the first paragraph.");
     expect(cards[1].textContent).not.toContain("second paragraph");
+    // The cards use the full width of the page.
+    expect(groupList()!.className.split(/\s+/).some((name) => name.startsWith("max-w-"))).toBe(false);
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -130,6 +132,23 @@ describe("a group's getting started page", () => {
     expect(screen.getByText("Placeholder summary one.")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Contact the Help Desk" })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("uses the full width, with the guides as cards two to a row on wide screens", async () => {
+    const { container } = await renderGroup("faculty-and-staff");
+    const classes = (el: Element) => el.className.split(/\s+/);
+    // No width caps on the guides or the Help Desk panel.
+    const section = screen.getByRole("region", { name: "Start with these guides" });
+    const panel = screen.getByRole("region", { name: "Contact the Help Desk" });
+    for (const el of [section, panel]) expect(classes(el).some((name) => name.startsWith("max-w-"))).toBe(false);
+    // The intro keeps its readable measure.
+    expect(classes(screen.getByText("A second paragraph that only the page shows."))).toContain("max-w-[40rem]");
+    const guides = within(section).getByRole("list");
+    expect(classes(guides)).toEqual(expect.arrayContaining(["min-[56rem]:grid", "min-[56rem]:grid-cols-2", "min-[56rem]:border-0"]));
+    for (const item of within(guides).getAllByRole("listitem")) {
+      expect(classes(item)).toEqual(expect.arrayContaining(["min-[56rem]:rounded-2xl", "min-[56rem]:border"]));
+    }
+    expect(container.querySelector("[class*='max-w-[50.625rem]']")).toBeNull();
   });
 
   it("still opens, pointing to Topics, when none of its guides are published", async () => {

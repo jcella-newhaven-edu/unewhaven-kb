@@ -2,6 +2,11 @@ import Link from "next/link";
 import AudienceBadge from "@/components/AudienceBadge";
 import type { ArticleAudience } from "@/lib/article-audience";
 
+// From 56rem, a columns list drops its shared border and dividers, and each row is a card of its own.
+const cardGrid =
+  "min-[56rem]:grid min-[56rem]:grid-cols-2 min-[56rem]:gap-3 min-[56rem]:divide-y-0 min-[56rem]:overflow-visible min-[56rem]:rounded-none min-[56rem]:border-0";
+const cardItem = "min-[56rem]:overflow-hidden min-[56rem]:rounded-2xl min-[56rem]:border min-[56rem]:border-kb-line";
+
 type ArticleRow = {
   slug: string;
   title: string;
@@ -18,26 +23,33 @@ type ArticleRow = {
  * and, when given, the topic. The label sits in the heading, so it's heard with the title when
  * moving by headings too. `ordered` makes it a numbered
  * list, for guides meant to be read in turn, such as a getting started page's.
+ *
+ * `columns` is for a list as wide as the page: from 56rem the rows become cards, two to a row, in
+ * order left to right, so a summary's lines stay short enough to read (under about 75 characters)
+ * instead of running the width of the screen. Narrower, it's the usual single column of rows.
  */
 export default function ArticleList({
   articles,
   heading: Heading = "h2",
   ordered = false,
+  columns = false,
   className = "",
 }: {
   articles: ArticleRow[];
   heading?: "h2" | "h3";
   ordered?: boolean;
+  columns?: boolean;
   className?: string;
 }) {
   const List = ordered ? "ol" : "ul";
+  const listClass = "divide-y divide-kb-line overflow-hidden rounded-2xl border border-kb-line";
   return (
-    <List role="list" className={`divide-y divide-kb-line overflow-hidden rounded-2xl border border-kb-line ${className}`}>
+    <List role="list" className={`${columns ? `${listClass} ${cardGrid}` : listClass} ${className}`}>
       {articles.map(({ slug, title, summary, topicTitle, audience }, index) => (
-        <li key={slug}>
+        <li key={slug} className={columns ? cardItem : undefined}>
           <Link
             href={`/articles/${encodeURIComponent(slug)}`}
-            className="group flex items-baseline justify-between gap-x-6 gap-y-1 px-4.75 py-3.5 text-kb-heading no-underline hover:bg-kb-hover focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus max-[33.125rem]:flex-col max-[33.125rem]:px-3.75"
+            className="group flex h-full items-baseline justify-between gap-x-6 gap-y-1 px-4.75 py-3.5 text-kb-heading no-underline hover:bg-kb-hover focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-focus max-[33.125rem]:flex-col max-[33.125rem]:px-3.75"
           >
             {/* The list itself tells screen readers each guide's place, so the number is for the eye only. */}
             {ordered && (
