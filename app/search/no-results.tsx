@@ -3,12 +3,13 @@ import { Suspense } from "react";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { errorPageStyles } from "../error-styles";
 import NotFoundSuggestions from "../not-found-suggestions";
+import { SearchResultsLink } from "./search-focus";
 
 /**
  * What a search that finds nothing shows under its heading: ways to search again, links to browse,
  * recently updated articles and how to reach the Help Desk. The suggestions are optional, so the
- * rest still shows when they can't be loaded. A search narrowed by the Audience filter offers the
- * same search for every audience first, at `allAudiencesHref`.
+ * rest still shows when they can't be loaded. A search narrowed by the Audience filter, or by the
+ * audience its words name, offers the same search for every audience first, at `allAudiencesHref`.
  */
 export default function NoResults({ allAudiencesHref }: { allAudiencesHref?: string }) {
   return (
@@ -18,7 +19,8 @@ export default function NoResults({ allAudiencesHref }: { allAudiencesHref?: str
         instead of pasting an error message.
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
-        {allAudiencesHref && <Link href={allAudiencesHref} className={errorPageStyles.secondary}>Search all audiences</Link>}
+        {/* Another search, so its result count takes focus, as after the search form. */}
+        {allAudiencesHref && <SearchResultsLink href={allAudiencesHref} className={errorPageStyles.secondary}>Search all audiences</SearchResultsLink>}
         <Link href="/topics" className={errorPageStyles.secondary}>Browse topics</Link>
         {/* For a guide whose name someone half remembers but didn't search for in the same words. */}
         <Link href="/articles" className={errorPageStyles.secondary}>See all guides</Link>

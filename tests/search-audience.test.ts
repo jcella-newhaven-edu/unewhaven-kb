@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { allAudiencesSearchHref, inferSearchAudience, searchedAudiencePhrase, searchPageHref } from "@/lib/search-audience";
+import {
+  allAudiencesSearchHref, audienceSearchNotice, inferSearchAudience, searchedAudiencePhrase, searchPageHref,
+  type AudienceSearchOutcome,
+} from "@/lib/search-audience";
 
 const audienceOf = (query: string) => inferSearchAudience(query)?.audience ?? null;
 const restOf = (query: string) => inferSearchAudience(query)?.rest;
@@ -53,13 +56,82 @@ describe("inferSearchAudience", () => {
     expect(inferSearchAudience("vpn -staff")).toBeNull();
     expect(inferSearchAudience('"student loan')).toBeNull();
     // Only the words outside the quotes count, and the phrase stays as it was typed.
-    expect(inferSearchAudience('student "wifi password"')).toEqual({ audience: "students", rest: '"wifi password"' });
-    expect(inferSearchAudience('staff "student worker" -payroll')).toEqual({ audience: "faculty_staff", rest: '"student worker" -payroll' });
+    expect(inferSearchAudience('student "wifi password"')).toEqual({ audience: "students", rest: '"wifi password"', excluded: [] });
+    expect(inferSearchAudience('staff "student worker" -payroll'))
+      .toEqual({ audience: "faculty_staff", rest: '"student worker" -payroll', excluded: [] });
     expect(inferSearchAudience('"student"')).toBeNull();
   });
 
   it("picks nothing for a search with no audience word", () => {
     for (const query of ["", "vpn", "reset password", "and", "-student"]) expect(inferSearchAudience(query), query).toBeNull();
+  });
+});
+
+describe("inferSearchAudience with excluded words", () => {
+  it("treats a rest of only exclusions as the bare audience word, keeping what to leave out", () => {
+    expect(inferSearchAudience("student -vpn")).toEqual({ audience: "students", rest: "", excluded: ["vpn"] });
+    expect(inferSearchAudience("students -faculty")).toEqual({ audience: "students", rest: "", excluded: ["faculty"] });
+    expect(inferSearchAudience("staff -payroll")).toEqual({ audience: "faculty_staff", rest: "", excluded: ["payroll"] });
+    expect(inferSearchAudience("student -vpn -wifi")).toEqual({ audience: "students", rest: "", excluded: ["vpn", "wifi"] });
+    expect(inferSearchAudience("for students -vpn")).toEqual({ audience: "students", rest: "", excluded: ["vpn"] });
+    expect(inferSearchAudience("student")).toEqual({ audience: "students", rest: "", excluded: [] });
+  });
+
+  it("keeps an excluded phrase whole, with its '-' and no space after it", () => {
+    expect(inferSearchAudience('student -"vpn client"')).toEqual({ audience: "students", rest: "", excluded: ['"vpn client"'] });
+    expect(inferSearchAudience('student wifi -"vpn client"')).toEqual({ audience: "students", rest: 'wifi -"vpn client"', excluded: [] });
+    // A "-" with spaces after it still excludes what follows, as in websearch_to_tsquery().
+    expect(inferSearchAudience('student - "vpn client"')).toEqual({ audience: "students", rest: "", excluded: ['"vpn client"'] });
+    expect(inferSearchAudience("student - vpn")).toEqual({ audience: "students", rest: "", excluded: ["vpn"] });
+    // An excluded phrase with an audience word in it names no audience.
+    expect(inferSearchAudience('vpn -"student loan"')).toBeNull();
+  });
+
+  it("keeps the exclusions in the rest when something else is searched for", () => {
+    expect(inferSearchAudience("students vpn -mac")).toEqual({ audience: "students", rest: "vpn -mac", excluded: [] });
+    expect(inferSearchAudience("students vpn - mac")).toEqual({ audience: "students", rest: "vpn -mac", excluded: [] });
+  });
+
+  it("reads dashes as websearch_to_tsquery() does", () => {
+    // Excluded with a space after the "-", so it names no audience.
+    expect(inferSearchAudience("vpn - staff")).toBeNull();
+    // Two dashes cancel out, so "--vpn" is something to look for; a "-" at the end is nothing.
+    expect(inferSearchAudience("student --vpn")).toEqual({ audience: "students", rest: "--vpn", excluded: [] });
+    expect(inferSearchAudience("student -")).toEqual({ audience: "students", rest: "", excluded: [] });
+    expect(inferSearchAudience("student -,")).toEqual({ audience: "students", rest: "", excluded: [","] });
+  });
+});
+
+describe("audienceSearchNotice", () => {
+  const guides = (...audiences: AudienceSearchOutcome["shown"][number]["audience"][]) => audiences.map((audience) => ({ audience }));
+  const notice = (outcome: Partial<AudienceSearchOutcome>, brief = false) =>
+    audienceSearchNotice({ audience: "students", shown: [], taggedLeftOut: false, otherLeftOut: false, ...outcome }, brief);
+
+  it("says one audience comes first only when both tiers are listed", () => {
+    expect(notice({ shown: guides("students", "everyone") }))
+      .toBe("Showing guides for students first, then guides for everyone, because your search mentions students.");
+    expect(notice({ shown: guides("students", "everyone") }, true)).toBe("Showing guides for students first, then guides for everyone.");
+    expect(notice({ audience: "faculty_staff", shown: guides("faculty_staff") }))
+      .toBe("Showing guides for faculty and staff, because your search mentions faculty and staff.");
+  });
+
+  it("says no guide for the audience matched when only guides for everyone are listed", () => {
+    expect(notice({ shown: guides("everyone") })).toBe(
+      "No guides for students match, so these are guides for everyone. Guides only for faculty and staff are not shown, "
+      + "because your search mentions students.",
+    );
+    expect(notice({ shown: guides("everyone") }, true)).toBe("No guides for students match. Showing guides for everyone.");
+    // Guides for students that match only "student" were left out: never say none matched.
+    expect(notice({ shown: guides("everyone"), taggedLeftOut: true }))
+      .toBe("Showing guides for everyone. Some matching guides were left out, because your search mentions students.");
+  });
+
+  it("names the other audience as left out only when it was all that was", () => {
+    expect(notice({ otherLeftOut: true })).toBe("Guides only for faculty and staff were left out, because your search mentions students.");
+    expect(notice({ audience: "faculty_staff", otherLeftOut: true }, true)).toBe("Guides only for students were left out.");
+    expect(notice({ taggedLeftOut: true, otherLeftOut: true })).toBe("Some matching guides were left out, because your search mentions students.");
+    expect(notice({ taggedLeftOut: true }, true)).toBe("Some matching guides were left out.");
+    expect(notice({})).toBeNull();
   });
 });
 

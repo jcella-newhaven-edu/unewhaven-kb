@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import Link from "next/link";
 import { submitSearch } from "./actions";
 
 // Set when someone submits a search, so the results page moves focus to its result count, and
@@ -35,6 +36,16 @@ export function SearchFormElement({ className, children }: { className?: string;
       {children}
     </form>
   );
+}
+
+/**
+ * A link to another search on the results page, such as "Search all audiences". Following it is
+ * a new search, so the new result count takes focus and is read out, as after the form: without
+ * this, the link would go away with the old results and leave focus on the page itself. Only for
+ * navigation in the same tab, which onNavigate is called for; a Ctrl or Cmd click isn't.
+ */
+export function SearchResultsLink(props: Omit<ComponentProps<typeof Link>, "onNavigate">) {
+  return <Link {...props} onNavigate={markSearchSubmitted} />;
 }
 
 /**

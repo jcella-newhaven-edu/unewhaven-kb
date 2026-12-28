@@ -9,7 +9,7 @@ import { submitSearch } from "@/app/search/actions";
 import { markSearchSubmitted } from "@/app/search/search-focus";
 import { isArticleAudience } from "@/lib/article-audience";
 import type { SearchResult } from "@/lib/data/search";
-import { searchedAudiencePhrase, searchPageHref, type SearchedAudience } from "@/lib/search-audience";
+import { audienceSearchNotice, searchPageHref, type SearchedAudience } from "@/lib/search-audience";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
 import AudienceBadge from "./AudienceBadge";
 import NeedMoreHelp from "./NeedMoreHelp";
@@ -26,7 +26,13 @@ type SearchOpenState = [isOpen: boolean, setOpen: (open: boolean) => void];
 const SearchOpenContext = createContext<SearchOpenState | null>(null);
 
 type SearchRequest = { query: string; retry?: true };
-type SearchResponse = { request: SearchRequest; results: SearchResult[] | null; inferredAudience?: SearchedAudience | null };
+type SearchResponse = {
+  request: SearchRequest;
+  results: SearchResult[] | null;
+  inferredAudience?: SearchedAudience | null;
+  taggedLeftOut?: boolean;
+  otherLeftOut?: boolean;
+};
 
 // Missing from a server older than the page, which picked no audience from a search's words.
 function isInferredAudience(value: unknown): value is SearchedAudience | null | undefined {
@@ -165,7 +171,10 @@ function SearchDialog() {
             throw new Error("Invalid search results");
           }
           const inferredAudience = "inferredAudience" in data ? data.inferredAudience as SearchedAudience | null : null;
-          if (!controller.signal.aborted) setResponse({ request, results: data.results, inferredAudience });
+          // Missing from a server older than the page: nothing to say was left out.
+          const taggedLeftOut = "taggedLeftOut" in data && data.taggedLeftOut === true;
+          const otherLeftOut = "otherLeftOut" in data && data.otherLeftOut === true;
+          if (!controller.signal.aborted) setResponse({ request, results: data.results, inferredAudience, taggedLeftOut, otherLeftOut });
         } catch {
           if (!controller.signal.aborted) setResponse({ request, results: null });
         } finally {
@@ -234,10 +243,14 @@ function SearchDialog() {
   const failed = shown?.results === null;
   const noMatches = Boolean(shown && !failed && shownQuery && results.length === 0);
   const inferred = shownQuery && !failed ? shown?.inferredAudience ?? null : null;
-  // Why the list starts with one audience's guides, read after the count by screen readers too.
-  const audienceNote = inferred && (results.length
-    ? `Guides for ${searchedAudiencePhrase(inferred)} first, then guides for everyone.`
-    : `Guides only for ${searchedAudiencePhrase(inferred === "students" ? "faculty_staff" : "students")} were left out.`);
+  // Why the list starts with one audience's guides, or what it left out, read after the count by
+  // screen readers too. Said from what was listed, as on the results page, only shorter.
+  const audienceNote = inferred && audienceSearchNotice({
+    audience: inferred,
+    shown: results,
+    taggedLeftOut: shown?.taggedLeftOut ?? false,
+    otherLeftOut: shown?.otherLeftOut ?? false,
+  }, true);
   const heading = shownQuery ? "Articles" : "Recently updated";
   const emptyMessage = !shown ? "Searching…"
     : failed ? "Could not load search results."
@@ -252,10 +265,11 @@ function SearchDialog() {
   const audienceLine = audienceNote && (
     <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
       <span>{audienceNote}</span>
+      {/* Underlined, as on the results page: next to the muted sentence, colour alone wouldn't mark it. */}
       <button
         type="button"
         onClick={() => searchAllAudiences(shownQuery)}
-        className="inline-flex min-h-11 items-center rounded-sm font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:min-h-6"
+        className="inline-flex min-h-11 items-center rounded-sm font-medium text-link underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:min-h-6"
       >
         Search all audiences
       </button>

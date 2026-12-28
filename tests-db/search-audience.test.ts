@@ -157,9 +157,70 @@ describe("searchGuides", () => {
     expect(both.inferredAudience).toBeNull();
     expect(slugs(both.results)).toEqual(expect.arrayContaining([students, staff, everyone]));
     const quoted = await searchGuides(`"student" ${term}`, 50);
-    expect(quoted).toEqual({ results: await searchArticles(`"student" ${term}`, 50), inferredAudience: null });
+    expect(quoted).toEqual({ results: await searchArticles(`"student" ${term}`, 50), inferredAudience: null, taggedLeftOut: false, otherLeftOut: false });
     // Nothing typed, nothing searched.
-    expect(await searchGuides("   ")).toEqual({ results: [], inferredAudience: null });
+    expect(await searchGuides("   ")).toEqual({ results: [], inferredAudience: null, taggedLeftOut: false, otherLeftOut: false });
+  });
+
+  it("reads a search of the audience word and exclusions as the bare word, not every guide without the excluded words", async () => {
+    const [term, excluded] = [word(), word()];
+    const lockers = await guide(`${term} lockers`, "students");
+    const taggedExcluded = await guide(`${term} ${excluded} client`, "students");
+    const mentions = await guide(`${term} services desk`, "everyone", "Help for every student on campus.");
+    const mentionsExcluded = await guide(`${term} ${excluded} client desk`, "everyone", "Help for every student.");
+    const unrelated = await guide(`${term} campus map`, "everyone");
+    const staff = await guide(`${term} payroll`, "faculty_staff", "Every student worker's payroll.");
+
+    for (const query of [`student -${excluded}`, `student - ${excluded}`, `students -"${excluded} client"`, `for students -${excluded} -zqnothing`]) {
+      const { results, inferredAudience } = await searchGuides(query, 500);
+      expect(inferredAudience, query).toBe("students");
+      expect(inTiers(results, "students"), query).toBe(true);
+      // Tagged guides without the excluded words, as for the bare word...
+      expect(slugs(results), query).toContain(lockers);
+      expect(slugs(results), query).not.toContain(taggedExcluded);
+      // ...then guides for everyone matching the whole search: those that mention students, not
+      // every guide for everyone that lacks the excluded word.
+      expect(slugs(results), query).toContain(mentions);
+      expect(slugs(results), query).not.toContain(mentionsExcluded);
+      expect(slugs(results), query).not.toContain(unrelated);
+      expect(slugs(results), query).not.toContain(staff);
+      const everyone = results.filter((result) => result.audience === "everyone");
+      expect(slugs(everyone), query).toEqual(slugs(await searchArticles(query, 500, "students")).filter((slug) => everyone.some((hit) => hit.slug === slug)));
+    }
+
+    // The same for faculty and staff, and with the limit kept.
+    const staffExcluded = await searchGuides(`staff -${excluded}`, 3);
+    expect(staffExcluded.results.length).toBeLessThanOrEqual(3);
+    expect(slugs(staffExcluded.results)).not.toContain(unrelated);
+    // An excluded word search ignores ("-the") leaves nothing out.
+    expect(slugs((await searchGuides("student -the", 500)).results)).toContain(taggedExcluded);
+  });
+
+  it("says what the audience left out: guides tagged for it matching only its word, and the other audience's", async () => {
+    const [term, other] = [word(), word()];
+    // "faculty <term>": no faculty guide says <term>, but this one says "faculty".
+    const facultyOnly = await guide(`Faculty ${word()} office hours`, "faculty_staff");
+    const everyoneTerm = await guide(`${term} campus tour`, "everyone");
+
+    const some = await searchGuides(`faculty ${term}`, 50);
+    expect(slugs(some.results)).toContain(everyoneTerm);
+    expect(slugs(some.results)).not.toContain(facultyOnly);
+    expect(some.results.some((result) => result.audience === "faculty_staff")).toBe(false);
+    expect(some).toMatchObject({ inferredAudience: "faculty_staff", taggedLeftOut: true, otherLeftOut: false });
+
+    // Only the other audience's guide matches: that is what was left out. "employees", which no
+    // test's guide says, so the whole search finds only that guide.
+    await guide(`${other} course registration`, "students");
+    expect(await searchGuides(`employees ${other}`, 50)).toMatchObject({ results: [], taggedLeftOut: false, otherLeftOut: true });
+
+    // Nothing matches for anyone: nothing was left out.
+    expect(await searchGuides(`employees ${word()}`, 50)).toMatchObject({ results: [], taggedLeftOut: false, otherLeftOut: false });
+
+    // A tagged guide is listed, so nothing more is looked up.
+    const tagged = await guide(`${term} faculty lounge`, "faculty_staff");
+    const listed = await searchGuides(`faculty ${term}`, 50);
+    expect(listed.results[0].slug).toBe(tagged);
+    expect(listed).toMatchObject({ taggedLeftOut: false, otherLeftOut: false });
   });
 
   it("looks up synonyms for the rest of the search, and the whole search's for the guides for everyone", async () => {
@@ -220,6 +281,11 @@ describe("Search insights for searches that pick an audience", () => {
     expect((await searchGuides("employee", 1)).results).toHaveLength(1);
     await submit("employee");
     expect(await recorded("employee")).toBe(false);
+    // The bare word with an exclusion lists them too, so it isn't a miss either.
+    const excluded = `employee -${word()}`;
+    expect((await searchGuides(excluded, 1)).results).toHaveLength(1);
+    await submit(excluded);
+    expect(await recorded(excluded)).toBe(false);
   });
 
   it("records a miss when neither search finds anything", async () => {

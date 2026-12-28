@@ -45,24 +45,44 @@ const fillers = new Set(["a", "all", "an", "and", "&", "as", "by", "for", "of", 
 
 export type InferredSearchAudience = {
   audience: SearchedAudience;
-  /** The search without its audience words, or "" when nothing else was typed. */
+  /**
+   * The search without its audience words, or "" when nothing else was typed: when what is left
+   * has no word to look for, only filler words and words excluded with "-".
+   */
   rest: string;
+  /**
+   * When `rest` is "", the words and phrases excluded with "-", without it: `student -vpn
+   * -"vpn client"` gives `vpn` and `"vpn client"`. A search of only exclusions would match every
+   * guide without those words, so it is searched as the bare audience word with the guides that
+   * have them left out. Empty whenever `rest` isn't "".
+   */
+  excluded: string[];
 };
 
-type Token = { text: string; quoted: boolean };
+type Token = { text: string; quoted: boolean; excluded: boolean };
 
 // The search split into words, with each quoted phrase kept whole, quotes and all. A quote left
-// open runs to the end, as it does for websearch_to_tsquery().
+// open runs to the end, as it does for websearch_to_tsquery(). As there, a "-" excludes the word
+// or phrase after it even with spaces between ("vpn - wifi" leaves out "wifi"), so a "-" on its own
+// is joined to what follows: `- "vpn client"` is one token, `-"vpn client"`. Two dashes cancel out.
 function tokenize(query: string): Token[] {
   const tokens: Token[] = [];
-  const parts = query.replace(/[“”＂]/g, '"').split('"');
-  parts.forEach((part, index) => {
-    if (index % 2 === 1) {
-      tokens.push({ text: `"${part}${index < parts.length - 1 ? '"' : ""}`, quoted: true });
-    } else {
-      for (const word of part.split(/\s+/)) if (word) tokens.push({ text: word, quoted: false });
+  let dashes = "";
+  const push = (text: string, quoted: boolean) => {
+    const joined = dashes + text;
+    dashes = "";
+    const leading = /^-*/.exec(joined)![0].length;
+    tokens.push({ text: joined, quoted, excluded: leading % 2 === 1 && joined.length > leading });
+  };
+  query.replace(/[“”＂]/g, '"').split('"').forEach((part, index, parts) => {
+    if (index % 2 === 1) return push(`"${part}${index < parts.length - 1 ? '"' : ""}`, true);
+    for (const word of part.split(/\s+/)) {
+      if (/^-+$/.test(word)) dashes += word;
+      else if (word) push(word, false);
     }
   });
+  // A "-" at the very end excludes nothing.
+  if (dashes) tokens.push({ text: dashes, quoted: false, excluded: false });
   return tokens;
 }
 
@@ -72,11 +92,20 @@ function wordAudience(token: Token): SearchedAudience | undefined {
   return audienceWords.get(normalizeSearchTerm(token.text));
 }
 
+/** Whether a word left after the audience words gives the search something to look for. */
+function looksForSomething(token: Token) {
+  if (token.excluded) return false;
+  if (token.quoted) return true;
+  const word = normalizeSearchTerm(token.text.replace(/^-+/, ""));
+  return Boolean(word) && !fillers.has(word);
+}
+
 /**
  * The audience a search names, and the search without its audience words; null when it names
  * none, or both. Words in a quoted phrase are part of the phrase, and a word after "-" is
  * excluded, so neither counts: `"student loan"` and `vpn -staff` name no audience, while
- * `student "wifi password"` names students and leaves `"wifi password"`.
+ * `student "wifi password"` names students and leaves `"wifi password"`. When only fillers and
+ * exclusions are left, as in "student -vpn", the rest is "" and the exclusions are in `excluded`.
  */
 export function inferSearchAudience(query: string): InferredSearchAudience | null {
   const tokens = tokenize(query);
@@ -91,17 +120,54 @@ export function inferSearchAudience(query: string): InferredSearchAudience | nul
     const joined = !token.quoted && joiners.has(normalizeSearchTerm(token.text) || token.text);
     return !(joined && audiences[index - 1] && audiences[index + 1]);
   });
-  const onlyFillers = kept.every((token) => {
-    if (token.quoted) return false;
-    const word = normalizeSearchTerm(token.text);
-    return !word || fillers.has(word);
-  });
-  return { audience, rest: onlyFillers ? "" : kept.map((token) => token.text).join(" ") };
+  if (kept.some(looksForSomething)) return { audience, rest: kept.map((token) => token.text).join(" "), excluded: [] };
+  return { audience, rest: "", excluded: kept.filter((token) => token.excluded).map((token) => token.text.replace(/^-+/, "")) };
 }
 
 /** "students" or "faculty and staff", as the results page and the search dialog say it. */
 export function searchedAudiencePhrase(audience: SearchedAudience) {
   return audience === "students" ? "students" : "faculty and staff";
+}
+
+/** What a search that picked an audience listed and left out, for the sentence saying why. */
+export type AudienceSearchOutcome = {
+  audience: SearchedAudience;
+  /** The guides shown: those tagged for the audience (the first tier), then those for everyone. */
+  shown: readonly { audience: ArticleAudience }[];
+  /**
+   * Whether guides tagged for the audience that the plain search finds were left out: those
+   * matching only the audience word, when none matches the rest of the search. Only looked up
+   * when no tagged guide is listed.
+   */
+  taggedLeftOut: boolean;
+  /** Whether the plain search finds guides only for the other audience. Only looked up when nothing is listed. */
+  otherLeftOut: boolean;
+};
+
+/**
+ * Why a search that picked an audience lists what it lists, said from what it actually listed and
+ * left out, or null when the audience changed nothing worth saying: nothing listed and nothing
+ * left out. `brief` is the search dialog's shorter version, without the reason.
+ */
+export function audienceSearchNotice(outcome: AudienceSearchOutcome, brief = false): string | null {
+  const { audience, shown, taggedLeftOut, otherLeftOut } = outcome;
+  const tagged = shown.filter((guide) => guide.audience === audience).length;
+  const everyone = shown.length - tagged;
+  const named = searchedAudiencePhrase(audience);
+  const other = searchedAudiencePhrase(audience === "students" ? "faculty_staff" : "students");
+  const because = brief ? "." : `, because your search mentions ${named}.`;
+  if (tagged > 0) {
+    return everyone > 0 ? `Showing guides for ${named} first, then guides for everyone${because}` : `Showing guides for ${named}${because}`;
+  }
+  if (everyone > 0) {
+    if (taggedLeftOut) return `Showing guides for everyone. Some matching guides were left out${because}`;
+    return brief
+      ? `No guides for ${named} match. Showing guides for everyone.`
+      : `No guides for ${named} match, so these are guides for everyone. Guides only for ${other} are not shown${because}`;
+  }
+  if (taggedLeftOut) return `Some matching guides were left out${because}`;
+  if (otherLeftOut) return `Guides only for ${other} were left out${because}`;
+  return null;
 }
 
 /**

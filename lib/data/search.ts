@@ -106,11 +106,21 @@ function unique(hits: Hit[]) {
 }
 
 // Every published guide tagged for one audience, in title order: a search that is just "student".
-function taggedArticles(audience: SearchedAudience, limit: number) {
+// `excluded` are the words and phrases typed after "-", as in "student -vpn"; guides with any of
+// them are left out. If they are all words search ignores ("-the"), none is left out.
+function taggedArticles(audience: SearchedAudience, limit: number, excluded: string[]) {
   return queryRows<Hit>(
-    `SELECT ${fields} FROM articles WHERE published AND audience = $1 ORDER BY title, slug LIMIT $2`,
-    [audience, limit],
+    `SELECT ${fields} FROM articles
+     WHERE published AND audience = $1
+       AND ($3 = '' OR NOT search_document @@ websearch_to_tsquery('english', $3))
+     ORDER BY title, slug LIMIT $2`,
+    [audience, limit, excluded.join(" OR ")],
   );
+}
+
+/** Whether the plain search, with only these audiences, finds any guide. */
+async function anyMatch(plan: QueryPlan, audiences: ArticleAudience[]) {
+  return (await matchArticles(plan, 1, audiences)).length > 0;
 }
 
 /** The search text with curly quotes straight, as both searches read it. */
@@ -165,6 +175,14 @@ export type GuideSearch = {
   results: SearchResult[];
   /** The audience picked from the search's words, whose guides come first; null when none was. */
   inferredAudience: SearchedAudience | null;
+  /**
+   * Whether guides tagged for the picked audience that the plain search finds were left out, as
+   * for "faculty zzz": none matches "zzz", so the faculty guides that say "faculty" aren't
+   * listed. Looked up only when no tagged guide is listed; false otherwise.
+   */
+  taggedLeftOut: boolean;
+  /** Whether the plain search finds guides only for the other audience. Looked up only when nothing is listed. */
+  otherLeftOut: boolean;
 };
 
 /**
@@ -176,7 +194,9 @@ export type GuideSearch = {
  * audience: guides only for the other one are left out, as the filter would, and the results
  * come in two tiers, each in the usual order:
  *  1. Guides tagged for that audience matching the rest of the search ("email"). When nothing
- *     else was typed, every published guide tagged for it, in title order.
+ *     else was typed, every published guide tagged for it, in title order. Words excluded with
+ *     "-" don't count as something else: "student -vpn" lists every guide tagged for students
+ *     without "vpn", not every guide without it.
  *  2. Guides for everyone matching the rest of the search, then those matching only the whole
  *     search, so a guide for everyone that mentions students is found too, after the ones about
  *     email. When nothing else was typed, the guides for everyone that match the word itself, not
@@ -189,24 +209,35 @@ export type GuideSearch = {
  * what `limit` leaves.
  *
  * The searches run at once: the same few queries as searchArticles() for each part, all limited,
- * and one for a bare audience word. Not cached, for the same reasons.
+ * and one for a bare audience word. When no tagged guide is listed, or nothing at all, one or two
+ * more searches limited to a single guide find out what was left out, so the results page and
+ * the dialog say it truthfully (audienceSearchNotice() in lib/search-audience.ts). Not cached,
+ * for the same reasons.
  */
 export async function searchGuides(rawQuery: string, limit = 8, audience: AudienceFilter | null = null): Promise<GuideSearch> {
   const query = searchedText(rawQuery);
   const inferred = audience === null && query ? inferSearchAudience(query) : null;
-  if (!inferred) return { results: await searchArticles(query, limit, audience ?? "all"), inferredAudience: null };
+  if (!inferred) {
+    return { results: await searchArticles(query, limit, audience ?? "all"), inferredAudience: null, taggedLeftOut: false, otherLeftOut: false };
+  }
 
   const whole = planQuery(query);
   const rest = inferred.rest ? planQuery(inferred.rest) : null;
   const [tagged, everyoneRest, everyoneWhole, topics] = await Promise.all([
-    rest ? matchArticles(rest, limit, [inferred.audience]) : taggedArticles(inferred.audience, limit),
+    rest ? matchArticles(rest, limit, [inferred.audience]) : taggedArticles(inferred.audience, limit, inferred.excluded),
     rest ? matchArticles(rest, limit, ["everyone"]) : [],
     // The whole search's prefixes are the rest's and more, so they would add nothing.
     matchArticles(whole, limit, ["everyone"], !rest),
     getAllTopics(),
   ]);
   const hits = [...tagged, ...unique([...everyoneRest, ...everyoneWhole])].slice(0, limit);
-  return { results: withTopics(hits, topics), inferredAudience: inferred.audience };
+  // A bare word lists every tagged guide the plain search could find, so it leaves none out.
+  const other: SearchedAudience = inferred.audience === "students" ? "faculty_staff" : "students";
+  const [taggedLeftOut, otherLeftOut] = await Promise.all([
+    tagged.length === 0 && rest !== null && anyMatch(whole, [inferred.audience]),
+    hits.length === 0 && anyMatch(whole, [other]),
+  ]);
+  return { results: withTopics(hits, topics), inferredAudience: inferred.audience, taggedLeftOut, otherLeftOut };
 }
 
 /** What the search dialog shows before anything is typed: the most recently updated articles. */

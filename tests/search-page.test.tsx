@@ -18,9 +18,13 @@ const results = [
   { slug: "vpn-errors", title: "VPN error messages", summary: "", topicSlug: "network", topicTitle: "Wi-Fi & Network" },
 ] as SearchResult[];
 
-/** What the mocked search returns: these results, with no audience picked from the words. */
-function found(list: SearchResult[], inferredAudience: "students" | "faculty_staff" | null = null) {
-  vi.mocked(searchGuides).mockResolvedValue({ results: list, inferredAudience });
+/** What the mocked search returns: these results, with no audience picked from the words unless given. */
+function found(
+  list: SearchResult[],
+  inferredAudience: "students" | "faculty_staff" | null = null,
+  { taggedLeftOut = false, otherLeftOut = false } = {},
+) {
+  vi.mocked(searchGuides).mockResolvedValue({ results: list, inferredAudience, taggedLeftOut, otherLeftOut });
 }
 
 beforeEach(() => {
@@ -157,7 +161,7 @@ describe("the search page's audience from the search's words", () => {
   });
 
   it("names faculty and staff for a search that mentions them", async () => {
-    found([{ ...results[0], audience: "faculty_staff" }], "faculty_staff");
+    found([{ ...results[0], audience: "faculty_staff" }, { ...results[1], audience: "everyone" }], "faculty_staff");
     await renderSearchPage("staff email");
     expect(screen.getByRole("status").textContent).toMatch(
       /^Showing guides for faculty and staff first, then guides for everyone, because your search mentions faculty and staff\./,
@@ -182,7 +186,7 @@ describe("the search page's audience from the search's words", () => {
   });
 
   it("says which guides were left out when the search finds nothing, and offers every audience", async () => {
-    found([], "students");
+    found([], "students", { otherLeftOut: true });
     await renderSearchPage("student zebra");
     expect(document.getElementById("search-results-heading")?.textContent).toBe("No articles match “student zebra”");
     expect(screen.getByRole("status").textContent).toBe(
@@ -190,5 +194,42 @@ describe("the search page's audience from the search's words", () => {
     );
     expect(screen.getAllByRole("link", { name: "Search all audiences" }).map((link) => link.getAttribute("href")))
       .toEqual(["/search?q=student+zebra&audience=all"]);
+  });
+
+  it("says only what was listed: no 'first' without guides for the audience, and no 'then' without guides for everyone", async () => {
+    found([{ ...results[1], audience: "everyone" }], "students");
+    await renderSearchPage("student zebra");
+    expect(screen.getByRole("status").textContent?.replace(/\s+/g, " ")).toBe(
+      "No guides for students match, so these are guides for everyone. Guides only for faculty and staff are not shown, "
+      + "because your search mentions students. Search all audiences",
+    );
+
+    found([{ ...results[0], audience: "students" }], "students");
+    await renderSearchPage("student vpn");
+    expect(screen.getAllByRole("status").at(-1)?.textContent).toMatch(/^Showing guides for students, because your search mentions students\./);
+  });
+
+  it("says some matching guides were left out when guides for the audience match only its word", async () => {
+    // "faculty zzz": no faculty guide says "zzz", so those that say "faculty" aren't listed.
+    found([{ ...results[1], audience: "everyone" }], "faculty_staff", { taggedLeftOut: true });
+    await renderSearchPage("faculty zzz");
+    expect(screen.getByRole("status").textContent).toMatch(
+      /^Showing guides for everyone\. Some matching guides were left out, because your search mentions faculty and staff\./,
+    );
+
+    found([], "faculty_staff", { taggedLeftOut: true, otherLeftOut: true });
+    await renderSearchPage("faculty zzzz");
+    expect(screen.getAllByRole("status").at(-1)?.textContent).toBe(
+      "Some matching guides were left out, because your search mentions faculty and staff.",
+    );
+  });
+
+  it("says nothing about the audience when nothing was listed or left out", async () => {
+    found([], "students");
+    await renderSearchPage("student zebra");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(document.getElementById("search-results-heading")?.getAttribute("aria-describedby")).toBeNull();
+    // Every audience would find nothing too, so it isn't offered.
+    expect(screen.queryByRole("link", { name: "Search all audiences" })).toBeNull();
   });
 });

@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import Link from "next/link";
 import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
 import { Breadcrumbs, Button } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { audienceFilterPhrase, parseChosenAudienceFilter, type AudienceFilter } from "@/lib/article-audience";
 import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery, searchGuides } from "@/lib/data/search";
-import { allAudiencesSearchHref, searchedAudiencePhrase } from "@/lib/search-audience";
+import { allAudiencesSearchHref, audienceSearchNotice } from "@/lib/search-audience";
 import ArticleList from "../article-list";
 import AudienceSelect from "../audience-filter";
 import { browseFocus, browseStyles as styles } from "../browse-styles";
 import NoResults from "./no-results";
-import { ResultsHeading, SearchFormElement } from "./search-focus";
+import { ResultsHeading, SearchFormElement, SearchResultsLink } from "./search-focus";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -42,26 +41,27 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
     return <p className={styles.status}>Type a word or two above to search every article.</p>;
   }
 
-  const { results, inferredAudience } = await searchGuides(query, FULL_SEARCH_RESULT_LIMIT + 1, audience);
+  const { results, inferredAudience, taggedLeftOut, otherLeftOut } = await searchGuides(query, FULL_SEARCH_RESULT_LIMIT + 1, audience);
   const hasMore = results.length > FULL_SEARCH_RESULT_LIMIT;
+  const shown = results.slice(0, FULL_SEARCH_RESULT_LIMIT);
   // "for students" after "articles", so the count says the list is narrowed by the filter.
   const phrase = audienceFilterPhrase(audience ?? "all");
   const forWhom = phrase ? ` ${phrase}` : "";
   // Keyed by the filter as well, so changing only the filter is a new search that takes focus.
   const key = `${audience ?? "none"}:${query}`;
-  const narrowed = (audience !== null && audience !== "all") || inferredAudience !== null;
+  // Why one audience's guides come first, or what it left out, from what was actually listed.
+  const noticeText = inferredAudience && audienceSearchNotice({ audience: inferredAudience, shown, taggedLeftOut, otherLeftOut });
+  const narrowed = (audience !== null && audience !== "all") || Boolean(noticeText);
   // Read after the count when the count takes focus, and announced when it appears.
-  const notice = inferredAudience && (
+  const notice = noticeText && (
     <p id="search-audience-notice" role="status" className="mt-1.5 max-w-[50.625rem] text-sm leading-normal text-kb-muted">
-      {results.length > 0 ? (
+      {noticeText}
+      {/* No results offer "Search all audiences" below, with the other ways to search again. */}
+      {shown.length > 0 && (
         <>
-          Showing guides for {searchedAudiencePhrase(inferredAudience)} first, then guides for everyone, because your
-          search mentions {searchedAudiencePhrase(inferredAudience)}.{" "}
-          <Link href={allAudiencesSearchHref(query)} className={audienceLink}>Search all audiences</Link>
+          {" "}
+          <SearchResultsLink href={allAudiencesSearchHref(query)} className={audienceLink}>Search all audiences</SearchResultsLink>
         </>
-      ) : (
-        // No results offer "Search all audiences" below, with the other ways to search again.
-        `Guides only for ${searchedAudiencePhrase(inferredAudience === "students" ? "faculty_staff" : "students")} were left out, because your search mentions ${searchedAudiencePhrase(inferredAudience)}.`
       )}
     </p>
   );
@@ -87,12 +87,13 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
       </ResultsHeading>
       {audience !== null && audience !== "all" && (
         <p className="mt-1.5 max-w-[50.625rem] text-sm leading-normal text-kb-muted">
-          Guides for everyone are included. <Link href={allAudiencesSearchHref(query)} className={audienceLink}>Show all audiences</Link>
+          Guides for everyone are included.{" "}
+          <SearchResultsLink href={allAudiencesSearchHref(query)} className={audienceLink}>Show all audiences</SearchResultsLink>
         </p>
       )}
       {notice}
       {/* h3: the titles sit under the result count's h2. */}
-      <ArticleList articles={results.slice(0, FULL_SEARCH_RESULT_LIMIT)} heading="h3" className="mt-6 max-w-[50.625rem]" />
+      <ArticleList articles={shown} heading="h3" className="mt-6 max-w-[50.625rem]" />
     </>
   );
 }

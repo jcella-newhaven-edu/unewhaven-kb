@@ -194,8 +194,8 @@ describe("SearchDialog", () => {
       inferredAudience: "students",
     });
 
-    expect(within(dialog).getByText("Guides for students first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toBe("2 matching articles. Guides for students first, then guides for everyone.");
+    expect(within(dialog).getByText("Showing guides for students first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("2 matching articles. Showing guides for students first, then guides for everyone.");
     expect(optionNames()).toEqual([expect.stringContaining("Borrow a lab laptop"), expect.stringContaining("Campus Wi-Fi")]);
   });
 
@@ -203,8 +203,13 @@ describe("SearchDialog", () => {
     const { user, input } = await openWithSuggestions();
     await user.type(input, "faculty email");
     await advance(150);
-    await respond(callsFor("faculty email").at(-1), { results: [article("mail", "Set up email")], inferredAudience: "faculty_staff" });
-    expect(screen.getByText("Guides for faculty and staff first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
+    await respond(callsFor("faculty email").at(-1), {
+      results: [{ ...article("mail", "Set up faculty email"), audience: "faculty_staff" }, article("phone-mail", "Email on phones")],
+      inferredAudience: "faculty_staff",
+    });
+    expect(screen.getByText("Showing guides for faculty and staff first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
+    // Underlined, so it isn't told apart from the muted sentence by colour alone.
+    expect(screen.getByRole("button", { name: "Search all audiences" }).className).toMatch(/(^|\s)underline(\s|$)/);
 
     await user.click(screen.getByRole("button", { name: "Search all audiences" }));
     expect(router.push).toHaveBeenCalledExactlyOnceWith("/search?q=faculty+email&audience=all");
@@ -215,10 +220,32 @@ describe("SearchDialog", () => {
     const { user, input, dialog } = await openWithSuggestions();
     await user.type(input, "staff zebra");
     await advance(150);
-    await respond(callsFor("staff zebra").at(-1), { results: [], inferredAudience: "faculty_staff" });
+    await respond(callsFor("staff zebra").at(-1), { results: [], inferredAudience: "faculty_staff", otherLeftOut: true });
     expect(within(dialog).getByText("Guides only for students were left out.", { ignore: visibleOnly })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("No articles match “staff zebra”. Guides only for students were left out.");
     expect(within(dialog).getByRole("button", { name: "Search all audiences" })).toBeTruthy();
+  });
+
+  it("says only what was listed or left out", async () => {
+    const { user, input, dialog } = await openWithSuggestions();
+    await user.type(input, "student zebra");
+    await advance(150);
+    // No guide for students listed: no "first".
+    await respond(callsFor("student zebra").at(-1), { results: [article("zebra", "Zebra crossings")], inferredAudience: "students" });
+    expect(within(dialog).getByText("No guides for students match. Showing guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
+
+    await user.type(input, "s");
+    await advance(150);
+    // Guides tagged for students that match only "student" were left out.
+    await respond(callsFor("student zebras").at(-1), { results: [], inferredAudience: "students", taggedLeftOut: true, otherLeftOut: true });
+    expect(within(dialog).getByText("Some matching guides were left out.", { ignore: visibleOnly })).toBeTruthy();
+
+    await user.type(input, "s");
+    await advance(150);
+    // Nothing listed and nothing left out: nothing to say, and nothing to search again for.
+    await respond(callsFor("student zebrass").at(-1), { results: [], inferredAudience: "students" });
+    expect(screen.getByRole("status").textContent).toBe("No articles match “student zebrass”.");
+    expect(within(dialog).queryByRole("button", { name: "Search all audiences" })).toBeNull();
   });
 
   it("shows no audience note for a search that picks none, or a response from an older server", async () => {

@@ -35,7 +35,7 @@ beforeEach(() => {
   redirect.mockClear();
   vi.mocked(getAllArticles).mockReset().mockResolvedValue(guides);
   vi.mocked(searchArticles).mockReset().mockResolvedValue([]);
-  vi.mocked(searchGuides).mockReset().mockResolvedValue({ results: [], inferredAudience: null });
+  vi.mocked(searchGuides).mockReset().mockResolvedValue({ results: [], inferredAudience: null, taggedLeftOut: false, otherLeftOut: false });
   vi.mocked(recordSearchMiss).mockReset();
 });
 
@@ -134,13 +134,13 @@ describe("submitting a search", () => {
   it("records a miss for a search that picks an audience only when neither search finds anything", async () => {
     const guide = { slug: "borrow", title: "Borrow a laptop", summary: "", topicSlug: "it", topicTitle: "IT", audience: "students" as const };
     // A bare "student" lists the guides tagged for students even though no guide says "student".
-    vi.mocked(searchGuides).mockResolvedValue({ results: [guide], inferredAudience: "students" });
+    vi.mocked(searchGuides).mockResolvedValue({ results: [guide], inferredAudience: "students", taggedLeftOut: false, otherLeftOut: false });
     await submit({ q: "student" });
     expect(searchArticles).toHaveBeenCalledWith("student", expect.any(Number));
     expect(searchGuides).toHaveBeenCalledWith("student", 1);
     expect(recordSearchMiss).not.toHaveBeenCalled();
 
-    vi.mocked(searchGuides).mockResolvedValue({ results: [], inferredAudience: "students" });
+    vi.mocked(searchGuides).mockResolvedValue({ results: [], inferredAudience: "students", taggedLeftOut: false, otherLeftOut: false });
     await submit({ q: "student zebra" });
     expect(recordSearchMiss).toHaveBeenCalledExactlyOnceWith("student zebra", "192.0.2.1");
 
