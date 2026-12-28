@@ -4,6 +4,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
 ### Added
 
 - **Search reads audience words.** A search that names students ("student", "students vpn") or faculty and staff ("faculty email", "staff", "employees") lists the guides tagged for that audience first, then the guides for everyone, in the search dialog and on the results page. Guides only for the other audience are left out, as the **Audience** filter would.
@@ -388,7 +390,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.10.0
 [0.9.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.9.0
 [0.8.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.8.0
 [0.7.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.7.0
