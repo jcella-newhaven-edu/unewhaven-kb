@@ -227,8 +227,17 @@ export default function RelatedGuidesPicker({
         >
           <Label>Add a related guide</Label>
           <ComboBox.InputGroup>
-            <Input ref={search} placeholder="Search by title" autoComplete="off" onKeyDown={keepFormFromSubmitting} />
-            <ComboBox.Trigger aria-label="Show guides" />
+            {/* On phones the box is 44px tall and its list button 44px wide, the editor's touch
+                target size; HeroUI's button is only as wide as its icon. The end padding keeps
+                typed text clear of the wider button. */}
+            <Input
+              ref={search}
+              placeholder="Search by title"
+              autoComplete="off"
+              onKeyDown={keepFormFromSubmitting}
+              className="max-[52rem]:min-h-11 max-[52rem]:pe-11"
+            />
+            <ComboBox.Trigger aria-label="Show guides" className="max-[52rem]:w-11 max-[52rem]:pe-0" />
           </ComboBox.InputGroup>
           <Description>Published guides and drafts. Drafts are listed once they’re published.</Description>
           {/* As wide as the field, like the editor's other lists, so it stays inside the window. */}

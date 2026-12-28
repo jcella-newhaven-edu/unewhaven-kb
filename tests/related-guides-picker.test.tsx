@@ -141,6 +141,15 @@ describe("the related guides picker", () => {
     expect(relatedGuideStatus(undefined)).toBe("Deleted: not listed");
   });
 
+  it("gives the search box and its list button 44px touch targets on phones", () => {
+    render(<Picker />);
+    const classes = (element: Element) => element.className.split(/\s+/);
+    expect(classes(screen.getByRole("combobox", { name: "Add a related guide" })))
+      .toEqual(expect.arrayContaining(["max-[52rem]:min-h-11", "max-[52rem]:pe-11"]));
+    expect(classes(screen.getByRole("button", { name: /^Show guides/ })))
+      .toEqual(expect.arrayContaining(["max-[52rem]:w-11", "max-[52rem]:pe-0"]));
+  });
+
   it("doesn't submit the article form when Enter is pressed in the search box", async () => {
     const user = userEvent.setup();
     let submits = 0;

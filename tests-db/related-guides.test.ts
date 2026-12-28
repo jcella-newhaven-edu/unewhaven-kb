@@ -181,7 +181,7 @@ describe("picking related guides", () => {
     expect(await updateArticle({}, await editForm(slug, { relatedSlugs: related(slug) })))
       .toMatchObject({ fieldErrors: { relatedSlugs: "An article can’t be its own related guide." } });
     expect(await updateArticle({}, await editForm(slug, { relatedSlugs: related(guides[0], uniqueSlug("missing")) })))
-      .toMatchObject({ fieldErrors: { relatedSlugs: "A related guide was deleted. Remove it and save again." } });
+      .toMatchObject({ fieldErrors: { relatedSlugs: "A related guide was deleted or renamed after this page was opened. Remove it and save, then reload the page to see the current guides." } });
     expect(await livePicks(slug)).toEqual([]);
 
     // Five is fine, and an unpublished article saves them straight to its own row.
@@ -242,6 +242,38 @@ describe("picking related guides", () => {
     );
     expect(revisions.every(({ relatedSlugs }) => relatedSlugs.join() === renamed)).toBe(true);
     expect(await listed(slug)).toEqual([renamed]);
+  });
+
+  it("save a form opened before a picked guide was renamed, following its old URL", async () => {
+    await signInAs("editor");
+    const topicSlug = await createTopic();
+    const [target, other] = await guidesIn(topicSlug, 2);
+    const { slug } = await insertArticle({ topicSlug });
+    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(target), intent: "apply", published: "true" })));
+
+    // An editor opens the article; meanwhile someone renames and publishes the picked guide, which
+    // leaves the open form's tokens current but its picks naming the old slug.
+    const stale = await editForm(slug, { relatedSlugs: related(target), title: "Edited while renamed" });
+    const renamed = uniqueSlug("renamed");
+    await redirected(updateArticle({}, await editForm(target, { slug: renamed, intent: "apply", published: "true" })));
+
+    await redirected(updateArticle({}, stale));
+    expect(await draftPicks(slug)).toEqual([renamed]);
+    expect(await livePicks(slug)).toEqual([renamed]);
+
+    // The old and new slugs together are one guide, saved once.
+    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(other, target, renamed) })));
+    expect(await draftPicks(slug)).toEqual([other, renamed]);
+
+    // A guide renamed before it was ever published leaves no old URL, so the save is refused with
+    // a message that says it may have been renamed, and nothing changes.
+    const { slug: draftGuide } = await insertArticle({ topicSlug, published: false });
+    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(draftGuide) })));
+    const staleDraftPick = await editForm(slug, { relatedSlugs: related(draftGuide), title: "Edited again" });
+    await redirected(updateArticle({}, await editForm(draftGuide, { slug: uniqueSlug("renamed-draft") })));
+    expect(await updateArticle({}, staleDraftPick)).toMatchObject({
+      fieldErrors: { relatedSlugs: expect.stringMatching(/^A related guide was deleted or renamed after this page was opened\./) },
+    });
   });
 });
 

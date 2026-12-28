@@ -57,6 +57,7 @@ const signIn = { error: "Sign in with an editorial account to change articles.",
 const saveFailed = { error: "The article could not be saved. Try again." };
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const missingImage = { fieldErrors: { body: missingImageError } };
+const relatedGuideGone = "A related guide was deleted or renamed after this page was opened. Remove it and save, then reload the page to see the current guides.";
 const publishForbidden = {
   error: "Student workers can’t publish. Use Submit for review to ask an editor or administrator to publish your changes.",
 };
@@ -134,20 +135,39 @@ async function lockSelectedTopics(client: PoolClient, topicSlugs: string[]): Pro
 }
 
 /**
- * Checks that each related guide is an article, and keeps it from being renamed or deleted until
- * commit. Call after the article locks: every article change takes the slug namespace lock first,
- * so two saves can't wait on each other's picks. An article in the trash is accepted, so a save
- * keeps a pick of one, which readers don't see, until someone removes it.
+ * Finds the article each related guide names, following an old URL to the article that has it
+ * now, and keeps those articles from being renamed or deleted until commit. Call after the article
+ * locks: every article change takes the slug namespace lock first, so two saves can't wait on each
+ * other's picks, and no redirect can change meanwhile.
+ *
+ * Renaming a picked guide doesn't touch the articles that pick it, so an editor who had one open
+ * still sends the old slug, and the form isn't stale. Following the redirect saves the guide they
+ * picked instead of refusing every save. A guide renamed before it was ever published leaves no
+ * redirect, so that and a deleted guide are refused, and the editor is told to reload.
+ *
+ * Returns the guides' current slugs in order, without repeats or any of `selfSlugs` (the article's
+ * own slugs), which an old URL could otherwise bring back. An article in the trash is accepted, so a
+ * save keeps a pick of one, which readers don't see, until someone removes it.
  */
-async function lockRelatedGuides(client: PoolClient, relatedSlugs: string[]): Promise<ArticleActionState | null> {
-  if (!relatedSlugs.length) return null;
-  const { rows } = await client.query<{ slug: string }>(
-    "SELECT slug FROM articles WHERE slug = ANY($1::text[]) ORDER BY slug FOR KEY SHARE",
+async function lockRelatedGuides(
+  client: PoolClient,
+  relatedSlugs: string[],
+  selfSlugs: string[] = [],
+): Promise<{ relatedSlugs: string[] } | { failure: ArticleActionState }> {
+  if (!relatedSlugs.length) return { relatedSlugs };
+  const { rows } = await client.query<{ picked: string; slug: string }>(
+    `SELECT picked.slug AS picked, a.slug FROM unnest($1::text[]) AS picked(slug)
+     LEFT JOIN article_slug_redirects redirect ON redirect.old_slug = picked.slug
+     JOIN articles a ON a.slug = COALESCE(redirect.article_slug, picked.slug)
+     ORDER BY a.slug FOR KEY SHARE OF a`,
     [relatedSlugs],
   );
-  return rows.length === relatedSlugs.length
-    ? null
-    : { fieldErrors: { relatedSlugs: "A related guide was deleted. Remove it and save again." } };
+  const current = new Map(rows.map(({ picked, slug }) => [picked, slug]));
+  if (relatedSlugs.some((slug) => !current.has(slug))) {
+    return { failure: { fieldErrors: { relatedSlugs: relatedGuideGone } } };
+  }
+  const resolved = relatedSlugs.map((slug) => current.get(slug) as string);
+  return { relatedSlugs: [...new Set(resolved)].filter((slug) => !selfSlugs.includes(slug)) };
 }
 
 /** Replaces the live article's related guides with `relatedSlugs`, in that order. */
@@ -388,8 +408,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
   if (forbidden) return forbidden;
   if (!content) return saveFailed;
   const keywords = parsed.data.keywords ?? [];
-  const relatedSlugs = parsed.data.relatedSlugs ?? [];
-  const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content, keywords, relatedSlugs };
+  const submittedRelatedSlugs = parsed.data.relatedSlugs ?? [];
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
@@ -400,8 +419,10 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       if (use !== "free") return { failure: slugFailure(use) };
       const ownershipFailure = await validateOwner(client, ownerId, session.id, null);
       if (ownershipFailure) return { failure: ownershipFailure };
-      const relatedFailure = await lockRelatedGuides(client, relatedSlugs);
-      if (relatedFailure) return { failure: relatedFailure };
+      const related = await lockRelatedGuides(client, submittedRelatedSlugs, [slug]);
+      if ("failure" in related) return related;
+      const { relatedSlugs } = related;
+      const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content, keywords, relatedSlugs };
       if (await hasMissingImage(client, content.body)) return { failure: missingImage };
 
       const result = await client.query(
@@ -485,9 +506,11 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       const keywords = parsed.data.keywords ?? (draft ?? prior).keywords;
       // Related guides go through the working draft like the topics, and the same way keep the ones
       // being edited when the form leaves them out.
-      const relatedSlugs = parsed.data.relatedSlugs ?? (draft ?? prior).relatedSlugs;
-      const relatedFailure = await lockRelatedGuides(client, relatedSlugs);
-      if (relatedFailure) return { failure: relatedFailure };
+      const related = await lockRelatedGuides(
+        client, parsed.data.relatedSlugs ?? (draft ?? prior).relatedSlugs, [originalSlug, slug],
+      );
+      if ("failure" in related) return related;
+      const { relatedSlugs } = related;
       const snapshot = {
         slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText, keywords, relatedSlugs,
       };
@@ -699,10 +722,11 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
       const restoredSlug = await slugUse(client, revision.slug, slug) === "free" ? revision.slug : slug;
       // The database keeps revisions' related guides current, so each is an article; lock them as a
       // save does, and leave out the article itself, which can't be its own related guide.
-      const relatedSlugs = revision.relatedSlugs.filter((related) => related !== slug && related !== restoredSlug);
-      if (await lockRelatedGuides(client, relatedSlugs)) {
+      const related = await lockRelatedGuides(client, revision.relatedSlugs, [slug, restoredSlug]);
+      if ("failure" in related) {
         return { failure: { error: "This revision refers to a related guide that has been deleted." } };
       }
+      const { relatedSlugs } = related;
       const snapshot = { ...revision, slug: restoredSlug, relatedSlugs };
       const restoreWorkingDraft = prior.published || draft !== null;
       if (restoreWorkingDraft) {
@@ -803,7 +827,7 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
         keywords: source.keywords,
         relatedSlugs: source.relatedSlugs,
       };
-      if (await lockRelatedGuides(client, copy.relatedSlugs)) return { failure: { error: staleArticle } };
+      if ("failure" in await lockRelatedGuides(client, copy.relatedSlugs)) return { failure: { error: staleArticle } };
       const result = await client.query(
         `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, keywords, updated, author_id, last_editor_id)
          VALUES ($1, $2, $3, $4, false, $5::jsonb, $6, $7, statement_timestamp(), $8, $8)
