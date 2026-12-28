@@ -6,6 +6,8 @@ import { TRASH_RETENTION_DAYS, trashDaysLeft, trashDaysLeftLabel, trashPurgeDate
 import AdminFeedback from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
 import SiteTime from "../site-time";
+import { ColumnResizeHandle, TableView, TableViewMenu, TableViewScroll } from "../table-view";
+import { trashView } from "../table-views";
 import { PurgeArticle, RestoreArticle } from "./trash-controls";
 
 /**
@@ -40,8 +42,13 @@ function Notice({ notice }: { notice: TrashNotice }) {
   );
 }
 
-/** The Trash page's content: trashed articles with Restore and Delete permanently. */
-export function TrashView({ articles, now, notice }: { articles: TrashedArticle[]; now: Date; notice: TrashNotice }) {
+const trashColumns = trashView.columns.map(({ id }) => id);
+
+/**
+ * The Trash page's content: trashed articles with Restore and Delete permanently. Its columns can
+ * be resized (trashView); `columnView` is the view's cookie value.
+ */
+export function TrashView({ articles, now, notice, columnView = "" }: { articles: TrashedArticle[]; now: Date; notice: TrashNotice; columnView?: string }) {
   return (
     <>
       <Notice notice={notice} />
@@ -52,53 +59,60 @@ export function TrashView({ articles, now, notice }: { articles: TrashedArticle[
       </p>
       <div className={adminStyles.directory}>
         {articles.length ? (
-          <table className={adminTable.table} aria-label="Articles in the trash">
-            <thead className={adminTable.head}>
-              <tr>
-                <th scope="col" className={`${adminTable.column} w-[30%]`}>Article</th>
-                <th scope="col" className={adminTable.column}>Deleted by</th>
-                <th scope="col" className={adminTable.column}>Moved to trash</th>
-                <th scope="col" className={adminTable.column}>Deleted permanently in</th>
-                <th scope="col" className={`${adminTable.column} w-72`}>Actions</th>
-              </tr>
-            </thead>
-            <tbody className={adminTable.body}>
-              {articles.map((article) => {
-                const daysLeft = trashDaysLeft(article.deletedAt, now);
-                const target = { slug: article.slug, title: article.title, deletedToken: article.deletedToken };
-                return (
-                  <tr key={article.slug} className={adminTable.row}>
-                    <th scope="row" className={adminTable.name}>
-                      <div className="grid gap-[0.2rem]">
-                        <span className="text-[0.9375rem] font-semibold text-kb-heading">{article.title}</span>
-                        <span className={adminStyles.rowDetail}>/articles/{article.slug}</span>
-                        <span className={adminStyles.rowDetail}>{article.topicTitle}</span>
-                        <span className={adminStyles.rowDetail}>{article.wasPublished ? "Was published" : "Was a draft"}</span>
-                      </div>
-                    </th>
-                    <td data-label="Deleted by" className={adminTable.cell}>
-                      {article.deletedByName ?? <span className={adminStyles.rowDetail}>Not recorded</span>}
-                    </td>
-                    <td data-label="Moved to trash" className={adminTable.cell}>
-                      <SiteTime date={article.deletedAt} />
-                    </td>
-                    <td data-label="Deleted permanently in" className={adminTable.cell}>
-                      <DaysLeft days={daysLeft} />
-                      <span className={adminStyles.rowDetail}>
-                        <SiteTime date={trashPurgeDate(article.deletedAt)} />
-                      </span>
-                    </td>
-                    <td className={adminTable.actions}>
-                      <div className={adminTable.actionList}>
-                        <RestoreArticle {...target} />
-                        <PurgeArticle {...target} />
-                      </div>
-                    </td>
+          <TableView config={trashView} available={trashColumns} initial={columnView}>
+            <div className="flex justify-end border-b border-kb-line px-4 py-2 max-[52rem]:hidden">
+              <TableViewMenu />
+            </div>
+            <TableViewScroll className="rounded-b-xl">
+              <table className={adminTable.table} aria-label="Articles in the trash">
+                <thead className={adminTable.head}>
+                  <tr>
+                    <th scope="col" data-col="title" className={adminTable.column}>Article</th>
+                    <th scope="col" data-col="deletedby" className={`${adminTable.column} relative`}>Deleted by<ColumnResizeHandle column="deletedby" /></th>
+                    <th scope="col" data-col="deletedat" className={`${adminTable.column} relative`}>Moved to trash<ColumnResizeHandle column="deletedat" /></th>
+                    <th scope="col" data-col="purge" className={`${adminTable.column} relative`}>Deleted permanently in<ColumnResizeHandle column="purge" /></th>
+                    <th scope="col" data-col="actions" className={adminTable.column}>Actions</th>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className={adminTable.body}>
+                  {articles.map((article) => {
+                    const daysLeft = trashDaysLeft(article.deletedAt, now);
+                    const target = { slug: article.slug, title: article.title, deletedToken: article.deletedToken };
+                    return (
+                      <tr key={article.slug} className={adminTable.row}>
+                        <th scope="row" data-col="title" className={adminTable.name}>
+                          <div className="grid gap-[0.2rem]">
+                            <span className="text-[0.9375rem] font-semibold text-kb-heading">{article.title}</span>
+                            <span className={adminStyles.rowDetail}>/articles/{article.slug}</span>
+                            <span className={adminStyles.rowDetail}>{article.topicTitle}</span>
+                            <span className={adminStyles.rowDetail}>{article.wasPublished ? "Was published" : "Was a draft"}</span>
+                          </div>
+                        </th>
+                        <td data-label="Deleted by" data-col="deletedby" className={adminTable.cell}>
+                          {article.deletedByName ?? <span className={adminStyles.rowDetail}>Not recorded</span>}
+                        </td>
+                        <td data-label="Moved to trash" data-col="deletedat" className={adminTable.cell}>
+                          <SiteTime date={article.deletedAt} />
+                        </td>
+                        <td data-label="Deleted permanently in" data-col="purge" className={adminTable.cell}>
+                          <DaysLeft days={daysLeft} />
+                          <span className={adminStyles.rowDetail}>
+                            <SiteTime date={trashPurgeDate(article.deletedAt)} />
+                          </span>
+                        </td>
+                        <td data-col="actions" className={adminTable.actions}>
+                          <div className={adminTable.actionList}>
+                            <RestoreArticle {...target} />
+                            <PurgeArticle {...target} />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableViewScroll>
+          </TableView>
         ) : (
           <p className={adminStyles.emptyResults}>The trash is empty.</p>
         )}

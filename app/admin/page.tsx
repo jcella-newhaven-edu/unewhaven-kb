@@ -23,13 +23,13 @@ import { articleSortValues, hasMyReviews, myReviewCount, opensOnMyReviews, type 
 import { articleStatuses, matchesStatus, statusCounts, type ArticleStatus } from "./article-status-filters";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
-import DuplicateArticle from "./articles/duplicate-article";
-import { MoveToTrash } from "./articles/move-to-trash";
-import MarkReviewed from "./articles/mark-reviewed";
+import { ArticleRowActions } from "./article-row-actions";
 import { LastReviewedCell } from "./last-reviewed";
-import { AdminEditLink } from "./row-actions";
 import { TabLabel } from "./tab-label";
-import { compareSortValues, MobileSort, nextSort, parseSort, SortHeader, type SortColumn, type SortState } from "./table-sort";
+import { compareSortValues, directionLabel, MobileSort, nextSort, parseSort, SortHeader, type SortColumn, type SortState } from "./table-sort";
+import { ColumnResizeHandle, HiddenSortNote, TableView, TableViewMenu, TableViewScroll } from "./table-view";
+import { readTableView } from "./table-view-server";
+import { articlesView } from "./table-views";
 
 type AdminSearch = {
   error?: string | string[];
@@ -54,9 +54,10 @@ type ArticleFilters = {
   audience: "all" | ArticleAudience;
 };
 
-const columns: (SortColumn<ArticleSortKey> & { className?: string })[] = [
-  { key: "title", label: "Article", className: "w-[27%]" },
-  { key: "status", label: "Status", className: "w-[13%]" },
+// Their widths, and which of them show, come from the table's column view (articlesView).
+const columns: SortColumn<ArticleSortKey>[] = [
+  { key: "title", label: "Article" },
+  { key: "status", label: "Status" },
   { key: "author", label: "Author" },
   { key: "published", label: "First published", initialDirection: "desc" },
   { key: "updated", label: "Last edited", initialDirection: "desc" },
@@ -173,8 +174,8 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
         section="articles"
         searchParams={searchParams}
         render={async (session) => {
-          const [query, listed, feedback, views] = await Promise.all([
-            searchParams, listAdminArticles(), readArticleFeedback(), readArticleViews(),
+          const [query, listed, feedback, views, columnView] = await Promise.all([
+            searchParams, listAdminArticles(), readArticleFeedback(), readArticleViews(), readTableView(articlesView),
           ]);
           // One clock for the whole list, so the filter, its count and the chips agree.
           const now = new Date();
@@ -207,7 +208,10 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
           const audience = isArticleAudience(audienceQuery) ? audienceQuery : "all";
           const selectedAudience = audienceOptions.find(({ value }) => value === audience) ?? audienceOptions[0];
           const visibleColumns = columns.filter(({ key }) => key !== "author" || showAttribution);
+          // The columns this person can show or hide: Author is for administrators only.
+          const viewColumns = [...visibleColumns.map(({ key }) => key), "actions"];
           const sort = parseSort(query, visibleColumns, defaultSort);
+          const sortLabel = visibleColumns.find(({ key }) => key === sort.key)?.label ?? sort.key;
           const filters: ArticleFilters = { status: current, search, sort, reviewDue, owner, audience };
           const sortHref = (next: SortState<ArticleSortKey>) => listHref({ ...filters, sort: next });
           const returnQuery = articleListQuery(filters, keepAll);
@@ -240,7 +244,9 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
               )}
               {query.reviewed === "1" && <AdminFeedback status="success" className="mb-5 max-w-3xl">Review recorded.</AdminFeedback>}
               <ClearNoticeQuery names={["trashed", "reviewed"]} />
-              <div className={adminStyles.directory}>
+              {/* The column view (articlesView) is for the table layout: from 52rem. Phone cards keep
+                  their own short set of details, so the Columns button and resize handles hide there. */}
+              <TableView config={articlesView} available={viewColumns} initial={columnView.raw} className={adminStyles.directory}>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-kb-line px-4 py-3.5 max-[42rem]:p-3">
                   <nav aria-label="Publication status" className="flex flex-wrap gap-1 rounded-[0.625rem] border border-kb-line bg-kb-panel p-1">
                     {articleStatuses.map(({ value, label }) => (
@@ -332,104 +338,98 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     </SearchField>
                     <Button type="submit" variant="secondary" size="sm">Search</Button>
                   </form>
+                  {!!entries.length && <div className="max-[52rem]:hidden"><TableViewMenu /></div>}
                 </div>
 
                 {!!entries.length && <MobileSort columns={visibleColumns} active={sort} hrefFor={sortHref} />}
                 {entries.length ? (
-                  <table className={adminTable.table} aria-label="Articles">
-                    <thead className={adminTable.head}>
-                      <tr>
-                        {visibleColumns.map((column) => (
-                          <SortHeader key={column.key} column={column} active={sort} href={sortHref(nextSort(column, sort))} className={column.className} />
-                        ))}
-                        {/* Wide enough for an administrator's four icon actions on one line. */}
-                        <th scope="col" className={`${adminTable.column} w-46`}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className={adminTable.body}>
-                      {entries.map((article) => {
-                        const href = `/admin/articles/${encodeURIComponent(article.slug)}`;
-                        const { edited, editorName, editorId } = latestArticleEdit(article);
-                        return (
-                          <tr key={article.slug} className={adminTable.row}>
-                            <th scope="row" className={adminTable.name}>
-                              <div className="grid gap-[0.2rem]">
-                                <Link href={href} className={adminStyles.rowLink} prefetch={false}>
-                                  {article.title}
-                                </Link>
-                                <span className={adminStyles.rowDetail}>
-                                  {article.topics.length ? article.topics.map(({ title }) => title).join(" · ") : article.topicTitle}
-                                </span>
-                                {/* The live article's, which readers see; a working draft may change it. */}
-                                {article.audience !== "everyone" && (
-                                  <span className={adminStyles.rowDetail}>Audience: {audienceName(article.audience)}</span>
-                                )}
-                                {article.workingDraftUpdated && <span className={adminStyles.rowDetail}>Working draft</span>}
-                                {article.reviewRequest && <SubmissionDetail request={article.reviewRequest} />}
-                                {article.ownerName && <span className={adminStyles.rowDetail}>Owner {article.ownerName}</span>}
-                                {article.reviewDueOn && (
-                                  <span className={adminStyles.rowDetail}>
-                                    {article.reviewDue ? "Review due " : "Review on "}
-                                    <time dateTime={article.reviewDueOn}>{shortDate.format(new Date(article.reviewDueOn))}</time>
-                                  </span>
-                                )}
-                              </div>
-                            </th>
-                            <td className={adminTable.plainCell}>
-                              <ArticleStatusChips
-                                published={article.published}
-                                reviewState={article.reviewState}
-                                submission={submissionState(article.reviewRequest)}
-                              />
-                            </td>
-                            <ArticleEditCells
-                              authorName={article.authorName}
-                              authorId={article.authorId}
-                              publishedAt={article.publishedAt}
-                              edited={edited}
-                              editorName={editorName}
-                              editorId={editorId}
-                              showAttribution={showAttribution}
-                              sortedByPublished={sort.key === "published"}
-                            />
-                            <LastReviewedCell
-                              reviewedAt={article.lastReviewedAt}
-                              reviewerName={article.lastReviewerName}
-                              showAttribution={showAttribution}
-                            />
-                            <ArticleViewsCell views={article.views} />
-                            <td className={adminTable.actions}>
-                              <div className={adminTable.actionList}>
-                                <AdminEditLink href={href} title={article.title} />
-                                {approver && (
-                                  <MarkReviewed
-                                    key={article.reviewToken}
+                  <>
+                    <HiddenSortNote column={sort.key} label={sortLabel} direction={directionLabel(sort.direction)} />
+                    <TableViewScroll className="rounded-b-xl">
+                      <table className={adminTable.table} aria-label="Articles">
+                        <thead className={adminTable.head}>
+                          <tr>
+                            {visibleColumns.map((column) => (
+                              <SortHeader key={column.key} col={column.key} column={column} active={sort} href={sortHref(nextSort(column, sort))}>
+                                <ColumnResizeHandle column={column.key} />
+                              </SortHeader>
+                            ))}
+                            <th scope="col" data-col="actions" className={adminTable.column}>Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className={adminTable.body}>
+                          {entries.map((article) => {
+                            const href = `/admin/articles/${encodeURIComponent(article.slug)}`;
+                            const { edited, editorName, editorId } = latestArticleEdit(article);
+                            return (
+                              <tr key={article.slug} className={adminTable.row}>
+                                <th scope="row" data-col="title" className={adminTable.name}>
+                                  <div className="grid gap-[0.2rem]">
+                                    <Link href={href} className={adminStyles.rowLink} prefetch={false}>
+                                      {article.title}
+                                    </Link>
+                                    <span className={adminStyles.rowDetail}>
+                                      {article.topics.length ? article.topics.map(({ title }) => title).join(" · ") : article.topicTitle}
+                                    </span>
+                                    {/* The live article's, which readers see; a working draft may change it. */}
+                                    {article.audience !== "everyone" && (
+                                      <span className={adminStyles.rowDetail}>Audience: {audienceName(article.audience)}</span>
+                                    )}
+                                    {article.workingDraftUpdated && <span className={adminStyles.rowDetail}>Working draft</span>}
+                                    {article.reviewRequest && <SubmissionDetail request={article.reviewRequest} />}
+                                    {article.ownerName && <span className={adminStyles.rowDetail}>Owner {article.ownerName}</span>}
+                                    {article.reviewDueOn && (
+                                      <span className={adminStyles.rowDetail}>
+                                        {article.reviewDue ? "Review due " : "Review on "}
+                                        <time dateTime={article.reviewDueOn}>{shortDate.format(new Date(article.reviewDueOn))}</time>
+                                      </span>
+                                    )}
+                                  </div>
+                                </th>
+                                <td data-col="status" className={adminTable.plainCell}>
+                                  <ArticleStatusChips
+                                    published={article.published}
+                                    reviewState={article.reviewState}
+                                    submission={submissionState(article.reviewRequest)}
+                                  />
+                                </td>
+                                <ArticleEditCells
+                                  authorName={article.authorName}
+                                  authorId={article.authorId}
+                                  publishedAt={article.publishedAt}
+                                  edited={edited}
+                                  editorName={editorName}
+                                  editorId={editorId}
+                                  showAttribution={showAttribution}
+                                  sortedByPublished={sort.key === "published"}
+                                />
+                                <LastReviewedCell
+                                  reviewedAt={article.lastReviewedAt}
+                                  reviewerName={article.lastReviewerName}
+                                  showAttribution={showAttribution}
+                                />
+                                <ArticleViewsCell views={article.views} />
+                                <td data-col="actions" className={adminTable.actions}>
+                                  <ArticleRowActions
                                     slug={article.slug}
                                     title={article.title}
+                                    sourceTitle={article.workingDraftTitle ?? article.title}
+                                    published={article.published}
                                     updatedToken={article.updatedToken}
                                     reviewToken={article.reviewToken}
+                                    draftToken={article.workingDraftToken ?? ""}
                                     returnQuery={returnQuery}
+                                    canReview={approver}
+                                    canTrash={showAttribution}
                                   />
-                                )}
-                                <DuplicateArticle
-                                  compact
-                                  slug={article.slug}
-                                  title={article.title}
-                                  sourceTitle={article.workingDraftTitle ?? article.title}
-                                  published={article.published}
-                                  updatedToken={article.updatedToken}
-                                  draftToken={article.workingDraftToken ?? ""}
-                                />
-                                {showAttribution && (
-                                  <MoveToTrash compact slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </TableViewScroll>
+                  </>
                 ) : (
                   <div className={adminStyles.emptyResults}>
                     <p>{search
@@ -452,7 +452,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     {!search && !myReviews && owner === "all" && audience !== "all" && <Link className={adminStyles.backLink} href={listHref({ ...filters, audience: "all" })} prefetch={false}>Clear audience filter</Link>}
                   </div>
                 )}
-              </div>
+              </TableView>
               <ArticleFeedbackReport feedback={feedback} views={views} />
             </>
           );

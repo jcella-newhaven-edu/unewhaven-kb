@@ -2,37 +2,38 @@
 
 import { useActionState } from "react";
 import { Button, Description, FieldError, Input, Label, Modal, TextField } from "@heroui/react";
-import { CheckBadgeIcon } from "@heroicons/react/24/outline";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
-import { RowActionTooltip } from "../row-actions";
 
 const markReviewed = keepFormOnFailure(markArticleReviewed);
 
+/**
+ * The Mark reviewed dialog, opened from an Articles dashboard row's More actions menu (isOpen and
+ * onOpenChange). It asks for the next review date, which may be left blank.
+ */
 export default function MarkReviewed({
   slug,
   title,
   updatedToken,
   reviewToken,
   returnQuery,
+  isOpen,
+  onOpenChange,
 }: {
   slug: string;
   title: string;
   updatedToken: string;
   reviewToken: string;
   returnQuery: string;
+  isOpen: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const [result, review, pending] = useActionState(markReviewed, {});
   const dateError = result.fieldErrors?.reviewDueOn;
 
   return (
-    <Modal>
-      <RowActionTooltip label="Mark reviewed">
-        <Button type="button" size="sm" variant="outline" isIconOnly aria-label={`Mark ${title} reviewed`} className={`${adminStyles.rowAction} ${adminStyles.rowActionIcon}`}>
-          <CheckBadgeIcon aria-hidden="true" />
-        </Button>
-      </RowActionTooltip>
+    <Modal isOpen={isOpen} onOpenChange={onOpenChange}>
       <Modal.Backdrop isDismissable={!pending} isKeyboardDismissDisabled={pending}>
         <Modal.Container>
           <Modal.Dialog>

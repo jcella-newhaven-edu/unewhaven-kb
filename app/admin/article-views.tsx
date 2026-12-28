@@ -12,7 +12,7 @@ const count = new Intl.NumberFormat("en-US");
  */
 export function ArticleViewsCell({ views }: { views: ArticleViewCounts | null }) {
   return (
-    <td data-label="Views (30 days)" className={adminTable.cell}>
+    <td data-label="Views (30 days)" data-col="views" className={adminTable.cell}>
       {views ? (
         <>
           <span className="tabular-nums">{count.format(views.total)}</span>

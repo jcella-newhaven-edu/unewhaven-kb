@@ -1,9 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminArticleSummary } from "@/lib/admin/articles";
 import type { AdminSession } from "@/lib/admin/auth";
+import { forgetTableViewChoices } from "@/app/admin/table-view";
 import { axeViolations } from "./axe";
 
 // The Articles dashboard, rendered with its data mocked: AdminGate's render callback is called
@@ -13,6 +14,12 @@ const data = vi.hoisted(() => ({
   articles: [] as AdminArticleSummary[],
   // Null makes the view count query fail.
   views: new Map<string, { total: number; recent: number }>() as Map<string, { total: number; recent: number }> | null,
+  // The browser's cookies, as the server reads them.
+  cookies: new Map<string, string>(),
+}));
+
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => data.cookies.has(name) ? { name, value: data.cookies.get(name)! } : undefined }),
 }));
 
 vi.mock("@/lib/admin/articles", async (importOriginal) => ({
@@ -109,7 +116,9 @@ const myReviews = () => screen.getByRole("link", { name: /^My reviews/ });
 const dueForReview = () => screen.getByRole("link", { name: /^Due for review/ });
 
 beforeEach(() => {
+  forgetTableViewChoices();
   data.views = new Map();
+  data.cookies = new Map();
   data.articles = [
     article("mine-overdue", { ...ownedBy(pat, overdue), lastReviewedAt: new Date("2025-01-10T15:00:00Z") }),
     article("mine-upcoming", ownedBy(pat, upcoming)),
@@ -262,21 +271,125 @@ describe("the Articles dashboard's Duplicate row action", () => {
     ];
   });
 
-  it.each([["student workers", sam], ["editors", pat], ["administrators", alex]])("is offered to %s on every row", async (_name, session) => {
+  it.each([["student workers", sam], ["editors", pat], ["administrators", alex]])("is offered to %s on every row, in its More actions menu", async (_name, session) => {
+    const user = userEvent.setup();
     await renderDashboard({ owner: "all" }, session);
-    expect(screen.getAllByRole("button", { name: /^Duplicate / }).map((button) => button.getAttribute("aria-label")))
-      .toEqual(["Duplicate Article live", "Duplicate Article drafted"]);
+    expect(screen.getAllByRole("button", { name: /^More actions for / }).map((button) => button.getAttribute("aria-label")))
+      .toEqual(["More actions for Article live", "More actions for Article drafted"]);
+    for (const name of ["Article live", "Article drafted"]) {
+      await user.click(screen.getByRole("button", { name: `More actions for ${name}` }));
+      const menu = await screen.findByRole("menu", { name: `More actions for ${name}` });
+      expect(within(menu).getByRole("menuitem", { name: "Duplicate" })).toBeTruthy();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    }
   });
 
   it("copies the working draft when there is one, naming the copy after its title", async () => {
     const user = userEvent.setup();
     await renderDashboard({ owner: "all" }, sam);
 
-    await user.click(screen.getByRole("button", { name: "Duplicate Article drafted" }));
+    await user.click(screen.getByRole("button", { name: "More actions for Article drafted" }));
+    await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Duplicate" }));
     const dialog = await waitFor(() => screen.getByRole("alertdialog", { name: "Duplicate this article?" }));
     expect(dialog.textContent).toContain("This copies the working draft of Article drafted into a new private draft called Drafted title (copy)");
     expect((dialog.querySelector("input[name=draftToken]") as HTMLInputElement).value).toBe("2026-12-02T15:00:00.000000Z");
     expect(await axeViolations(dialog)).toEqual([]);
+  });
+});
+
+describe("the Articles dashboard's row actions", () => {
+  beforeEach(() => {
+    data.articles = [article("live"), article("draft", { published: false })];
+  });
+
+  const menuItems = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(screen.getByRole("button", { name: `More actions for ${name}` }));
+    const menu = await screen.findByRole("menu");
+    const items = within(menu).getAllByRole("menuitem").map((item) => item.textContent);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    return items;
+  };
+
+  it("shows Edit on every row, with the rest in More actions by role", async () => {
+    const user = userEvent.setup();
+    await renderDashboard({ owner: "all" }, alex);
+    expect(screen.getByRole("link", { name: "Edit Article live" }).getAttribute("href")).toBe("/admin/articles/live");
+    expect(await menuItems(user, "Article live")).toEqual(["Mark reviewed", "Duplicate", "View live page", "Move to trash"]);
+    expect(await menuItems(user, "Article draft")).toEqual(["Mark reviewed", "Duplicate", "Move to trash"]);
+    cleanup();
+
+    await renderDashboard({ owner: "all" }, pat);
+    expect(await menuItems(user, "Article live")).toEqual(["Mark reviewed", "Duplicate", "View live page"]);
+    cleanup();
+
+    await renderDashboard({ owner: "all" }, sam);
+    expect(await menuItems(user, "Article live")).toEqual(["Duplicate", "View live page"]);
+  });
+});
+
+describe("the Articles dashboard's column view", () => {
+  beforeEach(() => {
+    data.articles = [article("one"), article("two")];
+  });
+
+  const viewStyle = (container: HTMLElement) => container.querySelector('[data-table-view="articles"] style')?.textContent ?? "";
+
+  it("shows every column at its default width without a cookie", async () => {
+    const { container } = await renderDashboard({ owner: "all" }, alex);
+    expect(viewStyle(container)).not.toContain("display:none");
+    expect(viewStyle(container)).toContain('th[data-col="status"]{width:132px}');
+    // Every cell of a column carries its id, so hiding the column hides the cells too.
+    expect(container.querySelectorAll('[data-col="views"]')).toHaveLength(3);
+    expect(container.querySelectorAll('[data-col="title"]')).toHaveLength(3);
+  });
+
+  it("renders the view from the cookie on the first render", async () => {
+    data.cookies.set("kb-admin-articles-view", "v1.h-author-views.w-status:200");
+    const { container } = await renderDashboard({ owner: "all" }, alex);
+    const css = viewStyle(container);
+    expect(css).toContain('[data-col="author"]{display:none}');
+    expect(css).toContain('[data-col="views"]{display:none}');
+    expect(css).toContain('th[data-col="status"]{width:200px}');
+  });
+
+  it("ignores a cookie it can't read", async () => {
+    data.cookies.set("kb-admin-articles-view", "v9.h-title-status");
+    const { container } = await renderDashboard({ owner: "all" }, alex);
+    expect(viewStyle(container)).not.toContain("display:none");
+  });
+
+  it("offers Author in the Columns menu only to administrators, and never lets Article be hidden", async () => {
+    const user = userEvent.setup();
+    await renderDashboard({ owner: "all" }, pat);
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    const panel = await screen.findByRole("dialog", { name: "Columns" });
+    const boxes = within(panel).getAllByRole("checkbox");
+    expect(boxes.map((box) => box.closest("label")?.textContent)).toEqual([
+      "Article (always shown)", "Status", "First published", "Last edited", "Last reviewed", "Views (30 days)",
+    ]);
+    expect((boxes[0] as HTMLInputElement).disabled).toBe(true);
+    expect(await axeViolations(panel)).toEqual([]);
+  });
+
+  it("hides a column from the Columns menu at once, and keeps the sort with a note when the sorted column goes", async () => {
+    const user = userEvent.setup();
+    const { container } = await renderDashboard({ owner: "all", sort: "views", dir: "desc" }, alex);
+    expect(screen.queryByText(/That column is hidden/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Columns" })).getByRole("checkbox", { name: "Views (30 days)" }));
+    expect(viewStyle(container)).toContain('[data-col="views"]{display:none}');
+    expect(screen.getByText(/Sorted by Views \(30 days\), descending\. That column is hidden\./)).toBeTruthy();
+    // The rows keep the sort; the header is hidden with its column.
+    expect(screen.queryByRole("columnheader", { name: /Views/ })).toBeNull();
+    expect(container.querySelector('th[data-col="views"]')?.getAttribute("aria-sort")).toBe("descending");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Show Views (30 days)" }));
+    expect(viewStyle(container)).not.toContain("display:none");
+    expect(screen.queryByText(/That column is hidden/)).toBeNull();
   });
 });
 

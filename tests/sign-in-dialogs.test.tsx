@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MoveToTrash } from "@/app/admin/articles/move-to-trash";
 import DiscardDraft from "@/app/admin/articles/discard-draft";
@@ -30,6 +30,17 @@ const expired = { error: "Sign in with an editorial account to change articles."
 const refused = { error: "Someone else changed this article. Reload it and try again." };
 const article = { slug: "vpn", title: "Connect to the VPN", updatedToken: "1" };
 
+// Mark reviewed has no button of its own: a row's More actions menu opens it.
+function MarkReviewedOpener() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>Open Mark reviewed</button>
+      <MarkReviewed {...article} reviewToken="1" returnQuery="" isOpen={open} onOpenChange={setOpen} />
+    </>
+  );
+}
+
 const dialogs: [string, keyof typeof actions, () => ReactElement, string, string, string][] = [
   ["Move to trash", "trashArticle", () => <MoveToTrash {...article} />, "Move to trash", "Move to trash", "try again"],
   [
@@ -51,8 +62,8 @@ const dialogs: [string, keyof typeof actions, () => ReactElement, string, string
   [
     "Mark reviewed",
     "markArticleReviewed",
-    () => <MarkReviewed {...article} reviewToken="1" returnQuery="" />,
-    "Mark Connect to the VPN reviewed",
+    () => <MarkReviewedOpener />,
+    "Open Mark reviewed",
     "Mark reviewed",
     "mark it reviewed again",
   ],

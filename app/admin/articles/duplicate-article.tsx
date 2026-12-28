@@ -2,12 +2,9 @@
 
 import { useActionState } from "react";
 import { AlertDialog, Button } from "@heroui/react";
-import { DocumentDuplicateIcon } from "@heroicons/react/24/outline";
 import { duplicateArticle } from "@/lib/admin/article-actions";
 import { duplicateSource, duplicateSourceLabel, duplicateTitle } from "@/lib/admin/article-duplicate";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
-import { adminStyles as styles } from "../admin-styles";
-import { RowActionTooltip } from "../row-actions";
 
 const duplicate = keepFormOnFailure(duplicateArticle);
 
@@ -24,7 +21,8 @@ export default function DuplicateArticle({
   published,
   updatedToken,
   draftToken = "",
-  compact = false,
+  isOpen,
+  onOpenChange,
   hasUnsavedChanges = false,
   disabled = false,
 }: {
@@ -35,8 +33,12 @@ export default function DuplicateArticle({
   published: boolean;
   updatedToken: string;
   draftToken?: string;
-  /** The icon-only row action of the Articles dashboard. */
-  compact?: boolean;
+  /**
+   * Given on the Articles dashboard, where the row's More actions menu opens the dialog: it then
+   * has no button of its own.
+   */
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** In the editor: edits that aren't saved, which the copy doesn't include. */
   hasUnsavedChanges?: boolean;
   disabled?: boolean;
@@ -45,23 +47,8 @@ export default function DuplicateArticle({
   const source = duplicateSourceLabel(duplicateSource({ published, hasWorkingDraft: !!draftToken }));
 
   return (
-    <AlertDialog>
-      {compact ? (
-        <RowActionTooltip label="Duplicate">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            isIconOnly
-            aria-label={`Duplicate ${title}`}
-            className={`${styles.rowAction} ${styles.rowActionIcon}`}
-          >
-            <DocumentDuplicateIcon aria-hidden="true" />
-          </Button>
-        </RowActionTooltip>
-      ) : (
-        <Button type="button" variant="secondary" isDisabled={disabled}>Duplicate</Button>
-      )}
+    <AlertDialog isOpen={isOpen} onOpenChange={onOpenChange}>
+      {isOpen === undefined && <Button type="button" variant="secondary" isDisabled={disabled}>Duplicate</Button>}
       <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>
         <AlertDialog.Container>
           <AlertDialog.Dialog>

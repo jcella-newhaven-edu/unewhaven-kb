@@ -11,7 +11,7 @@ type LastReview = { reviewedAt: Date | null; reviewerName: string | null };
 /** The dashboard row's Last reviewed cell, labelled on phone cards like the other dates. */
 export function LastReviewedCell({ reviewedAt, reviewerName, showAttribution }: LastReview & { showAttribution: boolean }) {
   return (
-    <td data-label="Last reviewed" className={adminTable.cell}>
+    <td data-label="Last reviewed" data-col="reviewed" className={adminTable.cell}>
       {reviewedAt ? (
         <>
           <time dateTime={reviewedAt.toISOString()}>{siteDate.format(reviewedAt)}</time>

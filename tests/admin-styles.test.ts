@@ -50,8 +50,14 @@ describe("admin form and table styles", () => {
     for (const [file, source] of files) {
       const cells = [...source.matchAll(/className=\{adminTable\.actions\}>\s*\n\s*(<[^\n]*)/g)];
       expect(cells.length, file).toBeGreaterThan(0);
-      for (const [, next] of cells) expect(next, file).toBe("<div className={adminTable.actionList}>");
+      for (const [, next] of cells) {
+        // The Articles dashboard's row actions are a component, which renders the same row.
+        if (next === "<ArticleRowActions") continue;
+        expect(next, file).toBe("<div className={adminTable.actionList}>");
+      }
     }
+    const rowActions = readFileSync(new URL("../app/admin/article-row-actions.tsx", import.meta.url), "utf8");
+    expect(rowActions).toContain("<div className={adminTable.actionList}>");
   });
 
   it("marks the current tab like HeroUI's selected tab, without an outline, on the Articles status tabs", () => {

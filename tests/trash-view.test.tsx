@@ -166,9 +166,12 @@ describe("MoveToTrash", () => {
     expect(dialog.textContent).toContain("Your unsaved edits in this editor will be lost.");
   });
 
-  it("names the article on the compact list button", async () => {
-    const { container } = render(<MoveToTrash compact slug="vpn" title="Connect to the VPN" updatedToken="2026-12-01T15:30:00.000000Z" />);
-    expect(screen.getByRole("button", { name: "Move Connect to the VPN to the trash" })).toBeTruthy();
-    expect(await axeViolations(container)).toEqual([]);
+  it("has no button of its own when a menu opens it, and opens when told to", async () => {
+    const { rerender } = render(<MoveToTrash slug="vpn" title="Connect to the VPN" updatedToken="2026-12-01T15:30:00.000000Z" isOpen={false} onOpenChange={() => {}} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(<MoveToTrash slug="vpn" title="Connect to the VPN" updatedToken="2026-12-01T15:30:00.000000Z" isOpen onOpenChange={() => {}} />);
+    const dialog = await waitFor(() => screen.getByRole("alertdialog"));
+    expect(within(dialog).getByRole("heading").textContent).toBe("Move this article to the trash?");
+    expect(await axeViolations(dialog)).toEqual([]);
   });
 });

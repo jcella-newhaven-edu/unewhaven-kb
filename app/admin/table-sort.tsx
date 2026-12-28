@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDownIcon, ArrowUpIcon, ArrowsUpDownIcon } from "@heroicons/react/24/outline";
 import { Button, Dropdown } from "@heroui/react";
@@ -46,20 +47,28 @@ export function compareSortValues(a: string | number | null, b: string | number 
   return direction === "asc" ? comparison : -comparison;
 }
 
-function directionLabel(direction: SortDirection) {
+export function directionLabel(direction: SortDirection) {
   return direction === "asc" ? "ascending" : "descending";
 }
 
+/**
+ * A sortable column header. `col` names the column for a custom column view (data-col), and
+ * children go after the sort link: a ColumnResizeHandle, which the header holds in place.
+ */
 export function SortHeader({
   column,
   active,
   href,
   className = "",
+  col,
+  children,
 }: {
   column: SortColumn;
   active: SortState;
   href: string;
   className?: string;
+  col?: string;
+  children?: ReactNode;
 }) {
   const isActive = column.key === active.key;
   const Icon = isActive
@@ -67,7 +76,7 @@ export function SortHeader({
     : ArrowsUpDownIcon;
 
   return (
-    <th scope="col" aria-sort={isActive ? directionLabel(active.direction) : undefined} className={`${adminTable.column} ${className}`}>
+    <th scope="col" data-col={col} aria-sort={isActive ? directionLabel(active.direction) : undefined} className={`${adminTable.column} relative ${className}`}>
       <span className="min-[52rem]:hidden">{column.label}</span>
       <Link
         href={href}
@@ -78,6 +87,7 @@ export function SortHeader({
         <span className="min-w-0">{column.label}</span>
         <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${isActive ? "text-link" : "text-kb-muted"}`} />
       </Link>
+      {children}
     </th>
   );
 }

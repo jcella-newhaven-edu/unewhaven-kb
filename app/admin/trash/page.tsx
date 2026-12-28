@@ -4,6 +4,8 @@ import { listTrashedArticles } from "@/lib/admin/trash";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { ClearNoticeQuery } from "../clear-notice-query";
 import { AdminGate, AdminHeader, AdminPage } from "../shell";
+import { readTableView } from "../table-view-server";
+import { trashView } from "../table-views";
 import { TrashView, type TrashNotice } from "./trash-view";
 
 export const metadata: Metadata = { title: "Trash" };
@@ -21,12 +23,12 @@ export default function AdminTrash({ searchParams }: { searchParams: Promise<Tra
       <AdminGate section="trash" render={async (session) => {
         // Administrators only; listTrashedArticles() and the actions check again.
         if (session.role !== "admin") redirect("/admin");
-        const [articles, query] = await Promise.all([listTrashedArticles(), searchParams]);
+        const [articles, query, columnView] = await Promise.all([listTrashedArticles(), searchParams, readTableView(trashView)]);
 
         return (
           <>
             <AdminHeader title="Trash" />
-            <TrashView articles={articles} now={new Date()} notice={noticeFor(query)} />
+            <TrashView articles={articles} now={new Date()} notice={noticeFor(query)} columnView={columnView.raw} />
             <ClearNoticeQuery names={["restored", "purged"]} />
           </>
         );
