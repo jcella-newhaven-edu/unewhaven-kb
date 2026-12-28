@@ -10,7 +10,7 @@ import { AdminGate, AdminHeader, AdminPage } from "../shell";
 export const metadata: Metadata = { title: "Search insights" };
 
 // Text links rather than row buttons: they open other pages. Tall enough to tap on phones.
-const rowLink = `${adminStyles.backLink} inline-flex min-h-8 items-center max-[52rem]:min-h-11`;
+const rowLink = `${adminStyles.backLink} inline-flex min-h-8 items-center max-table:min-h-11`;
 
 export default function AdminSearchInsights() {
   return (

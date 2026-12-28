@@ -16,7 +16,7 @@ import { ResultsHeading, SearchFormElement, SearchResultsLink } from "./search-f
 export const metadata: Metadata = { title: "Search" };
 
 // 44 pixels tall on phones, where it is a target of its own at the end of its line.
-const audienceLink = `rounded-sm font-[650] text-link underline underline-offset-4 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center ${browseFocus}`;
+const audienceLink = `rounded-sm font-bold text-link underline underline-offset-4 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center ${browseFocus}`;
 const note = "mt-1.5 max-w-[75ch] text-sm leading-normal text-kb-muted";
 
 // The search text as it is searched. A typed or shared link skips the form's server action, so the
@@ -82,7 +82,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   if (found.allTopicsCount === 0) {
     return (
       <>
-        <ResultsHeading key={key} describedBy={describedBy} className={`mt-8 max-w-[50.625rem] rounded-sm text-2xl leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading wrap-anywhere ${browseFocus}`}>
+        <ResultsHeading key={key} describedBy={describedBy} className={`mt-8 max-w-[50.625rem] rounded-sm text-2xl leading-tight font-extrabold tracking-[-0.045em] text-kb-heading wrap-anywhere ${browseFocus}`}>
           No articles{forWhom} match “{query}”
         </ResultsHeading>
         {notice}
@@ -106,11 +106,11 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   const filterSummary = `${found.audience === "all" ? "All audiences" : audienceLabel}, ${topic ? topic.title : "all topics"}`;
 
   return (
-    <div className="mt-8 grid items-start gap-x-10 max-[64rem]:mt-6 min-[64rem]:grid-cols-[15.5rem_minmax(0,1fr)] max-[66.875rem]:gap-x-7 max-[66.875rem]:min-[64rem]:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="mt-8 grid items-start gap-x-10 max-lg:mt-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] max-wide:gap-x-7 max-wide:lg:grid-cols-[13rem_minmax(0,1fr)]">
       <RefineColumn {...refine} />
       <div className="min-w-0">
         <FiltersDisclosure {...refine} activeCount={activeFilterCount(found.audience, topic?.slug ?? null)} summary={filterSummary} />
-        <ResultsHeading key={key} describedBy={describedBy} className={`max-w-[75ch] rounded-sm text-base leading-[1.4] font-[680] text-kb-heading wrap-anywhere ${browseFocus}`}>
+        <ResultsHeading key={key} describedBy={describedBy} className={`max-w-[75ch] rounded-sm text-base leading-snug font-bold text-kb-heading wrap-anywhere ${browseFocus}`}>
           {shown.length === 0
             ? `No articles${forWhom} match “${query}”`
             : hasMore

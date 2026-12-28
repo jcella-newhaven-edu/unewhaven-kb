@@ -109,11 +109,11 @@ export default function AdminTopics({
                         return (
                           <tr
                             key={topic.slug}
-                            className={`${adminTable.row} ${depth ? "max-[52rem]:ps-[calc(1rem+var(--topic-depth)*1.75rem)]" : ""}`}
+                            className={`${adminTable.row} ${depth ? "max-table:ps-[calc(1rem+var(--topic-depth)*1.75rem)]" : ""}`}
                             style={depth ? indent : undefined}
                           >
                             <th scope="row" className={adminTable.name}>
-                              <div className={`flex items-start gap-2.5 ${depth ? "min-[52rem]:ps-[calc(var(--topic-depth)*1.75rem)]" : ""}`}>
+                              <div className={`flex items-start gap-2.5 ${depth ? "table:ps-[calc(var(--topic-depth)*1.75rem)]" : ""}`}>
                                 {/* The Parent topic column names the parent for screen readers. */}
                                 {depth > 0 && <ArrowTurnDownRightIcon aria-hidden="true" className="-ms-6.5 mt-2 size-4 shrink-0 text-kb-muted" />}
                                 <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-kb-highlight text-kb-heading">

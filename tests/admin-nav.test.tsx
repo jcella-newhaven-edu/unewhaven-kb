@@ -122,7 +122,7 @@ describe("the current page", () => {
       "aria-[current=page]:font-bold",
       "aria-[current=page]:text-kb-heading",
       // A step darker inside the phone menu's shaded panel.
-      "max-[64rem]:aria-[current=page]:bg-kb-line",
+      "max-lg:aria-[current=page]:bg-kb-line",
     ]));
     for (const link of links) {
       // Never an edge bar, a border, an inset shadow or a line under it.
@@ -149,14 +149,14 @@ describe("the menu's layout", () => {
     const { container } = renderFrame();
 
     const frame = container.querySelector("[data-admin-frame]")!;
-    expect(classes(frame)).toEqual(expect.arrayContaining(["min-[64rem]:grid", "min-[64rem]:grid-cols-[14rem_minmax(0,1fr)]"]));
+    expect(classes(frame)).toEqual(expect.arrayContaining(["lg:grid", "lg:grid-cols-[14rem_minmax(0,1fr)]"]));
     const [column, page] = Array.from(frame.children);
     expect(column.contains(menu())).toBe(true);
     expect(page.textContent).toContain("Page content");
     expect(classes(page)).toContain("min-w-0");
-    const sticky = menu().closest("[class*='min-[64rem]:sticky']")!;
+    const sticky = menu().closest("[class*='lg:sticky']")!;
     expect(sticky).toBeTruthy();
-    expect(classes(sticky)).toEqual(expect.arrayContaining(["min-[64rem]:overflow-y-auto", "min-[64rem]:max-h-[calc(100dvh-var(--kb-header-height)-3rem)]"]));
+    expect(classes(sticky)).toEqual(expect.arrayContaining(["lg:overflow-y-auto", "lg:max-h-[calc(100dvh-var(--kb-header-height)-3rem)]"]));
   });
 
   it("widens the site's frame to 88rem on admin pages from 64rem, header and footer included", () => {
@@ -182,13 +182,13 @@ describe("the menu's layout", () => {
     expect(signOut.closest("form")!.getAttribute("action")).toBe("/api/admin/auth/logout");
     expect(signOut.closest("form")!.getAttribute("method")).toBe("post");
     // 44 pixels where the menu is the phone and tablet panel, and on touch screens.
-    expect(classes(signOut)).toEqual(expect.arrayContaining(["max-[64rem]:min-h-11", "pointer-coarse:min-h-11"]));
+    expect(classes(signOut)).toEqual(expect.arrayContaining(["max-lg:min-h-11", "pointer-coarse:min-h-11"]));
   });
 
   it("gives every link a 44 pixel row below 64rem and on touch screens", () => {
     renderFrame();
-    for (const link of within(menu()).getAllByRole("link")) expect(classes(link)).toEqual(expect.arrayContaining(["max-[64rem]:min-h-11", "pointer-coarse:min-h-11"]));
-    expect(classes(menuButton())).toEqual(expect.arrayContaining(["min-h-12", "min-[64rem]:hidden"]));
+    for (const link of within(menu()).getAllByRole("link")) expect(classes(link)).toEqual(expect.arrayContaining(["max-lg:min-h-11", "pointer-coarse:min-h-11"]));
+    expect(classes(menuButton())).toEqual(expect.arrayContaining(["min-h-12", "lg:hidden"]));
   });
 });
 
@@ -202,7 +202,7 @@ describe("the phone and tablet Menu button", () => {
     expect(menuButton().textContent).toBe("Menu, current page: Search insights");
     expect(panel().contains(menu())).toBe(true);
     // Hidden only below 64rem, where the button shows; always shown beside the page from 64rem.
-    expect(classes(panel())).toContain("max-[64rem]:hidden");
+    expect(classes(panel())).toContain("max-lg:hidden");
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -211,12 +211,12 @@ describe("the phone and tablet Menu button", () => {
 
     fireEvent.click(menuButton());
     expect(menuButton().getAttribute("aria-expanded")).toBe("true");
-    expect(classes(panel())).not.toContain("max-[64rem]:hidden");
+    expect(classes(panel())).not.toContain("max-lg:hidden");
     expect(await axeViolations(container)).toEqual([]);
 
     fireEvent.click(menuButton());
     expect(menuButton().getAttribute("aria-expanded")).toBe("false");
-    expect(classes(panel())).toContain("max-[64rem]:hidden");
+    expect(classes(panel())).toContain("max-lg:hidden");
   });
 
   it("closes on Escape and puts focus back on the button", () => {
@@ -259,7 +259,7 @@ describe("collapsing the menu", () => {
   const menuCookie = () => document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("kb-admin-menu="));
   // A window 64rem or wider, where the menu is the column beside the page, or a narrower one.
   const windowWidth = (wide: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
-    matches: wide && query === "(min-width: 64rem)", media: query, onchange: null, addListener() {}, removeListener() {},
+    matches: wide && query === "(width >= 64rem)", media: query, onchange: null, addListener() {}, removeListener() {},
     addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
   }));
   const wideWindow = () => windowWidth(true);
@@ -284,7 +284,7 @@ describe("collapsing the menu", () => {
     expect(menu().id).not.toBe("");
     // First in the column, before the links, and only from 64rem (the Menu button's panel has none).
     expect(toggle().compareDocumentPosition(menu()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(classes(toggle())).toContain("max-[64rem]:hidden");
+    expect(classes(toggle())).toContain("max-lg:hidden");
     expect(frame().getAttribute("data-menu")).toBe("expanded");
     expect(separators()).toHaveLength(0);
     expect(await axeViolations(container)).toEqual([]);
@@ -299,8 +299,8 @@ describe("collapsing the menu", () => {
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(toggle());
     expect(frame().getAttribute("data-menu")).toBe("collapsed");
-    expect(classes(frame())).toEqual(expect.arrayContaining(["min-[64rem]:grid-cols-[4.5rem_minmax(0,1fr)]"]));
-    expect(classes(frame())).not.toContain("min-[64rem]:grid-cols-[14rem_minmax(0,1fr)]");
+    expect(classes(frame())).toEqual(expect.arrayContaining(["lg:grid-cols-[4.5rem_minmax(0,1fr)]"]));
+    expect(classes(frame())).not.toContain("lg:grid-cols-[14rem_minmax(0,1fr)]");
     expect(menuCookie()).toBe("kb-admin-menu=collapsed");
 
     // The keyboard works the same, and expanding removes the cookie: expanded is the default.
@@ -373,18 +373,18 @@ describe("collapsing the menu", () => {
     for (const link of within(menu()).getAllByRole("link")) {
       const label = link.querySelector("span")!;
       // Read by screen readers only, from 64rem; the phone panel still shows it.
-      expect(classes(label)).toContain("min-[64rem]:sr-only");
+      expect(classes(label)).toContain("lg:sr-only");
       expect(classes(label)).not.toContain("sr-only");
       expect(link.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
     }
     expect(groupNames()).toEqual(["Content", "Search", "Site", "Administration"]);
     for (const list of within(menu()).getAllByRole("list")) {
-      expect(classes(document.getElementById(list.getAttribute("aria-labelledby")!)!)).toContain("min-[64rem]:sr-only");
+      expect(classes(document.getElementById(list.getAttribute("aria-labelledby")!)!)).toContain("lg:sr-only");
     }
     expect(separators()).toHaveLength(4);
     for (const line of separators()) {
       expect(line.getAttribute("aria-hidden")).toBe("true");
-      expect(classes(line)).toEqual(expect.arrayContaining(["hidden", "min-[64rem]:block", "h-px", "bg-kb-line"]));
+      expect(classes(line)).toEqual(expect.arrayContaining(["hidden", "lg:block", "h-px", "bg-kb-line"]));
     }
     expect(await axeViolations(container)).toEqual([]);
   });
@@ -456,12 +456,12 @@ describe("collapsing the menu", () => {
     const badge = screen.getByRole("img", { name: "Signed in as Jordan Rivera, Administrator" });
     expect(badge.textContent).toBe("JR");
     expect(badge.tabIndex).toBe(0);
-    expect(classes(badge)).toEqual(expect.arrayContaining(["hidden", "min-[64rem]:inline-flex", "pointer-coarse:size-11"]));
+    expect(classes(badge)).toEqual(expect.arrayContaining(["hidden", "lg:inline-flex", "pointer-coarse:size-11"]));
     // The name and role in words are hidden from 64rem, where the badge names them instead.
-    expect(classes(screen.getByText("Jordan Rivera").parentElement!)).toContain("min-[64rem]:hidden");
+    expect(classes(screen.getByText("Jordan Rivera").parentElement!)).toContain("lg:hidden");
 
     const signOut = screen.getByRole("button", { name: "Sign out" });
-    expect(classes(signOut.querySelector("span")!)).toContain("min-[64rem]:sr-only");
+    expect(classes(signOut.querySelector("span")!)).toContain("lg:sr-only");
     expect(signOut.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
     expect(classes(signOut)).toEqual(expect.arrayContaining(["pointer-coarse:min-h-11", "pointer-coarse:min-w-11"]));
     expect(signOut.closest("form")!.getAttribute("action")).toBe("/api/admin/auth/logout");
@@ -498,7 +498,7 @@ describe("collapsing the menu", () => {
     renderFrame(admin, "articles", true);
 
     for (const item of [toggle(), ...within(menu()).getAllByRole("link")]) {
-      expect(classes(item)).toEqual(expect.arrayContaining(["pointer-coarse:min-h-11", "min-[64rem]:w-12"]));
+      expect(classes(item)).toEqual(expect.arrayContaining(["pointer-coarse:min-h-11", "lg:w-12"]));
     }
   });
 
@@ -507,7 +507,7 @@ describe("collapsing the menu", () => {
 
     for (const item of [toggle(), ...within(menu()).getAllByRole("link")]) {
       for (const name of ["mx-auto", "w-12", "justify-center", "gap-0", "px-0"]) {
-        expect(classes(item)).toContain(`min-[64rem]:${name}`);
+        expect(classes(item)).toContain(`lg:${name}`);
         expect(classes(item)).not.toContain(name);
       }
     }
@@ -521,8 +521,8 @@ describe("collapsing the menu", () => {
     renderFrame();
 
     expect(classes(frame())).toEqual(expect.arrayContaining([
-      "motion-safe:min-[64rem]:transition-[grid-template-columns,column-gap]",
-      "motion-safe:min-[64rem]:duration-200",
+      "motion-safe:lg:transition-[grid-template-columns,column-gap]",
+      "motion-safe:lg:duration-200",
     ]));
     expect(frame().className).not.toMatch(/(^|\s)(min-\[64rem\]:)?transition/);
   });

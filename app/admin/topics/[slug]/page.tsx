@@ -37,7 +37,7 @@ export default function EditAdminTopic({
             </AdminHeader>
             {query.saved === "1" && <p className={adminStyles.notice} role="status">Topic saved.</p>}
             <ClearNoticeQuery names={["saved"]} />
-            <div className="grid items-start gap-5 min-[48rem]:grid-cols-[minmax(0,48rem)_minmax(14rem,19rem)]">
+            <div className="grid items-start gap-5 md:grid-cols-[minmax(0,48rem)_minmax(14rem,19rem)]">
               <TopicForm
                 key={`${topic.slug}:${topic.updatedToken}`}
                 topic={topic}
@@ -66,12 +66,12 @@ export default function EditAdminTopic({
                     <div className="mt-3.5 grid justify-items-start gap-2.5 border-t border-kb-line pt-3.5">
                       <Button type="button" variant="danger-soft" isDisabled>Delete topic</Button>
                       {deleteBlocker && (
-                        <p className="text-[0.8125rem] text-kb-muted">
+                        <p className="text-sm text-kb-muted">
                           Move or remove {deleteBlocker} before deleting this topic.{hasArticles && " Drafts count as articles."}
                         </p>
                       )}
                       {topic.trashedCount > 0 && (
-                        <p className="text-[0.8125rem] text-kb-muted">
+                        <p className="text-sm text-kb-muted">
                           {topicUsedByTrash(topic.trashedCount)}{" "}
                           <Link href="/admin/trash" className={adminStyles.backLink} prefetch={false}>Open Trash</Link>
                         </p>

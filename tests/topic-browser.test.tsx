@@ -106,7 +106,7 @@ describe("the Topics page", () => {
   it("marks the chosen item by its background and weight only, with no edge bar", () => {
     page("printing");
     const chosen = within(sidebar()).getByRole("link", { current: "page" });
-    expect(classesOf(chosen)).toEqual(expect.arrayContaining(["aria-[current=page]:bg-kb-highlight", "aria-[current=page]:font-[700]"]));
+    expect(classesOf(chosen)).toEqual(expect.arrayContaining(["aria-[current=page]:bg-kb-highlight", "aria-[current=page]:font-bold"]));
     expect(chosen.className).not.toMatch(/border-s-|border-l-|before:|shadow-\[inset/);
   });
 
@@ -132,9 +132,9 @@ describe("the Topics page", () => {
   it("keeps Only this topic on small phones as a 44px chevron with the same name", () => {
     page();
     const only = within(screen.getByRole("region", { name: "Printing" })).getByRole("link", { name: "Only this topic: Printing" });
-    expect(classesOf(only)).not.toContain("max-[33.125rem]:hidden");
-    expect(classesOf(only)).toEqual(expect.arrayContaining(["max-[33.125rem]:size-11", "pointer-coarse:min-h-11"]));
-    expect(classesOf(within(only).getByText("Only this topic"))).toContain("max-[33.125rem]:sr-only");
+    expect(classesOf(only)).not.toContain("max-phone:hidden");
+    expect(classesOf(only)).toEqual(expect.arrayContaining(["max-phone:size-11", "pointer-coarse:min-h-11"]));
+    expect(classesOf(within(only).getByText("Only this topic"))).toContain("max-phone:sr-only");
   });
 
   it("gives every link a 44px target on touch screens of any width", () => {
@@ -161,7 +161,7 @@ describe("a topic's page", () => {
     expect(headings(3)).toEqual([]);
     expect(screen.getByText("Sign in, reset your password and set up multi-factor authentication.")).toBeTruthy();
     // Phones hide the count line: the picker right below shows the count.
-    expect(classesOf(screen.getByText("4 guides · 2 subtopics"))).toContain("max-[49.375rem]:hidden");
+    expect(classesOf(screen.getByText("4 guides · 2 subtopics"))).toContain("max-tablet:hidden");
     // Only this topic's guides, starting with the ones filed on the topic itself.
     const guideLinks = hrefs(screen.getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/articles/")));
     expect(guideLinks).toEqual(["/articles/choose-password", "/articles/approve", "/articles/print-code", "/articles/reset"]);
@@ -325,7 +325,7 @@ describe("TopicsBreadcrumbs", () => {
     render(<TopicsBreadcrumbs trail={trails.accounts} />);
     const list = screen.getByRole("navigation", { name: "Breadcrumbs" }).querySelector("ol")!;
     expect(classesOf(list)).toEqual(expect.arrayContaining([
-      "pointer-coarse:[&_a]:min-h-11", "max-[49.375rem]:[&_a]:min-h-11", "pointer-coarse:-my-3", "max-[49.375rem]:-my-3", "flex-wrap",
+      "pointer-coarse:[&_a]:min-h-11", "max-tablet:[&_a]:min-h-11", "pointer-coarse:-my-3", "max-tablet:-my-3", "flex-wrap",
     ]));
   });
 

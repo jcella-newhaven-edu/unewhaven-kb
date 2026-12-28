@@ -45,23 +45,23 @@ export default function GuideResults({
     <ul role="list" className={`divide-y divide-kb-line ${className}`}>
       {guides.map(({ slug, title, summary, topicTitle, topicIcon, audience }) => (
         <li key={slug} className="flex flex-col py-4.5 first:pt-0 last:pb-0">
-          <Heading className="max-w-[75ch] text-[1.0625rem] leading-[1.4] font-[620] text-pretty wrap-anywhere">
+          <Heading className="max-w-[75ch] text-lg leading-snug font-bold text-pretty wrap-anywhere">
             <Link
               href={guideHref(slug)}
-              className={`rounded-sm text-link underline-offset-4 hover:underline max-[64rem]:py-3 pointer-coarse:py-3 ${browseFocus}`}
+              className={`rounded-sm text-link underline-offset-4 hover:underline max-lg:py-3 pointer-coarse:py-3 ${browseFocus}`}
             >
               {title}
               <AudienceChip audience={audience} separated className="ms-1 align-[0.0625rem]" />
             </Link>
           </Heading>
           {topicTitle && (
-            <p className="order-first mb-1 flex min-w-0 items-center gap-1.5 text-[0.8125rem] leading-[1.4] text-kb-muted">
+            <p className="order-first mb-1 flex min-w-0 items-center gap-1.5 text-sm leading-snug text-kb-muted">
               <TopicIcon icon={topicIcon} className="size-4 flex-none text-link" />
               <span className="min-w-0 wrap-anywhere">{topicTitle}</span>
             </p>
           )}
           {summary && (
-            <p className="mt-1 max-w-[75ch] text-[0.9375rem] leading-[1.55] text-kb-muted wrap-anywhere">
+            <p className="mt-1 max-w-[75ch] text-md leading-normal text-kb-muted wrap-anywhere">
               <Highlighted text={summary} query={query} />
             </p>
           )}

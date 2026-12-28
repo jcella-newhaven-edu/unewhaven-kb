@@ -68,7 +68,7 @@ describe("ArticleList", () => {
     const classes = list.className.split(/\s+/);
     // Narrower than 56rem it's the usual divided list.
     expect(classes).toEqual(expect.arrayContaining(["divide-y", "rounded-2xl", "border"]));
-    expect(classes).toEqual(expect.arrayContaining(["min-[56rem]:grid", "min-[56rem]:grid-cols-2", "min-[56rem]:divide-y-0", "min-[56rem]:border-0"]));
+    expect(classes).toEqual(expect.arrayContaining(["lg:grid", "lg:grid-cols-2", "lg:divide-y-0", "lg:border-0"]));
     const items = within(list).getAllByRole("listitem");
     expect(items.map((item) => within(item).getByRole("heading").textContent)).toEqual([
       "Connect to the VPN from off campus",
@@ -76,7 +76,7 @@ describe("ArticleList", () => {
       "My account is locked",
     ]);
     for (const item of items) {
-      expect(item.className).toContain("min-[56rem]:border");
+      expect(item.className).toContain("lg:border");
       expect(within(item).getAllByRole("link")).toHaveLength(1);
       // The link fills the card, so the whole card is the target and cards in a row match.
       expect(within(item).getByRole("link").className).toContain("h-full");

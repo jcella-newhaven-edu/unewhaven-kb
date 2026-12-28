@@ -12,7 +12,7 @@ import { audienceBadgeText, type ArticleAudience } from "@/lib/article-audience"
 // the chip would then take HeroUI's 20px line height, taller than the rows it sits in.
 const sizes = {
   sm: { chip: "gap-1 px-2 py-0.5 text-xs/[1.35]", icon: "size-3" },
-  md: { chip: "gap-1.5 px-2.5 py-1 text-[0.8125rem]/[1.35]", icon: "size-3.5" },
+  md: { chip: "gap-1.5 px-2.5 py-1 text-sm/[1.35]", icon: "size-3.5" },
 };
 
 /**
@@ -43,7 +43,7 @@ export default function AudienceChip({
     <Chip
       data-audience={audience}
       variant="secondary"
-      className={`max-w-full rounded-full border border-kb-line bg-kb-highlight font-[650] tracking-normal whitespace-nowrap text-kb-heading no-underline ${sizes[size].chip} ${className}`}
+      className={`max-w-full rounded-full border border-kb-line bg-kb-highlight font-bold tracking-normal whitespace-nowrap text-kb-heading no-underline ${sizes[size].chip} ${className}`}
     >
       <Icon aria-hidden="true" className={`${sizes[size].icon} flex-none`} />
       {/* The space keeps the words apart from the comma in the accessible name; the flex layout drops it on screen. */}

@@ -29,14 +29,15 @@ export type RefineProps = {
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 // The Topics page's "Choose a topic" rows: 36px tall, 44px on phones and touch screens. The chosen
-// row is marked by its shaded background and bold text only, never by a coloured bar on its edge.
+// row is marked by its shaded background and bold text only, never by a coloured bar on its edge;
+// the others are medium (500), so bold (700) stands out, in Avenir Next's real faces on Macs too.
 const row = [
-  "flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[0.8125rem] leading-[1.35] font-[620] text-kb-heading no-underline hover:bg-kb-hover",
-  "max-[64rem]:min-h-11 max-[64rem]:text-[0.9375rem] pointer-coarse:min-h-11",
+  "flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm leading-snug font-medium text-kb-heading no-underline hover:bg-kb-hover",
+  "max-lg:min-h-11 max-lg:text-md pointer-coarse:min-h-11",
   focus,
 ].join(" ");
-const countClass = "ms-auto ps-2 text-xs font-normal tabular-nums text-kb-muted max-[64rem]:text-[0.8125rem]";
-const groupHeading = "mb-1 ps-2.5 text-xs leading-[1.4] font-[700] tracking-wide text-kb-muted uppercase";
+const countClass = "ms-auto ps-2 text-xs font-normal tabular-nums text-kb-muted max-lg:text-sm";
+const groupHeading = "mb-1 ps-2.5 text-xs leading-snug font-bold tracking-wide text-kb-muted uppercase";
 
 const audienceIcons = { all: UserGroupIcon, students: AcademicCapIcon, "faculty-staff": BriefcaseIcon } as const;
 
@@ -95,7 +96,7 @@ function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; 
               <SearchResultsLink
                 href={href}
                 aria-current={value === selected ? "page" : undefined}
-                className={`${row} aria-[current=page]:bg-kb-highlight aria-[current=page]:font-[700]`}
+                className={`${row} aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold`}
               >
                 {content(value, label, count)}
               </SearchResultsLink>
@@ -129,7 +130,7 @@ function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; 
               id={value}
               // The row's name, said in full: "Students, 12 guides". Typing its first letters still finds it.
               textValue={`${label}, ${guideCount(count)}`}
-              className={`${row} bg-transparent data-[selected=true]:bg-kb-highlight data-[selected=true]:font-[700] data-[selected=true]:text-kb-heading`}
+              className={`${row} bg-transparent data-[selected=true]:bg-kb-highlight data-[selected=true]:font-bold data-[selected=true]:text-kb-heading`}
             >
               {content(value, label, count)}
             </Tag>
@@ -156,7 +157,7 @@ function TopicChoices({ idPrefix, topics, selected }: { idPrefix: string; topics
             <SearchResultsLink
               href={href}
               aria-current={slug === selected ? "page" : undefined}
-              className={`${row} aria-[current=page]:bg-kb-highlight aria-[current=page]:font-[700]`}
+              className={`${row} aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold`}
             >
               {slug === null
                 ? <Squares2X2Icon aria-hidden="true" className="size-4 flex-none text-link" />
@@ -190,9 +191,9 @@ export function RefineColumn(props: RefineProps) {
     // ps-1 (offset by -ms-1) leaves room inside the scroll box for the choices' focus outline.
     <section
       aria-labelledby="refine-heading"
-      className="sticky top-[calc(var(--kb-header-height)+1.5rem)] -ms-1 max-h-[calc(100dvh-var(--kb-header-height)-3rem)] overflow-y-auto border-e border-kb-line ps-1 pe-3 pb-4 scrollbar-thin max-[64rem]:hidden"
+      className="sticky top-[calc(var(--kb-header-height)+1.5rem)] -ms-1 max-h-[calc(100dvh-var(--kb-header-height)-3rem)] overflow-y-auto border-e border-kb-line ps-1 pe-3 pb-4 scrollbar-thin max-lg:hidden"
     >
-      <h2 id="refine-heading" className="mb-3 ps-2.5 text-sm leading-[1.4] font-[720] text-kb-heading">Refine results</h2>
+      <h2 id="refine-heading" className="mb-3 ps-2.5 text-sm leading-snug font-extrabold text-kb-heading">Refine results</h2>
       <RefineChoices idPrefix="refine" {...props} />
     </section>
   );
@@ -205,23 +206,23 @@ export function RefineColumn(props: RefineProps) {
  */
 export function FiltersDisclosure({ activeCount, summary, ...props }: RefineProps & { activeCount: number; summary: string }) {
   return (
-    <Disclosure className="mb-5 rounded-xl border border-kb-line bg-background data-[expanded=true]:bg-kb-panel/40 min-[64rem]:hidden">
+    <Disclosure className="mb-5 rounded-xl border border-kb-line bg-background data-[expanded=true]:bg-kb-panel/40 lg:hidden">
       <Disclosure.Heading level={2}>
         <Disclosure.Trigger className={`flex min-h-13 w-full items-center gap-3 rounded-xl px-3.75 py-2 text-start hover:bg-kb-hover ${focus}`}>
           <AdjustmentsHorizontalIcon aria-hidden="true" className="size-5 flex-none text-link" />
           <span className="grid min-w-0 flex-1">
-            <span className="flex items-center gap-2 text-[0.9375rem] leading-[1.35] font-[700] text-kb-heading">
+            <span className="flex items-center gap-2 text-md leading-snug font-bold text-kb-heading">
               Filters
               {/* The spaces between the parts are for the button's name; the layout drops them on screen. */}
               {activeCount > 0 && (
                 <>
                   <span className="sr-only">,</span>{" "}
-                  <Chip size="sm" className="rounded-full bg-kb-highlight px-2 text-xs font-[650] text-kb-heading">{`${activeCount} active`}</Chip>
+                  <Chip size="sm" className="rounded-full bg-kb-highlight px-2 text-xs font-bold text-kb-heading">{`${activeCount} active`}</Chip>
                 </>
               )}
             </span>
             <span className="sr-only">.</span>{" "}
-            <span className="text-[0.8125rem] leading-[1.4] text-kb-muted wrap-anywhere">{summary}</span>
+            <span className="text-sm leading-snug text-kb-muted wrap-anywhere">{summary}</span>
           </span>
           <Disclosure.Indicator aria-hidden="true" className="text-kb-muted" />
         </Disclosure.Trigger>

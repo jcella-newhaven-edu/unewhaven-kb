@@ -113,14 +113,14 @@ describe("AudienceChip", () => {
     expect(chip.querySelector("[data-slot='chip-label']")?.textContent?.trim()).toBe("For students");
     expect(chip.querySelector("[tabindex], a, button")).toBeNull();
     rerender(<AudienceChip audience="faculty_staff" size="md" />);
-    expect(container.querySelector("[data-slot='chip']")?.className).toContain("text-[0.8125rem]");
+    expect(container.querySelector("[data-slot='chip']")?.className).toContain("text-sm");
     expect(container.querySelector("[data-slot='chip'] svg")?.getAttribute("class")).toContain("size-3.5");
   });
 
   it("keeps its 1.35 line height through Chip's class merging, at both sizes", () => {
     // tailwind-merge drops a separate leading-* before a text-* size, which left HeroUI's 20px line
     // height and made rows with a label 2px taller than rows without one.
-    for (const [size, font] of [["sm", "text-xs/[1.35]"], ["md", "text-[0.8125rem]/[1.35]"]] as const) {
+    for (const [size, font] of [["sm", "text-xs/[1.35]"], ["md", "text-sm/[1.35]"]] as const) {
       const { container, unmount } = render(<AudienceChip audience="students" size={size} />);
       const classes = container.querySelector("[data-slot='chip']")!.className.split(/\s+/);
       expect(classes).toContain(font);

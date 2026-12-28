@@ -13,14 +13,14 @@ import { browseFocus } from "./browse-styles";
 export default function AudienceSelect({ id, value, className = "" }: { id: string; value: AudienceFilter; className?: string }) {
   return (
     <div className={`flex min-w-0 items-center gap-2.5 ${className}`}>
-      <label htmlFor={id} className="text-sm font-[650] text-kb-heading">Audience</label>
+      <label htmlFor={id} className="text-sm font-bold text-kb-heading">Audience</label>
       {/* Keyed by the value, so after a filtered search or a link the select shows that filter. */}
       <select
         key={value}
         id={id}
         name="audience"
         defaultValue={value}
-        className={`min-h-11 min-w-0 rounded-field border border-field-border bg-field px-3 text-[0.9375rem] text-foreground ${browseFocus}`}
+        className={`min-h-11 min-w-0 rounded-field border border-field-border bg-field px-3 text-md text-foreground ${browseFocus}`}
       >
         {audienceFilters.map(({ value: option, label }) => (
           <option key={option} value={option}>{label}</option>

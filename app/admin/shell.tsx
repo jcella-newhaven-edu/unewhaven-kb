@@ -7,12 +7,13 @@ import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { AdminMenu } from "./admin-menu";
 import { readAdminMenuCollapsed } from "./admin-menu-server";
 import { navItems, type AdminSection, type EditableSection } from "./admin-nav";
+import { browseStyles } from "../browse-styles";
 import { adminStyles } from "./admin-styles";
 import { AdminVersion } from "./version";
 
 type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
 
-const heading = "m-0 text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.1] font-[740] tracking-[-0.045em] text-kb-heading";
+const heading = `m-0 ${browseStyles.headingText}`;
 
 /**
  * An admin page's frame. data-admin-page widens the site's frame from 64rem (globals.css), for the
@@ -22,7 +23,7 @@ const heading = "m-0 text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.1] font-[740] t
  */
 export function AdminPage({ children }: { children: ReactNode }) {
   return (
-    <main data-admin-page="" className="kb-shell flex-1 pt-7 pb-16 max-[42rem]:pt-6">
+    <main data-admin-page="" className="kb-shell flex-1 pt-7 pb-16 max-sm:pt-6">
       <Suspense fallback={<p className="text-kb-muted">Loading administration…</p>}>{children}</Suspense>
     </main>
   );
@@ -82,7 +83,7 @@ function AdminSignIn({
   // Centered on the page: a sign-in screen has one thing to do, and a narrow card on the left
   // of a wide page read as unfinished. The text stays left-aligned, which reads better.
   return (
-    <section className="mx-auto mt-[clamp(0rem,6vh,3rem)] grid w-full max-w-[34rem] justify-items-start gap-4 rounded-[0.875rem] border border-kb-line bg-kb-panel p-[clamp(1.25rem,4vw,2rem)] text-kb-muted">
+    <section className="mx-auto mt-[clamp(0rem,6vh,3rem)] grid w-full max-w-[34rem] justify-items-start gap-4 rounded-card border border-kb-line bg-kb-panel p-[clamp(1.25rem,4vw,2rem)] text-kb-muted">
       <h1 className={heading}>{title}</h1>
       <p>{message}</p>
       {canSignIn && <a href="/api/admin/auth/login" className={adminStyles.primaryLink}>Sign in with Microsoft</a>}

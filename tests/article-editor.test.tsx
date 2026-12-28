@@ -832,7 +832,7 @@ describe("AdminArticleForm", () => {
     const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
     const area = toolbar.closest<HTMLElement>(".sticky")!;
     expect(area.className).toContain("top-(--kb-header-height)");
-    expect(toolbar.className).toContain("max-[42rem]:overflow-x-auto");
+    expect(toolbar.className).toContain("max-sm:overflow-x-auto");
     // overflow-hidden would make the editor box the scroll container and stop the toolbar sticking.
     expect(area.parentElement!.className).toContain("overflow-clip");
     expect(area.parentElement!.className).not.toContain("overflow-hidden");
@@ -872,7 +872,7 @@ describe("AdminArticleForm", () => {
       expect(shade.className).toContain("bottom-px");
       expect(shade.className).not.toContain("from-kb-panel");
     }
-    expect(toolbar.className).toContain("max-[42rem]:scroll-px-8");
+    expect(toolbar.className).toContain("max-sm:scroll-px-8");
     expect(frame.hasAttribute("data-before")).toBe(false);
     expect(frame.hasAttribute("data-more")).toBe(true);
 

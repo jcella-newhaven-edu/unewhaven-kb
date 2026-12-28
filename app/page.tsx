@@ -50,8 +50,8 @@ const commonTasks = [
 ];
 
 const linkFocus = "focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus";
-const sectionHeading = "text-2xl leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading max-[33.125rem]:text-[1.375rem]";
-const quickTaskLink = `group flex min-h-13.25 items-center gap-2.5 py-3.25 text-sm font-[620] text-kb-heading max-[33.125rem]:min-h-11 max-[33.125rem]:gap-1.5 max-[33.125rem]:py-2 max-[33.125rem]:text-[0.8125rem] ${linkFocus}`;
+const sectionHeading = "text-2xl leading-[1.18] font-extrabold tracking-[-0.045em] text-kb-heading max-phone:text-[1.375rem]";
+const quickTaskLink = `group flex min-h-13.25 items-center gap-2.5 py-3.25 text-sm font-bold text-kb-heading max-phone:min-h-11 max-phone:gap-1.5 max-phone:py-2 max-phone:text-[0.8125rem] ${linkFocus}`;
 const heroSheet = [
   "absolute grid h-[11.125rem] w-38 content-start gap-3 rounded-2xl border border-[#a9c7f8a6] px-5.25 py-6.25",
   "[background-image:linear-gradient(140deg,#3f5b844f,#5382c273)] shadow-[0_1.125rem_2.875rem_#0a152b4d]",
@@ -61,7 +61,7 @@ function HeroArtwork() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-y-0 end-0 grid w-[25.3125rem] place-items-center bg-[radial-gradient(circle_at_58%_35%,#46628c7a_0,#27426722_51%,transparent_73%)] before:absolute before:inset-0 before:bg-[radial-gradient(circle,#ccdefc36_1px,transparent_1.5px)] before:bg-size-[17px_17px] before:[mask-image:linear-gradient(90deg,transparent,#000_37%)] before:content-[''] max-[66.875rem]:hidden"
+      className="pointer-events-none absolute inset-y-0 end-0 grid w-[25.3125rem] place-items-center bg-[radial-gradient(circle_at_58%_35%,#46628c7a_0,#27426722_51%,transparent_73%)] before:absolute before:inset-0 before:bg-[radial-gradient(circle,#ccdefc36_1px,transparent_1.5px)] before:bg-size-[17px_17px] before:[mask-image:linear-gradient(90deg,transparent,#000_37%)] before:content-[''] max-wide:hidden"
     >
       <div className="absolute aspect-square w-58.5 rounded-full border border-[#b9d1fa4a] after:absolute after:inset-6 after:rounded-[inherit] after:border after:border-[#b9d1fa36] after:content-['']" />
       <div className={`${heroSheet} translate-x-5.25 translate-y-1 rotate-11 opacity-76`} />
@@ -112,7 +112,7 @@ async function TopicCards() {
                 <TopicIcon icon={topic.icon} className="size-5" />
               </span>
               <div className="min-w-0 sm:col-span-2 sm:row-start-2">
-                <Card.Title className="text-[0.9375rem] leading-[1.18] font-bold tracking-[-0.04em] text-kb-heading sm:text-[1.0625rem]">
+                <Card.Title className="text-md leading-[1.18] font-bold tracking-[-0.04em] text-kb-heading sm:text-[1.0625rem]">
                   {keepHyphenatedWords(topic.title)}
                 </Card.Title>
                 {topic.description && (
@@ -145,18 +145,18 @@ async function PublishedCommonTasks() {
 // Links to the published guide for each task, or to the support site when there isn't one.
 function CommonTasks({ publishedGuides }: { publishedGuides: Map<string, string> }) {
   return (
-    <ul className="max-[49.375rem]:grid max-[49.375rem]:grid-cols-2 max-[49.375rem]:gap-x-3.25">
+    <ul className="max-tablet:grid max-tablet:grid-cols-2 max-tablet:gap-x-3.25">
       {commonTasks.map(({ title, icon: Icon, guideSlugs, fallback }) => {
         const slug = guideSlugs.map((candidate) => publishedGuides.get(candidate)).find(Boolean);
         const label = (
           <>
-            <Icon aria-hidden="true" className="size-5 flex-none text-link max-[33.125rem]:size-4" />
+            <Icon aria-hidden="true" className="size-5 flex-none text-link max-phone:size-4" />
             <span className="underline-offset-4 group-hover:underline">{keepHyphenatedWords(title)}</span>
             <ChevronRightIcon aria-hidden="true" className="ms-auto size-3.75 flex-none text-kb-muted" />
           </>
         );
         return (
-          <li key={title} className="border-kb-line min-[49.375rem]:not-first:border-t max-[49.375rem]:nth-[n+3]:border-t">
+          <li key={title} className="border-kb-line tablet:not-first:border-t max-tablet:nth-[n+3]:border-t">
             {slug
               ? <Link href={`/articles/${encodeURIComponent(slug)}`} className={quickTaskLink}>{label}</Link>
               : <a href={fallback} className={quickTaskLink}>{label}</a>}
@@ -170,33 +170,33 @@ function CommonTasks({ publishedGuides }: { publishedGuides: Map<string, string>
 export default function Home() {
   return (
     <main className="flex-1">
-      <div className="kb-shell pt-8.5 pb-12 max-[33.125rem]:pt-5 max-[33.125rem]:pb-8">
+      <div className="kb-shell pt-8.5 pb-12 max-phone:pt-5 max-phone:pb-8">
         <section
-          className="relative isolate overflow-hidden rounded-3xl bg-[linear-gradient(115deg,var(--kb-hero-start)_15%,var(--kb-hero-end))] px-13.5 py-13 text-white max-[49.375rem]:px-7 max-[49.375rem]:py-9.5 max-[33.125rem]:rounded-[1.125rem] max-[33.125rem]:px-4.75 max-[33.125rem]:py-6.75"
+          className="relative isolate overflow-hidden rounded-3xl bg-[linear-gradient(115deg,var(--kb-hero-start)_15%,var(--kb-hero-end))] px-13.5 py-13 text-white max-tablet:px-7 max-tablet:py-9.5 max-phone:rounded-[1.125rem] max-phone:px-4.75 max-phone:py-6.75"
           aria-labelledby="home-heading"
         >
           <div className="relative z-1 max-w-[38.75rem]">
             <h1
               id="home-heading"
-              className="text-[clamp(2.25rem,4.35vw,3.875rem)] leading-[1.06] font-[750] tracking-[-0.05em] max-[33.125rem]:max-w-[19.0625rem] max-[33.125rem]:text-[clamp(2rem,10vw,2.5rem)]"
+              className="text-[clamp(2.25rem,4.35vw,3.875rem)] leading-[1.06] font-extrabold tracking-[-0.05em] max-phone:max-w-[19.0625rem] max-phone:text-[clamp(2rem,10vw,2.5rem)]"
             >
               Find your IT answers.
             </h1>
-            <p className="mt-3.75 max-w-[35rem] text-[clamp(0.9375rem,1.45vw,1.125rem)] leading-[1.55] text-[#e1e9f7] max-[33.125rem]:mt-2.5">
+            <p className="mt-3.75 max-w-[35rem] text-[clamp(0.9375rem,1.45vw,1.125rem)] leading-[1.55] text-[#e1e9f7] max-phone:mt-2.5">
               {SITE_DESCRIPTION}
             </p>
             {/* No aria-label: the visible hint names the button, so what screen readers say matches what is shown. */}
             <SearchTrigger
-              className="group/search mt-6.5 flex h-auto min-h-15.25 w-full max-w-[33.4375rem] items-center gap-3 rounded-[0.8125rem] border border-white bg-white p-1.75 ps-4 text-start text-[#14243e] scheme-light focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-unh-secondary data-[focus-visible]:outline-3 data-[focus-visible]:outline-offset-4 data-[focus-visible]:outline-unh-secondary data-[hovered]:bg-white data-[pressed]:bg-white max-[33.125rem]:mt-4.5 max-[33.125rem]:min-h-13 max-[33.125rem]:gap-1.75 max-[33.125rem]:p-1.25 max-[33.125rem]:ps-2.5"
+              className="group/search mt-6.5 flex h-auto min-h-15.25 w-full max-w-[33.4375rem] items-center gap-3 rounded-[0.8125rem] border border-white bg-white p-1.75 ps-4 text-start text-[#14243e] scheme-light focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-unh-secondary data-[focus-visible]:outline-3 data-[focus-visible]:outline-offset-4 data-[focus-visible]:outline-unh-secondary data-[hovered]:bg-white data-[pressed]:bg-white max-phone:mt-4.5 max-phone:min-h-13 max-phone:gap-1.75 max-phone:p-1.25 max-phone:ps-2.5"
             >
               <MagnifyingGlassIcon aria-hidden="true" className="size-5 flex-none text-[#496184]" />
               {/* A shorter hint on the narrowest phones, where the full one would be cut off. */}
-              <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-normal text-[#566783] max-[33.125rem]:text-[0.8125rem]">
-                <span className="max-[23rem]:hidden">Search by task, service, or error</span>
-                <span className="hidden max-[23rem]:inline">Search by task or error</span>
+              <span className="min-w-0 flex-1 truncate text-md font-normal text-[#566783] max-phone:text-[0.8125rem]">
+                <span className="max-xs:hidden">Search by task, service, or error</span>
+                <span className="hidden max-xs:inline">Search by task or error</span>
               </span>
               <span
-                className="grid min-h-10.5 flex-none place-items-center rounded-[0.625rem] bg-unh-secondary px-4.25 font-bold text-[#14243e] group-hover/search:bg-[#ffda68] group-data-[hovered]/search:bg-[#ffda68] max-[33.125rem]:min-h-10 max-[33.125rem]:px-2.5 max-[33.125rem]:text-[0.8125rem]"
+                className="grid min-h-10.5 flex-none place-items-center rounded-[0.625rem] bg-unh-secondary px-4.25 font-bold text-[#14243e] group-hover/search:bg-[#ffda68] group-data-[hovered]/search:bg-[#ffda68] max-phone:min-h-10 max-phone:px-2.5 max-phone:text-[0.8125rem]"
                 aria-hidden="true"
               >
                 Search
@@ -206,13 +206,13 @@ export default function Home() {
           <HeroArtwork />
         </section>
 
-        <div className="mt-10 grid grid-cols-[minmax(0,1fr)_18.75rem] items-start gap-8.75 [reading-flow:grid-rows] max-[66.875rem]:grid-cols-[minmax(0,1fr)_15.25rem] max-[66.875rem]:gap-4.5 max-[49.375rem]:mt-6 max-[49.375rem]:grid-cols-1">
+        <div className="mt-10 grid grid-cols-[minmax(0,1fr)_18.75rem] items-start gap-8.75 [reading-flow:grid-rows] max-wide:grid-cols-[minmax(0,1fr)_15.25rem] max-wide:gap-4.5 max-tablet:mt-6 max-tablet:grid-cols-1">
           <section aria-labelledby="topics-heading">
             <div className="mb-4.25 flex items-baseline justify-between gap-2.5">
               <h2 id="topics-heading" className={sectionHeading}>Browse by topic</h2>
               <Link
                 href="/topics"
-                className={`inline-flex items-center gap-1.5 text-sm font-[650] whitespace-nowrap text-link underline-offset-4 hover:underline ${linkFocus}`}
+                className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline ${linkFocus}`}
               >
                 All topics <ArrowRightIcon aria-hidden="true" className="size-4 flex-none" />
               </Link>
@@ -223,10 +223,10 @@ export default function Home() {
           </section>
 
           <aside
-            className="rounded-2xl border border-kb-line bg-kb-panel p-5.5 max-[49.375rem]:row-start-1 max-[33.125rem]:p-3.75"
+            className="rounded-2xl border border-kb-line bg-kb-panel p-5.5 max-tablet:row-start-1 max-phone:p-3.75"
             aria-labelledby="quick-tasks-heading"
           >
-            <h2 id="quick-tasks-heading" className="mb-1.5 text-[1.3125rem] leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading">
+            <h2 id="quick-tasks-heading" className="mb-1.5 text-[1.3125rem] leading-[1.18] font-extrabold tracking-[-0.045em] text-kb-heading">
               Common tasks
             </h2>
             <Suspense fallback={<CommonTasks publishedGuides={new Map()} />}>

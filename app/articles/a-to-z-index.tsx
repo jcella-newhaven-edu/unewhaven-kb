@@ -21,7 +21,7 @@ function LetterLabel({ letter }: { letter: string }) {
 }
 
 // Each target is 44px on phones and touch screens of any size, 36px elsewhere.
-const tile = "grid size-9 place-items-center rounded-md text-[0.9375rem] leading-none max-[49.375rem]:size-11 pointer-coarse:size-11";
+const tile = "grid size-9 place-items-center rounded-md text-md leading-none max-tablet:size-11 pointer-coarse:size-11";
 
 /**
  * The All guides page body: a bar of letters that jump to their part of the page, then every guide
@@ -41,14 +41,14 @@ export default function AToZIndex({ groups, filtered = false }: { groups: Letter
 
   return (
     <>
-      <nav id={LETTERS_ID} aria-label="Letters" className="mt-7 max-[49.375rem]:mt-5">
+      <nav id={LETTERS_ID} aria-label="Letters" className="mt-7 max-tablet:mt-5">
         <ul role="list" className="flex flex-wrap gap-1">
           {bar.map((letter) =>
             present.has(letter) ? (
               <li key={letter}>
                 <a
                   href={`#${letterId(letter)}`}
-                  className={`${tile} border border-kb-line font-[680] text-link no-underline hover:bg-kb-hover hover:underline underline-offset-4 ${browseFocus}`}
+                  className={`${tile} border border-kb-line font-bold text-link no-underline hover:bg-kb-hover hover:underline underline-offset-4 ${browseFocus}`}
                 >
                   <LetterLabel letter={letter} />
                 </a>
@@ -64,20 +64,20 @@ export default function AToZIndex({ groups, filtered = false }: { groups: Letter
         </ul>
       </nav>
 
-      <div className="@container/guides mt-8 grid gap-7 max-[49.375rem]:mt-6 max-[33.125rem]:gap-6">
+      <div className="@container/guides mt-8 grid gap-7 max-tablet:mt-6 max-phone:gap-6">
         {groups.map((group) => (
-          <div key={group.id} className="not-first:border-t not-first:border-kb-line not-first:pt-6 max-[33.125rem]:not-first:pt-5">
+          <div key={group.id} className="not-first:border-t not-first:border-kb-line not-first:pt-6 max-phone:not-first:pt-5">
             <div className="mb-2 flex items-center gap-x-3">
               <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h2 id={group.id} className="text-2xl leading-[1.15] font-[750] tracking-[-0.035em] text-kb-heading">
+                <h2 id={group.id} className="text-2xl leading-tight font-extrabold tracking-[-0.035em] text-kb-heading">
                   <LetterLabel letter={group.letter} />
                 </h2>
-                <p className="text-[0.8125rem] whitespace-nowrap text-kb-muted">{guideCount(group.guides.length)}</p>
+                <p className="text-sm whitespace-nowrap text-kb-muted">{guideCount(group.guides.length)}</p>
               </div>
               {/* 44px tall on phones and touch screens, with negative margins so the row keeps its height. */}
               <a
                 href={`#${LETTERS_ID}`}
-                className={`inline-flex flex-none min-h-8 items-center gap-1 rounded-sm text-[0.8125rem] font-[650] whitespace-nowrap text-link underline-offset-4 hover:underline max-[49.375rem]:-my-1.5 max-[49.375rem]:min-h-11 pointer-coarse:-my-1.5 pointer-coarse:min-h-11 ${browseFocus}`}
+                className={`inline-flex flex-none min-h-8 items-center gap-1 rounded-sm text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline max-tablet:-my-1.5 max-tablet:min-h-11 pointer-coarse:-my-1.5 pointer-coarse:min-h-11 ${browseFocus}`}
               >
                 Back to letters
                 <ArrowUpIcon aria-hidden="true" className="size-3.5 flex-none" />

@@ -16,7 +16,7 @@ import { SearchResultsLink } from "./search-focus";
 export default function NoResults({ allAudiencesHref }: { allAudiencesHref?: string }) {
   return (
     <div className="max-w-[50.625rem]">
-      <p className="mt-2 max-w-[40rem] text-[0.9375rem] leading-[1.55] text-kb-muted">
+      <p className="mt-2 max-w-[40rem] text-md leading-normal text-kb-muted">
         Check the spelling, try fewer or more general words, or describe what you’re trying to do
         instead of pasting an error message.
       </p>
@@ -51,7 +51,7 @@ export function NoResultsInTopic({ topicTitle, otherTopicsCount, allTopicsHref, 
   const articles = `${otherTopicsCount} ${otherTopicsCount === 1 ? "article" : "articles"}`;
   return (
     <div>
-      <p className="mt-2 max-w-[75ch] text-[0.9375rem] leading-[1.55] text-kb-muted">
+      <p className="mt-2 max-w-[75ch] text-md leading-normal text-kb-muted">
         Nothing in {topicTitle} matches your search, but {articles} in other topics {otherTopicsCount === 1 ? "does" : "do"}.
       </p>
       <div className="mt-5 flex flex-wrap gap-3">

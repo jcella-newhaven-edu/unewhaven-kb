@@ -25,7 +25,7 @@ export function ArticleHeader({
     <header>
       {/* The weight and tracking of the other page titles, at a smaller size that balances its
           lines, so a long title takes fewer lines on phones. */}
-      <h1 className="m-0 text-[clamp(1.625rem,1.1rem+2vw,2.5rem)] leading-[1.12] font-[750] tracking-[-0.045em] text-balance text-kb-heading">
+      <h1 className="m-0 text-article-title text-balance text-kb-heading">
         {title}
       </h1>
       {audience && audience !== "everyone" && (
@@ -33,7 +33,7 @@ export function ArticleHeader({
           <AudienceChip audience={audience} size="md" />
         </p>
       )}
-      {summary && <p className="mt-3 max-w-[40rem] text-[1.0625rem] leading-[1.55] text-kb-muted">{summary}</p>}
+      {summary && <p className="mt-3 max-w-[40rem] text-lg leading-normal text-kb-muted">{summary}</p>}
       {children}
     </header>
   );
@@ -42,7 +42,7 @@ export function ArticleHeader({
 export function ArticleText({ body }: { body: JSONContent }) {
   return (
     // data-article-body: globals.css lays the body out for paper by it.
-    <div data-article-body="" className="text-base leading-[1.6] text-foreground [&>:first-child]:mt-[1.5625rem]">
+    <div data-article-body="" className="text-base leading-relaxed text-foreground [&>:first-child]:mt-[1.5625rem]">
       <ArticleBody body={body} />
     </div>
   );
@@ -65,7 +65,7 @@ export function OutlineLinks({
               event.preventDefault();
               onJump(id);
             } : undefined}
-            className="block py-[0.3125rem] text-[0.8125rem] leading-[1.45] wrap-anywhere text-kb-muted hover:text-link hover:underline"
+            className="block py-[0.3125rem] text-sm leading-normal wrap-anywhere text-kb-muted hover:text-link hover:underline"
           >
             {title}
           </a>
@@ -75,7 +75,7 @@ export function OutlineLinks({
   );
 }
 
-const outlineHelpLink = "rounded-sm text-[0.8125rem] leading-[1.45] font-[650] text-link wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const outlineHelpLink = "rounded-sm text-sm leading-normal font-bold text-link wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /**
  * The link under an article's outline to its Help Desk panel. Only for pages that have the panel,
@@ -108,7 +108,7 @@ export function MobileOutline({
 }) {
   return (
     <details className={`group rounded-lg border border-kb-line bg-kb-panel print:hidden ${className}`}>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-[0.8125rem] text-sm font-[650] text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-[0.8125rem] text-sm font-bold text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
         On this page
         <IconChevronDown aria-hidden="true" className="size-4 flex-none text-kb-muted group-open:rotate-180 motion-safe:transition-transform" />
       </summary>

@@ -5,12 +5,17 @@ const focusOutline = browseFocus;
 export const adminStyles = {
   primaryLink: `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-center text-sm font-semibold text-accent-foreground hover:bg-accent/90 [&_svg]:size-4 [&_svg]:shrink-0 ${focusOutline}`,
   backLink: `justify-self-start text-sm font-semibold text-link underline underline-offset-4 ${focusOutline}`,
+  // A heading over a card or panel on an admin page (the editor's Publication, Article settings and
+  // Review schedule cards, review requests, existing synonym groups), and one over a table inside a
+  // bordered list (Service alerts' groups, the feedback report's tables).
+  sectionHeading: "text-lg font-bold tracking-tight text-kb-heading",
+  tableHeading: "border-b border-kb-line px-4 py-3 text-md font-semibold text-kb-heading",
   emptyResults: "grid gap-2 px-4 py-6 text-kb-muted",
   notice: "mb-5 max-w-3xl rounded-lg border border-kb-line bg-kb-highlight px-3.5 py-3 text-sm font-semibold text-kb-heading",
   directory: "rounded-xl border border-kb-line bg-background",
-  rowDetail: "mt-0.5 block text-[0.8125rem] font-normal text-kb-muted",
-  rowLink: `justify-self-start wrap-anywhere text-[0.9375rem] font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 ${focusOutline}`,
-  detailsPanel: "min-w-0 rounded-xl border border-kb-line bg-kb-panel p-4 [&_h2]:mb-3 [&_h2]:text-[0.9375rem] [&_h2]:font-semibold [&_h2]:text-kb-heading [&_dl]:grid [&_dl]:gap-2.5 [&_dt]:text-xs [&_dt]:text-kb-muted [&_dd]:wrap-anywhere [&_dd]:text-sm [&_dd]:text-kb-heading",
+  rowDetail: "mt-0.5 block text-sm font-normal text-kb-muted",
+  rowLink: `justify-self-start wrap-anywhere text-md font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 ${focusOutline}`,
+  detailsPanel: "min-w-0 rounded-xl border border-kb-line bg-kb-panel p-4 [&_h2]:mb-3 [&_h2]:text-md [&_h2]:font-semibold [&_h2]:text-kb-heading [&_dl]:grid [&_dl]:gap-2.5 [&_dt]:text-xs [&_dt]:text-kb-muted [&_dd]:wrap-anywhere [&_dd]:text-sm [&_dd]:text-kb-heading",
   // A tab in a row of tabs on a --kb-panel track: the Articles page's status
   // tabs. The current one (aria-current="page") looks like HeroUI's selected tab: its indicator's
   // fill (white in light, a lighter grey in dark) and shadow, with no outline and no line under it.
@@ -24,13 +29,13 @@ export const adminStyles = {
   // taller. Labels are bold: <label>s, plain spans used as labels, and HeroUI's Label, which is a
   // <span data-slot="label"> inside a Select. Hints (HeroUI's Description) and errors are normal
   // weight, at the size and colour of the editor's other hints.
-  field: "grid min-w-0 content-start gap-1.5 text-kb-heading [&>label]:text-sm [&>label]:font-semibold [&>span:not([data-slot])]:text-sm [&>span:not([data-slot])]:font-semibold [&>[data-slot=label]]:text-sm [&>[data-slot=label]]:font-semibold [&>[data-slot=description]]:text-[0.8125rem] [&>[data-slot=description]]:leading-normal [&>[data-slot=description]]:text-kb-muted [&>[data-slot=field-error]]:text-[0.8125rem] [&>select]:min-h-10 [&>select]:min-w-0 [&>select]:w-full [&>select]:rounded-field [&>select]:border [&>select]:border-field-border [&>select]:bg-field [&>select]:px-3 [&>select]:py-2 [&>select]:text-sm touch:[&>select]:min-h-11 [&>select:focus-visible]:outline-2 [&>select:focus-visible]:outline-offset-2 [&>select:focus-visible]:outline-focus",
+  field: "grid min-w-0 content-start gap-1.5 text-kb-heading [&>label]:text-sm [&>label]:font-semibold [&>span:not([data-slot])]:text-sm [&>span:not([data-slot])]:font-semibold [&>[data-slot=label]]:text-sm [&>[data-slot=label]]:font-semibold [&>[data-slot=description]]:text-sm [&>[data-slot=description]]:leading-normal [&>[data-slot=description]]:text-kb-muted [&>[data-slot=field-error]]:text-sm [&>select]:min-h-10 [&>select]:min-w-0 [&>select]:w-full [&>select]:rounded-field [&>select]:border [&>select]:border-field-border [&>select]:bg-field [&>select]:px-3 [&>select]:py-2 [&>select]:text-sm touch:[&>select]:min-h-11 [&>select:focus-visible]:outline-2 [&>select:focus-visible]:outline-offset-2 [&>select:focus-visible]:outline-focus",
   slug: "grid min-w-0 gap-1.5 text-kb-heading [&_span]:text-sm [&_span]:font-semibold [&_a]:wrap-anywhere [&_a]:text-sm [&_a]:font-semibold [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-focus",
-  fieldPair: "grid grid-cols-1 gap-4 min-[42rem]:grid-cols-2",
-  error: "text-[0.8125rem] text-danger",
+  fieldPair: "grid grid-cols-1 gap-4 sm:grid-cols-2",
+  error: "text-sm text-danger",
   // overflow-clip rounds the corners without becoming a scroll container, so the toolbar can stick.
   // Unlike overflow-hidden it doesn't let the grid shrink the box, hence min-w-0.
-  editor: "min-w-0 overflow-clip rounded-[0.625rem] border border-kb-line",
+  editor: "min-w-0 overflow-clip rounded-field border border-kb-line",
   editorLoading: "min-h-52 px-4 py-3.5 leading-relaxed text-kb-muted",
   // The toolbar and the link or image panel under it stick under the site header together while
   // the body scrolls, so a panel opens next to the button that opened it. The panels scroll on
@@ -40,7 +45,7 @@ export const adminStyles = {
   // On phones the toolbar is one row that scrolls sideways, shaded at each end while buttons are
   // hidden past it (ScrollShade); arrow keys and Tab still move along it, and keyboard focus
   // scrolls the button into view, clear of the shades.
-  toolbar: "flex w-full flex-wrap gap-1 border-b border-kb-line bg-kb-panel p-1.5 max-[42rem]:flex-nowrap max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:scroll-px-8 max-[42rem]:scrollbar-thin max-[42rem]:[&>*]:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
+  toolbar: "flex w-full flex-wrap gap-1 border-b border-kb-line bg-kb-panel p-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:scroll-px-8 max-sm:scrollbar-thin max-sm:[&>*]:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
   linkPanel: "grid gap-1.5 border-b border-kb-line bg-kb-panel p-2.5 text-sm",
   linkControls: "flex flex-wrap items-center gap-1.5 [&_input]:min-w-40 [&_input]:flex-1",
   formActions: "flex flex-wrap items-center gap-4",
@@ -55,8 +60,8 @@ export const adminStyles = {
   // permanently). Pair with a HeroUI outline Button or with rowActionLinkFocus on a link. Danger
   // actions turn red only on hover and focus (red text on the row would pass, but a table full of
   // red buttons shouts), and their icon or label says what they do, so colour is never the only cue.
-  rowAction: "inline-flex h-8 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-kb-control-line text-kb-heading hover:bg-kb-hover max-[52rem]:h-11 [&_svg]:size-4",
-  rowActionIcon: "w-8 p-0 max-[52rem]:w-11",
+  rowAction: "inline-flex h-8 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-kb-control-line text-kb-heading hover:bg-kb-hover max-table:h-11 [&_svg]:size-4",
+  rowActionIcon: "w-8 p-0 max-table:w-11",
   rowActionText: "px-3 text-sm font-semibold",
   rowActionDanger: "hover:border-danger-soft-foreground! hover:bg-danger-soft! hover:text-danger-soft-foreground! focus-visible:border-danger-soft-foreground! focus-visible:bg-danger-soft! focus-visible:text-danger-soft-foreground!",
   // The same ring HeroUI buttons draw on keyboard focus.
@@ -64,20 +69,20 @@ export const adminStyles = {
 } as const;
 
 export const adminTable = {
-  table: "w-full table-fixed border-separate border-spacing-0 text-sm max-[52rem]:block",
-  head: "max-[52rem]:sr-only",
-  column: "bg-kb-panel px-4 py-3 text-start text-[0.8125rem] font-semibold text-kb-muted",
-  body: "max-[52rem]:block",
-  row: "max-[52rem]:grid max-[52rem]:grid-cols-2 max-[52rem]:gap-x-3.5 max-[52rem]:gap-y-2 max-[52rem]:px-4 max-[52rem]:py-3.5 max-[52rem]:not-first:border-t max-[52rem]:border-kb-line",
-  name: "wrap-anywhere border-t align-top border-kb-line px-4 py-3 text-start max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
+  table: "w-full table-fixed border-separate border-spacing-0 text-sm max-table:block",
+  head: "max-table:sr-only",
+  column: "bg-kb-panel px-4 py-3 text-start text-sm font-semibold text-kb-muted",
+  body: "max-table:block",
+  row: "max-table:grid max-table:grid-cols-2 max-table:gap-x-3.5 max-table:gap-y-2 max-table:px-4 max-table:py-3.5 max-table:not-first:border-t max-table:border-kb-line",
+  name: "wrap-anywhere border-t align-top border-kb-line px-4 py-3 text-start max-table:col-span-full max-table:border-0 max-table:p-0",
   // Hidden on phone cards, which show only the details that matter most.
-  phoneHidden: "max-[52rem]:hidden",
+  phoneHidden: "max-table:hidden",
   // The row's buttons: a full-width row at the end of a phone card, without a label.
-  actions: "border-t border-kb-line px-4 py-3 text-start align-top max-[52rem]:col-span-full max-[52rem]:border-0 max-[52rem]:p-0",
+  actions: "border-t border-kb-line px-4 py-3 text-start align-top max-table:col-span-full max-table:border-0 max-table:p-0",
   // Top-aligned, so a button whose form shows an error under it doesn't push the others down.
-  actionList: "-my-1.5 flex flex-wrap items-start gap-1.5 max-[52rem]:my-0 max-[52rem]:gap-2",
+  actionList: "-my-1.5 flex flex-wrap items-start gap-1.5 max-table:my-0 max-table:gap-2",
   // On phone cards each cell is labelled from its data-label.
-  cell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start align-top text-kb-heading max-[52rem]:border-0 max-[52rem]:p-0 max-[52rem]:before:mb-0.5 max-[52rem]:before:block max-[52rem]:before:text-xs max-[52rem]:before:text-kb-muted max-[52rem]:before:content-[attr(data-label)]",
+  cell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start align-top text-kb-heading max-table:border-0 max-table:p-0 max-table:before:mb-0.5 max-table:before:block max-table:before:text-xs max-table:before:text-kb-muted max-table:before:content-[attr(data-label)]",
   // A cell whose content names itself, like the status chips: no label on phone cards.
-  plainCell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start align-top text-kb-heading max-[52rem]:border-0 max-[52rem]:p-0",
+  plainCell: "wrap-anywhere border-t border-kb-line px-4 py-3 text-start align-top text-kb-heading max-table:border-0 max-table:p-0",
 } as const;

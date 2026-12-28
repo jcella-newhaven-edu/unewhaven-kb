@@ -11,6 +11,8 @@
 // Widths apply only to the table layout (52rem and wider). Phone cards ignore both choices: they
 // already show a short, fixed set of details, and the view is per browser anyway.
 
+import { minWidthQuery } from "@/lib/breakpoints";
+
 /** A table column as the view sees it. Ids are lowercase letters only, so they're safe in the cookie and in CSS. */
 export type ViewColumn = {
   id: string;
@@ -236,5 +238,5 @@ export function tableViewCss(config: TableViewConfig, state: TableViewState, ava
     }
   }
   rules.push(`${scope} table{min-width:${minWidth}px}`);
-  return `@media (min-width:52rem){${rules.join("")}}`;
+  return `@media ${minWidthQuery("table")}{${rules.join("")}}`;
 }

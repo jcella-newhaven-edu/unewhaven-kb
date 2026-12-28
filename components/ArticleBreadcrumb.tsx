@@ -16,8 +16,8 @@ export default function ArticleBreadcrumb({ trail }: { trail: { slug: string; ti
   }))];
   const parent = crumbs[crumbs.length - 1];
   return (
-    <nav aria-label={BREADCRUMBS_LABEL} className="mb-[1.8rem] text-sm leading-5 max-[791px]:-mt-2.5 max-[791px]:mb-3.5 print:hidden">
-      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 max-[791px]:hidden">
+    <nav aria-label={BREADCRUMBS_LABEL} className="mb-[1.8rem] text-sm leading-5 max-tablet:-mt-2.5 max-tablet:mb-3.5 print:hidden">
+      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 max-tablet:hidden">
         {crumbs.map(({ href, title }, index) => (
           <li key={href} className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">
             {index > 0 && <ChevronRightIcon aria-hidden="true" className="size-3.5 flex-none text-kb-muted rtl:rotate-180" />}
@@ -25,7 +25,7 @@ export default function ArticleBreadcrumb({ trail }: { trail: { slug: string; ti
           </li>
         ))}
       </ol>
-      <Link href={parent.href} className={`inline-flex min-h-11 max-w-full items-center gap-1 font-[650] min-[791px]:hidden ${crumbLink}`}>
+      <Link href={parent.href} className={`inline-flex min-h-11 max-w-full items-center gap-1 font-bold tablet:hidden ${crumbLink}`}>
         <ChevronLeftIcon aria-hidden="true" className="size-4 flex-none rtl:rotate-180" />
         <span className="min-w-0 wrap-anywhere"><span className="sr-only">Back to</span> {parent.title}</span>
       </Link>

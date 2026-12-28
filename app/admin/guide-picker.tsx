@@ -146,8 +146,8 @@ export default function GuidePicker({
 
   return (
     <fieldset className="grid min-w-0 gap-2" aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`} disabled={disabled}>
-      <legend className="pb-1.5 text-sm font-[650] text-kb-heading">{text.legend}</legend>
-      <p id={`${id}-hint`} className="text-[.8125rem] leading-[1.5] text-kb-muted">{text.hint(value.length, max)}</p>
+      <legend className="pb-1.5 text-sm font-bold text-kb-heading">{text.legend}</legend>
+      <p id={`${id}-hint`} className="text-sm leading-normal text-kb-muted">{text.hint(value.length, max)}</p>
       <input type="hidden" name={text.fieldName} value={JSON.stringify(value)} />
 
       {value.length > 0 && (
@@ -157,7 +157,7 @@ export default function GuidePicker({
             const status = guideStatus(bySlug.get(slug));
             return (
               <li key={slug} data-guide-slug={slug} className="grid min-w-0 gap-1.5 px-2.5 py-2">
-                <div className="flex min-w-0 items-baseline gap-2 text-[.8125rem] leading-[1.4]">
+                <div className="flex min-w-0 items-baseline gap-2 text-sm leading-snug">
                   <span className="flex-none text-kb-muted" aria-hidden="true">{index + 1}.</span>
                   <span className="min-w-0 wrap-anywhere">
                     <span className="font-semibold text-kb-heading">{title}</span>
@@ -218,7 +218,7 @@ export default function GuidePicker({
       )}
 
       {full ? (
-        <p className="text-[.8125rem] leading-[1.5] text-kb-muted">Remove a guide to choose another.</p>
+        <p className="text-sm leading-normal text-kb-muted">Remove a guide to choose another.</p>
       ) : (
         <ComboBox
           key={searchKey}
@@ -247,9 +247,9 @@ export default function GuidePicker({
               placeholder="Search by title"
               autoComplete="off"
               onKeyDown={keepFormFromSubmitting}
-              className="max-[52rem]:min-h-11 max-[52rem]:pe-11"
+              className="max-table:min-h-11 max-table:pe-11"
             />
-            <ComboBox.Trigger aria-label="Show guides" className="max-[52rem]:w-11 max-[52rem]:pe-0" />
+            <ComboBox.Trigger aria-label="Show guides" className="max-table:w-11 max-table:pe-0" />
           </ComboBox.InputGroup>
           <Description>Published guides and drafts. Drafts are listed once they’re published.</Description>
           {/* As wide as the field, like the editor's other lists, so it stays inside the window. */}

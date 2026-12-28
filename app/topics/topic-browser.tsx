@@ -48,31 +48,31 @@ export default function TopicBrowser({ groups, selectedSlug }: { groups: GuideGr
     <>
       <TopicFocus headingId={TOPICS_HEADING_ID} />
       {chosen && <ChosenTopicHeader topic={chosen} subtopic={subtopic} />}
-      <div className="mt-7 grid items-start gap-x-10 max-[49.375rem]:mt-5 min-[49.375rem]:grid-cols-[15.5rem_minmax(0,1fr)] max-[66.875rem]:gap-x-7 max-[66.875rem]:min-[49.375rem]:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="mt-7 grid items-start gap-x-10 max-tablet:mt-5 tablet:grid-cols-[15.5rem_minmax(0,1fr)] max-wide:gap-x-7 max-wide:tablet:grid-cols-[13rem_minmax(0,1fr)]">
         {/* Wide screens. Only the chosen topic shows its subtopics, so the list stays short enough to fit beside the guides. */}
         {/* ps-1 (offset by -ms-1) leaves room inside the scroll box for the links' focus outline. */}
-        <div className="sticky top-[calc(var(--kb-header-height)+1.5rem)] -ms-1 max-h-[calc(100dvh-var(--kb-header-height)-3rem)] overflow-y-auto border-e border-kb-line ps-1 pe-3 pb-4 scrollbar-thin max-[49.375rem]:hidden">
+        <div className="sticky top-[calc(var(--kb-header-height)+1.5rem)] -ms-1 max-h-[calc(100dvh-var(--kb-header-height)-3rem)] overflow-y-auto border-e border-kb-line ps-1 pe-3 pb-4 scrollbar-thin max-tablet:hidden">
           {/* data-link-group: TopicFocus gives focus back to this list's chosen link after a choice made in it.
               Named "Choose a topic", like the phone menu (only one of the two is shown at a time), not
               "Topics", which would repeat the H1 on /topics. */}
           <nav aria-labelledby="topic-list-heading" data-link-group="topic-nav">
-            <h2 id="topic-list-heading" className="mb-2 ps-2.5 text-sm leading-[1.4] font-[720] text-kb-heading">Choose a topic</h2>
+            <h2 id="topic-list-heading" className="mb-2 ps-2.5 text-sm leading-snug font-extrabold text-kb-heading">Choose a topic</h2>
             <TopicNavList {...nav} openTopic={chosen?.slug ?? null} />
           </nav>
         </div>
 
         {/* Phones: the same list, opened on purpose, so it shows every subtopic. Each choice is a new
             page, so the menu is closed again after one. */}
-        <details className="group/picker mb-6 rounded-xl border border-kb-line bg-background open:bg-kb-panel/40 min-[49.375rem]:hidden">
+        <details className="group/picker mb-6 rounded-xl border border-kb-line bg-background open:bg-kb-panel/40 tablet:hidden">
           <summary className={`flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-xl px-3.75 py-2 group-open/picker:rounded-b-none hover:bg-kb-hover [&::-webkit-details-marker]:hidden ${browseFocus}`}>
             <span className="grid min-w-0 flex-1">
-              <span className="text-xs leading-[1.4] font-[650] text-kb-muted">Showing</span>
-              <span className="text-[0.9375rem] leading-[1.35] font-[680] text-kb-heading wrap-anywhere">
+              <span className="text-xs leading-snug font-bold text-kb-muted">Showing</span>
+              <span className="text-md leading-snug font-bold text-kb-heading wrap-anywhere">
                 {withLastWord(current?.title ?? "All topics", <span className="font-normal text-kb-muted"> ({currentCount})</span>)}
               </span>
             </span>
-            <span className="text-[0.8125rem] font-[650] text-link group-open/picker:hidden">Change</span>
-            <span className="hidden text-[0.8125rem] font-[650] text-link group-open/picker:inline">Close</span>
+            <span className="text-sm font-bold text-link group-open/picker:hidden">Change</span>
+            <span className="hidden text-sm font-bold text-link group-open/picker:inline">Close</span>
             <ChevronDownIcon aria-hidden="true" className="size-4 flex-none text-kb-muted group-open/picker:rotate-180" />
           </summary>
           <nav aria-label="Choose a topic" className="border-t border-kb-line p-2">
@@ -84,7 +84,7 @@ export default function TopicBrowser({ groups, selectedSlug }: { groups: GuideGr
           {chosen ? (
             subtopic ? <GuideColumns guides={subtopic.guides} /> : <ChosenTopicGuides topic={chosen} />
           ) : (
-            <div className="grid gap-9 max-[33.125rem]:gap-7">
+            <div className="grid gap-9 max-phone:gap-7">
               {topics.map((topic) => <TopicSection key={topic.slug} topic={topic} />)}
               {groups.otherGuides.length > 0 && <OtherGuides guides={groups.otherGuides} />}
             </div>
@@ -96,13 +96,14 @@ export default function TopicBrowser({ groups, selectedSlug }: { groups: GuideGr
 }
 
 // The selected item is marked by its shaded background and bold text only, never by a coloured bar on its edge.
+// The others are medium (500), so bold (700) stands out, in Avenir Next's real faces on Macs too.
 const navLink = [
-  "flex min-h-9 items-center gap-2 rounded-md px-2.5 py-1.5 text-[0.8125rem] leading-[1.35] text-kb-heading no-underline hover:bg-kb-hover",
-  "max-[49.375rem]:min-h-11 max-[49.375rem]:text-[0.9375rem] pointer-coarse:min-h-11",
-  "aria-[current=page]:bg-kb-highlight aria-[current=page]:font-[700]",
+  "flex min-h-9 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm leading-snug text-kb-heading no-underline hover:bg-kb-hover",
+  "max-tablet:min-h-11 max-tablet:text-md pointer-coarse:min-h-11",
+  "aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold",
   browseFocus,
 ].join(" ");
-const navCount = "ms-auto ps-2 text-xs tabular-nums text-kb-muted max-[49.375rem]:text-[0.8125rem]";
+const navCount = "ms-auto ps-2 text-xs tabular-nums text-kb-muted max-tablet:text-sm";
 
 /**
  * openTopic: the one topic whose subtopics are listed (null for none); left out, every topic's are.
@@ -120,7 +121,7 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
   return (
     <ul role="list" className="grid gap-0.5">
       <li className="mb-1.5 border-b border-kb-line pb-1.5">
-        <Link href={topicHref()} aria-current={ariaCurrent(undefined)} className={`${navLink} font-[650]`}>
+        <Link href={topicHref()} aria-current={ariaCurrent(undefined)} className={`${navLink} font-medium`}>
           <Squares2X2Icon aria-hidden="true" className="size-4 flex-none text-link" />
           <span className="min-w-0 wrap-anywhere">All topics</span>
           <Count n={total} className={navCount} />
@@ -128,7 +129,7 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
       </li>
       {topics.map((topic) => (
         <li key={topic.slug}>
-          <Link href={topicHref(topic.slug)} aria-current={ariaCurrent(topic.slug)} className={`${navLink} font-[620]`}>
+          <Link href={topicHref(topic.slug)} aria-current={ariaCurrent(topic.slug)} className={`${navLink} font-medium`}>
             <TopicIcon icon={topic.icon} className="size-4 flex-none text-link" />
             <span className="min-w-0 wrap-anywhere">{keepHyphenatedWords(topic.title)}</span>
             <Count n={topic.allGuides.length} className={navCount} />
@@ -167,14 +168,14 @@ function Count({ n, className }: { n: number; className: string }) {
 
 function GroupIcon({ icon }: { icon: string }) {
   return (
-    <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-[0.5625rem] bg-kb-highlight text-link">
+    <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-lg bg-kb-highlight text-link">
       <TopicIcon icon={icon} className="size-4.5" />
     </span>
   );
 }
 
-const sectionClass = "not-first:border-t not-first:border-kb-line not-first:pt-7 max-[33.125rem]:not-first:pt-6";
-const sectionHeading = "text-xl leading-[1.2] font-[720] tracking-[-0.035em] text-kb-heading wrap-anywhere";
+const sectionClass = "not-first:border-t not-first:border-kb-line not-first:pt-7 max-phone:not-first:pt-6";
+const sectionHeading = "text-xl leading-tight font-extrabold tracking-[-0.035em] text-kb-heading wrap-anywhere";
 
 function TopicSection({ topic }: { topic: TopicGroup }) {
   const headingId = `guides-in-${topic.slug}`;
@@ -185,16 +186,16 @@ function TopicSection({ topic }: { topic: TopicGroup }) {
         <GroupIcon icon={topic.icon} />
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           <h2 id={headingId} className={sectionHeading}>{topic.title}</h2>
-          <p className="text-[0.8125rem] whitespace-nowrap text-kb-muted">{guideCount(topic.allGuides.length)}</p>
+          <p className="text-sm whitespace-nowrap text-kb-muted">{guideCount(topic.allGuides.length)}</p>
         </div>
         {/* 44px tall on touch screens, with negative margins so the row stays 32px tall. Small phones show just the chevron. */}
         <Link
           href={topicHref(topic.slug)}
-          className={`inline-flex flex-none min-h-8 items-center gap-1 rounded-sm text-[0.8125rem] font-[650] whitespace-nowrap text-link underline-offset-4 hover:underline max-[49.375rem]:min-h-11 pointer-coarse:min-h-11 max-[49.375rem]:-my-1.5 pointer-coarse:-my-1.5 max-[33.125rem]:-me-2.5 max-[33.125rem]:size-11 max-[33.125rem]:justify-center max-[33.125rem]:rounded-lg ${browseFocus}`}
+          className={`inline-flex flex-none min-h-8 items-center gap-1 rounded-sm text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline max-tablet:min-h-11 pointer-coarse:min-h-11 max-tablet:-my-1.5 pointer-coarse:-my-1.5 max-phone:-me-2.5 max-phone:size-11 max-phone:justify-center max-phone:rounded-lg ${browseFocus}`}
         >
-          <span className="max-[33.125rem]:sr-only">Only this topic</span>
+          <span className="max-phone:sr-only">Only this topic</span>
           <span className="sr-only">: {topic.title}</span>
-          <ChevronRightIcon aria-hidden="true" className="size-3.5 flex-none max-[33.125rem]:size-5 rtl:rotate-180" />
+          <ChevronRightIcon aria-hidden="true" className="size-3.5 flex-none max-phone:size-5 rtl:rotate-180" />
         </Link>
       </div>
       <TopicGuides topic={topic} subheading="h3" linkSubtopics />
@@ -211,7 +212,7 @@ function OtherGuides({ guides }: { guides: GuideLink[] }) {
       <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
         <GroupIcon icon="book-open" />
         <h2 id={otherGuidesHeadingId} className={sectionHeading}>Other guides</h2>
-        <p className="text-[0.8125rem] text-kb-muted">{guideCount(guides.length)}</p>
+        <p className="text-sm text-kb-muted">{guideCount(guides.length)}</p>
       </div>
       <GuideColumns guides={guides} />
     </section>
@@ -228,23 +229,23 @@ function TopicGuides({ topic, subheading: Subheading, linkSubtopics = false }: {
   linkSubtopics?: boolean;
 }) {
   return (
-    <div className="grid gap-5 max-[49.375rem]:gap-2.5 pointer-coarse:gap-2.5">
+    <div className="grid gap-5 max-tablet:gap-2.5 pointer-coarse:gap-2.5">
       {topic.ownGuides.length > 0 && <GuideColumns guides={topic.ownGuides} />}
       {topic.subtopics.map((s) => (
         <div key={s.slug}>
           {/* Inline, so the count follows the last word of a long title wherever it wraps. */}
-          <Subheading className="mb-1.5 border-b border-kb-line pb-1.5 text-[0.9375rem] leading-[1.35] font-[700] text-kb-heading wrap-anywhere max-[49.375rem]:mb-0.5 max-[49.375rem]:py-2.5 pointer-coarse:mb-0.5 pointer-coarse:py-2.5">
+          <Subheading className="mb-1.5 border-b border-kb-line pb-1.5 text-md leading-snug font-bold text-kb-heading wrap-anywhere max-tablet:mb-0.5 max-tablet:py-2.5 pointer-coarse:mb-0.5 pointer-coarse:py-2.5">
             {linkSubtopics ? (
               <Link
                 href={topicHref(s.slug)}
-                className={`rounded-sm text-kb-heading no-underline underline-offset-4 hover:text-link hover:underline max-[49.375rem]:py-3 pointer-coarse:py-3 ${browseFocus}`}
+                className={`rounded-sm text-kb-heading no-underline underline-offset-4 hover:text-link hover:underline max-tablet:py-3 pointer-coarse:py-3 ${browseFocus}`}
               >
                 {keepHyphenatedWords(s.title)}
               </Link>
             ) : (
               keepHyphenatedWords(s.title)
             )}
-            <Count n={s.guides.length} className="ms-2 text-[0.8125rem] font-normal whitespace-nowrap text-kb-muted" />
+            <Count n={s.guides.length} className="ms-2 text-sm font-normal whitespace-nowrap text-kb-muted" />
           </Subheading>
           <GuideColumns guides={s.guides} />
         </div>
@@ -265,16 +266,16 @@ function ChosenTopicHeader({ topic, subtopic }: { topic: TopicGroup; subtopic?: 
   const count = subtopic ? subtopic.guides.length : topic.allGuides.length;
   return (
     <div className="mt-[1.55rem]">
-      <div className="flex items-start gap-4 max-[49.375rem]:gap-3">
-        <span aria-hidden="true" className="mt-0.5 grid size-12 flex-none place-items-center rounded-xl bg-kb-highlight text-link max-[49.375rem]:mt-0 max-[49.375rem]:size-10 max-[49.375rem]:rounded-[0.625rem]">
-          <TopicIcon icon={shown.icon} className="size-6 max-[49.375rem]:size-5" />
+      <div className="flex items-start gap-4 max-tablet:gap-3">
+        <span aria-hidden="true" className="mt-0.5 grid size-12 flex-none place-items-center rounded-xl bg-kb-highlight text-link max-tablet:mt-0 max-tablet:size-10">
+          <TopicIcon icon={shown.icon} className="size-6 max-tablet:size-5" />
         </span>
         <h1 id={TOPICS_HEADING_ID} tabIndex={-1} className={`${browseStyles.headingText} min-w-0 rounded-sm ${browseFocus}`}>{shown.title}</h1>
       </div>
       {/* Lined up with the title on wider screens; the full width on phones, where every word counts. */}
-      <div className="ps-16 max-[49.375rem]:ps-0">
+      <div className="ps-16 max-tablet:ps-0">
         {shown.description && <p className={`${browseStyles.introText} mt-2 wrap-anywhere`}>{shown.description}</p>}
-        <p className="mt-1.5 text-sm leading-[1.45] text-kb-muted max-[49.375rem]:hidden">
+        <p className="mt-1.5 text-sm leading-normal text-kb-muted max-tablet:hidden">
           {guideCount(count)}
           {!subtopic && topic.subtopics.length > 0 && ` · ${topic.subtopics.length} ${topic.subtopics.length === 1 ? "subtopic" : "subtopics"}`}
           {subtopic && ` in ${topic.title}`}

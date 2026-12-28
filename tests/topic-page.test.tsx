@@ -102,7 +102,7 @@ describe("the Topics page, as the route renders it", () => {
     // The icons are decoration; touch screens and phones get a 44px target.
     expect(link.querySelectorAll("svg:not([aria-hidden='true'])")).toHaveLength(0);
     expect(link.className).toContain("pointer-coarse:min-h-11");
-    expect(link.className).toContain("max-[49.375rem]:min-h-11");
+    expect(link.className).toContain("max-tablet:min-h-11");
     // --kb-hover is too dark behind link-coloured text in the light theme (4.39:1).
     expect(link.className).toContain("hover:bg-kb-panel");
     expect(link.className).not.toContain("hover:bg-kb-hover");

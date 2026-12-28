@@ -46,7 +46,7 @@ export function ChangelogGroups({ groups, headingLevel }: { groups: ChangelogGro
     <div className="grid gap-4 text-sm leading-relaxed text-foreground">
       {groups.map((group) => (
         <section key={group.title} className="grid gap-1.5">
-          <Heading className="m-0 text-[0.8125rem] font-semibold tracking-wide text-kb-muted uppercase">{group.title}</Heading>
+          <Heading className="m-0 text-sm font-semibold tracking-wide text-kb-muted uppercase">{group.title}</Heading>
           <Items items={group.items} />
         </section>
       ))}

@@ -67,7 +67,7 @@ export default function NeedMoreHelp({
         contacts={supportContactsFor(audience)}
         className="mt-4 border-t border-kb-line pt-4"
       />
-      <p className="mt-3.5 max-[49.375rem]:mt-5 pointer-coarse:mt-5">
+      <p className="mt-3.5 max-tablet:mt-5 pointer-coarse:mt-5">
         <a href={IT_SUPPORT_URL} className={`${contactLink} gap-1`}>
           All IT support contacts <ArrowUpRightIcon aria-hidden="true" className="size-3.5 flex-none" />
         </a>
@@ -84,17 +84,17 @@ export default function NeedMoreHelp({
 export function HelpDeskBand() {
   return (
     <section
-      className="mt-8 flex items-center justify-between gap-4 rounded-[0.875rem] border [border-color:color-mix(in_srgb,var(--kb-line),var(--color-unh-secondary)_18%)] [background-color:color-mix(in_srgb,var(--background),var(--color-unh-secondary)_8%)] px-5.5 py-4.5 max-sm:flex-col max-sm:items-stretch max-sm:gap-3 max-sm:p-3.75"
+      className="mt-8 flex items-center justify-between gap-4 rounded-card border [border-color:color-mix(in_srgb,var(--kb-line),var(--color-unh-secondary)_18%)] [background-color:color-mix(in_srgb,var(--background),var(--color-unh-secondary)_8%)] px-5.5 py-4.5 max-sm:flex-col max-sm:items-stretch max-sm:gap-3 max-sm:p-3.75"
       aria-labelledby="help-heading"
     >
       <div>
-        <h2 id="help-heading" className="text-lg leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading">
+        <h2 id="help-heading" className="text-lg leading-[1.18] font-extrabold tracking-[-0.045em] text-kb-heading">
           {HELP_DESK_HEADING}
         </h2>
         <p className="mt-1 text-sm leading-[1.45] text-kb-muted">{HELP_DESK_INTRO}</p>
       </div>
       <a
-        className={`inline-flex min-h-11 flex-none items-center justify-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-[650] whitespace-nowrap text-kb-heading hover:border-link hover:bg-kb-hover ${bandFocus}`}
+        className={`inline-flex min-h-11 flex-none items-center justify-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-bold whitespace-nowrap text-kb-heading hover:border-link hover:bg-kb-hover ${bandFocus}`}
         href={KACE_PORTAL_URL}
       >
         Submit a ticket <ArrowUpRightOutlineIcon aria-hidden="true" className="size-4 flex-none" />

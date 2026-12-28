@@ -2,9 +2,9 @@ import { SUPPORT_CONTACTS, phoneText, telHref, type SupportContact } from "@/lib
 
 const linkFocus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 // 44px tall on phones and touch screens, like the other small links on the site.
-const touchRow = "max-[49.375rem]:min-h-11 pointer-coarse:min-h-11";
+const touchRow = "max-tablet:min-h-11 pointer-coarse:min-h-11";
 export const contactLink =
-  `inline-flex items-center rounded-sm font-[650] text-link underline underline-offset-4 ${touchRow} ${linkFocus}`;
+  `inline-flex items-center rounded-sm font-bold text-link underline underline-offset-4 ${touchRow} ${linkFocus}`;
 
 /**
  * An email address that may wrap after the @ when its column is narrow, instead of overflowing.
@@ -41,7 +41,7 @@ export default function SupportContacts({
   const Heading = headingLevel === 3 ? "h3" : "h4";
   return (
     <div className={className}>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24em),1fr))] gap-x-8 gap-y-4 max-[49.375rem]:gap-y-7 pointer-coarse:gap-y-7">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24em),1fr))] gap-x-8 gap-y-4 max-tablet:gap-y-7 pointer-coarse:gap-y-7">
         {contacts.map((contact) => {
           const phone = phoneText(contact);
           const tel = telHref(contact.phone);
@@ -50,11 +50,11 @@ export default function SupportContacts({
           return (
             <div key={`${contact.audience} ${contact.team}`} className="min-w-0">
               <Heading className="leading-[1.3] text-kb-heading">
-                <span className="block text-[0.9286em] font-[560] text-kb-muted">{contact.audience}</span>
+                <span className="block text-[0.9286em] font-semibold text-kb-muted">{contact.audience}</span>
                 <span className="sr-only">: </span>
                 <span className="block text-[1.0714em] font-bold tracking-[-0.01em]">{contact.team}</span>
               </Heading>
-              <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 max-[49.375rem]:gap-y-0 pointer-coarse:gap-y-0">
+              <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 max-tablet:gap-y-0 pointer-coarse:gap-y-0">
                 <dt>Phone</dt>
                 <dd className="min-w-0">
                   {tel

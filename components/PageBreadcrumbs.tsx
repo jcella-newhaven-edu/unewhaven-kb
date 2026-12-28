@@ -7,7 +7,7 @@ export const BREADCRUMBS_LABEL = "Breadcrumbs";
 // On phones and touch screens the links are 44px tall, like the site's other links there. The
 // negative margins keep a single row where it was; a wrapped row moves down to make room.
 const touchTargets = [
-  "max-[49.375rem]:-my-3 max-[49.375rem]:[&_a]:inline-flex max-[49.375rem]:[&_a]:min-h-11 max-[49.375rem]:[&_a]:items-center",
+  "max-tablet:-my-3 max-tablet:[&_a]:inline-flex max-tablet:[&_a]:min-h-11 max-tablet:[&_a]:items-center",
   "pointer-coarse:-my-3 pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_a]:items-center",
 ].join(" ");
 

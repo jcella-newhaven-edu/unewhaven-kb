@@ -90,7 +90,7 @@ export function ArticleRowActions({
   // 44px tall on phones and touch screens. Move to trash is red in danger-soft-foreground, which is
   // at least 4.7:1 on the menu and its hover tint in both themes (HeroUI's --danger isn't); its
   // label and icon say what it does, so colour isn't the only cue.
-  const item = "gap-2.5 max-[52rem]:min-h-11 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0";
+  const item = "gap-2.5 max-table:min-h-11 pointer-coarse:min-h-11 [&_svg]:size-4 [&_svg]:shrink-0";
 
   return (
     <div className={adminTable.actionList}>

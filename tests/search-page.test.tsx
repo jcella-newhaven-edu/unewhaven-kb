@@ -154,8 +154,8 @@ describe("the search page", () => {
   it("lays the results out like the Topics page: a Refine column from 64rem, no box, thin lines, readable lines", async () => {
     const { container } = await renderSearchPage("vpn");
     const grid = refine().parentElement!;
-    expect(grid.className).toContain("min-[64rem]:grid-cols-[15.5rem_minmax(0,1fr)]");
-    expect(refine().className).toContain("max-[64rem]:hidden");
+    expect(grid.className).toContain("lg:grid-cols-[15.5rem_minmax(0,1fr)]");
+    expect(refine().className).toContain("max-lg:hidden");
     const list = container.querySelector("ul.divide-y")!;
     expect(list.className).not.toMatch(/\brounded|\bborder\b/);
     expect(list.className).toContain("divide-kb-line");
@@ -197,7 +197,7 @@ describe("the search page's Audience choices", () => {
     expect(within(topicNav()).getByRole("link", { name: "Wi-Fi and network, 2 guides" }).getAttribute("href")).toBe("/search?q=vpn&topic=network");
     // Chosen by its shaded background and bold text only.
     expect(rows[0].className).toContain("data-[selected=true]:bg-kb-highlight");
-    expect(rows[0].className).toContain("data-[selected=true]:font-[700]");
+    expect(rows[0].className).toContain("data-[selected=true]:font-bold");
     expect(rows[0].className).not.toMatch(/border-[se]-|shadow-\[inset/);
     expect(screen.queryByRole("link", { name: "Show all audiences" })).toBeNull();
     // The search form no longer holds a select.
@@ -257,7 +257,7 @@ describe("the search page's Audience choices", () => {
     expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(["page", null, null]);
     // Styled as the TagGroup's rows are: the chosen one shaded and bold.
     expect(links[0].className).toContain("aria-[current=page]:bg-kb-highlight");
-    expect(links[0].className).toContain("aria-[current=page]:font-[700]");
+    expect(links[0].className).toContain("aria-[current=page]:font-bold");
   });
 
   it("narrows the search from ?audience= and says so in the result count", async () => {
@@ -407,11 +407,11 @@ describe("the search page's Filters on phones", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(trigger.closest("h2")).toBeTruthy();
     const disclosure = trigger.closest(".disclosure, [data-slot='disclosure']") ?? trigger.parentElement!.parentElement!;
-    expect(disclosure.className).toContain("min-[64rem]:hidden");
+    expect(disclosure.className).toContain("lg:hidden");
     await userEvent.setup().click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getAllByRole("grid", { name: "Audience" })).toHaveLength(2);
-    // On a phone the wide-screen column is hidden (max-[64rem]:hidden), so only one set of choices is there.
+    // On a phone the wide-screen column is hidden (max-lg:hidden), so only one set of choices is there.
     refine().style.display = "none";
     expect(screen.getAllByRole("grid", { name: "Audience" })).toHaveLength(1);
     expect(screen.getByRole("navigation", { name: "Topic" })).toBeTruthy();

@@ -4,7 +4,7 @@ import { getAllArticles, type ArticleSummary } from "@/lib/data/articles";
 import { getAllTopics } from "@/lib/data/topics";
 
 const topicLinks = "my-0 grid list-none gap-0.5 border-s border-kb-line ps-1.5";
-const topicLink = "block rounded-[0.3125rem] px-1.5 py-[0.4375rem] text-[0.78125rem] leading-[1.35] wrap-anywhere hover:bg-kb-panel hover:text-kb-heading";
+const topicLink = "block rounded-md px-1.5 py-[0.4375rem] text-sm leading-snug wrap-anywhere hover:bg-kb-panel hover:text-kb-heading";
 
 export default async function TopicSidebar({
   rootSlug,
@@ -30,10 +30,10 @@ export default async function TopicSidebar({
   return (
     <aside
       data-article-sidebar=""
-      className="sticky top-[calc(var(--kb-header-height)+1.625rem)] me-[1.6875rem] hidden max-h-[calc(100dvh-var(--kb-header-height)-3.25rem)] overflow-y-auto border-e border-kb-line pe-4 pb-[1.1875rem] scrollbar-thin [grid-area:topics] min-[791px]:block min-[1071px]:me-9 print:hidden"
+      className="sticky top-[calc(var(--kb-header-height)+1.625rem)] me-[1.6875rem] hidden max-h-[calc(100dvh-var(--kb-header-height)-3.25rem)] overflow-y-auto border-e border-kb-line pe-4 pb-[1.1875rem] scrollbar-thin [grid-area:topics] tablet:block wide:me-9 print:hidden"
     >
       <nav aria-labelledby="article-topics">
-        <h2 id="article-topics" className="mb-[0.5625rem] text-sm leading-[1.4] font-[720] text-kb-heading">Topics</h2>
+        <h2 id="article-topics" className="mb-[0.5625rem] text-sm leading-snug font-extrabold text-kb-heading">Topics</h2>
         <Accordion
           hideSeparator
           defaultExpandedKeys={rootSlug ? [rootSlug] : []}
@@ -45,7 +45,7 @@ export default async function TopicSidebar({
               <Accordion.Item key={topic.slug} id={topic.slug}>
                 <Accordion.Heading>
                   <Accordion.Trigger
-                    className="group/topic flex min-h-[2.1875rem] items-center justify-start gap-1.5 rounded-md p-[0.45rem] text-start text-[0.8125rem] leading-[1.35] font-[650] text-kb-heading hover:bg-kb-panel"
+                    className="group/topic flex min-h-[2.1875rem] items-center justify-start gap-1.5 rounded-md p-[0.45rem] text-start text-sm leading-snug font-bold text-kb-heading hover:bg-kb-panel"
                   >
                     <Accordion.Indicator className="m-0 size-4 flex-none -rotate-90 text-inherit group-aria-expanded/topic:rotate-0" />
                     {topic.title}
@@ -55,7 +55,7 @@ export default async function TopicSidebar({
                   <Accordion.Body className="pt-0 pe-0 pb-[0.15rem] ps-[0.8125rem]">
                     <ul className={topicLinks}>
                       <li>
-                        <Link href={`/topics/${encodeURIComponent(topic.slug)}`} className={`${topicLink} font-[620] text-kb-muted`} prefetch={false}>
+                        <Link href={`/topics/${encodeURIComponent(topic.slug)}`} className={`${topicLink} font-medium text-kb-muted`} prefetch={false}>
                           View topic
                         </Link>
                       </li>
@@ -64,7 +64,7 @@ export default async function TopicSidebar({
                         <li key={subtopic.slug}>
                           <Link
                             href={`/topics/${encodeURIComponent(subtopic.slug)}`}
-                            className={`${topicLink} font-[680] text-kb-heading`}
+                            className={`${topicLink} font-semibold text-kb-heading`}
                             prefetch={false}
                           >
                             {subtopic.title}
@@ -92,7 +92,7 @@ function ArticleLinks({ articles, currentSlug }: { articles?: ArticleSummary[]; 
       <Link
         href={`/articles/${encodeURIComponent(article.slug)}`}
         aria-current={article.slug === currentSlug ? "page" : undefined}
-        className={`${topicLink} text-kb-muted aria-[current=page]:bg-kb-highlight aria-[current=page]:font-[680] aria-[current=page]:text-kb-heading`}
+        className={`${topicLink} text-kb-muted aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold aria-[current=page]:text-kb-heading`}
         prefetch={false}
       >
         {article.title}

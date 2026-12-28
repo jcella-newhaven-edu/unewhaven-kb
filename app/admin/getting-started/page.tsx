@@ -62,7 +62,7 @@ export default function AdminGettingStarted({ searchParams }: { searchParams: Pr
                 </p>
                 <Link
                   href={`/admin/getting-started/new?${new URLSearchParams({ title: SUGGESTED_TITLE })}`}
-                  className={`${adminStyles.backLink} inline-flex items-center max-[52rem]:min-h-11`}
+                  className={`${adminStyles.backLink} inline-flex items-center max-table:min-h-11`}
                   prefetch={false}
                 >
                   New group: {SUGGESTED_TITLE}

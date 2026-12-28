@@ -145,9 +145,9 @@ describe("the related guides picker", () => {
     render(<Picker />);
     const classes = (element: Element) => element.className.split(/\s+/);
     expect(classes(screen.getByRole("combobox", { name: "Add a related guide" })))
-      .toEqual(expect.arrayContaining(["max-[52rem]:min-h-11", "max-[52rem]:pe-11"]));
+      .toEqual(expect.arrayContaining(["max-table:min-h-11", "max-table:pe-11"]));
     expect(classes(screen.getByRole("button", { name: /^Show guides/ })))
-      .toEqual(expect.arrayContaining(["max-[52rem]:w-11", "max-[52rem]:pe-0"]));
+      .toEqual(expect.arrayContaining(["max-table:w-11", "max-table:pe-0"]));
   });
 
   it("doesn't submit the article form when Enter is pressed in the search box", async () => {

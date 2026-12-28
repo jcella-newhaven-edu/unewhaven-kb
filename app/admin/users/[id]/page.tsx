@@ -88,7 +88,7 @@ export default function AdminUserDetails({ params }: { params: Promise<{ id: str
             <div className="grid gap-5">
               <section className={adminStyles.detailsPanel} aria-label="Account details">
                 <h2>Account details</h2>
-                <dl className="grid-cols-1 min-[30rem]:grid-cols-2 min-[52rem]:grid-cols-4">
+                <dl className="grid-cols-1 phone:grid-cols-2 table:grid-cols-4">
                   <div>
                     <dt>Email</dt>
                     <dd>{user.email ?? "Not recorded"}</dd>

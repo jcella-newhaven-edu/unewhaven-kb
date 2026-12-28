@@ -11,11 +11,11 @@ export const clearButtonTouch = [
   "pointer-coarse:-my-3 pointer-coarse:me-0 pointer-coarse:size-11 pointer-coarse:rounded-full pointer-coarse:bg-transparent",
 ].join(" ");
 
-/** The browse pages' H1 type, without the space above it. */
-const headingText = "text-[clamp(2rem,3.15vw,2.9375rem)] leading-[1.08] font-[750] tracking-[-0.045em] text-kb-heading wrap-anywhere";
+/** The page title type (text-title in globals.css), without the space above it: the browse pages', the admin pages' and the error pages'. */
+const headingText = "text-title text-kb-heading wrap-anywhere";
 
 /** The browse pages' intro type, without the space above it. */
-const introText = "max-w-[40rem] text-[1.0625rem] leading-[1.55] text-kb-muted";
+const introText = "max-w-[40rem] text-lg leading-normal text-kb-muted";
 
 export const browseStyles = {
   shell: "kb-shell flex-1 pt-[clamp(1.5rem,4vw,2.5rem)] pb-14",

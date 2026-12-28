@@ -38,7 +38,7 @@ const textStyles = [
 ] as const;
 
 const toolbarGroup = "flex items-center gap-0.5";
-const groupSeparators = "min-[32rem]:[&>div+div]:ms-[0.15rem] min-[32rem]:[&>div+div]:border-s min-[32rem]:[&>div+div]:border-kb-line min-[32rem]:[&>div+div]:ps-[0.35rem]";
+const groupSeparators = "phone:[&>div+div]:ms-[0.15rem] phone:[&>div+div]:border-s phone:[&>div+div]:border-kb-line phone:[&>div+div]:ps-[0.35rem]";
 
 type FormatCommand = {
   label: string;
@@ -277,7 +277,7 @@ export default function FormattingToolbar({
           <div className={toolbarGroup}>
             <Dropdown>
               <Dropdown.Trigger
-                className="inline-flex min-h-8 min-w-24 items-center justify-between gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus data-[open]:bg-kb-hover"
+                className="inline-flex min-h-8 min-w-24 items-center justify-between gap-[0.4rem] rounded-md px-2 text-sm font-bold text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus data-[open]:bg-kb-hover"
                 type="button"
                 aria-label={`Text style: ${textStyle.label}`}
               >
@@ -411,7 +411,7 @@ export default function FormattingToolbar({
           <div className={toolbarGroup}>
             <Dropdown>
               <Dropdown.Trigger
-                className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-[0.8125rem] font-[650] text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
+                className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-sm font-bold text-kb-heading hover:bg-kb-hover focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
                 type="button"
                 aria-label="Table options"
                 isDisabled={!active.insideTable}

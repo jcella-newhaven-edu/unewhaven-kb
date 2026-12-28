@@ -7,8 +7,8 @@ import { browseFocus } from "./browse-styles";
 // Static class names, so Tailwind finds them. The widths are the list's own: an ancestor must be
 // a @container/guides. Three columns need about 17rem each, so long titles wrap at most once.
 const columnClasses = {
-  2: "@min-[36rem]/guides:columns-2",
-  3: "@min-[36rem]/guides:columns-2 @min-[56rem]/guides:columns-3",
+  2: "@xl/guides:columns-2",
+  3: "@xl/guides:columns-2 @4xl/guides:columns-3",
 };
 
 /**
@@ -25,7 +25,7 @@ export default function GuideColumns({ guides, columns = 2 }: { guides: readonly
         <li key={guide.slug} className="break-inside-avoid">
           <Link
             href={guide.href}
-            className={`flex min-h-8 items-center rounded-sm py-1 text-[0.9375rem] leading-[1.4] font-[560] text-pretty text-link underline-offset-4 wrap-anywhere hover:underline max-[49.375rem]:min-h-11 max-[49.375rem]:py-2 pointer-coarse:min-h-11 pointer-coarse:py-2 ${browseFocus}`}
+            className={`flex min-h-8 items-center rounded-sm py-1 text-md leading-snug font-semibold text-pretty text-link underline-offset-4 wrap-anywhere hover:underline max-tablet:min-h-11 max-tablet:py-2 pointer-coarse:min-h-11 pointer-coarse:py-2 ${browseFocus}`}
           >
             {/* One flex item, so the no-wrap spans and the label stay inline. */}
             <span>

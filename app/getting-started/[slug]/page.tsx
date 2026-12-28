@@ -70,8 +70,8 @@ async function Group({ params }: Pick<PageProps<"/getting-started/[slug]">, "par
         <p key={index} className={`${index ? "mt-2" : "mt-3"} ${styles.introText} wrap-anywhere`}>{paragraph}</p>
       ))}
 
-      <section aria-labelledby="getting-started-guides" className="mt-8 max-[33.125rem]:mt-6">
-        <h2 id="getting-started-guides" className="text-xl leading-[1.2] font-[720] tracking-[-0.035em] text-kb-heading">
+      <section aria-labelledby="getting-started-guides" className="mt-8 max-phone:mt-6">
+        <h2 id="getting-started-guides" className="text-xl leading-tight font-extrabold tracking-[-0.035em] text-kb-heading">
           Start with these guides
         </h2>
         {page.guides.length ? (
@@ -84,7 +84,7 @@ async function Group({ params }: Pick<PageProps<"/getting-started/[slug]">, "par
         )}
       </section>
 
-      <NeedMoreHelp className="mt-10 max-[33.125rem]:mt-8" />
+      <NeedMoreHelp className="mt-10 max-phone:mt-8" />
     </>
   );
 }

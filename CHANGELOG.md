@@ -7,12 +7,16 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Changed
 
 - **Form fields have visible edges.** Text boxes, text areas, search boxes and dropdowns on the admin pages, the search page and in the search dialog have a 1px edge that stands out at 3:1 in both themes, where HeroUI's had almost none, and they are all one height: 40 pixels, 44 on phones and touch screens. The hand-made fields (the **Activity** filters, the import file picker, the copied-link box and the **Audience** select) have the same edge, fill and corners.
+- **One type, corner and screen-width scale.** Text uses Tailwind's sizes and its standard font weights (medium, semibold, bold and extrabold), which match Avenir Next's real faces on Macs, so headings and labels look the same weight on a Mac as on Windows. Most 13-pixel labels and hints are now 14 pixels, and 17-pixel intros and card headings 18. Page titles on the browse, admin and error pages share one size. Corners follow HeroUI's scale, and layouts switch at Tailwind's widths and five named ones, each written one way, with the admin menu and the admin tables' column widths reading the same values in their scripts. The home page looks as it did, apart from the header below and the service alert's slightly rounder corners.
+- The header's "University of New Haven" line is 11 pixels on phones instead of 10, and "Knowledge Base" 14 instead of 13.
 - **Status colours come from the theme.** The service alert banner, article callouts and the admin chips use one set of danger, warning and success colours that switch with the theme, instead of separate shades in each place. HeroUI's grey fills (secondary buttons, key hints and plain chips) use the site's blue-grey instead of a second family of greys. Article tables, admin tables and the editor's phone toolbar share one shade at the end of a row that scrolls sideways.
 
 ### Fixed
 
 - **Form errors are easier to read.** The message under a field, an invalid field's label, "Review the fields marked below" and the editor's save errors are a deeper red: 5.6:1 on white and 6.5:1 in dark mode, where HeroUI's red was 3.5:1 and 4.0:1.
 - **Unpublish**, **Discard working draft** and **Move to trash**, the **Warning** chip on **Service alerts**, the trash countdown chips and HeroUI's grey labels (such as "Select a topic" and the slug's "/articles/" prefix) reach 4.5:1 in light mode. The **Review overdue** chip no longer needs a colour of its own to pass.
+- **Selected items in side lists are bolder on Macs.** On **Topics**, a topic's page, **Refine results** on **Search** and an article's **Topics** list, the other items are medium weight and the selected one bold. Before, Avenir Next drew most of them in the same bold face, so only the pale shading marked the selection.
+- The Topics page and an article page switch to their side columns at the same width. At exactly 790 pixels, one used its wide layout and the other its narrow one.
 - **Placeholders** such as "Search articles…" and the search dialog's ↑, ↓ and ↵ key hints reach 4.5:1 in light mode.
 
 ## [0.10.0] - 2026-12-28

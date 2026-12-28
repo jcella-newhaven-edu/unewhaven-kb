@@ -62,9 +62,9 @@ const nodeMapping = {
     const Heading = node.attrs?.level === 2 ? "h2" : "h3";
     const spacing = Heading === "h2"
       ? "mt-[1.5625rem] mb-2 border-t border-kb-line pt-[1.5625rem] text-2xl"
-      : "mt-6 mb-2.5 text-[1.1875rem]";
+      : "mt-6 mb-2.5 text-xl";
     return (
-      <Heading id={node.attrs?.id} className={`${spacing} leading-[1.18] font-bold tracking-[-0.035em] text-kb-heading`}>
+      <Heading id={node.attrs?.id} className={`${spacing} leading-tight font-bold tracking-[-0.035em] text-kb-heading`}>
         {children}
       </Heading>
     );
@@ -111,7 +111,7 @@ const nodeMapping = {
     // height: auto scale an image down without distorting it, and loading="lazy" loads it before
     // it scrolls into view, so it takes its space below what the visitor is reading.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img className="my-5 block h-auto max-w-full rounded-[0.625rem]" src={src} alt={typeof alt === "string" ? alt : ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" />;
+    return <img className="my-5 block h-auto max-w-full rounded-xl" src={src} alt={typeof alt === "string" ? alt : ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" />;
   },
   articleTabs: ({ node, children }) => {
     if (!node.content?.length) return null;
@@ -142,7 +142,7 @@ const nodeMapping = {
         {tabs.map(({ id, label }, index) => (
           <Tabs.Panel id={id} key={id} shouldForceMount className="px-4 py-[0.8rem] data-[inert]:hidden">
             {/* Only on paper, where the tab list isn't, to say which panel is which. */}
-            <p className="mb-2 hidden text-[1.0625rem] leading-[1.3] font-bold text-kb-heading print:block">{label}</p>
+            <p className="mb-2 hidden text-lg leading-snug font-bold text-kb-heading print:block">{label}</p>
             {panels[index]}
           </Tabs.Panel>
         ))}
@@ -162,7 +162,7 @@ const nodeMapping = {
       : "Table";
     return (
       <TableScroll label={label}>
-        <table className="w-full border-collapse text-start wrap-break-word text-[0.9375rem] leading-normal [&_p]:my-0 [&_p]:max-w-none [&_p+p]:mt-1.5">
+        <table className="w-full border-collapse text-start wrap-break-word text-md leading-normal [&_p]:my-0 [&_p]:max-w-none [&_p+p]:mt-1.5">
           {hasHeader && <thead className="bg-kb-panel text-kb-heading">{rows[0]}</thead>}
           <tbody>{hasHeader ? rows.slice(1) : rows}</tbody>
         </table>
@@ -198,7 +198,7 @@ const nodeMapping = {
                 </Accordion.Trigger>
               </Accordion.Heading>
               <Accordion.Panel>
-                <Accordion.Body className="text-base leading-[1.6] text-foreground">
+                <Accordion.Body className="text-base leading-relaxed text-foreground">
                   {panels[index]}
                 </Accordion.Body>
               </Accordion.Panel>

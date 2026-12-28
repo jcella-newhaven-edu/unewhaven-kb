@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Breadcrumbs } from "@heroui/react";
@@ -82,12 +84,16 @@ describe("the article title", () => {
   it("is smaller on phones and balances its lines, in the other page titles' weight", () => {
     render(<ArticleHeader title="Connect to the secure campus wireless network" summary="" />);
     const title = screen.getByRole("heading", { level: 1 });
-    expect(title.className).toContain("text-[clamp(1.625rem,1.1rem+2vw,2.5rem)]");
+    // text-article-title (globals.css): 26px to 40px, where the other page titles' text-title is
+    // 32px to 47px, with the same weight (800) and tracking.
+    expect(title.className.split(" ")).toContain("text-article-title");
+    expect(browseStyles.heading.split(" ")).toContain("text-title");
     expect(title.className).toContain("text-balance");
-    // Same weight and tracking as browseStyles.heading, used by Topics, All guides and Search.
-    for (const token of ["font-[750]", "tracking-[-0.045em]"]) {
-      expect(browseStyles.heading.split(" ")).toContain(token);
-      expect(title.className.split(" ")).toContain(token);
+    const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
+    for (const property of ["letter-spacing: -0.045em", "font-weight: 800"]) {
+      const [name, value] = property.split(": ");
+      expect(css).toContain(`--text-title--${name}: ${value};`);
+      expect(css).toContain(`--text-article-title--${name}: ${value};`);
     }
     expect(title.className).not.toContain("font-bold");
   });

@@ -46,8 +46,8 @@ function Actor({ event }: { event: ActivityEvent }) {
 function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; people: ActivityPerson[] }) {
   const actorIsKnown = filters.actor === null || filters.actor === "system" || people.some(({ id }) => id === filters.actor);
   return (
-    <form action="/admin/activity" method="get" aria-label="Filter activity" className="grid gap-3 border-b border-kb-line px-4 py-3.5 max-[42rem]:p-3">
-      <div className="grid grid-cols-1 gap-3 min-[42rem]:grid-cols-2 min-[64rem]:grid-cols-5">
+    <form action="/admin/activity" method="get" aria-label="Filter activity" className="grid gap-3 border-b border-kb-line px-4 py-3.5 max-sm:p-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className={adminStyles.field}>
           <label htmlFor="activity-actor">Person</label>
           <select id="activity-actor" name="actor" defaultValue={filters.actor ?? ""}>
@@ -101,11 +101,11 @@ function ActivityRow({ event, filters }: { event: ActivityEvent; filters: Activi
       </td>
       <td data-label="Who" className={adminTable.cell}><Actor event={event} /></td>
       <th scope="row" className={`${adminTable.name} font-normal`}>
-        <span className="text-[0.9375rem] text-kb-heading">{summary}</span>
+        <span className="text-md text-kb-heading">{summary}</span>
         {/* A deleted getting started group's intro keeps its line breaks, and its link can be long. */}
         {detail && <span className={`${adminStyles.rowDetail} whitespace-pre-line wrap-anywhere`}>{detail}</span>}
         {(event.href || showArticleActivity) && (
-          <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]">
+          <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {event.href && entity && (
               <Link href={event.href} className="font-semibold text-link underline underline-offset-4" prefetch={false}>
                 Open {entity}<span className="sr-only">{`: ${event.entityLabel ?? event.entityId}`}</span>

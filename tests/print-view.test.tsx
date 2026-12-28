@@ -172,7 +172,7 @@ describe("the Print button", () => {
   it("is 44 pixels tall on phones and touch screens, and isn't printed", () => {
     render(<PrintButton />);
     expect(classes(screen.getByRole("button"))).toEqual(
-      expect.arrayContaining(["max-[49.375rem]:min-h-11", "pointer-coarse:min-h-11", "print:hidden"]),
+      expect.arrayContaining(["max-tablet:min-h-11", "pointer-coarse:min-h-11", "print:hidden"]),
     );
   });
 

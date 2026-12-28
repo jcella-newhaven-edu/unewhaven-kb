@@ -51,7 +51,7 @@ export default function NewSynonymGroup({ searchParams }: { searchParams: Promis
             <SynonymForm initialText={term ? `${term}, ` : ""} />
             {term && others.length > 0 && (
               <section aria-labelledby="existing-groups" className="mt-8 grid max-w-3xl gap-3">
-                <h2 id="existing-groups" className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">
+                <h2 id="existing-groups" className={adminStyles.sectionHeading}>
                   Or add “{term}” to an existing group
                 </h2>
                 <ul className="grid gap-2">

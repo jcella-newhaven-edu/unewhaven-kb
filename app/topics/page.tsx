@@ -44,17 +44,17 @@ async function EveryTopic() {
  */
 function NewHereLink() {
   return (
-    <p className="mt-4 max-[33.125rem]:mt-3">
+    <p className="mt-4 max-phone:mt-3">
       <Link
         href={gettingStartedHref()}
-        className={`group inline-flex min-h-9 items-center gap-2 rounded-full border border-kb-line bg-background py-1 ps-1.5 pe-3 text-sm leading-[1.35] text-kb-heading no-underline hover:border-link hover:bg-kb-panel max-[49.375rem]:min-h-11 pointer-coarse:min-h-11 ${browseFocus}`}
+        className={`group inline-flex min-h-9 items-center gap-2 rounded-full border border-kb-line bg-background py-1 ps-1.5 pe-3 text-sm leading-snug text-kb-heading no-underline hover:border-link hover:bg-kb-panel max-tablet:min-h-11 pointer-coarse:min-h-11 ${browseFocus}`}
       >
         <span aria-hidden="true" className="grid size-6 flex-none place-items-center rounded-full bg-kb-highlight text-link">
           <SparklesIcon className="size-3.5" />
         </span>
         <span>
           <span className="text-kb-muted">New here?</span>{" "}
-          <span className="font-[650] text-link underline-offset-4 group-hover:underline">Getting started</span>
+          <span className="font-bold text-link underline-offset-4 group-hover:underline">Getting started</span>
         </span>
         <ChevronRightIcon aria-hidden="true" className="size-3.5 flex-none text-link rtl:rotate-180" />
       </Link>

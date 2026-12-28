@@ -11,8 +11,9 @@ import type { AdminRole } from "@/lib/admin/roles";
 import { roleLabel } from "@/lib/admin/roles";
 import { ADMIN_MENU_COOKIE, initialsOf, parseAdminMenuCookie, serializeAdminMenuCookie } from "./admin-menu-state";
 import { navItems, sectionLabel, visibleNavGroups, type AdminSection, type NavSection } from "./admin-nav";
+import { minWidthQuery } from "@/lib/breakpoints";
 
-// Everything that only applies to the collapsed menu is behind min-[64rem]: narrower than that the
+// Everything that only applies to the collapsed menu is behind lg: narrower than that the
 // menu is the Menu button's panel, which always has its labels whatever the cookie says. Class names
 // are written out in full so Tailwind finds them.
 
@@ -21,12 +22,12 @@ import { navItems, sectionLabel, visibleNavGroups, type AdminSection, type NavSe
 // is already shaded, its shade is a step darker. Only the other links get the hover tint, so a
 // hovered link can't look current. The focus outline is drawn inside the link, so the menu's
 // scrolling column doesn't clip it. 44px tall in the phone menu and on touch screens.
-const menuLink = "flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold aria-[current=page]:text-kb-heading max-[64rem]:min-h-11 pointer-coarse:min-h-11 max-[64rem]:aria-[current=page]:bg-kb-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+const menuLink = "flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold aria-[current=page]:text-kb-heading max-lg:min-h-11 pointer-coarse:min-h-11 max-lg:aria-[current=page]:bg-kb-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 // In the icon rail a link is a 48px-wide square-ish button, centred, with only its icon showing.
-const railItem = "min-[64rem]:mx-auto min-[64rem]:w-12 min-[64rem]:justify-center min-[64rem]:gap-0 min-[64rem]:px-0";
+const railItem = "lg:mx-auto lg:w-12 lg:justify-center lg:gap-0 lg:px-0";
 // A label that's visible in the full menu and read by screen readers only in the rail, so the link
 // or button keeps it as its accessible name. One line, so it doesn't wrap while the column widens.
-const railLabel = (collapsed: boolean) => `min-w-0 truncate ${collapsed ? "min-[64rem]:sr-only" : ""}`;
+const railLabel = (collapsed: boolean) => `min-w-0 truncate ${collapsed ? "lg:sr-only" : ""}`;
 const focusRing = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
 // The browser's copy of the choice. Kept here as well as in the cookie, so it still applies on this
@@ -75,7 +76,8 @@ function useCollapsed(initial: boolean) {
   return [collapsed, toggle] as const;
 }
 
-const wideQuery = "(min-width: 64rem)";
+// The same width as the lg: classes that make the menu a column (lib/breakpoints.ts).
+const wideQuery = minWidthQuery("lg");
 
 function subscribeWide(listener: () => void) {
   const query = window.matchMedia(wideQuery);
@@ -153,22 +155,22 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
       data-admin-frame=""
       data-menu={collapsed ? "collapsed" : "expanded"}
       // The column's width eases when motion is allowed; with reduced motion it changes at once.
-      className={`min-[64rem]:grid motion-safe:min-[64rem]:transition-[grid-template-columns,column-gap] motion-safe:min-[64rem]:duration-200 motion-safe:min-[64rem]:ease-out ${collapsed ? "min-[64rem]:grid-cols-[4.5rem_minmax(0,1fr)] min-[64rem]:gap-x-8" : "min-[64rem]:grid-cols-[14rem_minmax(0,1fr)] min-[64rem]:gap-x-10"}`}
+      className={`lg:grid motion-safe:lg:transition-[grid-template-columns,column-gap] motion-safe:lg:duration-200 motion-safe:lg:ease-out ${collapsed ? "lg:grid-cols-[4.5rem_minmax(0,1fr)] lg:gap-x-8" : "lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-x-10"}`}
     >
       <div
         data-admin-menu=""
         onKeyDown={onKeyDown}
-        className="mb-5 rounded-xl border border-kb-line bg-kb-panel min-[64rem]:mb-0 min-[64rem]:rounded-none min-[64rem]:border-0 min-[64rem]:bg-transparent"
+        className="mb-5 rounded-xl border border-kb-line bg-kb-panel lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent"
       >
         {/* Sticky under the site header, scrolling on its own if the window is too short for it. */}
-        <div className="min-[64rem]:sticky min-[64rem]:top-[calc(var(--kb-header-height)+1.75rem)] min-[64rem]:-m-1 min-[64rem]:max-h-[calc(100dvh-var(--kb-header-height)-3rem)] min-[64rem]:overflow-x-hidden min-[64rem]:overflow-y-auto min-[64rem]:overscroll-contain min-[64rem]:p-1 min-[64rem]:scrollbar-thin">
+        <div className="lg:sticky lg:top-[calc(var(--kb-header-height)+1.75rem)] lg:-m-1 lg:max-h-[calc(100dvh-var(--kb-header-height)-3rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain lg:p-1 lg:scrollbar-thin">
           <button
             ref={button}
             type="button"
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen((shown) => !shown)}
-            className="group flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus min-[64rem]:hidden"
+            className="group flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-start focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus lg:hidden"
           >
             <Bars3Icon aria-hidden="true" className="size-5 shrink-0 text-kb-muted" />
             <span className="text-sm font-semibold text-kb-muted">Menu</span>
@@ -182,7 +184,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
           <div
             id={panelId}
             onClickCapture={onClick}
-            className={`grid gap-4 border-t border-kb-line px-1.5 pt-4 pb-3 min-[64rem]:border-0 min-[64rem]:p-0 ${collapsed ? "min-[64rem]:gap-3" : "min-[64rem]:gap-4"} ${open ? "" : "max-[64rem]:hidden"}`}
+            className={`grid gap-4 border-t border-kb-line px-1.5 pt-4 pb-3 lg:border-0 lg:p-0 ${collapsed ? "lg:gap-3" : "lg:gap-4"} ${open ? "" : "max-lg:hidden"}`}
           >
             {/* Collapses the column to its icons and back, from 64rem only. Its name says what it
                 does next; aria-expanded says whether the menu's labels are showing. */}
@@ -192,20 +194,20 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
                 aria-expanded={!collapsed}
                 aria-controls={navId}
                 onPress={toggleCollapsed}
-                className={`flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm font-semibold text-kb-muted hover:bg-kb-hover hover:text-kb-heading pointer-coarse:min-h-11 max-[64rem]:hidden ${focusRing} ${collapsed ? railItem : ""}`}
+                className={`flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm font-semibold text-kb-muted hover:bg-kb-hover hover:text-kb-heading pointer-coarse:min-h-11 max-lg:hidden ${focusRing} ${collapsed ? railItem : ""}`}
               >
                 <ToggleIcon aria-hidden="true" className="size-5 shrink-0 rtl:-scale-x-100" />
                 <span className={railLabel(collapsed)}>{toggleLabel}</span>
               </AriaButton>
             </RailTooltip>
-            <nav id={navId} aria-label="Administration" className={`grid gap-5 ${collapsed ? "min-[64rem]:gap-2" : ""}`}>
+            <nav id={navId} aria-label="Administration" className={`grid gap-5 ${collapsed ? "lg:gap-2" : ""}`}>
               {visibleNavGroups(role).map(({ label, items }) => {
                 const labelId = `admin-menu-${label.toLowerCase()}`;
                 return (
                   <div key={label} className="grid gap-1">
                     {/* In the rail the group's heading is a thin line, and still names its list for screen readers. */}
-                    {collapsed && <span aria-hidden="true" data-menu-separator="" className="mx-3 my-1 hidden h-px bg-kb-line min-[64rem]:block" />}
-                    <span id={labelId} className={`px-3 text-xs font-semibold tracking-[0.06em] text-kb-muted uppercase ${collapsed ? "min-[64rem]:sr-only" : ""}`}>{label}</span>
+                    {collapsed && <span aria-hidden="true" data-menu-separator="" className="mx-3 my-1 hidden h-px bg-kb-line lg:block" />}
+                    <span id={labelId} className={`px-3 text-xs font-semibold tracking-[0.06em] text-kb-muted uppercase ${collapsed ? "lg:sr-only" : ""}`}>{label}</span>
                     <ul aria-labelledby={labelId} className="grid gap-0.5">
                       {items.map(({ id, label: itemLabel, href, icon: Icon }) => (
                         <li key={id}>
@@ -224,7 +226,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
             </nav>
             <div
               data-menu-account=""
-              className={`mx-1.5 flex min-w-0 items-center justify-between gap-3 border-t border-kb-line px-1.5 pt-3 min-[64rem]:mx-3 min-[64rem]:px-0 min-[64rem]:pt-4 ${collapsed ? "min-[64rem]:flex-col min-[64rem]:justify-start min-[64rem]:gap-2" : ""}`}
+              className={`mx-1.5 flex min-w-0 items-center justify-between gap-3 border-t border-kb-line px-1.5 pt-3 lg:mx-3 lg:px-0 lg:pt-4 ${collapsed ? "lg:flex-col lg:justify-start lg:gap-2" : ""}`}
             >
               {/* In the rail the name and role are a badge of initials, named in its tooltip. */}
               {collapsed && (
@@ -235,16 +237,16 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
                       tabIndex={0}
                       aria-label={`Signed in as ${displayName}, ${roleText}`}
                       data-menu-avatar=""
-                      className={`hidden size-9 shrink-0 cursor-default items-center justify-center rounded-full bg-kb-highlight text-xs font-bold text-kb-heading pointer-coarse:size-11 min-[64rem]:inline-flex ${focusRing}`}
+                      className={`hidden size-9 shrink-0 cursor-default items-center justify-center rounded-full bg-kb-highlight text-xs font-bold text-kb-heading pointer-coarse:size-11 lg:inline-flex ${focusRing}`}
                     >
                       {initials ? <span aria-hidden="true">{initials}</span> : <UserIcon aria-hidden="true" className="size-5" />}
                     </span>
                   </Focusable>
                 </RailTooltip>
               )}
-              <div className={`grid min-w-0 wrap-anywhere text-sm leading-[1.3] font-[650] text-kb-heading ${collapsed ? "min-[64rem]:hidden" : ""}`}>
+              <div className={`grid min-w-0 wrap-anywhere text-sm leading-snug font-bold text-kb-heading ${collapsed ? "lg:hidden" : ""}`}>
                 <span>{displayName}</span>
-                <span className="text-xs leading-[1.3] font-medium text-kb-muted">{roleText}</span>
+                <span className="text-xs leading-snug font-medium text-kb-muted">{roleText}</span>
               </div>
               <form action="/api/admin/auth/logout" method="post" className="shrink-0">
                 <RailTooltip label="Sign out" enabled={tips}>
@@ -252,10 +254,10 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
                     type="submit"
                     variant="secondary"
                     size="sm"
-                    className={`max-[64rem]:min-h-11 pointer-coarse:min-h-11 ${collapsed ? "min-[64rem]:size-9 min-[64rem]:min-w-9 min-[64rem]:px-0 pointer-coarse:min-w-11" : ""}`}
+                    className={`max-lg:min-h-11 pointer-coarse:min-h-11 ${collapsed ? "lg:size-9 lg:min-w-9 lg:px-0 pointer-coarse:min-w-11" : ""}`}
                   >
-                    {collapsed && <ArrowRightStartOnRectangleIcon aria-hidden="true" className="hidden size-[1.125rem] shrink-0 min-[64rem]:block rtl:-scale-x-100" />}
-                    <span className={collapsed ? "min-[64rem]:sr-only" : ""}>Sign out</span>
+                    {collapsed && <ArrowRightStartOnRectangleIcon aria-hidden="true" className="hidden size-[1.125rem] shrink-0 lg:block rtl:-scale-x-100" />}
+                    <span className={collapsed ? "lg:sr-only" : ""}>Sign out</span>
                   </Button>
                 </RailTooltip>
               </form>

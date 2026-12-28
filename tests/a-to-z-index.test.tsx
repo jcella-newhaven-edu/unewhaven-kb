@@ -75,7 +75,7 @@ describe("the All guides page", () => {
   it("gives the letters, the guide links and Back to letters 44px targets on phones and touch screens", () => {
     page();
     for (const link of within(letterBar()).getAllByRole("link")) {
-      expect(classesOf(link)).toEqual(expect.arrayContaining(["max-[49.375rem]:size-11", "pointer-coarse:size-11"]));
+      expect(classesOf(link)).toEqual(expect.arrayContaining(["max-tablet:size-11", "pointer-coarse:size-11"]));
     }
     const a = letterSection("A");
     expect(classesOf(within(a).getByRole("link", { name: "Add a campus printer" }))).toContain("pointer-coarse:min-h-11");
@@ -85,7 +85,7 @@ describe("the All guides page", () => {
   it("lists guides in up to three columns that read down", () => {
     page();
     const list = within(letterSection("A")).getByRole("list");
-    expect(classesOf(list)).toEqual(expect.arrayContaining(["@min-[36rem]/guides:columns-2", "@min-[56rem]/guides:columns-3"]));
+    expect(classesOf(list)).toEqual(expect.arrayContaining(["@xl/guides:columns-2", "@4xl/guides:columns-3"]));
   });
 
   it("says when nothing is published", () => {

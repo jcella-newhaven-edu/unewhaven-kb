@@ -20,7 +20,7 @@ import {
 } from "./image-files";
 
 const sizeFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const imageFieldLabel = "text-[0.8125rem] font-[650] text-kb-heading";
+const imageFieldLabel = "text-sm font-bold text-kb-heading";
 
 type ImageError = { message: string; field?: "source" | "alt"; signInRequired?: boolean };
 
@@ -211,8 +211,8 @@ export default function ImagePanel({
       </div>
       {showTransferred ? (
         <div className="grid gap-1.5">
-          <p id={transferredId} className="text-[0.8125rem] leading-normal text-kb-heading">
-            <span className="font-[650]">{request?.source === "drop" ? "Dropped image:" : "Pasted image:"}</span>
+          <p id={transferredId} className="text-sm leading-normal text-kb-heading">
+            <span className="font-bold">{request?.source === "drop" ? "Dropped image:" : "Pasted image:"}</span>
             {` ${file.name || "image"} (${fileSize(file.size)}). Describe it in the alt text, then insert it.`}
           </p>
           <ImagePreview file={file} />
@@ -253,7 +253,7 @@ export default function ImagePanel({
           <input
             ref={sourceInput}
             id={`${formId}-source`}
-            className="min-w-0 max-w-full text-[0.8125rem] text-kb-heading file:me-2 file:min-h-9 file:cursor-pointer file:rounded-md file:border file:border-kb-line file:bg-background file:px-2.5 file:font-[650] file:text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="min-w-0 max-w-full text-sm text-kb-heading file:me-2 file:min-h-9 file:cursor-pointer file:rounded-md file:border file:border-kb-line file:bg-background file:px-2.5 file:font-bold file:text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             type="file"
             accept={articleImageAccept}
             aria-invalid={sourceError || undefined}
@@ -264,7 +264,7 @@ export default function ImagePanel({
               if (sourceError) setError(null);
             }}
           />
-          <p id={formatsId} className="text-[0.8125rem] leading-normal text-kb-muted">PNG, JPEG, GIF, or WebP. Maximum {imageLimitMiB} MiB.</p>
+          <p id={formatsId} className="text-sm leading-normal text-kb-muted">PNG, JPEG, GIF, or WebP. Maximum {imageLimitMiB} MiB.</p>
         </>
       )}
       <label htmlFor={`${formId}-alt`} className={imageFieldLabel}>Alt text</label>
@@ -295,7 +295,7 @@ export default function ImagePanel({
         <Button size="sm" type="button" variant="ghost" onPress={onClose}>Cancel</Button>
       </div>
       {/* Always rendered, so a change in it is announced. A notice is a new element each time. */}
-      <p role="status" className={uploading && uploadNotice ? "text-[0.8125rem] leading-normal font-[650] text-kb-heading" : "sr-only"}>
+      <p role="status" className={uploading && uploadNotice ? "text-sm leading-normal font-bold text-kb-heading" : "sr-only"}>
         {uploading ? uploadNotice ? <span key={uploadNotice.id}>{uploadNotice.message}</span> : "Uploading the image…" : ""}
       </p>
     </div>

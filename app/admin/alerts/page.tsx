@@ -59,7 +59,7 @@ function AlertTable({ alerts, status, title }: { alerts: ManagedSiteAlert[]; sta
                 <Chip color={severityColor[alert.severity]} variant="soft" size="sm">
                   <Chip.Label>{severityLabel(alert.severity)}</Chip.Label>
                 </Chip>
-                <span className="text-[0.9375rem] text-kb-heading">{alert.message}</span>
+                <span className="text-md text-kb-heading">{alert.message}</span>
                 {alert.linkUrl && (
                   <span className={adminStyles.rowDetail}>
                     Link: {alert.linkText || ALERT_DEFAULT_LINK_TEXT} ({alert.linkUrl})
@@ -124,7 +124,7 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
                 const entries = byStatus[status] ?? [];
                 return (
                   <section key={status} aria-labelledby={`alerts-${status}`} className={adminStyles.directory}>
-                    <h2 id={`alerts-${status}`} className="border-b border-kb-line px-4 py-3 text-[0.9375rem] font-semibold text-kb-heading">
+                    <h2 id={`alerts-${status}`} className={adminStyles.tableHeading}>
                       {title} <span className="text-xs font-normal text-kb-muted">{entries.length}</span>
                     </h2>
                     {entries.length

@@ -80,7 +80,7 @@ export function VersionControl({
               {unreleased && (
                 <section aria-labelledby="version-unreleased" className="grid gap-3 rounded-lg border border-dashed border-kb-line p-3.5">
                   <div className="grid gap-0.5">
-                    <h3 id="version-unreleased" className="m-0 text-[0.9375rem] font-semibold text-kb-heading">Not released yet</h3>
+                    <h3 id="version-unreleased" className="m-0 text-md font-semibold text-kb-heading">Not released yet</h3>
                     <p className="text-xs text-kb-muted">In this build, but not yet in a released version.</p>
                   </div>
                   <ChangelogGroups groups={unreleased.groups} headingLevel={4} />
@@ -89,7 +89,7 @@ export function VersionControl({
 
               <section aria-labelledby="version-current" className="grid gap-3">
                 <div className="grid gap-0.5">
-                  <h3 id="version-current" className="m-0 text-[0.9375rem] font-semibold text-kb-heading">Version {version}</h3>
+                  <h3 id="version-current" className="m-0 text-md font-semibold text-kb-heading">Version {version}</h3>
                   {release?.date && (
                     <p className="text-xs text-kb-muted">
                       Released <time dateTime={release.date}>{formatReleaseDate(release.date)}</time>
@@ -104,7 +104,7 @@ export function VersionControl({
               </section>
 
               <section aria-labelledby="version-build" className="grid gap-2 border-t border-kb-line pt-4">
-                <h3 id="version-build" className="m-0 text-[0.9375rem] font-semibold text-kb-heading">Build details</h3>
+                <h3 id="version-build" className="m-0 text-md font-semibold text-kb-heading">Build details</h3>
                 {time ? (
                   <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm [&_dd]:min-w-0 [&_dd]:wrap-anywhere [&_dd]:text-kb-heading [&_dt]:text-kb-muted">
                     <dt>Build</dt>

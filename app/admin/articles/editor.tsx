@@ -71,14 +71,14 @@ const saveMessages = new Map([
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
-const fieldHint = "text-[.8125rem] leading-[1.5] text-kb-muted";
+const fieldHint = "text-sm leading-normal text-kb-muted";
 // The Audience choices: 44px rows on phones and touch screens.
-const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-[52rem]:min-h-11 pointer-coarse:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
+const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-table:min-h-11 pointer-coarse:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
 const choiceInput = "size-4 flex-none accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const editorSurface = [
-  "[&_.tiptap]:min-h-60 min-[58rem]:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-[1.65] [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
+  "[&_.tiptap]:min-h-60 lg:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-relaxed [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
   "[&_.tiptap:focus-visible]:-outline-offset-2 [&_.tiptap:focus-visible]:outline-2 [&_.tiptap:focus-visible]:outline-focus",
-  "[&_:is(h2,h3)]:mt-4 [&_:is(h2,h3)]:mb-1.5 [&_:is(h2,h3)]:font-bold [&_:is(h2,h3)]:leading-[1.3] [&_h2]:text-[1.375rem] [&_h3]:text-lg",
+  "[&_:is(h2,h3)]:mt-4 [&_:is(h2,h3)]:mb-1.5 [&_:is(h2,h3)]:font-bold [&_:is(h2,h3)]:leading-snug [&_h2]:text-2xl [&_h3]:text-lg",
   "[&_p+p]:mt-2 [&_:is(ul,ol)]:my-1.5 [&_:is(ul,ol)]:ps-6 [&_ul]:list-disc [&_ol]:list-decimal",
   "[&_blockquote]:border-s-[3px] [&_blockquote]:border-kb-line [&_blockquote]:ps-[.8rem]",
   "[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-kb-panel [&_pre]:p-3 [&_a]:text-link [&_a]:underline",
@@ -401,7 +401,7 @@ export default function AdminArticleForm({
         className="grid min-w-0 grid-cols-1 items-start gap-5 @min-[58rem]/editor:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)]"
         disabled={saving}
       >
-        <div className="grid min-w-0 gap-4.5 rounded-[.875rem] border border-kb-line bg-background p-[clamp(1rem,2.3vw,1.5rem)]">
+        <div className="grid min-w-0 gap-4.5 rounded-card border border-kb-line bg-background p-[clamp(1rem,2.3vw,1.5rem)]">
           {/* A long title wraps onto more lines instead of scrolling out of sight. */}
           <TextField
             className={styles.field}
@@ -412,7 +412,7 @@ export default function AdminArticleForm({
             isInvalid={!!errors.title}
           >
             <Label>Title</Label>
-            <AutoGrowTextArea singleLine fullWidth maxLength={160} className="min-h-12 text-lg font-[650]" />
+            <AutoGrowTextArea singleLine fullWidth maxLength={160} className="min-h-12 text-lg font-bold" />
             {errors.title && <FieldError>{errors.title}</FieldError>}
           </TextField>
 
@@ -449,11 +449,11 @@ export default function AdminArticleForm({
             Save and Review and publish when the card's Save button scrolls out of view. */}
         <aside className="grid min-w-0 content-start gap-4" aria-labelledby={settingsId}>
           <section
-            className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5"
+            className="grid min-w-0 gap-3 rounded-card border border-kb-line bg-kb-panel p-4.5"
             aria-labelledby={publicationId}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={publicationId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Publication</h2>
+              <h2 id={publicationId} className={styles.sectionHeading}>Publication</h2>
               <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
                 <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
               </Chip>
@@ -550,8 +550,8 @@ export default function AdminArticleForm({
               </div>
             )}
           </section>
-          <div className="grid min-w-0 gap-4 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5">
-            <h2 id={settingsId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Article settings</h2>
+          <div className="grid min-w-0 gap-4 rounded-card border border-kb-line bg-kb-panel p-4.5">
+            <h2 id={settingsId} className={styles.sectionHeading}>Article settings</h2>
             <AdminSelect
               label="Primary topic"
               name="topicSlug"
@@ -569,12 +569,12 @@ export default function AdminArticleForm({
 
             {topics.length > 1 && (
               <fieldset className="grid min-w-0 gap-1.5" aria-describedby={errors.additionalTopicSlug ? `${extraTopicsId}-error` : undefined}>
-                <legend className="pb-1.5 text-sm font-[650] text-kb-heading">Additional topics</legend>
+                <legend className="pb-1.5 text-sm font-bold text-kb-heading">Additional topics</legend>
                 <div className="grid max-h-44 divide-y divide-kb-line overflow-y-auto rounded-lg border border-kb-line bg-background px-2.5 py-1">
                   {topics.map((item) => (
                     <label
                       key={item.slug}
-                      className="flex items-baseline gap-2 py-1.5 text-[.8125rem] leading-[1.4] text-kb-heading [overflow-wrap:anywhere] has-[:disabled]:text-kb-muted"
+                      className="flex items-baseline gap-2 py-1.5 text-sm leading-snug text-kb-heading [overflow-wrap:anywhere] has-[:disabled]:text-kb-muted"
                     >
                       <input
                         className="flex-none accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -642,7 +642,7 @@ export default function AdminArticleForm({
               className="grid min-w-0 gap-1"
               aria-describedby={`${audienceId}-hint${errors.audience ? ` ${audienceId}-error` : ""}`}
             >
-              <legend className="pb-1.5 text-sm font-[650] text-kb-heading">Audience</legend>
+              <legend className="pb-1.5 text-sm font-bold text-kb-heading">Audience</legend>
               {audienceChoices.map((choice) => (
                 <label key={choice.value} className={choiceRow}>
                   <input
@@ -672,8 +672,8 @@ export default function AdminArticleForm({
               disabled={saving}
             />
           </div>
-          <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={reviewId}>
-            <h2 id={reviewId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Review schedule</h2>
+          <section className="grid min-w-0 gap-3 rounded-card border border-kb-line bg-kb-panel p-4.5" aria-labelledby={reviewId}>
+            <h2 id={reviewId} className={styles.sectionHeading}>Review schedule</h2>
             {publisher ? (
               <>
                 <AdminSelect
@@ -757,9 +757,9 @@ export default function AdminArticleForm({
         aria-label={publisher ? "Save and publish" : "Save and submit for review"}
         data-kb-sticky-actions=""
         data-card-save-in-view={(cardSaveInView && !reviewOpen) || undefined}
-        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] @min-[58rem]/editor:data-card-save-in-view:not-focus-within:hidden min-[64rem]:mx-0 min-[64rem]:px-0"
+        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-md:-mx-[.9375rem] max-md:px-[.9375rem] @min-[58rem]/editor:data-card-save-in-view:not-focus-within:hidden lg:mx-0 lg:px-0"
       >
-        {barStatus && <p className={`basis-full text-[.8125rem] ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}
+        {barStatus && <p className={`basis-full text-sm ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}
         {saveButton}
         <Button
           type="button"
@@ -875,7 +875,7 @@ function TemplatePicker({ current, replaceable, disabled, onChoose }: {
   const id = useId();
   return (
     <div className="grid gap-1.5" role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
-      <span id={`${id}-label`} className="text-sm font-[650] text-kb-heading">Start from a template</span>
+      <span id={`${id}-label`} className="text-sm font-bold text-kb-heading">Start from a template</span>
       <div className="flex flex-wrap gap-1.5">
         {articleTemplates.map((template) => {
           const pressed = template.id === current;
@@ -887,7 +887,7 @@ function TemplatePicker({ current, replaceable, disabled, onChoose }: {
               variant={pressed ? "secondary" : "outline"}
               aria-pressed={pressed}
               isDisabled={disabled || !replaceable}
-              className={`max-[52rem]:h-11 ${pressed ? "font-bold" : "font-medium"}`}
+              className={`max-table:h-11 ${pressed ? "font-bold" : "font-medium"}`}
               onPress={() => onChoose(template.id)}
             >
               {pressed && <CheckIcon aria-hidden="true" className="size-4" />}

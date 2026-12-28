@@ -181,7 +181,7 @@ describe("column widths", () => {
 describe("the view's CSS", () => {
   it("hides hidden columns, sizes the rest and sets the table's minimum width, from 52rem only", () => {
     const css = tableViewCss(config, { hidden: ["views"], widths: { status: 200 } }, all);
-    expect(css.startsWith("@media (min-width:52rem){")).toBe(true);
+    expect(css.startsWith("@media (width >= 52rem){")).toBe(true);
     expect(css).toContain('[data-table-view="articles"] [data-col="views"]{display:none}');
     expect(css).toContain('[data-table-view="articles"] th[data-col="status"]{width:200px}');
     expect(css).toContain('[data-table-view="articles"] th[data-col="author"]{width:116px}');

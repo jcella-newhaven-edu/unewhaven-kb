@@ -161,8 +161,8 @@ export function TableViewScroll({ className = "", children }: { className?: stri
       >
         {children}
       </div>
-      <ScrollShade side="start" className="max-[52rem]:hidden" />
-      <ScrollShade side="end" offset="var(--kb-pinned-end, 0px)" className="max-[52rem]:hidden" />
+      <ScrollShade side="start" className="max-table:hidden" />
+      <ScrollShade side="end" offset="var(--kb-pinned-end, 0px)" className="max-table:hidden" />
     </div>
   );
 }
@@ -258,7 +258,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
       onLostPointerCapture={endDrag}
       onDoubleClick={() => update(setColumnWidth(config, state, id, null))}
       onKeyDown={onKeyDown}
-      className="group/resize absolute inset-y-0 -start-1.5 z-[1] flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus max-[52rem]:hidden"
+      className="group/resize absolute inset-y-0 -start-1.5 z-[1] flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus max-table:hidden"
     >
       {/* A short divider at rest; the full height in the link colour while hovered, focused or dragged. */}
       <span
@@ -288,7 +288,7 @@ export function HiddenSortNote({ column, label, direction }: { column: string; l
 
   return (
     // Always rendered, so the note is announced when it appears; it takes no room while empty.
-    <p ref={note} aria-live="polite" className="text-[0.8125rem] text-kb-muted not-empty:border-b not-empty:border-kb-line not-empty:px-4 not-empty:py-2.5 max-[52rem]:hidden">
+    <p ref={note} aria-live="polite" className="text-sm text-kb-muted not-empty:border-b not-empty:border-kb-line not-empty:px-4 not-empty:py-2.5 max-table:hidden">
       {hidden && (
         <>
           Sorted by {label}, {direction}. That column is hidden.{" "}
@@ -305,7 +305,7 @@ export function HiddenSortNote({ column, label, direction }: { column: string; l
   );
 }
 
-const menuButton = "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-kb-line bg-kb-panel px-2.5 text-[0.8125rem] font-semibold text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-kb-panel pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const menuButton = "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-kb-line bg-kb-panel px-2.5 text-sm font-semibold text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-kb-panel pointer-coarse:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const sizeButton = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-kb-control-line text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-transparent pointer-coarse:size-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&_svg]:size-4";
 const groupLabel = "text-xs font-semibold tracking-[0.06em] text-kb-muted uppercase";
 
@@ -380,7 +380,7 @@ export function TableViewMenu() {
           {!!resizable.length && (
             <div role="group" aria-labelledby={`${ids}-widths`} className="grid gap-1.5">
               <span id={`${ids}-widths`} className={groupLabel}>Column widths</span>
-              <p className="text-[0.8125rem] text-kb-muted">
+              <p className="text-sm text-kb-muted">
                 Or drag the left edge of a column heading. {columns.find((column) => column.fill)?.label} takes the space that’s left.
               </p>
               <ul className="grid gap-1">
@@ -389,7 +389,7 @@ export function TableViewMenu() {
                   return (
                     <li key={column.id} className="flex items-center gap-2">
                       <span className="min-w-0 flex-1 wrap-anywhere">{column.label}</span>
-                      <span className="w-14 text-end text-[0.8125rem] text-kb-muted tabular-nums">{width} px</span>
+                      <span className="w-14 text-end text-sm text-kb-muted tabular-nums">{width} px</span>
                       <button
                         type="button"
                         aria-label={`Narrower ${column.label} column`}

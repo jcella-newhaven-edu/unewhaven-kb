@@ -133,7 +133,7 @@ function SubmissionDetail({ request }: { request: ReviewRequest }) {
 // is filled with the heading colour (at least 12:1 against an off toggle in both themes), bold and
 // ticked, so it doesn't depend on a faint tint or on colour alone. Only off toggles get the hover
 // tint, so hovering one can't make it look on.
-const filterToggle = "inline-flex items-center max-[52rem]:min-h-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm font-medium text-kb-muted not-aria-[current=true]:hover:bg-kb-hover not-aria-[current=true]:hover:text-kb-heading aria-[current=true]:border-transparent aria-[current=true]:bg-kb-heading aria-[current=true]:font-bold aria-[current=true]:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const filterToggle = "inline-flex items-center max-table:min-h-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm font-medium text-kb-muted not-aria-[current=true]:hover:bg-kb-hover not-aria-[current=true]:hover:text-kb-heading aria-[current=true]:border-transparent aria-[current=true]:bg-kb-heading aria-[current=true]:font-bold aria-[current=true]:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 function FilterToggle({ href, on, label, count }: { href: string; on: boolean; label: string; count: number }) {
   return (
@@ -247,18 +247,18 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
               {/* The column view (articlesView) is for the table layout: from 52rem. Phone cards keep
                   their own short set of details, so the Columns button and resize handles hide there. */}
               <TableView config={articlesView} available={viewColumns} initial={columnView.raw} className={adminStyles.directory}>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-kb-line px-4 py-3.5 max-[42rem]:p-3">
-                  <nav aria-label="Publication status" className="flex flex-wrap gap-1 rounded-[0.625rem] border border-kb-line bg-kb-panel p-1">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-kb-line px-4 py-3.5 max-sm:p-3">
+                  <nav aria-label="Publication status" className="flex flex-wrap gap-1 rounded-xl border border-kb-line bg-kb-panel p-1">
                     {articleStatuses.map(({ value, label }) => (
                       <Link
                         key={value}
                         href={listHref({ ...filters, status: value })}
                         aria-current={value === current ? "page" : undefined}
                         prefetch={false}
-                        className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-[42rem]:px-2`}
+                        className={`${adminStyles.tab} inline-flex items-center gap-[0.35rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-sm:px-2`}
                       >
                         <TabLabel current={value === current}>{label}</TabLabel>
-                        <span className="min-w-[1.2rem] text-end text-xs text-kb-muted max-[42rem]:min-w-0">{counts[value]}</span>
+                        <span className="min-w-[1.2rem] text-end text-xs text-kb-muted max-sm:min-w-0">{counts[value]}</span>
                       </Link>
                     ))}
                   </nav>
@@ -297,7 +297,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     </Dropdown.Popover>
                   </Dropdown>
                   <Dropdown>
-                    <Button type="button" variant="secondary" size="sm" className="min-w-0 max-w-full border border-kb-line bg-kb-panel max-[52rem]:min-h-11">
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0 max-w-full border border-kb-line bg-kb-panel max-table:min-h-11">
                       <span className="truncate">Audience: {selectedAudience.label}</span>
                       <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
                     </Button>
@@ -338,7 +338,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     </SearchField>
                     <Button type="submit" variant="secondary" size="sm">Search</Button>
                   </form>
-                  {!!entries.length && <div className="max-[52rem]:hidden"><TableViewMenu /></div>}
+                  {!!entries.length && <div className="max-table:hidden"><TableViewMenu /></div>}
                 </div>
 
                 {!!entries.length && <MobileSort columns={visibleColumns} active={sort} hrefFor={sortHref} />}

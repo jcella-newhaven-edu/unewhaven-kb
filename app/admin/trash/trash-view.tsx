@@ -60,7 +60,7 @@ export function TrashView({ articles, now, notice, columnView = "" }: { articles
       <div className={adminStyles.directory}>
         {articles.length ? (
           <TableView config={trashView} available={trashColumns} initial={columnView}>
-            <div className="flex justify-end border-b border-kb-line px-4 py-2 max-[52rem]:hidden">
+            <div className="flex justify-end border-b border-kb-line px-4 py-2 max-table:hidden">
               <TableViewMenu />
             </div>
             <TableViewScroll className="rounded-b-xl">
@@ -82,7 +82,7 @@ export function TrashView({ articles, now, notice, columnView = "" }: { articles
                       <tr key={article.slug} className={adminTable.row}>
                         <th scope="row" data-col="title" className={adminTable.name}>
                           <div className="grid gap-[0.2rem]">
-                            <span className="text-[0.9375rem] font-semibold text-kb-heading">{article.title}</span>
+                            <span className="text-md font-semibold text-kb-heading">{article.title}</span>
                             <span className={adminStyles.rowDetail}>/articles/{article.slug}</span>
                             <span className={adminStyles.rowDetail}>{article.topicTitle}</span>
                             <span className={adminStyles.rowDetail}>{article.wasPublished ? "Was published" : "Was a draft"}</span>

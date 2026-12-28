@@ -80,12 +80,12 @@ export function SortHeader({
     // Named by its label alone: the sort link's name says what pressing it does, and a resize
     // handle's value would otherwise be read with every cell in the column.
     <th scope="col" data-col={col} aria-label={column.label} aria-sort={isActive ? directionLabel(active.direction) : undefined} className={`${adminTable.column} relative ${className}`}>
-      <span className="min-[52rem]:hidden">{column.label}</span>
+      <span className="table:hidden">{column.label}</span>
       <Link
         href={href}
         prefetch={false}
         aria-label={`Sort by ${column.label} ${directionLabel(nextSort(column, active).direction)}`}
-        className={`hidden max-w-full items-center gap-1.5 rounded-sm text-start hover:text-link hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus min-[52rem]:inline-flex ${isActive ? "text-kb-heading" : ""}`}
+        className={`hidden max-w-full items-center gap-1.5 rounded-sm text-start hover:text-link hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus table:inline-flex ${isActive ? "text-kb-heading" : ""}`}
       >
         <span className="min-w-0">{column.label}</span>
         <Icon aria-hidden="true" className={`size-3.5 shrink-0 ${isActive ? "text-link" : "text-kb-muted"}`} />
@@ -109,7 +109,7 @@ export function MobileSort<Key extends string>({
   const Icon = active.direction === "asc" ? ArrowUpIcon : ArrowDownIcon;
 
   return (
-    <div className="flex justify-end border-b border-kb-line px-4 py-2 min-[52rem]:hidden">
+    <div className="flex justify-end border-b border-kb-line px-4 py-2 table:hidden">
       <Dropdown>
         <Button
           type="button"

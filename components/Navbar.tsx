@@ -38,7 +38,7 @@ const focusRing = "focus-visible:outline-2 focus-visible:outline-focus";
 const desktopLink =
   `inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-kb-heading underline-offset-4 hover:underline focus-visible:outline-offset-4 ${focusRing}`;
 const menuLink =
-  `flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-[0.9375rem] font-semibold text-kb-heading underline-offset-4 hover:bg-kb-hover hover:underline focus-visible:-outline-offset-2 ${focusRing}`;
+  `flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-md font-semibold text-kb-heading underline-offset-4 hover:bg-kb-hover hover:underline focus-visible:-outline-offset-2 ${focusRing}`;
 
 function NavLink({ item, pathname, className, onNavigate }: {
   item: NavItem;
@@ -86,10 +86,10 @@ export function NavbarView({ pathname }: { pathname: string | null }) {
             <BookOpenIcon aria-hidden="true" className="size-4.5 sm:size-5.5" />
           </span>
           <span className="whitespace-nowrap">
-            <span className="block text-[0.625rem] leading-tight font-semibold text-kb-muted sm:text-[0.6875rem]">
+            <span className="block text-2xs leading-tight font-semibold text-kb-muted">
               University of New Haven
             </span>{" "}
-            <span className="block text-[0.8125rem] leading-tight font-bold tracking-tight sm:text-base">
+            <span className="block text-sm leading-tight font-bold tracking-tight sm:text-base">
               Knowledge Base
             </span>
             <span className="sr-only">, home</span>
@@ -142,7 +142,7 @@ function MobileMenu({ pathname }: { pathname: string | null }) {
             </nav>
             {/* The label makes the whole row a 44px target for the switch. */}
             <div className="mt-1.5 border-t border-kb-line pt-1.5 sm:hidden">
-              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-[0.9375rem] font-semibold text-kb-heading">
+              <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 text-md font-semibold text-kb-heading">
                 Dark mode
                 <ThemeToggle />
               </label>

@@ -22,6 +22,47 @@
   --color-unh-deep: #171719;            /* dark-mode page background (newhaven.edu has no dark mode) */
 }
 
+/* Screen widths. Tailwind's own sm (40rem), md (48rem) and lg (64rem) are used as they are; these
+   name the site's other layout switches, so each is written one way. Use as phone:, max-tablet:,
+   table:, and so on. lib/breakpoints.ts gives the same values to scripts (the admin menu's 64rem
+   and the admin tables' 52rem), and a test checks the two agree.
+     xs      23rem      the home page search hint shortens on the narrowest phones
+     phone   33.125rem  phone layouts: tighter padding, one column of cards
+     tablet  49.375rem  public pages gain their side columns (the Topics rail, an article's topics)
+     table   52rem      admin lists switch from phone cards to tables
+     wide    66.875rem  an article's "On this page" column; the home page's hero artwork */
+@theme {
+  --breakpoint-xs: 23rem;
+  --breakpoint-phone: 33.125rem;
+  --breakpoint-tablet: 49.375rem;
+  --breakpoint-table: 52rem;
+  --breakpoint-wide: 66.875rem;
+
+  /* Two type sizes between Tailwind's, which the site uses as steps of its own. Like text-[15px]
+     they set only the size, so the line height is whatever the element sets or inherits. Their
+     names are t-shirt sizes on purpose: HeroUI merges a component's classes with its own and reads
+     any other text-* name as a colour, dropping it or the colour beside it. Tailwind's text-xs
+     (12px), text-sm (14px), text-base (16px), text-lg (18px) and up are the rest of the scale. */
+  --text-2xs: 0.6875rem; /* 11px: the header's "University of New Haven" */
+  --text-md: 0.9375rem;  /* 15px: row and card titles, list text */
+  /* Page titles: the browse pages', the admin pages' and the error pages', from 32px to 47px,
+     and an article's, a little smaller so long titles fit. For headings only, never a HeroUI
+     component's className (see above). */
+  --text-title: clamp(2rem, 3.15vw, 2.9375rem);
+  --text-title--line-height: 1.08;
+  --text-title--letter-spacing: -0.045em;
+  --text-title--font-weight: 800;
+  --text-article-title: clamp(1.625rem, 1.1rem + 2vw, 2.5rem);
+  --text-article-title--line-height: 1.12;
+  --text-article-title--letter-spacing: -0.045em;
+  --text-article-title--font-weight: 800;
+
+  /* Corners. HeroUI's scale (rounded-sm to rounded-3xl) is Tailwind's; fields use HeroUI's
+     rounded-field (12px) and buttons are HeroUI's pills. Cards and panels that sit in the page,
+     such as the editor's side cards and the Help Desk panel, use rounded-card. */
+  --radius-card: 0.875rem;
+}
+
 /* Phones and touch screens: a control's 44px target size (the site's rule) goes behind touch:,
    as in touch:min-h-11. Phones are narrower than Tailwind's sm (40rem); a coarse pointer is a
    finger on any screen, a touch laptop or tablet included. */
@@ -237,7 +278,7 @@
 }
 
 @utility kb-shell {
-  @apply mx-auto w-[min(76rem,calc(100%_-_4rem))] max-[48rem]:w-[calc(100%_-_1.875rem)];
+  @apply mx-auto w-[min(76rem,calc(100%_-_4rem))] max-md:w-[calc(100%_-_1.875rem)];
 }
 
 /* A signed-in admin page (AdminFrame) puts its menu in a column to the left from 64rem, so the

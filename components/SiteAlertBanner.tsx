@@ -41,17 +41,17 @@ export default function SiteAlertBanner({ alerts }: { alerts: BannerAlert[] }) {
             key={alert.id}
             role={alert.severity === "outage" ? "alert" : "status"}
             data-severity={alert.severity}
-            className={`flex items-start gap-2.5 rounded-[0.625rem] border border-s-4 px-3.5 py-2.5 text-sm leading-[1.5] text-kb-heading ${box}`}
+            className={`flex items-start gap-2.5 rounded-xl border border-s-4 px-3.5 py-2.5 text-sm leading-normal text-kb-heading ${box}`}
           >
             <Icon aria-hidden="true" className={`mt-0.5 size-4.5 flex-none ${icon}`} />
             <p className="min-w-0 wrap-anywhere">
-              <strong className="font-[720]">{severityLabel(alert.severity)}:</strong> {alert.message}
+              <strong className="font-extrabold">{severityLabel(alert.severity)}:</strong> {alert.message}
               {alert.linkUrl && (
                 <>
                   {" "}
                   <a
                     href={alert.linkUrl}
-                    className="rounded-sm font-[650] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    className="rounded-sm font-bold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     {alert.linkText || ALERT_DEFAULT_LINK_TEXT}
                   </a>

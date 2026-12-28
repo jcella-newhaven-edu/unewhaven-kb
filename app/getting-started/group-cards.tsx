@@ -14,16 +14,16 @@ export const GETTING_STARTED_INTRO = "Guides for your first days at the Universi
  */
 export default function GroupCards({ groups }: { groups: GettingStartedCard[] }) {
   return (
-    <ul role="list" className="mt-7 grid gap-4 max-[33.125rem]:mt-5 min-[40rem]:grid-cols-2 min-[64rem]:grid-cols-3">
+    <ul role="list" className="mt-7 grid gap-4 max-phone:mt-5 sm:grid-cols-2 lg:grid-cols-3">
       {groups.map((group) => {
         const external = group.externalUrl !== null;
         const [intro] = introParagraphs(group.intro);
         return (
           <li
             key={group.slug}
-            className="group relative flex min-h-36 flex-col rounded-2xl border border-kb-line bg-kb-panel px-5 py-4.5 hover:border-link hover:bg-kb-hover has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus max-[33.125rem]:p-4"
+            className="group relative flex min-h-36 flex-col rounded-2xl border border-kb-line bg-kb-panel px-5 py-4.5 hover:border-link hover:bg-kb-hover has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus max-phone:p-4"
           >
-            <h2 className="text-lg leading-[1.25] font-[720] tracking-[-0.025em] text-kb-heading wrap-anywhere">
+            <h2 className="text-lg leading-tight font-extrabold tracking-tight text-kb-heading wrap-anywhere">
               {external ? (
                 <a href={group.externalUrl!} className="underline-offset-4 outline-none group-hover:underline after:absolute after:inset-0 after:rounded-2xl">
                   {group.title}
@@ -35,8 +35,8 @@ export default function GroupCards({ groups }: { groups: GettingStartedCard[] })
                 </Link>
               )}
             </h2>
-            {intro && <p className="mt-1.5 line-clamp-4 text-sm leading-[1.5] text-kb-muted wrap-anywhere">{intro}</p>}
-            <p className="mt-auto flex items-center gap-1 pt-4 text-[0.8125rem] font-[650] text-link wrap-anywhere">
+            {intro && <p className="mt-1.5 line-clamp-4 text-sm leading-normal text-kb-muted wrap-anywhere">{intro}</p>}
+            <p className="mt-auto flex items-center gap-1 pt-4 text-sm font-bold text-link wrap-anywhere">
               {external ? (
                 <>
                   {externalSite(group.externalUrl!)}

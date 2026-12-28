@@ -58,9 +58,9 @@ const kinds: { value: GettingStartedKind; label: string; description: string }[]
 
 // Native controls, like the editor's topic checkboxes, with rows 44px tall on phones.
 // The hint sits under the label, not in it, so each control's name is just its label.
-const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-[52rem]:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
+const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-table:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
 const choiceInput = "size-4 flex-none accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-const choiceHint = "ps-6.5 text-[0.8125rem] leading-normal text-kb-muted";
+const choiceHint = "ps-6.5 text-sm leading-normal text-kb-muted";
 
 /**
  * Adds or edits a getting started group. `initialTitle` starts a new group's title, from the list
@@ -160,7 +160,7 @@ export default function GroupForm({
         )}
 
         <fieldset className="grid min-w-0 gap-1" aria-describedby={errors.kind ? `${id}-kind-error` : undefined}>
-          <legend className="pb-1.5 text-sm font-[650] text-kb-heading">Type</legend>
+          <legend className="pb-1.5 text-sm font-bold text-kb-heading">Type</legend>
           {kinds.map((option) => (
             <div key={option.value} className="grid">
               <label className={choiceRow}>

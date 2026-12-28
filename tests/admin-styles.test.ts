@@ -24,9 +24,9 @@ describe("admin form and table styles", () => {
 
   it("gives the actions cell the full width of a phone card, without a label", () => {
     const actions = classes(adminTable.actions);
-    expect(actions).toContain("max-[52rem]:col-span-full");
+    expect(actions).toContain("max-table:col-span-full");
     expect(actions.some((name) => name.includes("content-[attr(data-label)]"))).toBe(false);
-    expect(classes(adminTable.phoneHidden)).toEqual(["max-[52rem]:hidden"]);
+    expect(classes(adminTable.phoneHidden)).toEqual(["max-table:hidden"]);
   });
 
   it("shows a cell whose content names itself, like the status chips, without a label on phone cards", () => {

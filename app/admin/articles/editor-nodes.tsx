@@ -30,9 +30,9 @@ import { articleImageAltMaxLength, validArticleImageSrc } from "@/lib/article-me
 import AdminSelect from "../admin-select";
 import { adminStyles } from "../admin-styles";
 
-const nodePanel = "my-3 overflow-hidden rounded-[0.625rem] border border-kb-line bg-kb-panel";
-const nodeToolbar = "flex flex-wrap items-center gap-2 px-2.5 py-2 text-[0.8125rem] text-kb-heading";
-const nodeField = `${nodeToolbar} [&>input]:min-w-32 [&>input]:flex-1 [&>label]:font-[650]`;
+const nodePanel = "my-3 overflow-hidden rounded-xl border border-kb-line bg-kb-panel";
+const nodeToolbar = "flex flex-wrap items-center gap-2 px-2.5 py-2 text-sm text-kb-heading";
+const nodeField = `${nodeToolbar} [&>input]:min-w-32 [&>input]:flex-1 [&>label]:font-bold`;
 const maxPanels = 8;
 const maxTitleLength = 80;
 const alertTypes = Object.entries(articleAlertStatuses).map(([value, label]) => ({ value, label }));
@@ -108,7 +108,7 @@ function AlertView({ editor, node, updateAttributes, deleteNode }: NodeViewProps
     <NodeViewWrapper>
       <ArticleAlert status={alertStatus} title={null}>
         <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2" contentEditable={false}>
-          <div className="grid min-w-0 gap-2 min-[36rem]:grid-cols-[minmax(7rem,0.55fr)_minmax(0,1fr)]">
+          <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(7rem,0.55fr)_minmax(0,1fr)]">
             <AdminSelect
               label="Alert type"
               options={alertTypes}

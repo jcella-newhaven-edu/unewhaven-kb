@@ -69,7 +69,7 @@ export default function ArticleFeedbackReport({
   return (
     <section aria-labelledby="article-feedback-report" className="mt-10 grid gap-4">
       <div className="grid gap-1">
-        <h2 id="article-feedback-report" className="text-xl font-[720] tracking-[-0.03em] text-kb-heading">Reader feedback</h2>
+        <h2 id="article-feedback-report" className="text-xl font-extrabold tracking-[-0.03em] text-kb-heading">Reader feedback</h2>
         <p className="max-w-3xl text-sm text-kb-muted">
           Answers to “Was this article helpful?” in the last {FEEDBACK_REPORT_DAYS} days. Each browser can answer once per
           article per day. Reader-days are the network addresses that answered each day, added up over the period:
@@ -89,7 +89,7 @@ export default function ArticleFeedbackReport({
       ) : (
         <>
           <div className={adminStyles.directory}>
-            <h3 className="border-b border-kb-line px-4 py-3 text-[0.9375rem] font-semibold text-kb-heading">Least helpful</h3>
+            <h3 className={adminStyles.tableHeading}>Least helpful</h3>
             {feedback.leastHelpful.length ? (
               <table className={adminTable.table} aria-label="Least helpful articles">
                 <thead className={adminTable.head}>
@@ -124,7 +124,7 @@ export default function ArticleFeedbackReport({
           </div>
 
           <div className={adminStyles.directory}>
-            <h3 className="border-b border-kb-line px-4 py-3 text-[0.9375rem] font-semibold text-kb-heading">All answers by article</h3>
+            <h3 className={adminStyles.tableHeading}>All answers by article</h3>
             <table className={adminTable.table} aria-label="Reader feedback by article">
               <thead className={adminTable.head}>
                 <tr>

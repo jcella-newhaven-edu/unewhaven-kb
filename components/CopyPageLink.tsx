@@ -33,18 +33,18 @@ export default function CopyPageLink() {
         <button
           type="button"
           onClick={copy}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-[0.8125rem] font-[650] text-kb-heading hover:border-link hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <LinkIcon aria-hidden="true" className="size-4 flex-none" />
           Copy link to this page
         </button>
         {state.status === "copied" && (
-          <span aria-hidden="true" className="inline-flex items-center gap-1 text-[0.8125rem] font-[650] text-kb-heading">
+          <span aria-hidden="true" className="inline-flex items-center gap-1 text-sm font-bold text-kb-heading">
             <CheckIcon className="size-4 flex-none" /> Copied
           </span>
         )}
       </div>
-      <p role="status" className={state.status === "failed" ? "mt-2 text-sm leading-[1.45] text-kb-heading" : "sr-only"}>
+      <p role="status" className={state.status === "failed" ? "mt-2 text-sm leading-normal text-kb-heading" : "sr-only"}>
         {state.status === "copied" && "Link copied. Paste it into your ticket."}
         {state.status === "failed" && "Couldn’t copy the link. Copy the address below and paste it into your ticket."}
       </p>

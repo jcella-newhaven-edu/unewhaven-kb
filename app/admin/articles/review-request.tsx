@@ -31,8 +31,8 @@ export function ReviewRequestBanner({ request, slug, publisher, hasUnsavedChange
 
   if (request.returnedAt) {
     return (
-      <section aria-labelledby={headingId} className="grid min-w-0 gap-2 rounded-[.875rem] border border-kb-line bg-kb-panel p-4">
-        <h2 id={headingId} className="flex items-start gap-2 text-[1.0625rem] font-bold text-kb-heading">
+      <section aria-labelledby={headingId} className="grid min-w-0 gap-2 rounded-card border border-kb-line bg-kb-panel p-4">
+        <h2 id={headingId} className={`flex items-start gap-2 ${styles.sectionHeading}`}>
           <ArrowUturnLeftIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
           <span>Returned by {request.returnerName ?? "a removed account"} on <SiteTime date={request.returnedAt} /></span>
         </h2>
@@ -51,8 +51,8 @@ export function ReviewRequestBanner({ request, slug, publisher, hasUnsavedChange
   }
 
   return (
-    <section aria-labelledby={headingId} className="grid min-w-0 gap-2 rounded-[.875rem] border border-kb-line bg-kb-panel p-4">
-      <h2 id={headingId} className="flex items-start gap-2 text-[1.0625rem] font-bold text-kb-heading">
+    <section aria-labelledby={headingId} className="grid min-w-0 gap-2 rounded-card border border-kb-line bg-kb-panel p-4">
+      <h2 id={headingId} className={`flex items-start gap-2 ${styles.sectionHeading}`}>
         <ClockIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
         <span>Submitted for review by {submitter} on <SiteTime date={request.submittedAt} /></span>
       </h2>
@@ -78,7 +78,7 @@ function WithdrawReview({ slug, token, hasUnsavedChanges, disabled }: {
 
   return (
     <AlertDialog>
-      <Button type="button" variant="secondary" size="sm" className="justify-self-start max-[42rem]:min-h-11" isDisabled={disabled}>
+      <Button type="button" variant="secondary" size="sm" className="justify-self-start max-sm:min-h-11" isDisabled={disabled}>
         Withdraw submission
       </Button>
       <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>

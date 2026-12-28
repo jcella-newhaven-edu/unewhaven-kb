@@ -237,8 +237,8 @@ describe("the row action style", () => {
   });
 
   it("is 32 pixels tall, and 44 on phone cards, for icon and text buttons alike", () => {
-    expect(classes(adminStyles.rowAction)).toEqual(expect.arrayContaining(["h-8", "max-[52rem]:h-11"]));
-    expect(classes(adminStyles.rowActionIcon)).toEqual(expect.arrayContaining(["w-8", "max-[52rem]:w-11"]));
+    expect(classes(adminStyles.rowAction)).toEqual(expect.arrayContaining(["h-8", "max-table:h-11"]));
+    expect(classes(adminStyles.rowActionIcon)).toEqual(expect.arrayContaining(["w-8", "max-table:w-11"]));
     // Text buttons take their height from rowAction too.
     expect(classes(adminStyles.rowActionText).some((name) => /^(max-\[52rem\]:)?h-/.test(name))).toBe(false);
   });

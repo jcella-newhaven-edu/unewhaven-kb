@@ -32,9 +32,9 @@ describe("ArticleBreadcrumb", () => {
     render(<ArticleBreadcrumb trail={trail} />);
     const back = screen.getByRole("link", { name: "Back to Multi-factor authentication" });
     expect(back.getAttribute("href")).toBe("/topics/multi-factor");
-    expect(back.className).toContain("min-[791px]:hidden");
+    expect(back.className).toContain("tablet:hidden");
     expect(back.className).toContain("min-h-11");
-    expect(screen.getByRole("list").className).toContain("max-[791px]:hidden");
+    expect(screen.getByRole("list").className).toContain("max-tablet:hidden");
   });
 
   it("goes back to Home when the article has no topic", () => {
