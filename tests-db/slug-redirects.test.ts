@@ -151,6 +151,24 @@ describe("proxy slug lookup", () => {
     expect((await visit(`/topics/${uniqueSlug("missing")}`)).headers.get("x-middleware-rewrite")).toMatch(/\/_kb-not-found$/);
   });
 
+  it("lets only published getting started pages on this site through", async () => {
+    const group = (slug: string, externalUrl: string | null, published: boolean) => queryRows(
+      `INSERT INTO getting_started_groups (slug, title, external_url, published, position)
+       SELECT $1, 'Placeholder group', $2, $3, COALESCE(max(position), 0) + 1 FROM getting_started_groups`,
+      [slug, externalUrl, published],
+    );
+    const [page, unpublished, link] = [uniqueSlug("page"), uniqueSlug("unpublished"), uniqueSlug("link")];
+    await group(page, null, true);
+    await group(unpublished, null, false);
+    await group(link, "https://example.edu/", true);
+
+    expect((await visit(`/getting-started/${page}`)).headers.get("x-middleware-next")).toBe("1");
+    for (const slug of [unpublished, link, uniqueSlug("missing")]) {
+      const response = await visit(`/getting-started/${slug}`);
+      expect(response.headers.get("x-middleware-rewrite"), slug).toMatch(/\/_kb-not-found$/);
+    }
+  });
+
   it("does not wait behind page queries when the app's pool is busy", async () => {
     const { slug } = await createArticle({ published: true });
     const renamed = uniqueSlug("renamed");

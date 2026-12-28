@@ -78,6 +78,19 @@ describe("sanitizeAuditDetails", () => {
     for (const key of ["nan", "map", "fn", "missing"]) expect(cleaned).not.toHaveProperty(key);
   });
 
+  it("keeps a getting started group's intro and link whole, still masking email addresses", () => {
+    const intro = `Write to pat@example.edu. ${"x".repeat(900)}`;
+    const externalUrl = `https://example.edu/${"y".repeat(1900)}`;
+    const cleaned = sanitizeAuditDetails({ intro, externalUrl: { from: "https://example.edu/", to: externalUrl }, other: "z".repeat(600) });
+    expect(cleaned.intro).toBe(intro.replace("pat@example.edu", "[email]"));
+    expect(cleaned.externalUrl).toEqual({ from: "https://example.edu/", to: externalUrl });
+    expect(cleaned.other).toBe(`${"z".repeat(499)}…`);
+    // Past the form's limits, they are capped too.
+    expect(sanitizeAuditDetails({ intro: "x".repeat(1200) }).intro).toBe(`${"x".repeat(999)}…`);
+    // Keys an object inherits get no allowance.
+    expect(sanitizeAuditDetails({ toString: "x".repeat(600) }).toString).toBe(`${"x".repeat(499)}…`);
+  });
+
   it("returns an empty object for anything but an object, and a note for details too large to keep", () => {
     for (const value of [null, "text", 1, ["a"]]) expect(sanitizeAuditDetails(value)).toEqual({});
     const large = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`field${index}`, "x".repeat(500)]));
@@ -236,7 +249,20 @@ describe("describeAuditEvent", () => {
     expect(describe_("getting_started.updated", { changed: [] }, label).detail).toBe("Saved with no changes.");
     expect(describe_("getting_started.moved", { position: { from: 2, to: 1 } }, label))
       .toEqual({ summary: "Moved getting started group “Faculty and staff” from position 2 to 1", detail: null });
-    expect(describe_("getting_started.deleted", { slug: "faculty-and-staff" }, label))
+    expect(describe_("getting_started.deleted", {
+      slug: "faculty-and-staff", title: "Faculty and staff", kind: "page", published: true,
+      intro: "First paragraph.\n\nSecond paragraph.", guides: ["set-up-duo", "connect-to-wifi"],
+    }, label)).toEqual({
+      summary: "Deleted getting started group “Faculty and staff”",
+      detail: "It was a published page on this site. URL slug: faculty-and-staff. Guides, in order, by URL slug: set-up-duo, connect-to-wifi.\n"
+        + "Intro:\nFirst paragraph.\n\nSecond paragraph.",
+    });
+    expect(describe_("getting_started.deleted", { slug: "empty", kind: "page", published: false, intro: "", guides: [] }, label).detail)
+      .toBe("It was an unpublished page on this site. URL slug: empty. It listed no guides.");
+    expect(describe_("getting_started.deleted", {
+      slug: "students", kind: "link", published: true, intro: "", externalUrl: "https://example.edu/start/",
+    }, "Students").detail).toBe("It was a published link to another site, https://example.edu/start/. URL slug: students.");
+    expect(describe_("getting_started.deleted", {}, label))
       .toEqual({ summary: "Deleted getting started group “Faculty and staff”", detail: null });
   });
 

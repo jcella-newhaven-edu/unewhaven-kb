@@ -30,7 +30,7 @@ export default function DeleteGettingStartedGroup({ id, label, isPage }: { id: s
                     <p>
                       <strong>{label}</strong> is removed from the Getting started page
                       {isPage ? ", and its page stops working" : ""}. The guides themselves aren’t changed. The Activity
-                      page keeps what the group had, so it can be added again. To hide it for now instead, unpublish it.
+                      page shows what the group had, so it can be added again by hand. To hide it for now instead, unpublish it.
                     </p>
                     {result.error && (
                       <Alert status="danger" role="alert">

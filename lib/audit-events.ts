@@ -7,6 +7,7 @@ import { duplicateSourceLabel } from "@/lib/admin/article-duplicate";
 import { roleLabel } from "@/lib/admin/roles";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { formatSiteTime, shortDate } from "@/lib/date-format";
+import { GETTING_STARTED_INTRO_MAX, GETTING_STARTED_URL_MAX } from "@/lib/getting-started";
 import { isAlertSeverity, severityLabel } from "@/lib/site-alerts";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 
@@ -105,6 +106,12 @@ const maxDepth = 4;
 const maxArrayItems = 50;
 // Long enough for a topic description (500 characters), so a deleted topic's snapshot is whole.
 const maxStringLength = 500;
+// Text under these keys, and in anything inside them such as a change's from and to, may be longer,
+// so a deleted getting started group's intro and link are kept whole too.
+const longStringKeys = new Map([
+  ["intro", GETTING_STARTED_INTRO_MAX],
+  ["externalUrl", GETTING_STARTED_URL_MAX],
+]);
 /** Serialized details past this many bytes are replaced with a note, so an event always fits. */
 export const AUDIT_DETAILS_MAX_BYTES = 16_384;
 
@@ -117,26 +124,26 @@ export function scrubAuditText(text: string, maxLength = maxStringLength): strin
   return scrubbed.length > maxLength ? `${scrubbed.slice(0, maxLength - 1)}…` : scrubbed;
 }
 
-function cleanValue(value: unknown, depth: number): AuditValue | undefined {
+function cleanValue(value: unknown, depth: number, maxLength: number): AuditValue | undefined {
   if (value === null || typeof value === "boolean") return value;
   if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
   if (typeof value === "bigint") return value.toString();
-  if (typeof value === "string") return scrubAuditText(value);
+  if (typeof value === "string") return scrubAuditText(value, maxLength);
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
   if (typeof value !== "object" || depth >= maxDepth) return undefined;
   if (Array.isArray(value)) {
-    return value.slice(0, maxArrayItems).map((item) => cleanValue(item, depth + 1) ?? null);
+    return value.slice(0, maxArrayItems).map((item) => cleanValue(item, depth + 1, maxLength) ?? null);
   }
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) return undefined;
-  return cleanObject(value as Record<string, unknown>, depth + 1);
+  return cleanObject(value as Record<string, unknown>, depth + 1, maxLength);
 }
 
-function cleanObject(value: Record<string, unknown>, depth: number): AuditDetails {
+function cleanObject(value: Record<string, unknown>, depth: number, maxLength = maxStringLength): AuditDetails {
   const result: AuditDetails = {};
   for (const [key, entry] of Object.entries(value)) {
     if (sensitiveKey.test(key)) continue;
-    const cleaned = cleanValue(entry, depth);
+    const cleaned = cleanValue(entry, depth, longStringKeys.get(key) ?? maxLength);
     if (cleaned !== undefined) result[key] = cleaned;
   }
   return result;
@@ -407,6 +414,30 @@ function uploadDetail(details: AuditDetails) {
 }
 
 /**
+ * What a deleted getting started group had, so an administrator can make it again by hand: its type,
+ * URL slug, link or guides (by URL slug, which the guide picker also searches) and, last, its intro,
+ * which keeps its line breaks. Email addresses in the intro were masked when it was recorded.
+ */
+function deletedGroupDetail(details: AuditDetails) {
+  const state = details.published === true ? "a published" : details.published === false ? "an unpublished" : "a";
+  const parts: string[] = [];
+  if (details.kind === "link") {
+    const url = typeof details.externalUrl === "string" && details.externalUrl ? `, ${details.externalUrl}` : "";
+    parts.push(`It was ${state} link to another site${url}.`);
+  } else if (details.kind === "page") {
+    parts.push(`It was ${state} page on this site.`);
+  }
+  if (typeof details.slug === "string" && details.slug) parts.push(`URL slug: ${details.slug}.`);
+  if (details.kind === "page") {
+    const guides = stringList(details.guides);
+    parts.push(guides.length ? `Guides, in order, by URL slug: ${guides.join(", ")}.` : "It listed no guides.");
+  }
+  const sentences = parts.join(" ");
+  const intro = typeof details.intro === "string" && details.intro ? `Intro:\n${details.intro}` : "";
+  return [sentences, intro].filter(Boolean).join("\n") || null;
+}
+
+/**
  * What an event says on the Activity page: a plain-English summary, such as Published “VPN setup”,
  * and an optional detail line, such as which fields changed. Unknown actions, for example from a
  * newer version of the app, show their name.
@@ -559,7 +590,7 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
       return { summary: `Moved getting started group ${name}${where}`, detail: null };
     }
     case "getting_started.deleted":
-      return { summary: `Deleted getting started group ${name}`, detail: null };
+      return { summary: `Deleted getting started group ${name}`, detail: deletedGroupDetail(details) };
     case "content.imported": {
       const mode = details.mode === "update" ? "updating existing content" : "skipping existing content";
       return { summary: `Imported content: ${importSummary(details)}`, detail: `Imported ${mode}.` };

@@ -102,7 +102,8 @@ function ActivityRow({ event, filters }: { event: ActivityEvent; filters: Activi
       <td data-label="Who" className={adminTable.cell}><Actor event={event} /></td>
       <th scope="row" className={`${adminTable.name} font-normal`}>
         <span className="text-[0.9375rem] text-kb-heading">{summary}</span>
-        {detail && <span className={adminStyles.rowDetail}>{detail}</span>}
+        {/* A deleted getting started group's intro keeps its line breaks, and its link can be long. */}
+        {detail && <span className={`${adminStyles.rowDetail} whitespace-pre-line wrap-anywhere`}>{detail}</span>}
         {(event.href || showArticleActivity) && (
           <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem]">
             {event.href && entity && (

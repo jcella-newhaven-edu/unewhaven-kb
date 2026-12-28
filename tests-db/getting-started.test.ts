@@ -210,6 +210,21 @@ describe("getting started actions", () => {
     });
     expect(await deleteGettingStartedGroup({}, form({ id }))).toEqual({ error: "This group was already deleted. Reload the page." });
   });
+
+  it("keeps a deleted group's whole intro and link for the Activity page", async () => {
+    await signIn("admin");
+    const intro = `Placeholder intro.\n\n${"x".repeat(780)}`;
+    const externalUrl = `https://example.edu/${"y".repeat(1500)}`;
+    const [page, link] = [uniqueSlug("long"), uniqueSlug("link")];
+    await expect(createGettingStartedGroup({}, pageForm(page, [], { intro }))).rejects.toThrow("redirect");
+    await expect(createGettingStartedGroup({}, form({ title: "Link", slug: link, kind: "link", externalUrl }))).rejects.toThrow("redirect");
+    const [pageId, linkId] = [(await groupId(page))!, (await groupId(link))!];
+    for (const id of [pageId, linkId]) {
+      await expect(deleteGettingStartedGroup({}, form({ id }))).rejects.toThrow("redirect");
+    }
+    expect((await events(pageId)).at(-1)).toMatchObject({ action: "getting_started.deleted", details: { intro, guides: [] } });
+    expect((await events(linkId)).at(-1)).toMatchObject({ action: "getting_started.deleted", details: { kind: "link", externalUrl } });
+  });
 });
 
 describe("the public getting started data", () => {
