@@ -319,3 +319,17 @@ html:has([data-kb-sticky-actions]) {
     break-after: avoid;
   }
 }
+
+/* Until the page's scripts have run, as when they're still loading or one failed to load, a
+   closed accordion section comes from the server with a plain hidden attribute, which Tailwind's
+   base layer hides with !important. An !important rule outside the layers loses to that one, so
+   this one is in the same layer, where its heavier selector wins, and closed sections still print
+   open. Once the scripts run, the section is hidden until found instead, which the rule above
+   opens. */
+@layer base {
+  @media print {
+    [data-article-body] .accordion__panel[hidden] {
+      display: block !important;
+    }
+  }
+}

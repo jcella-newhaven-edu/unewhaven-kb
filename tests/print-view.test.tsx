@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { JSONContent } from "@tiptap/core";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
@@ -116,6 +117,17 @@ describe("printing accordions", () => {
       expect(classes(indicator)).toContain("print:hidden");
     }
   });
+
+  it("sends closed sections' content from the server too, with a plain hidden attribute", () => {
+    // What a reader prints before the page's scripts run: the print stylesheet has to open these.
+    const html = new DOMParser().parseFromString(
+      renderToString(<main><ArticleText body={prepareArticleBody(article).content} /></main>),
+      "text/html",
+    );
+    const panel = [...html.querySelectorAll(".accordion__panel")].find((element) => element.textContent?.includes("Restart it."));
+    expect(panel).toBeDefined();
+    expect(panel!.getAttribute("hidden")).toBe("");
+  });
 });
 
 describe("printing links", () => {
@@ -205,6 +217,14 @@ describe("the print stylesheet", () => {
   it("shows every tab panel and accordion section", () => {
     expect(print).toMatch(/\.tabs__panel\[data-inert\] \{\s*display: block;/);
     expect(print).toMatch(/\.accordion__panel \{\s*display: block;\s*content-visibility: visible;\s*height: auto;/);
+  });
+
+  it("opens closed accordion sections the server hid, in the layer whose !important rule hides them", () => {
+    // Tailwind's base layer has [hidden] { display: none !important }, which beats any !important
+    // rule outside the layers, so the override has to be in that layer with a heavier selector.
+    expect(css).toMatch(
+      /@layer base \{\s*@media print \{\s*\[data-article-body\] \.accordion__panel\[hidden\] \{\s*display: block !important;/,
+    );
   });
 
   it("prints web links' addresses, black on white, without breaking steps, tables or callouts", () => {
