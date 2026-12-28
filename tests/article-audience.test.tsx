@@ -20,6 +20,7 @@ import {
   isArticleAudience,
   matchesAudienceFilter,
   parseAudienceFilter,
+  parseChosenAudienceFilter,
   type ArticleAudience,
 } from "@/lib/article-audience";
 import { SUPPORT_CONTACTS, supportContactsFor } from "@/lib/site-links";
@@ -52,6 +53,15 @@ describe("the Audience filter", () => {
     expect(parseAudienceFilter(["faculty-staff", "students"])).toBe("faculty-staff");
     for (const value of [undefined, null, "", "all", "faculty_staff", "everyone", "STUDENTS"]) {
       expect(parseAudienceFilter(value), String(value)).toBe("all");
+    }
+  });
+
+  it("tells a chosen filter, All included, from none, for search", () => {
+    expect(parseChosenAudienceFilter("all")).toBe("all");
+    expect(parseChosenAudienceFilter("students")).toBe("students");
+    expect(parseChosenAudienceFilter(["faculty-staff", "all"])).toBe("faculty-staff");
+    for (const value of [undefined, null, "", "staff", "faculty_staff", "ALL"]) {
+      expect(parseChosenAudienceFilter(value), String(value)).toBeNull();
     }
   });
 

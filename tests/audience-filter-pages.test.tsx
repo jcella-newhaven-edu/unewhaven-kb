@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AllGuidesPage from "@/app/articles/page";
 import { submitSearch } from "@/app/search/actions";
 import { getAllArticles, type ArticleSummary } from "@/lib/data/articles";
-import { searchArticles } from "@/lib/data/search";
+import { searchArticles, searchGuides } from "@/lib/data/search";
 import { recordSearchMiss } from "@/lib/data/search-insights";
 import { axeViolations } from "./axe";
 
@@ -20,6 +20,7 @@ vi.mock("@/lib/data/articles", () => ({ getAllArticles: vi.fn() }));
 vi.mock("@/lib/data/search", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/data/search")>(),
   searchArticles: vi.fn(),
+  searchGuides: vi.fn(),
 }));
 vi.mock("@/lib/data/search-insights", () => ({ recordSearchMiss: vi.fn(), searchMissLabel: (raw: string) => raw.trim() || null }));
 
@@ -34,6 +35,7 @@ beforeEach(() => {
   redirect.mockClear();
   vi.mocked(getAllArticles).mockReset().mockResolvedValue(guides);
   vi.mocked(searchArticles).mockReset().mockResolvedValue([]);
+  vi.mocked(searchGuides).mockReset().mockResolvedValue({ results: [], inferredAudience: null });
   vi.mocked(recordSearchMiss).mockReset();
 });
 
@@ -122,5 +124,39 @@ describe("submitting a search", () => {
     ]);
     await submit({ q: "grades", audience: "students" });
     expect(recordSearchMiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the address without an audience when the form sends All, so the words may pick one", async () => {
+    expect(await submit({ q: "student vpn", audience: "all" })).toBe("/search?q=student+vpn");
+    expect(await submit({ q: "student vpn", audience: "faculty-staff" })).toBe("/search?q=student+vpn&audience=faculty-staff");
+  });
+
+  it("records a miss for a search that picks an audience only when neither search finds anything", async () => {
+    const guide = { slug: "borrow", title: "Borrow a laptop", summary: "", topicSlug: "it", topicTitle: "IT", audience: "students" as const };
+    // A bare "student" lists the guides tagged for students even though no guide says "student".
+    vi.mocked(searchGuides).mockResolvedValue({ results: [guide], inferredAudience: "students" });
+    await submit({ q: "student" });
+    expect(searchArticles).toHaveBeenCalledWith("student", expect.any(Number));
+    expect(searchGuides).toHaveBeenCalledWith("student", 1);
+    expect(recordSearchMiss).not.toHaveBeenCalled();
+
+    vi.mocked(searchGuides).mockResolvedValue({ results: [], inferredAudience: "students" });
+    await submit({ q: "student zebra" });
+    expect(recordSearchMiss).toHaveBeenCalledExactlyOnceWith("student zebra", "192.0.2.1");
+
+    // The plain search finding a guide, such as one only for faculty and staff, is never a miss.
+    vi.mocked(recordSearchMiss).mockClear();
+    vi.mocked(searchGuides).mockClear();
+    vi.mocked(searchArticles).mockResolvedValue([{ ...guide, audience: "faculty_staff" }]);
+    await submit({ q: "student grades" });
+    expect(searchGuides).not.toHaveBeenCalled();
+    expect(recordSearchMiss).not.toHaveBeenCalled();
+  });
+
+  it("checks only the plain search when the words pick no audience or a filter is chosen", async () => {
+    await submit({ q: "zebra" });
+    await submit({ q: "student zebra", audience: "students" });
+    expect(searchGuides).not.toHaveBeenCalled();
+    expect(recordSearchMiss).toHaveBeenCalledTimes(2);
   });
 });

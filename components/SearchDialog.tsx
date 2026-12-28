@@ -9,6 +9,7 @@ import { submitSearch } from "@/app/search/actions";
 import { markSearchSubmitted } from "@/app/search/search-focus";
 import { isArticleAudience } from "@/lib/article-audience";
 import type { SearchResult } from "@/lib/data/search";
+import { searchedAudiencePhrase, searchPageHref, type SearchedAudience } from "@/lib/search-audience";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
 import AudienceBadge from "./AudienceBadge";
 import NeedMoreHelp from "./NeedMoreHelp";
@@ -25,7 +26,12 @@ type SearchOpenState = [isOpen: boolean, setOpen: (open: boolean) => void];
 const SearchOpenContext = createContext<SearchOpenState | null>(null);
 
 type SearchRequest = { query: string; retry?: true };
-type SearchResponse = { request: SearchRequest; results: SearchResult[] | null };
+type SearchResponse = { request: SearchRequest; results: SearchResult[] | null; inferredAudience?: SearchedAudience | null };
+
+// Missing from a server older than the page, which picked no audience from a search's words.
+function isInferredAudience(value: unknown): value is SearchedAudience | null | undefined {
+  return value === undefined || value === null || value === "students" || value === "faculty_staff";
+}
 
 function isSearchResult(value: unknown): value is SearchResult {
   return typeof value === "object" && value !== null
@@ -154,10 +160,12 @@ function SearchDialog() {
           if (!res.ok) throw new Error("Search request failed");
           const data: unknown = await res.json();
           if (typeof data !== "object" || data === null || !("results" in data)
-            || !Array.isArray(data.results) || !data.results.every(isSearchResult)) {
+            || !Array.isArray(data.results) || !data.results.every(isSearchResult)
+            || !isInferredAudience("inferredAudience" in data ? data.inferredAudience : undefined)) {
             throw new Error("Invalid search results");
           }
-          if (!controller.signal.aborted) setResponse({ request, results: data.results });
+          const inferredAudience = "inferredAudience" in data ? data.inferredAudience as SearchedAudience | null : null;
+          if (!controller.signal.aborted) setResponse({ request, results: data.results, inferredAudience });
         } catch {
           if (!controller.signal.aborted) setResponse({ request, results: null });
         } finally {
@@ -185,6 +193,15 @@ function SearchDialog() {
   function go(href: string) {
     onOpenChange(false);
     requestEditorNavigation(() => router.push(href));
+  }
+
+  // The same search on the results page for every audience, with no audience picked from its words.
+  function searchAllAudiences(value: string) {
+    onOpenChange(false);
+    requestEditorNavigation(() => {
+      markSearchSubmitted();
+      router.push(searchPageHref(value, "all"));
+    });
   }
 
   function seeAll(value: string) {
@@ -216,14 +233,34 @@ function SearchDialog() {
   const results = shown?.results ?? [];
   const failed = shown?.results === null;
   const noMatches = Boolean(shown && !failed && shownQuery && results.length === 0);
+  const inferred = shownQuery && !failed ? shown?.inferredAudience ?? null : null;
+  // Why the list starts with one audience's guides, read after the count by screen readers too.
+  const audienceNote = inferred && (results.length
+    ? `Guides for ${searchedAudiencePhrase(inferred)} first, then guides for everyone.`
+    : `Guides only for ${searchedAudiencePhrase(inferred === "students" ? "faculty_staff" : "students")} were left out.`);
   const heading = shownQuery ? "Articles" : "Recently updated";
   const emptyMessage = !shown ? "Searching…"
     : failed ? "Could not load search results."
       : shownQuery ? `No articles match “${shownQuery}”.` : "No articles yet.";
   // One polite live region; its text only changes when a response arrives.
-  const announcement = results.length
-    ? `${results.length} ${shownQuery ? "matching" : "recently updated"} ${results.length === 1 ? "article" : "articles"}.`
-    : emptyMessage;
+  const announcement = [
+    results.length
+      ? `${results.length} ${shownQuery ? "matching" : "recently updated"} ${results.length === 1 ? "article" : "articles"}.`
+      : emptyMessage,
+    audienceNote,
+  ].filter(Boolean).join(" ");
+  const audienceLine = audienceNote && (
+    <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+      <span>{audienceNote}</span>
+      <button
+        type="button"
+        onClick={() => searchAllAudiences(shownQuery)}
+        className="inline-flex min-h-11 items-center rounded-sm font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:min-h-6"
+      >
+        Search all audiences
+      </button>
+    </p>
+  );
 
   return (
     <Modal.Backdrop isOpen={isOpen} onOpenChange={onOpenChange} variant="blur">
@@ -249,6 +286,7 @@ function SearchDialog() {
             {results.length > 0 && (
               <div className="max-h-[min(60vh,28rem)] overflow-y-auto p-2" aria-busy={isPending}>
                 <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">{heading}</p>
+                {audienceLine && <div className="px-3 pb-1">{audienceLine}</div>}
                 <ListBox aria-label={heading} items={results} onAction={(slug) => go(`/articles/${encodeURIComponent(slug)}`)}>
                   {(r) => (
                     <ListBox.Item id={r.slug} textValue={r.title} className="min-w-0 flex-col items-start gap-1 rounded-lg px-3 py-2.5">
@@ -275,6 +313,7 @@ function SearchDialog() {
             // and on taller screens all but 24rem, the room the dialog's other parts need.
             <div className="max-h-[max(50dvh,calc(100dvh-24rem))] min-w-0 overflow-y-auto px-5 py-8 text-center text-sm text-muted">
               <p className="wrap-anywhere">{emptyMessage}</p>
+              {noMatches && audienceLine && <div className="mt-2 flex justify-center">{audienceLine}</div>}
               {failed && <Button type="button" size="sm" variant="secondary" onPress={retrySearch} className="mt-3">Retry search</Button>}
               {noMatches && <NeedMoreHelp headingId="search-dialog-help-heading" headingLevel={3} showCopyLink={false} className="mt-5" />}
             </div>
@@ -292,8 +331,9 @@ function SearchDialog() {
                 to open
               </span>
               <span className="hidden items-center gap-1 sm:flex">
-                {/* Text, not HeroUI's escape glyph, which reads like a "refresh" arrow. */}
-                <Kbd><Kbd.Content>Esc</Kbd.Content></Kbd>
+                {/* Text, not HeroUI's escape glyph, which reads like a "refresh" arrow. Heading-coloured:
+                    HeroUI's muted key text is 4.05:1 on the key's fill in the light theme. */}
+                <Kbd><Kbd.Content className="text-kb-heading">Esc</Kbd.Content></Kbd>
                 to close
               </span>
             </span>

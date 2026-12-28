@@ -3,33 +3,41 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseAudienceFilter } from "@/lib/article-audience";
-import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery, searchArticles } from "@/lib/data/search";
+import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery, searchArticles, searchGuides } from "@/lib/data/search";
 import { recordSearchMiss, searchMissLabel } from "@/lib/data/search-insights";
+import { inferSearchAudience, searchPageHref } from "@/lib/search-audience";
 
-/** The results page for a search, with the Audience filter when it isn't All. */
-function resultsHref(query: string, audience: ReturnType<typeof parseAudienceFilter>) {
-  const params = new URLSearchParams(query ? { q: query } : {});
-  if (audience !== "all") params.set("audience", audience);
-  return params.size ? `/search?${params}` : "/search";
+/**
+ * Whether a search found nothing for anyone. A miss is a search no guide answers: not one that only
+ * the Audience filter emptied, so the plain search, with no filter and no audience picked from its
+ * words, must find nothing. A search that picks an audience must also find nothing, or a bare
+ * "student" with no guide that says "student" would count as a miss while it lists the guides
+ * tagged for students.
+ */
+async function foundNothing(query: string, filterChosen: boolean) {
+  if ((await searchArticles(query, FULL_SEARCH_RESULT_LIMIT + 1)).length > 0) return false;
+  return filterChosen || !inferSearchAudience(query) || (await searchGuides(query, 1)).results.length === 0;
 }
 
 export async function submitSearch(form: FormData) {
   const raw = form.get("q");
   const query = typeof raw === "string" ? normalizeSearchQuery(raw) : "";
   const rawAudience = form.get("audience");
-  const audience = parseAudienceFilter(typeof rawAudience === "string" ? rawAudience : null);
-  if (!query) redirect(resultsHref("", audience));
+  // The form's select sends "all" by default, so "all" from the form is no choice: it is left out
+  // of the address, and the search may pick an audience from its words. Only the results page's
+  // "Search all audiences" link asks for ?audience=all.
+  const filter = parseAudienceFilter(typeof rawAudience === "string" ? rawAudience : null);
+  const audience = filter === "all" ? null : filter;
+  if (!query) redirect(searchPageHref("", audience));
 
-  // A miss is a search that finds nothing at all, whatever the filter, so insights count only
-  // what no guide answers.
   if (typeof raw === "string" && searchMissLabel(raw)) {
     try {
-      if ((await searchArticles(query, FULL_SEARCH_RESULT_LIMIT + 1)).length === 0) {
+      if (await foundNothing(query, audience !== null)) {
         await recordSearchMiss(raw, (await headers()).get("x-forwarded-for"));
       }
     } catch {
       // Recording an insight is optional for completing a search.
     }
   }
-  redirect(resultsHref(query, audience));
+  redirect(searchPageHref(query, audience));
 }

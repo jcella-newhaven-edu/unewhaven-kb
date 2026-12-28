@@ -185,6 +185,57 @@ describe("SearchDialog", () => {
       .toEqual(["For students", "For faculty and staff", null]);
   });
 
+  it("says why one audience's guides come first, and announces it with the count", async () => {
+    const { user, input, dialog } = await openWithSuggestions();
+    await user.type(input, "student");
+    await advance(150);
+    await respond(callsFor("student").at(-1), {
+      results: [{ ...article("lab-laptops", "Borrow a lab laptop"), audience: "students" }, article("wifi", "Campus Wi-Fi")],
+      inferredAudience: "students",
+    });
+
+    expect(within(dialog).getByText("Guides for students first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("2 matching articles. Guides for students first, then guides for everyone.");
+    expect(optionNames()).toEqual([expect.stringContaining("Borrow a lab laptop"), expect.stringContaining("Campus Wi-Fi")]);
+  });
+
+  it("opens the same search for every audience from 'Search all audiences'", async () => {
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "faculty email");
+    await advance(150);
+    await respond(callsFor("faculty email").at(-1), { results: [article("mail", "Set up email")], inferredAudience: "faculty_staff" });
+    expect(screen.getByText("Guides for faculty and staff first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Search all audiences" }));
+    expect(router.push).toHaveBeenCalledExactlyOnceWith("/search?q=faculty+email&audience=all");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says which guides were left out when a search that picks an audience finds nothing", async () => {
+    const { user, input, dialog } = await openWithSuggestions();
+    await user.type(input, "staff zebra");
+    await advance(150);
+    await respond(callsFor("staff zebra").at(-1), { results: [], inferredAudience: "faculty_staff" });
+    expect(within(dialog).getByText("Guides only for students were left out.", { ignore: visibleOnly })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("No articles match “staff zebra”. Guides only for students were left out.");
+    expect(within(dialog).getByRole("button", { name: "Search all audiences" })).toBeTruthy();
+  });
+
+  it("shows no audience note for a search that picks none, or a response from an older server", async () => {
+    const { user, input } = await openWithSuggestions();
+    await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);
+    expect(screen.queryByRole("button", { name: "Search all audiences" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("1 matching article.");
+  });
+
+  it("treats an unknown inferred audience as a malformed response", async () => {
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "student");
+    await advance(150);
+    await respond(callsFor("student")[0], { results: [], inferredAudience: "everyone" });
+    expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
+  });
+
   it("treats an unknown audience as a malformed response", async () => {
     const { user, input } = await openWithSuggestions();
     await user.type(input, "vpn");

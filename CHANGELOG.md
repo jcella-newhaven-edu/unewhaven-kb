@@ -4,6 +4,25 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- **Search reads audience words.** A search that names students ("student", "students vpn") or faculty and staff ("faculty email", "staff", "employees") lists the guides tagged for that audience first, then the guides for everyone, in the search dialog and on the results page. Guides only for the other audience are left out, as the **Audience** filter would.
+  - The rest of the search is matched as usual, with word beginnings and synonyms, so "students vpn" lists the VPN guides for students, then the VPN guides for everyone, then guides for everyone that mention students.
+  - A search that is only the audience, such as "student", lists every published guide for students in title order, then the guides for everyone that match the word, not every guide for everyone.
+  - Only whole words count, outside quoted phrases and not after `-`: "staffing", "studentship", "student-worker" and `"student loan"` search as typed, and so does a search that names both audiences. The words, possessives and "faculty and staff" included, are listed in `lib/search-audience.ts` and the README.
+  - The results page says so above the results ("Showing guides for students first, then guides for everyone, because your search mentions students."), politely to screen readers and after the result count when it takes focus, with **Search all audiences**, which reruns the search for every audience (`?audience=all`). The search dialog has a short line, announced with the result count, and the same link.
+  - A chosen **Audience** filter always wins, and searches the words as typed.
+
+### Changed
+
+- **Search insights** still record a search that finds nothing for anyone: the plain search, with no filter and no audience picked, must find nothing, and so must the search that picks an audience, so a bare "student" that lists the guides for students isn't recorded.
+- **Show all audiences** after a filtered search, and **Search all audiences** when one finds nothing, now link to `?audience=all` when the search names an audience, so the link searches every audience as it says. `?audience=all` is a valid value on **Search**; addresses without it, or with the old values, work as before.
+- The results page's **Show all audiences** and **Search all audiences** links are 44 pixels tall on phones.
+
+### Fixed
+
+- The search dialog's **Esc** key hint is heading-coloured: HeroUI's muted key text was 4.05:1 on the key's fill in the light theme, under the 4.5:1 that WCAG AA needs.
+
 ## [0.9.0] - 2026-12-28
 
 ### Added

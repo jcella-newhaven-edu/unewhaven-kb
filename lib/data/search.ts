@@ -5,6 +5,7 @@ import { queryRows } from "@/lib/postgres";
 import { getRecentArticles, type Article } from "@/lib/data/articles";
 import { getSearchSynonymGroups } from "@/lib/data/search-synonyms";
 import { getAllTopics } from "@/lib/data/topics";
+import { inferSearchAudience, type SearchedAudience } from "@/lib/search-audience";
 import { synonymQuery, synonymSearchTerms } from "@/lib/search-synonyms";
 import { throttledLog } from "@/lib/throttled-log";
 
@@ -54,14 +55,86 @@ function textSearch(query: string, limit: number, audiences: Audiences, excludeS
   );
 }
 
+// Articles whose title or summary has a word starting with each of `words`, in title order.
+function prefixSearch(words: string[], limit: number, audiences: Audiences) {
+  return queryRows<Hit>(
+    `SELECT ${fields} FROM articles WHERE published AND ($3::text[] IS NULL OR audience = ANY($3::text[])) AND NOT EXISTS (
+       SELECT 1 FROM unnest($1::text[]) AS prefixes(pattern)
+       WHERE title !~* pattern AND summary !~* pattern
+     ) ORDER BY title, slug LIMIT $2`,
+    [words.map((word) => `(^|[^[:alnum:]])${escapeRegex(word)}`), limit, audiences],
+  );
+}
+
 /** The search text as it is searched: no NULs, single spaces, at most 100 characters. */
 export function normalizeSearchQuery(rawQuery: string): string {
   return rawQuery.replaceAll("\0", " ").replace(/\s+/g, " ").trim()
     .slice(0, MAX_QUERY_LENGTH).trimEnd().toWellFormed();
 }
 
+/** How a query is searched: its full-text query, its words for the prefix search and for synonyms. */
+type QueryPlan = { text: string; words: string[]; advanced: boolean };
+
+function planQuery(query: string): QueryPlan {
+  const words = query.split(/\s+/);
+  // Match any ordinary term, while keeping quoted phrases and exclusions intact.
+  const advanced = /"|(^|\s)-/.test(query);
+  return { text: advanced ? query : words.join(" OR "), words, advanced };
+}
+
 /**
- * Published articles matching a search, best first. Two searches are combined:
+ * Published articles matching a query plan, best first: full-text matches, then prefix matches
+ * (left out with `prefixes: false`), then, when those are fewer than `limit`, the synonym groups'
+ * matches. Searches with quotes or a leading "-" are taken as typed: no prefixes or synonyms.
+ */
+async function matchArticles(plan: QueryPlan, limit: number, audiences: Audiences, prefixes = true): Promise<Hit[]> {
+  const [textHits, prefixHits] = await Promise.all([
+    textSearch(plan.text, limit, audiences),
+    plan.advanced || !prefixes ? [] : prefixSearch(plan.words, limit, audiences),
+  ]);
+  // Whole-word matches first (they're ranked), then prefix matches not already included.
+  const merged = unique([...textHits, ...prefixHits]).slice(0, limit);
+  const synonyms = !plan.advanced && merged.length < limit ? await synonymTerms(plan.words) : "";
+  if (synonyms) merged.push(...await textSearch(synonyms, limit - merged.length, audiences, merged.map((hit) => hit.slug)));
+  return merged;
+}
+
+/** The hits with each article only at its first place. */
+function unique(hits: Hit[]) {
+  const seen = new Set<string>();
+  return hits.filter((hit) => !seen.has(hit.slug) && seen.add(hit.slug));
+}
+
+// Every published guide tagged for one audience, in title order: a search that is just "student".
+function taggedArticles(audience: SearchedAudience, limit: number) {
+  return queryRows<Hit>(
+    `SELECT ${fields} FROM articles WHERE published AND audience = $1 ORDER BY title, slug LIMIT $2`,
+    [audience, limit],
+  );
+}
+
+/** The search text with curly quotes straight, as both searches read it. */
+function searchedText(rawQuery: string) {
+  return normalizeSearchQuery(rawQuery).replace(/[“”＂]/g, '"');
+}
+
+type Topics = Awaited<ReturnType<typeof getAllTopics>>;
+
+function withTopics(hits: Hit[], topics: Topics): SearchResult[] {
+  const topicTitle = new Map(topics.map((t) => [t.slug, t.title]));
+  return hits.map(({ slug, title, summary, topicSlug, audience }) => ({
+    slug,
+    title,
+    summary,
+    topicSlug,
+    topicTitle: topicTitle.get(topicSlug) ?? topicSlug,
+    audience,
+  }));
+}
+
+/**
+ * Published articles matching a search, best first, as typed: no audience is picked from its
+ * words. Two searches are combined:
  *  1. Full-text search across the title, search keywords, summary and body, with title and keyword
  *     matches weighted highest.
  *  2. Word prefixes in the title or summary, so half-typed words match while typing:
@@ -73,60 +146,71 @@ export function normalizeSearchQuery(rawQuery: string): string {
  * and staff only, and the other way round. It is applied in the queries, so a narrowed search still
  * finds up to `limit` guides.
  *
+ * Search insights use this, unfiltered, to decide whether a search found nothing. Readers' searches
+ * go through searchGuides(), which also reads audience words.
+ *
  * Not cached: each query anyone types would get its own entry in the in-memory cache and push
  * out article and topic data. The topic list and the synonym groups it reads are cached. The
  * search dialog's requests (/api/search) and the results page (/search) are rate-limited at the
  * reverse proxy.
  */
 export async function searchArticles(rawQuery: string, limit = 8, audience: AudienceFilter = "all"): Promise<SearchResult[]> {
-  const query = normalizeSearchQuery(rawQuery).replace(/[“”＂]/g, '"');
+  const query = searchedText(rawQuery);
   if (!query) return [];
+  const [hits, topics] = await Promise.all([matchArticles(planQuery(query), limit, audiencesForFilter(audience)), getAllTopics()]);
+  return withTopics(hits, topics);
+}
 
-  const words = query.split(/\s+/);
-  // Match any ordinary term, while keeping quoted phrases and exclusions intact.
-  const advanced = /"|(^|\s)-/.test(query);
-  const textQuery = advanced ? query : words.join(" OR ");
-  const audiences = audiencesForFilter(audience);
+export type GuideSearch = {
+  results: SearchResult[];
+  /** The audience picked from the search's words, whose guides come first; null when none was. */
+  inferredAudience: SearchedAudience | null;
+};
 
-  const [textHits, prefixHits, topics] = await Promise.all([
-    textSearch(textQuery, limit, audiences),
-    advanced ? [] : queryRows<Hit>(
-      `SELECT ${fields} FROM articles WHERE published AND ($3::text[] IS NULL OR audience = ANY($3::text[])) AND NOT EXISTS (
-         SELECT 1 FROM unnest($1::text[]) AS prefixes(pattern)
-         WHERE title !~* pattern AND summary !~* pattern
-       ) ORDER BY title, slug LIMIT $2`,
-      [words.map((word) => `(^|[^[:alnum:]])${escapeRegex(word)}`), limit, audiences],
-    ),
+/**
+ * A reader's search, in the search dialog and on the results page. `audience` is the Audience
+ * filter chosen on the results page, or null when none was.
+ *
+ * A chosen filter, "all" included, searches as searchArticles() does. With none, a search whose
+ * words name one audience (lib/search-audience.ts), such as "student" or "staff email", picks that
+ * audience: guides only for the other one are left out, as the filter would, and the results
+ * come in two tiers, each in the usual order:
+ *  1. Guides tagged for that audience matching the rest of the search ("email"). When nothing
+ *     else was typed, every published guide tagged for it, in title order.
+ *  2. Guides for everyone matching the rest of the search, then those matching only the whole
+ *     search, so a guide for everyone that mentions students is found too, after the ones about
+ *     email. When nothing else was typed, the guides for everyone that match the word itself, not
+ *     every guide for everyone.
+ *
+ * The audience words are taken out before synonyms are looked up, so the first tier's synonyms
+ * are the rest's. The second tier also looks up the whole search's, so a synonym group with an
+ * audience word in it, such as "student, learner", still finds guides for everyone that say
+ * "learner". A guide is listed once, and the first tier comes first in full: the second fills
+ * what `limit` leaves.
+ *
+ * The searches run at once: the same few queries as searchArticles() for each part, all limited,
+ * and one for a bare audience word. Not cached, for the same reasons.
+ */
+export async function searchGuides(rawQuery: string, limit = 8, audience: AudienceFilter | null = null): Promise<GuideSearch> {
+  const query = searchedText(rawQuery);
+  const inferred = audience === null && query ? inferSearchAudience(query) : null;
+  if (!inferred) return { results: await searchArticles(query, limit, audience ?? "all"), inferredAudience: null };
+
+  const whole = planQuery(query);
+  const rest = inferred.rest ? planQuery(inferred.rest) : null;
+  const [tagged, everyoneRest, everyoneWhole, topics] = await Promise.all([
+    rest ? matchArticles(rest, limit, [inferred.audience]) : taggedArticles(inferred.audience, limit),
+    rest ? matchArticles(rest, limit, ["everyone"]) : [],
+    // The whole search's prefixes are the rest's and more, so they would add nothing.
+    matchArticles(whole, limit, ["everyone"], !rest),
     getAllTopics(),
   ]);
-
-  // Whole-word matches first (they're ranked), then prefix matches not already included.
-  const seen = new Set<string>();
-  const merged = [...textHits, ...prefixHits].filter((a) => !seen.has(a.slug) && seen.add(a.slug)).slice(0, limit);
-  const synonyms = !advanced && merged.length < limit ? await synonymTerms(words) : "";
-  if (synonyms) merged.push(...await textSearch(synonyms, limit - merged.length, audiences, [...seen]));
-
-  const topicTitle = new Map(topics.map((t) => [t.slug, t.title]));
-  return merged.map(({ slug, title, summary, topicSlug, audience }) => ({
-    slug,
-    title,
-    summary,
-    topicSlug,
-    topicTitle: topicTitle.get(topicSlug) ?? topicSlug,
-    audience,
-  }));
+  const hits = [...tagged, ...unique([...everyoneRest, ...everyoneWhole])].slice(0, limit);
+  return { results: withTopics(hits, topics), inferredAudience: inferred.audience };
 }
 
 /** What the search dialog shows before anything is typed: the most recently updated articles. */
 export async function getSearchSuggestions(limit = 5): Promise<SearchResult[]> {
   const [recent, topics] = await Promise.all([getRecentArticles(limit), getAllTopics()]);
-  const topicTitle = new Map(topics.map((t) => [t.slug, t.title]));
-  return recent.map(({ slug, title, summary, topicSlug, audience }) => ({
-    slug,
-    title,
-    summary,
-    topicSlug,
-    topicTitle: topicTitle.get(topicSlug) ?? topicSlug,
-    audience,
-  }));
+  return withTopics(recent, topics);
 }

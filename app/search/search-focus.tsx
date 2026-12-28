@@ -40,9 +40,10 @@ export function SearchFormElement({ className, children }: { className?: string;
 /**
  * The result count as a heading. After a submitted search it takes focus, so screen readers
  * read the count and keyboard users continue from the results. Render it with key={query}
- * so each new search mounts it again.
+ * so each new search mounts it again. `describedBy` names a note read after the count, such as
+ * why guides for students come first.
  */
-export function ResultsHeading({ className, children }: { className?: string; children: ReactNode }) {
+export function ResultsHeading({ className, describedBy, children }: { className?: string; describedBy?: string; children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   // After every render, not only the first: searching again for the query already shown renders
   // this heading again without mounting a new one, and must use up the submitted search here.
@@ -51,7 +52,7 @@ export function ResultsHeading({ className, children }: { className?: string; ch
     if (takeSubmittedSearch()) heading.current?.focus();
   });
   return (
-    <h2 ref={heading} id="search-results-heading" tabIndex={-1} className={className}>
+    <h2 ref={heading} id="search-results-heading" tabIndex={-1} aria-describedby={describedBy} className={className}>
       {children}
     </h2>
   );

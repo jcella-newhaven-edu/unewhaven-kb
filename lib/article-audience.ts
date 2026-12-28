@@ -53,6 +53,16 @@ export function parseAudienceFilter(raw: string | string[] | null | undefined): 
 }
 
 /**
+ * The filter a query parameter names, or null when it names none or one this doesn't know. Search
+ * uses it to tell a chosen filter, ?audience=all included, from none: with none, a search for
+ * "student" lists the guides for students first (lib/search-audience.ts).
+ */
+export function parseChosenAudienceFilter(raw: string | string[] | null | undefined): AudienceFilter | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return audienceFilters.find((filter) => filter.value === value)?.value ?? null;
+}
+
+/**
  * The audiences a filter shows: guides for everyone plus the chosen group's, so choosing Students
  * hides only the guides for faculty and staff, and the other way round. Null for "all".
  */
