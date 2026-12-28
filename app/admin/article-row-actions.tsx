@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type Key } from "react";
+import { useEffect, useRef, useState, type Key, type RefObject } from "react";
 import { Button, Dropdown, Separator } from "@heroui/react";
 import { CheckBadgeIcon, DocumentDuplicateIcon, EllipsisHorizontalIcon, GlobeAltIcon, PencilSquareIcon, TrashIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-aria-components/Link";
@@ -11,6 +11,18 @@ import { MoveToTrash } from "./articles/move-to-trash";
 import { RowActionTooltip } from "./row-actions";
 
 type Dialog = "review" | "duplicate" | "trash";
+
+/**
+ * The menu item that opened a dialog has gone, so when the dialog closes focus can fall to the
+ * page. Only then is it moved back to More actions, so it never pulls focus from wherever it has
+ * gone since.
+ */
+function focusIfLost(trigger: RefObject<HTMLButtonElement | null>) {
+  requestAnimationFrame(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) trigger.current?.focus();
+  });
+}
 
 export type ArticleRowActionsProps = {
   slug: string;
@@ -48,25 +60,31 @@ export function ArticleRowActions({
   canReview,
   canTrash,
 }: ArticleRowActionsProps) {
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  // The open dialog, with the review token it opened with. A recorded review comes back as the same
+  // row with a new review token (the action redirects to the same list, which keeps this row and its
+  // state), and that closes the Mark reviewed dialog, as a fresh page would: it never closes itself.
+  const [opened, setOpened] = useState<{ name: Dialog; reviewToken: string } | null>(null);
+  const dialog = opened && (opened.name !== "review" || opened.reviewToken === reviewToken) ? opened.name : null;
   const trigger = useRef<HTMLButtonElement>(null);
   const editHref = `/admin/articles/${encodeURIComponent(slug)}`;
   const liveHref = `/articles/${encodeURIComponent(slug)}`;
 
-  const openChange = (name: Dialog) => (open: boolean) => {
-    setDialog(open ? name : null);
-    // The menu item that opened the dialog has gone, so focus can fall to the page. Only then is it
-    // moved, so it never pulls focus from wherever it has gone since.
-    if (!open) {
-      requestAnimationFrame(() => {
-        const active = document.activeElement;
-        if (!active || active === document.body) trigger.current?.focus();
-      });
+  useEffect(() => {
+    if (opened?.name === "review" && opened.reviewToken !== reviewToken) focusIfLost(trigger);
+  }, [opened, reviewToken]);
+
+  const open = (name: Dialog) => setOpened({ name, reviewToken });
+  const openChange = (name: Dialog) => (isOpen: boolean) => {
+    if (isOpen) {
+      open(name);
+    } else {
+      setOpened(null);
+      focusIfLost(trigger);
     }
   };
 
   function onAction(key: Key) {
-    if (key === "review" || key === "duplicate" || key === "trash") setDialog(key);
+    if (key === "review" || key === "duplicate" || key === "trash") open(key);
   }
 
   // 44px tall on phones and touch screens. Move to trash is red in danger-soft-foreground, which is

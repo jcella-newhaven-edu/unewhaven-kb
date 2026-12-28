@@ -68,9 +68,9 @@ export function TrashView({ articles, now, notice, columnView = "" }: { articles
                 <thead className={adminTable.head}>
                   <tr>
                     <th scope="col" data-col="title" className={adminTable.column}>Article</th>
-                    <th scope="col" data-col="deletedby" className={`${adminTable.column} relative`}>Deleted by<ColumnResizeHandle column="deletedby" /></th>
-                    <th scope="col" data-col="deletedat" className={`${adminTable.column} relative`}>Moved to trash<ColumnResizeHandle column="deletedat" /></th>
-                    <th scope="col" data-col="purge" className={`${adminTable.column} relative`}>Deleted permanently in<ColumnResizeHandle column="purge" /></th>
+                    <th scope="col" data-col="deletedby" aria-label="Deleted by" className={`${adminTable.column} relative`}>Deleted by<ColumnResizeHandle column="deletedby" /></th>
+                    <th scope="col" data-col="deletedat" aria-label="Moved to trash" className={`${adminTable.column} relative`}>Moved to trash<ColumnResizeHandle column="deletedat" /></th>
+                    <th scope="col" data-col="purge" aria-label="Deleted permanently in" className={`${adminTable.column} relative`}>Deleted permanently in<ColumnResizeHandle column="purge" /></th>
                     <th scope="col" data-col="actions" className={adminTable.column}>Actions</th>
                   </tr>
                 </thead>

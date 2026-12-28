@@ -27,6 +27,11 @@ export type ViewColumn = {
   max?: number;
   /** Whether the Columns menu can hide it. */
   hideable?: boolean;
+  /**
+   * Kept in view at the table's end edge while the rest scrolls sideways: the Actions column, so
+   * every row's actions stay in reach in a window too narrow for all the columns.
+   */
+  pinEnd?: boolean;
 };
 
 export type ViewPreset = { id: string; label: string; description: string; hidden: readonly string[] };
@@ -126,10 +131,31 @@ export function toggleColumn(config: TableViewConfig, state: TableViewState, id:
   return normalizeView(config, { ...state, hidden });
 }
 
-/** Switches to a preset's columns, keeping the widths. */
-export function applyPreset(config: TableViewConfig, state: TableViewState, presetId: string): TableViewState {
+/**
+ * Switches to a preset's columns, keeping the widths. `available` is the columns this person sees:
+ * the others keep their state, so an editor choosing a view doesn't hide or show Author (which only
+ * administrators have) for whoever uses this browser next.
+ */
+export function applyPreset(config: TableViewConfig, state: TableViewState, presetId: string, available?: readonly string[]): TableViewState {
   const preset = config.presets.find(({ id }) => id === presetId);
-  return preset ? normalizeView(config, { ...state, hidden: [...preset.hidden] }) : state;
+  if (!preset) return state;
+  const hidden = config.columns
+    .filter(({ id }) => (available && !available.includes(id) ? state.hidden : preset.hidden).includes(id))
+    .map(({ id }) => id);
+  return normalizeView(config, { ...state, hidden });
+}
+
+/** Back to the default view: the first preset's columns (see applyPreset) and default widths. */
+export function resetView(config: TableViewConfig, state: TableViewState, available?: readonly string[]): TableViewState {
+  const first = config.presets[0];
+  const columns = first ? applyPreset(config, state, first.id, available) : state;
+  return normalizeView(config, { hidden: columns.hidden, widths: {} });
+}
+
+/** Whether the view looks like the default one to this person: the same columns showing and no widths chosen. */
+export function isDefaultView(config: TableViewConfig, state: TableViewState, available: readonly string[]) {
+  const shown = (hidden: readonly string[]) => available.filter((id) => !hidden.includes(id)).join("-");
+  return !Object.keys(state.widths).length && shown(state.hidden) === shown(defaultView(config).hidden);
 }
 
 /** The preset whose columns are showing, among the columns this person can see, if any. */
@@ -155,14 +181,17 @@ export function columnWidth(column: ViewColumn, state: TableViewState) {
 }
 
 /**
- * The width a resize handle's key sets, or undefined for keys it doesn't handle. Left and Right
- * narrow and widen by RESIZE_STEP (Left widens in right-to-left text, where the handle is on the
- * column's left edge), Home and End go to the limits, and Enter goes back to the default (null).
+ * The width a resize handle's key sets, or undefined for keys it doesn't handle. The handle is on
+ * the column's start edge (its left edge, or its right edge in right-to-left text), the edge that
+ * moves when the column's width changes, since the fill column before it takes up the difference.
+ * So the arrow keys move that edge: Left widens and Right narrows by RESIZE_STEP (the other way
+ * round in right-to-left text). Home and End go to the limits, and Enter goes back to the default
+ * (null).
  */
 export function resizeByKey(column: ViewColumn, current: number, key: string, rtl = false): number | null | undefined {
   if (!isResizable(column)) return undefined;
-  const narrower = rtl ? "ArrowRight" : "ArrowLeft";
-  const wider = rtl ? "ArrowLeft" : "ArrowRight";
+  const narrower = rtl ? "ArrowLeft" : "ArrowRight";
+  const wider = rtl ? "ArrowRight" : "ArrowLeft";
   if (key === narrower) return clampWidth(column, current - RESIZE_STEP);
   if (key === wider) return clampWidth(column, current + RESIZE_STEP);
   if (key === "Home") return column.min!;
@@ -175,7 +204,9 @@ export function resizeByKey(column: ViewColumn, current: number, key: string, rt
  * The CSS that applies a view to a table marked data-table-view, at the table layout's widths.
  * Hidden columns' cells are not displayed. Every other column but the fill column gets its width,
  * and the table is at least as wide as those widths plus the fill column's minimum, so a narrow
- * window scrolls the table sideways inside its card instead of squeezing the columns.
+ * window scrolls the table sideways inside its card instead of squeezing the columns. A pinEnd
+ * column sticks to the end edge while the others scroll under it, and --kb-pinned-end gives its
+ * width to the scrolling area, for its shade and scroll padding.
  * `available` is the columns this person sees (Author is for administrators only).
  */
 export function tableViewCss(config: TableViewConfig, state: TableViewState, available: readonly string[]): string {
@@ -195,6 +226,13 @@ export function tableViewCss(config: TableViewConfig, state: TableViewState, ava
       const width = columnWidth(column, state);
       rules.push(`${scope} th[data-col="${column.id}"]{width:${width}px}`);
       minWidth += width;
+    }
+    if (column.pinEnd) {
+      // Over the cells that scroll under it, above their resize handles. The header cell already
+      // has its own background.
+      rules.push(`${scope}{--kb-pinned-end:${columnWidth(column, state)}px}`);
+      rules.push(`${scope} [data-col="${column.id}"]{position:sticky;inset-inline-end:0;z-index:2}`);
+      rules.push(`${scope} td[data-col="${column.id}"]{background-color:var(--background)}`);
     }
   }
   rules.push(`${scope} table{min-width:${minWidth}px}`);

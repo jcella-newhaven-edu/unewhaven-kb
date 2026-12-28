@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   applyPreset,
   defaultView,
+  isDefaultView,
   matchingPreset,
   parseTableView,
+  resetView,
   resetWidths,
   resizeByKey,
   serializeTableView,
@@ -94,6 +96,26 @@ describe("choosing columns", () => {
     expect(applyPreset(config, view, "missing")).toBe(view);
   });
 
+  it("leaves columns this person can't see as they were when they choose a preset or reset", () => {
+    const editor = all.filter((id) => id !== "author");
+    // An editor choosing Upkeep doesn't hide Author for an administrator on the same browser.
+    const upkeep = applyPreset(config, defaultView(config), "upkeep", editor);
+    expect(upkeep.hidden).toEqual(["published", "updated"]);
+    expect(matchingPreset(config, upkeep, editor)?.id).toBe("upkeep");
+    // Showing the dates again is the default view, with nothing to reset and no cookie.
+    const back = toggleColumn(config, toggleColumn(config, upkeep, "published"), "updated");
+    expect(matchingPreset(config, back, editor)?.id).toBe("default");
+    expect(isDefaultView(config, back, editor)).toBe(true);
+    expect(serializeTableView(config, back)).toBe("");
+    // Nor does it show an Author column an administrator hid.
+    expect(applyPreset(config, { hidden: ["author"], widths: {} }, "publishing", editor).hidden).toEqual(["author", "reviewed", "views"]);
+    expect(resetView(config, { hidden: ["author", "views"], widths: { status: 200 } }, editor)).toEqual({ hidden: ["author"], widths: {} });
+    expect(isDefaultView(config, { hidden: ["author"], widths: {} }, editor)).toBe(true);
+    expect(isDefaultView(config, { hidden: ["author"], widths: {} }, all)).toBe(false);
+    expect(isDefaultView(config, { hidden: [], widths: { status: 200 } }, all)).toBe(false);
+    expect(resetView(config, { hidden: ["author", "views"], widths: { status: 200 } }, all)).toEqual({ hidden: [], widths: {} });
+  });
+
   it("says which preset is showing, among the columns this person can see", () => {
     expect(matchingPreset(config, defaultView(config), all)?.id).toBe("default");
     expect(matchingPreset(config, { hidden: ["reviewed", "views"], widths: {} }, all)?.id).toBe("publishing");
@@ -114,12 +136,12 @@ describe("column widths", () => {
     expect(resetWidths(config, { hidden: ["views"], widths: { status: 210, author: 150 } })).toEqual({ hidden: ["views"], widths: {} });
   });
 
-  it("moves a column edge from the keyboard", () => {
+  it("moves a column's start edge from the keyboard: Left widens, Right narrows", () => {
     const status = column("status");
-    expect(resizeByKey(status, 150, "ArrowRight")).toBe(166);
-    expect(resizeByKey(status, 150, "ArrowLeft")).toBe(134);
-    expect(resizeByKey(status, status.min! + 4, "ArrowLeft")).toBe(status.min);
-    expect(resizeByKey(status, status.max! - 4, "ArrowRight")).toBe(status.max);
+    expect(resizeByKey(status, 150, "ArrowLeft")).toBe(166);
+    expect(resizeByKey(status, 150, "ArrowRight")).toBe(134);
+    expect(resizeByKey(status, status.min! + 4, "ArrowRight")).toBe(status.min);
+    expect(resizeByKey(status, status.max! - 4, "ArrowLeft")).toBe(status.max);
     expect(resizeByKey(status, 150, "Home")).toBe(status.min);
     expect(resizeByKey(status, 150, "End")).toBe(status.max);
     expect(resizeByKey(status, 150, "Enter")).toBeNull();
@@ -127,9 +149,9 @@ describe("column widths", () => {
     expect(resizeByKey(status, 150, " ")).toBeUndefined();
   });
 
-  it("swaps Left and Right in right-to-left text, where the handle is on the left edge", () => {
-    expect(resizeByKey(column("status"), 150, "ArrowLeft", true)).toBe(166);
-    expect(resizeByKey(column("status"), 150, "ArrowRight", true)).toBe(134);
+  it("swaps Left and Right in right-to-left text, where the handle is on the right edge", () => {
+    expect(resizeByKey(column("status"), 150, "ArrowRight", true)).toBe(166);
+    expect(resizeByKey(column("status"), 150, "ArrowLeft", true)).toBe(134);
   });
 
   it("doesn't resize the Article or Actions column", () => {
@@ -167,6 +189,16 @@ describe("the view's CSS", () => {
     expect(css).toContain('[data-table-view="articles"] th[data-col="title"]{width:auto}');
     const expected = config.columns.filter(({ id }) => id !== "views").reduce((sum, item) => sum + (item.id === "status" ? 200 : item.width), 0);
     expect(css).toContain(`[data-table-view="articles"] table{min-width:${expected}px}`);
+  });
+
+  it("keeps the Actions column in view at the end, and tells the scrolling area its width", () => {
+    const css = tableViewCss(config, { hidden: [], widths: {} }, all);
+    expect(css).toContain('[data-table-view="articles"]{--kb-pinned-end:152px}');
+    expect(css).toContain('[data-table-view="articles"] [data-col="actions"]{position:sticky;inset-inline-end:0;z-index:2}');
+    expect(css).toContain('[data-table-view="articles"] td[data-col="actions"]{background-color:var(--background)}');
+    expect(tableViewCss(trashView as TableViewConfig, { hidden: [], widths: {} }, trashView.columns.map(({ id }) => id))).toContain("{--kb-pinned-end:288px}");
+    // Only Actions.
+    expect(css.match(/position:sticky/g)).toHaveLength(1);
   });
 
   it("leaves out columns this person doesn't have", () => {

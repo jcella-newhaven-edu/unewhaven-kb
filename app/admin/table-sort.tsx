@@ -52,8 +52,9 @@ export function directionLabel(direction: SortDirection) {
 }
 
 /**
- * A sortable column header. `col` names the column for a custom column view (data-col), and
- * children go after the sort link: a ColumnResizeHandle, which the header holds in place.
+ * A sortable column header, named by the column's label. `col` names the column for a custom
+ * column view (data-col), and children go after the sort link: a ColumnResizeHandle, which the
+ * header holds in place.
  */
 export function SortHeader({
   column,
@@ -76,7 +77,9 @@ export function SortHeader({
     : ArrowsUpDownIcon;
 
   return (
-    <th scope="col" data-col={col} aria-sort={isActive ? directionLabel(active.direction) : undefined} className={`${adminTable.column} relative ${className}`}>
+    // Named by its label alone: the sort link's name says what pressing it does, and a resize
+    // handle's value would otherwise be read with every cell in the column.
+    <th scope="col" data-col={col} aria-label={column.label} aria-sort={isActive ? directionLabel(active.direction) : undefined} className={`${adminTable.column} relative ${className}`}>
       <span className="min-[52rem]:hidden">{column.label}</span>
       <Link
         href={href}

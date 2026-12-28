@@ -171,7 +171,7 @@ describe("AdminArticleForm", () => {
     for (const element of aside.querySelectorAll("*")) expect(String(element.className)).not.toMatch(/(^|:)sticky\b/);
   });
 
-  it("hides the bottom bar from 58rem only while the card's Save button is wholly on screen", async () => {
+  it("hides the bottom bar in a 58rem form only while the card's Save button is wholly on screen", async () => {
     // Other components watch elements too: keep each watched element's callback and options.
     const watched = new Map<Element, { callback: IntersectionObserverCallback; init?: IntersectionObserverInit }>();
     vi.stubGlobal("IntersectionObserver", class {
@@ -191,7 +191,7 @@ describe("AdminArticleForm", () => {
     expect(save.init?.rootMargin).toBe("-90px 0px 0px 0px");
     const report = (ratio: number) => save.callback([{ intersectionRatio: ratio } as IntersectionObserverEntry], {} as IntersectionObserver);
     const bar = actionBar();
-    const condition = "min-[58rem]:data-card-save-in-view:not-focus-within:hidden";
+    const condition = "@min-[58rem]/editor:data-card-save-in-view:not-focus-within:hidden";
     expect(bar.className.split(/\s+/).filter((name) => name.endsWith("hidden"))).toEqual([condition]);
     // The card starts at the top of the page.
     expect(bar.hasAttribute("data-card-save-in-view")).toBe(true);
@@ -245,7 +245,7 @@ describe("AdminArticleForm", () => {
     const bar = actionBar();
     const open = within(bar).getByRole("button", { name: "Review and publish" });
     expect(open.getAttribute("aria-haspopup")).toBe("dialog");
-    // The card starts on screen, which would hide the bar from 58rem once focus leaves it.
+    // The card starts on screen, which would hide the bar in a 58rem form once focus leaves it.
     expect(bar.hasAttribute("data-card-save-in-view")).toBe(true);
     await user.click(open);
     const dialog = await screen.findByRole("dialog", { name: "Review and publish" });

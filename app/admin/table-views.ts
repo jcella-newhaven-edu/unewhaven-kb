@@ -3,7 +3,8 @@ import type { TableViewConfig } from "./table-view-state";
 // The admin tables with a custom column view. Widths are in pixels at the default text size.
 // Minimums keep each heading's longest word and its sort arrow side by side.
 // Defaults fit the Articles table, Author column included, beside the admin menu in a 1440px
-// window, with the Article column taking what's left; narrower windows scroll the table sideways.
+// window, with the Article column taking what's left; narrower windows scroll the table sideways,
+// with the Actions column kept in view at the end.
 
 /**
  * The Articles dashboard. Every column shows by default. Publishing is for checking what's live and
@@ -20,8 +21,8 @@ export const articlesView = {
     { id: "updated", label: "Last edited", width: 124, min: 104, max: 320, hideable: true },
     { id: "reviewed", label: "Last reviewed", width: 124, min: 116, max: 320, hideable: true },
     { id: "views", label: "Views (30 days)", width: 104, min: 96, max: 240, hideable: true },
-    // Edit and More actions on one line.
-    { id: "actions", label: "Actions", width: 152 },
+    // Edit and More actions on one line, kept in view when the table scrolls sideways.
+    { id: "actions", label: "Actions", width: 152, pinEnd: true },
   ],
   presets: [
     { id: "default", label: "Default", description: "Every column", hidden: [] },
@@ -39,8 +40,8 @@ export const trashView = {
     { id: "deletedby", label: "Deleted by", width: 140, min: 104, max: 320 },
     { id: "deletedat", label: "Moved to trash", width: 150, min: 120, max: 320 },
     { id: "purge", label: "Deleted permanently in", width: 170, min: 140, max: 320 },
-    // Restore and Delete permanently on one line.
-    { id: "actions", label: "Actions", width: 288 },
+    // Restore and Delete permanently on one line, kept in view when the table scrolls sideways.
+    { id: "actions", label: "Actions", width: 288, pinEnd: true },
   ],
   presets: [],
 } as const satisfies TableViewConfig;

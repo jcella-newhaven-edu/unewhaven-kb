@@ -29,7 +29,7 @@ const admin = { canReview: true, canTrash: true };
 const editor = { canReview: true, canTrash: false };
 const studentWorker = { canReview: false, canTrash: false };
 
-function ArticleRow({ published = true, ...permissions }: { published?: boolean; canReview: boolean; canTrash: boolean }) {
+function ArticleRow({ published = true, reviewToken = "2", ...permissions }: { published?: boolean; reviewToken?: string; canReview: boolean; canTrash: boolean }) {
   return (
     <table aria-label="Articles">
       <tbody>
@@ -42,7 +42,7 @@ function ArticleRow({ published = true, ...permissions }: { published?: boolean;
               sourceTitle={title}
               published={published}
               updatedToken="1"
-              reviewToken="2"
+              reviewToken={reviewToken}
               draftToken=""
               returnQuery="status=published"
               {...permissions}
@@ -176,6 +176,34 @@ describe("an Articles row's actions", () => {
     const [, form] = actions.markArticleReviewed.mock.calls[0];
     expect(Object.fromEntries(form.entries())).toEqual({ slug: "vpn", updatedToken: "1", reviewToken: "2", returnQuery: "status=published", reviewDueOn: "" });
     expect(await within(dialog).findByText(/Reload it and try again/)).toBeTruthy();
+  });
+
+  it("closes Mark reviewed once the review is recorded, and puts focus back on More actions", async () => {
+    // A recorded review redirects back to the same list: the same row, with a new review token.
+    actions.markArticleReviewed.mockResolvedValue({});
+    const user = userEvent.setup();
+    const { rerender } = render(<ArticleRow {...editor} />);
+    await user.click(within(await openMenu(user)).getByRole("menuitem", { name: "Mark reviewed" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Mark reviewed" }));
+    expect(actions.markArticleReviewed).toHaveBeenCalledTimes(1);
+
+    rerender(<ArticleRow {...editor} reviewToken="3" />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(moreActions()));
+    // A later review opens a fresh dialog with the new token.
+    await user.click(within(await openMenu(user)).getByRole("menuitem", { name: "Mark reviewed" }));
+    const again = await screen.findByRole("dialog");
+    expect((again.querySelector('input[name="reviewToken"]') as HTMLInputElement).value).toBe("3");
+  });
+
+  it("keeps another dialog open when the review token changes", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ArticleRow {...admin} />);
+    await user.click(within(await openMenu(user)).getByRole("menuitem", { name: "Duplicate" }));
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+    rerender(<ArticleRow {...admin} reviewToken="3" />);
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
   });
 });
 

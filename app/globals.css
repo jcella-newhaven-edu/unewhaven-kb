@@ -31,6 +31,9 @@
   --focus: var(--color-unh-tertiary);
   --link: var(--color-unh-tertiary);
   --border: var(--color-unh-border);
+  /* Soft success text, such as the Published chip: HeroUI's is 4.04:1 on its own tint. This is 5.6:1
+     on the tint and 6:1 on white. */
+  --success-soft-foreground: #2f6d41;
 
   --kb-heading: var(--color-unh-primary);
   --kb-muted: #526078;
@@ -57,6 +60,8 @@
   --focus: var(--color-unh-secondary);
   --link: var(--color-unh-tertiary-light);
   --border: #414145;
+  /* HeroUI's own dark value, restated because the light one above is unlayered. */
+  --success-soft-foreground: color-mix(in oklab, var(--success) 80%, var(--foreground) 30%);
 
   --kb-heading: #f4f3f5;
   --kb-muted: #bfbec5;
@@ -167,11 +172,24 @@
 
 /* A signed-in admin page (AdminFrame) puts its menu in a column to the left from 64rem, so the
    whole frame widens there to give the page back its room: the site header, alerts, the page and
-   the footer together, so their edges still line up. Unlayered, so it wins over the utility. */
+   the footer together, so their edges still line up. It keys on AdminPage's <main>, which is in the
+   page's static shell, not on the menu, which streams in later and would move the header and footer
+   sideways when it arrived. So every admin page has the wider frame, the sign-in card's included;
+   the admin error page has its own <main> and keeps 76rem. Unlayered, so it wins over the utility. */
 @media (min-width: 64rem) {
-  body:has([data-admin-frame]) .kb-shell {
+  body:has(main[data-admin-page]) .kb-shell {
     width: min(88rem, calc(100% - 4rem));
   }
+}
+
+/* HeroUI's solid danger buttons (the confirm button in Move to trash, Delete permanently and the
+   other destructive dialogs) put a white label on --danger, only 3.48:1 in light and 4.35:1 in
+   dark. A deeper red, in both themes: 5.48:1 at rest and 6.40:1 hovered or pressed. Unlayered, so
+   it wins over HeroUI's rule. --danger itself is left alone, since error text uses it too. */
+.button--danger {
+  --button-bg: #c62828;
+  --button-bg-hover: #b71c1c;
+  --button-bg-pressed: #b71c1c;
 }
 
 /* HeroUI colours the current breadcrumb, which isn't a link, like a link and the real links grey.
@@ -188,9 +206,9 @@
   }
 }
 
-/* The article editor's action bar covers the bottom of the window below 58rem, and from 58rem
-   once the Publication card's Save button is out of view. Keep fields that get focus or are
-   scrolled to clear of it. */
+/* The article editor's action bar covers the bottom of the window while the Publication card is
+   under the body, and beside it once the card's Save button is out of view. Keep fields that get
+   focus or are scrolled to clear of it. */
 html:has([data-kb-sticky-actions]) {
   scroll-padding-bottom: 6rem;
 }

@@ -5,6 +5,7 @@ import {
   use,
   useCallback,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,10 +21,11 @@ import {
   applyPreset,
   BUTTON_RESIZE_STEP,
   columnWidth,
-  defaultView,
+  isDefaultView,
   isResizable,
   matchingPreset,
   parseTableView,
+  resetView,
   resetWidths,
   resizeByKey,
   serializeTableView,
@@ -151,11 +153,17 @@ export function TableViewScroll({ className = "", children }: { className?: stri
   const shade = "pointer-events-none absolute inset-y-0 w-5 from-[color-mix(in_srgb,var(--kb-heading)_18%,transparent)] to-transparent motion-safe:transition-opacity max-[52rem]:hidden";
   return (
     <div className="relative">
-      <div ref={region} className={`overflow-x-auto overscroll-x-contain scroll-px-8 scrollbar-thin ${className}`}>
+      {/* A pinned Actions column (--kb-pinned-end, from the view's CSS) covers the end of the
+          scrolling area, so the end shade and the scroll padding start where it does. */}
+      <div
+        ref={region}
+        data-table-scroll=""
+        className={`overflow-x-auto overscroll-x-contain scroll-px-8 [scroll-padding-inline-end:calc(var(--kb-pinned-end,0px)+2rem)] scrollbar-thin ${className}`}
+      >
         {children}
       </div>
       <span aria-hidden="true" className={`${shade} start-0 bg-linear-to-r rtl:bg-linear-to-l ${edges.before ? "opacity-100" : "opacity-0"}`} />
-      <span aria-hidden="true" className={`${shade} end-0 bg-linear-to-l rtl:bg-linear-to-r ${edges.more ? "opacity-100" : "opacity-0"}`} />
+      <span aria-hidden="true" className={`${shade} end-[var(--kb-pinned-end,0px)] bg-linear-to-l rtl:bg-linear-to-r ${edges.more ? "opacity-100" : "opacity-0"}`} />
     </div>
   );
 }
@@ -165,33 +173,57 @@ function isRtl(element: Element) {
 }
 
 /**
- * The handle on a column header's end edge. Drag it to resize the column, or focus it and use
- * Left and Right (16px), Home and End (the narrowest and widest), and Enter to go back to the
- * default width; double-clicking it does that too. It's a focusable separator, as ARIA describes
- * a window splitter, and only exists in the table layout. Put it last in a `relative` header cell.
+ * The handle on a column header's start edge, between it and the column before. The table's fill
+ * column (the first, Article) takes up whatever the others don't, so that's the edge that moves when
+ * the column's width changes: dragging it left widens the column, and the edge stays under the
+ * pointer. When the table is too wide for its card, the fill column is at its narrowest and the
+ * table grows or shrinks instead, so the area scrolls by the same amount to keep the edge under the
+ * pointer. Focus it and use Left and Right (16px, moving the edge), Home and End (the narrowest
+ * and widest), and Enter to go back to the default width; double-clicking it does that too. It's a
+ * focusable separator, as ARIA describes a window splitter, and only exists in the table layout.
+ * Put it last in a `relative` header cell, and give that cell an aria-label: the separator's value
+ * would otherwise be read as part of the column's name.
  */
 export function ColumnResizeHandle({ column: id }: { column: string }) {
   const { config, state, update } = useTableView();
   const column = config.columns.find((candidate) => candidate.id === id);
-  const drag = useRef<{ x: number; width: number; rtl: boolean; state: TableViewState } | null>(null);
+  const handle = useRef<HTMLSpanElement>(null);
+  const drag = useRef<{ x: number; width: number; rtl: boolean; state: TableViewState; edge: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const width = column ? columnWidth(column, state) : 0;
+
+  // While dragging, scroll the table by however far the edge has strayed from where the width says
+  // it should be, which is only ever the case while the table is wider than its card.
+  useLayoutEffect(() => {
+    const start = drag.current;
+    const element = handle.current;
+    if (!start || !element) return;
+    const target = start.edge + (start.rtl ? 1 : -1) * (width - start.width);
+    const rect = element.getBoundingClientRect();
+    const strayed = rect.left + rect.width / 2 - target;
+    const region = element.closest("[data-table-scroll]");
+    // A larger scrollLeft is further right in either direction of text.
+    if (region && Math.abs(strayed) >= 1) region.scrollLeft += strayed;
+  }, [width]);
+
   if (!column || !isResizable(column)) return null;
-  const width = columnWidth(column, state);
 
   function onPointerDown(event: PointerEvent<HTMLSpanElement>) {
     if (event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.focus({ preventScroll: true });
-    drag.current = { x: event.clientX, width, rtl: isRtl(event.currentTarget), state };
+    const rect = event.currentTarget.getBoundingClientRect();
+    drag.current = { x: event.clientX, width, rtl: isRtl(event.currentTarget), state, edge: rect.left + rect.width / 2 };
     setDragging(true);
   }
 
   function onPointerMove(event: PointerEvent<HTMLSpanElement>) {
     const start = drag.current;
     if (!start) return;
+    // Towards the column's start widens it.
     const moved = (event.clientX - start.x) * (start.rtl ? -1 : 1);
-    update(setColumnWidth(config, start.state, id, start.width + moved));
+    update(setColumnWidth(config, start.state, id, start.width - moved));
   }
 
   function endDrag(event: PointerEvent<HTMLSpanElement>) {
@@ -210,6 +242,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
 
   return (
     <span
+      ref={handle}
       role="separator"
       tabIndex={0}
       aria-orientation="vertical"
@@ -226,7 +259,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
       onLostPointerCapture={endDrag}
       onDoubleClick={() => update(setColumnWidth(config, state, id, null))}
       onKeyDown={onKeyDown}
-      className="group/resize absolute inset-y-0 -end-1.5 z-[1] flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus max-[52rem]:hidden"
+      className="group/resize absolute inset-y-0 -start-1.5 z-[1] flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-focus max-[52rem]:hidden"
     >
       {/* A short divider at rest; the full height in the link colour while hovered, focused or dragged. */}
       <span
@@ -243,16 +276,26 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
  */
 export function HiddenSortNote({ column, label, direction }: { column: string; label: string; direction: string }) {
   const { config, state, update } = useTableView();
+  const note = useRef<HTMLParagraphElement>(null);
   const hidden = state.hidden.includes(column);
+
+  // The button goes once the column shows, so focus moves to the column's sort link rather than
+  // falling to the page.
+  function show() {
+    const view = note.current?.closest("[data-table-view]");
+    update(toggleColumn(config, state, column));
+    requestAnimationFrame(() => view?.querySelector<HTMLElement>(`th[data-col="${column}"] a`)?.focus());
+  }
+
   return (
     // Always rendered, so the note is announced when it appears; it takes no room while empty.
-    <p aria-live="polite" className="text-[0.8125rem] text-kb-muted not-empty:border-b not-empty:border-kb-line not-empty:px-4 not-empty:py-2.5 max-[52rem]:hidden">
+    <p ref={note} aria-live="polite" className="text-[0.8125rem] text-kb-muted not-empty:border-b not-empty:border-kb-line not-empty:px-4 not-empty:py-2.5 max-[52rem]:hidden">
       {hidden && (
         <>
           Sorted by {label}, {direction}. That column is hidden.{" "}
           <button
             type="button"
-            onClick={() => update(toggleColumn(config, state, column))}
+            onClick={show}
             className="cursor-pointer font-semibold text-link underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             Show {label}
@@ -279,18 +322,19 @@ export function TableViewMenu() {
   const hideable = columns.filter((column) => column.hideable);
   const resizable = columns.filter((column) => isResizable(column) && !state.hidden.includes(column.id));
   const preset = matchingPreset(config, state, available);
-  const defaults = defaultView(config);
-  const isDefault = serializeTableView(config, state) === serializeTableView(config, defaults);
+  const isDefault = isDefaultView(config, state, available);
   const title = hideable.length ? "Columns" : "Column widths";
 
   return (
     <Popover>
-      <Button type="button" variant="secondary" size="sm" className="border border-kb-line bg-kb-panel">
+      <Button type="button" variant="secondary" size="sm" className="border border-kb-line bg-kb-panel pointer-coarse:min-h-11">
         <ViewColumnsIcon aria-hidden="true" className="size-4 shrink-0" />
         {title}
       </Button>
-      <Popover.Content placement="bottom end" className="w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-kb-line bg-background">
-        <Popover.Dialog aria-label={title} className="grid max-h-[min(36rem,calc(100dvh-8rem))] gap-4 overflow-y-auto p-4 text-sm text-kb-heading">
+      {/* The popover's box gets the height there's room for (react-aria sets its max-height), and
+          the panel scrolls inside it, so the resets at the end can always be reached. */}
+      <Popover.Content placement="bottom end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-kb-line bg-background">
+        <Popover.Dialog aria-label={title} className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-4 text-sm text-kb-heading scrollbar-thin">
           {!!config.presets.length && !!hideable.length && (
             <div role="group" aria-labelledby={`${ids}-views`} className="grid gap-2">
               <span id={`${ids}-views`} className={groupLabel}>Views</span>
@@ -302,8 +346,7 @@ export function TableViewMenu() {
                       key={id}
                       type="button"
                       aria-pressed={current}
-                      title={description}
-                      onClick={() => update(applyPreset(config, state, id))}
+                      onClick={() => update(applyPreset(config, state, id, available))}
                       className={`${menuButton} aria-pressed:border-transparent aria-pressed:bg-kb-highlight aria-pressed:font-bold`}
                     >
                       {current && <CheckIcon aria-hidden="true" className="size-4 shrink-0" />}
@@ -339,7 +382,7 @@ export function TableViewMenu() {
             <div role="group" aria-labelledby={`${ids}-widths`} className="grid gap-1.5">
               <span id={`${ids}-widths`} className={groupLabel}>Column widths</span>
               <p className="text-[0.8125rem] text-kb-muted">
-                Or drag the edge of a column heading. {columns.find((column) => column.fill)?.label} takes the space that’s left.
+                Or drag the left edge of a column heading. {columns.find((column) => column.fill)?.label} takes the space that’s left.
               </p>
               <ul className="grid gap-1">
                 {resizable.map((column) => {
@@ -377,7 +420,7 @@ export function TableViewMenu() {
               Reset column widths
             </button>
             {!!hideable.length && (
-              <button type="button" aria-disabled={isDefault || undefined} onClick={() => update(defaults)} className={menuButton}>
+              <button type="button" aria-disabled={isDefault || undefined} onClick={() => update(resetView(config, state, available))} className={menuButton}>
                 Reset to default
               </button>
             )}

@@ -201,7 +201,7 @@ export default function AdminArticleForm({
   const uploadingNow = useRef(false);
   const publicationActions = useRef<HTMLDivElement>(null);
   // Whether the Publication card's Save button is wholly on screen. Until the observer below
-  // reports, assume so: from 58rem the card starts at the top of the page.
+  // reports, assume so: once the form is 58rem wide the card starts at the top of the page.
   const [cardSaveInView, setCardSaveInView] = useState(true);
   // How many pastes and drops came in while an image was uploading and were ignored. Each one
   // gives the notice a new id, so screen readers announce it again.
@@ -371,7 +371,9 @@ export default function AdminArticleForm({
     <Form
       id={formId}
       action={save}
-      className="grid gap-5"
+      // A size container, so the body and its aside sit side by side only when the form itself has
+      // the room (58rem, about 35rem for the body), wherever the admin menu is.
+      className="@container/editor grid gap-5"
       aria-busy={saving}
       validationBehavior="aria"
       render={(props) => <form {...props} onResetCapture={(event) => event.preventDefault()} />}
@@ -396,7 +398,7 @@ export default function AdminArticleForm({
       )}
 
       <fieldset
-        className="grid min-w-0 grid-cols-1 items-start gap-5 min-[58rem]:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)]"
+        className="grid min-w-0 grid-cols-1 items-start gap-5 @min-[58rem]/editor:grid-cols-[minmax(0,1fr)_minmax(15rem,19rem)]"
         disabled={saving}
       >
         <div className="grid min-w-0 gap-4.5 rounded-[.875rem] border border-kb-line bg-background p-[clamp(1rem,2.3vw,1.5rem)]">
@@ -443,8 +445,8 @@ export default function AdminArticleForm({
 
         {/* Publication comes first so Save and Publish are near the top. Nothing in the aside
             sticks: a sticky card covered the cards scrolling under it, and a scroll area of the
-            aside's own clipped them. From 58rem the bottom bar takes over Save and Review and
-            publish once the card's Save button scrolls out of view. */}
+            aside's own clipped them. Once the aside is beside the body, the bottom bar takes over
+            Save and Review and publish when the card's Save button scrolls out of view. */}
         <aside className="grid min-w-0 content-start gap-4" aria-labelledby={settingsId}>
           <section
             className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5"
@@ -738,22 +740,24 @@ export default function AdminArticleForm({
           )}
         </aside>
       </fieldset>
-      {/* Save and Review and publish also sit in a bar along the bottom of the window: below 58rem
-          the Publication card is below the body, and from 58rem it scrolls away with the page.
-          From 58rem the bar is hidden while the card's Save button is wholly on screen, so the
-          same buttons don't show twice, unless focus is in the bar or the review dialog is open:
-          focus moves into the dialog, and when it closes it goes back to the button that opened
-          it, which must still be shown or focus would fall to the page. It's last in the form, so once
+      {/* Save and Review and publish also sit in a bar along the bottom of the window: in a form
+          narrower than 58rem the Publication card is below the body, and in a wider one it's beside
+          the body and scrolls away with the page. There the bar is hidden while the card's Save
+          button is wholly on screen, so the same buttons don't show twice, unless focus is in the
+          bar or the review dialog is open: focus moves into the dialog, and when it closes it goes
+          back to the button that opened it, which must still be shown or focus would fall to the
+          page. It's last in the form, so once
           scrolled to the end it takes its own space and covers nothing. The buttons are the same
           ones as in the Publication card: one submits the form, the other opens the same review
           dialog. It reaches out to the window's edges, except from 64rem, where the admin menu is
-          to the left: there its left edge lines up with the page's, clear of the menu. */}
+          to the left: there it spans the page's column exactly, clear of the menu, with its
+          buttons lined up with the page's left edge. */}
       <div
         role="group"
         aria-label={publisher ? "Save and publish" : "Save and submit for review"}
         data-kb-sticky-actions=""
         data-card-save-in-view={(cardSaveInView && !reviewOpen) || undefined}
-        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] min-[58rem]:data-card-save-in-view:not-focus-within:hidden min-[64rem]:ms-0 min-[64rem]:ps-0"
+        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-[48rem]:-mx-[.9375rem] max-[48rem]:px-[.9375rem] @min-[58rem]/editor:data-card-save-in-view:not-focus-within:hidden min-[64rem]:mx-0 min-[64rem]:px-0"
       >
         {barStatus && <p className={`basis-full text-[.8125rem] ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}
         {saveButton}

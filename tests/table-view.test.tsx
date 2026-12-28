@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ColumnResizeHandle, forgetTableViewChoices, HiddenSortNote, TableView, TableViewMenu, TableViewScroll } from "@/app/admin/table-view";
@@ -17,8 +17,8 @@ function ArticlesTable({ initial = "", available = all }: { initial?: string; av
           <thead>
             <tr>
               {articlesView.columns.filter(({ id }) => available.includes(id)).map(({ id, label }) => (
-                <th key={id} scope="col" data-col={id} className="relative">
-                  {label}
+                <th key={id} scope="col" data-col={id} aria-label={label} className="relative">
+                  <a href={`?sort=${id}`}>Sort by {label}</a>
                   <ColumnResizeHandle column={id} />
                 </th>
               ))}
@@ -70,12 +70,13 @@ describe("column resize handles", () => {
     const { container } = render(<ArticlesTable />);
     handle("Status").focus();
 
-    await user.keyboard("{ArrowRight}{ArrowRight}");
+    // The handle is on the column's start (left) edge: Left moves it out, widening the column.
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
     expect(handle("Status").getAttribute("aria-valuenow")).toBe("164");
     expect(css(container)).toContain('th[data-col="status"]{width:164px}');
     expect(cookie()).toBe("v1.w-status:164");
 
-    await user.keyboard("{ArrowLeft}");
+    await user.keyboard("{ArrowRight}");
     expect(handle("Status").getAttribute("aria-valuenow")).toBe("148");
     await user.keyboard("{End}");
     expect(handle("Status").getAttribute("aria-valuenow")).toBe("320");
@@ -94,19 +95,56 @@ describe("column resize handles", () => {
     views.hasPointerCapture = () => true;
     views.releasePointerCapture = () => {};
 
+    // Dragging the start edge left widens the column.
     fireEvent.pointerDown(views, { button: 0, clientX: 500, pointerId: 1 });
-    fireEvent.pointerMove(views, { clientX: 560, pointerId: 1 });
+    fireEvent.pointerMove(views, { clientX: 440, pointerId: 1 });
     expect(views.getAttribute("aria-valuenow")).toBe("164");
-    fireEvent.pointerMove(views, { clientX: 900, pointerId: 1 });
+    fireEvent.pointerMove(views, { clientX: 100, pointerId: 1 });
     expect(views.getAttribute("aria-valuenow")).toBe("240");
     fireEvent.pointerUp(views, { pointerId: 1 });
     // Moving after release changes nothing.
-    fireEvent.pointerMove(views, { clientX: 100, pointerId: 1 });
+    fireEvent.pointerMove(views, { clientX: 900, pointerId: 1 });
     expect(views.getAttribute("aria-valuenow")).toBe("240");
     expect(css(container)).toContain('th[data-col="views"]{width:240px}');
 
     fireEvent.doubleClick(views);
     expect(views.getAttribute("aria-valuenow")).toBe("104");
+  });
+
+  it("keep the edge under the pointer by scrolling the table when it's wider than its card", () => {
+    render(<ArticlesTable />);
+    const views = handle("Views (30 days)");
+    views.setPointerCapture = () => {};
+    views.hasPointerCapture = () => true;
+    views.releasePointerCapture = () => {};
+    const region = views.closest<HTMLElement>("[data-table-scroll]")!;
+    const scrolled: number[] = [];
+    let left = 0;
+    Object.defineProperty(region, "scrollLeft", {
+      get: () => left,
+      set: (value: number) => {
+        scrolled.push(value - left);
+        left = value;
+      },
+    });
+    // The handle starts at x 500 and, like a table at its narrowest, stays there as the column grows.
+    views.getBoundingClientRect = () => ({ left: 494, width: 12 }) as DOMRect;
+
+    fireEvent.pointerDown(views, { button: 0, clientX: 500, pointerId: 1 });
+    fireEvent.pointerMove(views, { clientX: 460, pointerId: 1 });
+    // 40px wider: the edge should be at 460, so the table scrolls 40px on.
+    expect(scrolled).toEqual([40]);
+    fireEvent.pointerUp(views, { pointerId: 1 });
+    // Keyboard resizing doesn't scroll.
+    act(() => views.focus());
+    fireEvent.keyDown(views, { key: "ArrowLeft" });
+    expect(scrolled).toEqual([40]);
+  });
+
+  it("aren't read as part of the column's name", () => {
+    render(<ArticlesTable />);
+    expect(screen.getByRole("columnheader", { name: "Status" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Views (30 days)" })).toBeTruthy();
   });
 
   it("start from the server's view, and the server's value matches what the browser writes", () => {
@@ -145,6 +183,9 @@ describe("the Columns menu", () => {
     const panel = await openMenu(user);
     const preset = (name: string) => within(panel).getByRole("button", { name: new RegExp(`^${name}:`) });
     expect(preset("Default").getAttribute("aria-pressed")).toBe("true");
+    // The description is part of the name, and only once: not repeated as a tooltip.
+    expect(preset("Upkeep").textContent).toBe("Upkeep: Status, reviews and views");
+    expect(preset("Upkeep").hasAttribute("title")).toBe(false);
     expect(preset("Upkeep").getAttribute("aria-pressed")).toBe("false");
 
     await user.click(preset("Upkeep"));
@@ -182,12 +223,21 @@ describe("the Columns menu", () => {
     expect(css(container)).toContain('[data-col="views"]{display:none}');
   });
 
-  it("doesn't offer Author to someone without the column", async () => {
+  it("doesn't offer Author to someone without the column, nor change it for them", async () => {
     const user = userEvent.setup();
     render(<ArticlesTable available={all.filter((id) => id !== "author")} />);
     const panel = await openMenu(user);
     expect(within(panel).queryByRole("checkbox", { name: "Author" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: "Wider Author column" })).toBeNull();
+
+    // An editor's Upkeep view leaves Author alone for whoever uses this browser next.
+    await user.click(within(panel).getByRole("button", { name: /^Upkeep:/ }));
+    expect(cookie()).toBe("v1.h-published-updated");
+    await user.click(within(panel).getByRole("checkbox", { name: "First published" }));
+    await user.click(within(panel).getByRole("checkbox", { name: "Last edited" }));
+    expect(within(panel).getByRole("button", { name: /^Default:/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(panel).getByRole("button", { name: "Reset to default" }).getAttribute("aria-disabled")).toBe("true");
+    expect(cookie()).toBeUndefined();
   });
 
   it("offers only widths for a table with no columns to hide", async () => {
@@ -213,5 +263,7 @@ describe("the hidden sort note", () => {
     expect(screen.getByText(/Sorted by Views \(30 days\), descending\. That column is hidden\./)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Show Views (30 days)" }));
     await waitFor(() => expect(screen.queryByText(/That column is hidden/)).toBeNull());
+    // The button has gone: focus moves to the column's sort link instead of falling to the page.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "Sort by Views (30 days)" })));
   });
 });

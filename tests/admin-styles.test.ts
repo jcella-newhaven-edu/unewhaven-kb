@@ -70,3 +70,33 @@ describe("admin form and table styles", () => {
     expect(source).toMatch(/<TabLabel current=\{[^}]+\}>\{label\}<\/TabLabel>/);
   });
 });
+
+describe("colours HeroUI gets wrong for this site", () => {
+  const css = readFileSync("app/globals.css", "utf8");
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+
+  it("gives solid danger buttons a red their white label reads on at 4.5:1, at rest, hovered and pressed", () => {
+    const rule = /\.button--danger \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    for (const name of ["--button-bg", "--button-bg-hover", "--button-bg-pressed"]) {
+      const value = new RegExp(`${name}: (#[0-9a-f]{6});`).exec(rule)?.[1];
+      expect(value, name).toBeDefined();
+      // HeroUI's --danger-foreground, "snow".
+      expect(contrast(value!, "#fcfcfc")).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("darkens soft success text in light mode only, where HeroUI's is 4.04:1 on its tint", () => {
+    const light = /:root \{[^}]*--success-soft-foreground: (#[0-9a-f]{6});/.exec(css)?.[1];
+    expect(light).toBeDefined();
+    expect(contrast(light!, "#ffffff")).toBeGreaterThanOrEqual(5.5);
+    // The light value is unlayered, so dark mode restates HeroUI's own.
+    expect(css).toMatch(/\.dark \{[^}]*--success-soft-foreground: color-mix\(in oklab, var\(--success\) 80%, var\(--foreground\) 30%\);/);
+  });
+});

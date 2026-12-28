@@ -16,14 +16,21 @@ type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
 // A menu link. The current page is marked by a shaded background and a bold label only, never an
 // edge bar or a line. Inside the phone menu's panel, which is already shaded, its shade is a step
 // darker. Only the other links get the hover tint, so a hovered link can't look current. The focus
-// outline is drawn inside the link, so the menu's scrolling column doesn't clip it.
-const menuLink = "flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold aria-[current=page]:text-kb-heading max-[64rem]:min-h-11 max-[64rem]:aria-[current=page]:bg-kb-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
+// outline is drawn inside the link, so the menu's scrolling column doesn't clip it. 44px tall in the
+// phone menu and on touch screens.
+const menuLink = "flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold aria-[current=page]:text-kb-heading max-[64rem]:min-h-11 pointer-coarse:min-h-11 max-[64rem]:aria-[current=page]:bg-kb-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
 const heading = "m-0 text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.1] font-[740] tracking-[-0.045em] text-kb-heading";
 
+/**
+ * An admin page's frame. data-admin-page widens the site's frame from 64rem (globals.css), for the
+ * admin menu's column. It's outside the Suspense boundary, in the page's static shell, so the site
+ * header and footer have their admin width from the first paint instead of moving when the page
+ * streams in. The sign-in card and the loading message are in the wider frame too.
+ */
 export function AdminPage({ children }: { children: ReactNode }) {
   return (
-    <main className="kb-shell flex-1 pt-7 pb-16 max-[42rem]:pt-6">
+    <main data-admin-page="" className="kb-shell flex-1 pt-7 pb-16 max-[42rem]:pt-6">
       <Suspense fallback={<p className="text-kb-muted">Loading administration…</p>}>{children}</Suspense>
     </main>
   );
@@ -93,8 +100,8 @@ function AdminSignIn({
 
 /**
  * A signed-in admin page: the grouped admin menu and the page. From 64rem the menu is a column on
- * the left and the page fills the rest; globals.css widens the site's frame on these pages so
- * the page keeps its room. Narrower than that the menu is a Menu button above the page. The
+ * the left and the page fills the rest; globals.css widens the site's frame on admin pages
+ * (AdminPage) so the page keeps its room. Narrower than that the menu is a Menu button above the page. The
  * signed-out sign-in card has no menu.
  */
 export function AdminFrame({ session, section, children }: { session: AdminSession; section: AdminSection; children: ReactNode }) {
@@ -136,7 +143,7 @@ export function AdminFrame({ session, section, children }: { session: AdminSessi
             <span className="text-xs leading-[1.3] font-medium text-kb-muted">{roleLabel(session.role)}</span>
           </div>
           <form action="/api/admin/auth/logout" method="post" className="shrink-0">
-            <Button type="submit" variant="secondary" size="sm" className="max-[64rem]:min-h-11">Sign out</Button>
+            <Button type="submit" variant="secondary" size="sm" className="max-[64rem]:min-h-11 pointer-coarse:min-h-11">Sign out</Button>
           </form>
         </div>
       </AdminMenu>

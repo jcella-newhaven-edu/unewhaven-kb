@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin/admin-nav";
-import { AdminFrame, AdminGate, AdminHeader } from "@/app/admin/shell";
+import { AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { axeViolations } from "./axe";
 
@@ -142,9 +142,16 @@ describe("the menu's layout", () => {
     expect(classes(sticky)).toEqual(expect.arrayContaining(["min-[64rem]:overflow-y-auto", "min-[64rem]:max-h-[calc(100dvh-var(--kb-header-height)-3rem)]"]));
   });
 
-  it("widens the site's frame to 88rem on signed-in admin pages from 64rem, header and footer included", () => {
+  it("widens the site's frame to 88rem on admin pages from 64rem, header and footer included", () => {
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
-    expect(css).toMatch(/@media \(min-width: 64rem\) \{\s*body:has\(\[data-admin-frame\]\) \.kb-shell \{\s*width: min\(88rem, calc\(100% - 4rem\)\);/);
+    expect(css).toMatch(/@media \(min-width: 64rem\) \{\s*body:has\(main\[data-admin-page\]\) \.kb-shell \{\s*width: min\(88rem, calc\(100% - 4rem\)\);/);
+  });
+
+  it("marks the admin page's frame outside its Suspense boundary, so the width doesn't wait for the page", () => {
+    render(<AdminPage><p>Page</p></AdminPage>);
+    const main = screen.getByRole("main");
+    expect(main.hasAttribute("data-admin-page")).toBe(true);
+    expect(main.classList).toContain("kb-shell");
   });
 
   it("keeps the name, role and Sign out at the end of the menu, outside the list of links", () => {
@@ -157,13 +164,13 @@ describe("the menu's layout", () => {
     expect(screen.getByText("Administrator")).toBeTruthy();
     expect(signOut.closest("form")!.getAttribute("action")).toBe("/api/admin/auth/logout");
     expect(signOut.closest("form")!.getAttribute("method")).toBe("post");
-    // 44 pixels where the menu is the phone and tablet panel.
-    expect(classes(signOut)).toContain("max-[64rem]:min-h-11");
+    // 44 pixels where the menu is the phone and tablet panel, and on touch screens.
+    expect(classes(signOut)).toEqual(expect.arrayContaining(["max-[64rem]:min-h-11", "pointer-coarse:min-h-11"]));
   });
 
-  it("gives every link a 44 pixel row below 64rem", () => {
+  it("gives every link a 44 pixel row below 64rem and on touch screens", () => {
     renderFrame();
-    for (const link of within(menu()).getAllByRole("link")) expect(classes(link)).toContain("max-[64rem]:min-h-11");
+    for (const link of within(menu()).getAllByRole("link")) expect(classes(link)).toEqual(expect.arrayContaining(["max-[64rem]:min-h-11", "pointer-coarse:min-h-11"]));
     expect(classes(menuButton())).toEqual(expect.arrayContaining(["min-h-12", "min-[64rem]:hidden"]));
   });
 });
