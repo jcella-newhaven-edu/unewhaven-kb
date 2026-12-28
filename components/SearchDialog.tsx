@@ -11,8 +11,10 @@ import { isArticleAudience } from "@/lib/article-audience";
 import type { SearchResult } from "@/lib/data/search";
 import { audienceSearchNotice, searchPageHref, type SearchedAudience } from "@/lib/search-audience";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
-import AudienceBadge from "./AudienceBadge";
+import AudienceChip from "./AudienceChip";
+import Highlighted from "./Highlighted";
 import NeedMoreHelp from "./NeedMoreHelp";
+import TopicIcon from "./TopicIcon";
 
 // Mac shows ⌘K, everything else Ctrl K. Read from the browser; the server renders the Mac version.
 const noSubscribe = () => () => {};
@@ -46,6 +48,8 @@ function isSearchResult(value: unknown): value is SearchResult {
     && "summary" in value && typeof value.summary === "string"
     && "topicSlug" in value && typeof value.topicSlug === "string"
     && "topicTitle" in value && typeof value.topicTitle === "string"
+    // Missing from a server older than the page, which sent no topic icon: the default icon shows.
+    && (!("topicIcon" in value) || typeof value.topicIcon === "string")
     // Missing from a server older than the page, which listed every guide as for everyone.
     && (!("audience" in value) || isArticleAudience(value.audience));
 }
@@ -303,16 +307,26 @@ function SearchDialog() {
                 {audienceLine && <div className="px-3 pb-1">{audienceLine}</div>}
                 <ListBox aria-label={heading} items={results} onAction={(slug) => go(`/articles/${encodeURIComponent(slug)}`)}>
                   {(r) => (
-                    <ListBox.Item id={r.slug} textValue={r.title} className="min-w-0 flex-col items-start gap-1 rounded-lg px-3 py-2.5">
-                      <span className="flex w-full min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                        <span className="min-w-0 font-medium text-foreground wrap-anywhere">
-                          {highlight(r.title, shownQuery)}
-                          {/* Inside the option, so its name says who the guide is for, as the pages' lists do. */}
-                          <AudienceBadge audience={r.audience} separated className="ms-1 align-[0.0625rem]" />
-                        </span>
-                        <span className="min-w-0 text-xs text-muted wrap-anywhere sm:max-w-[38%] sm:shrink-0 sm:text-end">{r.topicTitle}</span>
+                    // As on the results page: the topic's icon and name above the title, the audience label after
+                    // it and the summary's matching words marked. The topic comes after the title in the option,
+                    // so the option's name starts with the title.
+                    <ListBox.Item id={r.slug} textValue={r.title} className="min-w-0 flex-col items-start gap-0.5 rounded-lg px-3 py-2.5">
+                      <span className="min-w-0 font-semibold text-kb-heading wrap-anywhere">
+                        <Highlighted text={r.title} query={shownQuery} />
+                        {/* Inside the option, so its name says who the guide is for, as the pages' lists do. */}
+                        <AudienceChip audience={r.audience} separated className="ms-1 align-[0.0625rem]" />
                       </span>
-                      {r.summary && <span className="line-clamp-1 w-full min-w-0 text-sm text-muted">{highlight(r.summary, shownQuery)}</span>}
+                      {" "}
+                      <span className="order-first flex min-w-0 items-center gap-1.5 text-xs text-kb-muted">
+                        <TopicIcon icon={r.topicIcon} className="size-3.5 flex-none text-link" />
+                        <span className="min-w-0 wrap-anywhere">{r.topicTitle}</span>
+                      </span>
+                      {r.summary && " "}
+                      {r.summary && (
+                        <span className="line-clamp-1 w-full min-w-0 text-sm text-kb-muted">
+                          <Highlighted text={r.summary} query={shownQuery} />
+                        </span>
+                      )}
                     </ListBox.Item>
                   )}
                 </ListBox>
@@ -364,25 +378,5 @@ function SearchDialog() {
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
-  );
-}
-
-/**
- * Wraps the parts of text that start with a typed word in <mark>. Only at the start of a word, as
- * the server's prefix search matches, so "on" marks "online" but not the "on" inside "Connect".
- */
-function highlight(text: string, query: string): ReactNode {
-  const words = query.split(/\s+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (words.length === 0) return text;
-  // The lookbehind isn't captured, so split() still puts the matches at the odd indexes.
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])(${words.join("|")})`, "giu");
-  return text.split(pattern).map((part, i) =>
-    i % 2 === 1 ? (
-      <mark key={i} className="rounded-sm bg-unh-secondary/40 text-kb-heading dark:bg-unh-secondary/30">
-        {part}
-      </mark>
-    ) : (
-      part
-    ),
   );
 }

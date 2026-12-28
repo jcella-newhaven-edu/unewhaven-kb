@@ -2,7 +2,7 @@ import { audienceFilters, type AudienceFilter } from "@/lib/article-audience";
 import { browseFocus } from "./browse-styles";
 
 /**
- * The Audience filter's label and native select, for the Search and All guides forms. The form
+ * The Audience filter's label and native select, for the All guides form. The form
  * around it submits it as ?audience=, so the narrowed list has an address to share, and it needs
  * no script of its own. Choosing an option doesn't submit by itself: the form's button does, so
  * moving through the options never reloads the page under a keyboard or screen reader user.

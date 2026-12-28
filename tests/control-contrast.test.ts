@@ -52,11 +52,30 @@ describe.each(["light", "dark"] as const)("outlined controls in the %s theme", (
   });
 });
 
-// components/AudienceBadge.tsx: heading-coloured text and icon on the highlight fill, with a line
-// edge only as decoration (the text says who the guide is for).
-describe.each(["light", "dark"] as const)("the audience badge in the %s theme", (theme) => {
+// components/AudienceChip.tsx, HeroUI's Chip in the site's colours: heading-coloured text and icon
+// on the highlight fill, with a line edge only as decoration (the text says who the guide is for).
+// The search page's chosen Audience and Topic choices use the same text on the same fill.
+describe.each(["light", "dark"] as const)("the audience chip in the %s theme", (theme) => {
   it("has heading-coloured text at 4.5:1 on its fill", () => {
     expect(ratio(hex(theme, "--kb-heading"), hex(theme, "--kb-highlight"))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+/** A colour at `alpha` over another, as Tailwind's bg-color/40 paints it. */
+function over(color: string, alpha: number, background: string) {
+  const channel = (value: string, index: number) => parseInt(value.slice(index, index + 2), 16);
+  return `#${[1, 3, 5].map((index) => Math.round(channel(color, index) * alpha + channel(background, index) * (1 - alpha))
+    .toString(16).padStart(2, "0")).join("")}`;
+}
+
+// components/Highlighted.tsx: a search result's matching words, heading-coloured on the gold at 40%
+// over the page in the light theme and 30% in the dark one, on the page and in the search dialog.
+describe.each([["light", 0.4], ["dark", 0.3]] as const)("matching words in search results in the %s theme", (theme, alpha) => {
+  it("have heading-coloured text at 4.5:1 on the gold tint", () => {
+    for (const surface of ["--background", "--kb-hover"]) {
+      const tint = over(hex(theme, "--color-unh-secondary"), alpha, hex(theme, surface));
+      expect(ratio(hex(theme, "--kb-heading"), tint), surface).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 

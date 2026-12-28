@@ -1,5 +1,5 @@
 import Link from "next/link";
-import AudienceBadge from "@/components/AudienceBadge";
+import AudienceChip from "@/components/AudienceChip";
 import { keepHyphenatedWords } from "@/components/text-wrap";
 import type { GuideLink } from "@/lib/browse-links";
 import { browseFocus } from "./browse-styles";
@@ -30,7 +30,7 @@ export default function GuideColumns({ guides, columns = 2 }: { guides: readonly
             {/* One flex item, so the no-wrap spans and the label stay inline. */}
             <span>
               {keepHyphenatedWords(guide.title)}
-              <AudienceBadge audience={guide.audience} separated className="ms-1 align-[0.0625rem]" />
+              <AudienceChip audience={guide.audience} separated className="ms-1 align-[0.0625rem]" />
             </span>
           </Link>
         </li>

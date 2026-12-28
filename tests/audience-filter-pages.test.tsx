@@ -120,9 +120,17 @@ describe("submitting a search", () => {
     expect(searchArticles).toHaveBeenCalledWith("grades", expect.any(Number));
     expect(recordSearchMiss).toHaveBeenCalledTimes(1);
     vi.mocked(searchArticles).mockResolvedValue([
-      { slug: "grades", title: "Post final grades", summary: "", topicSlug: "courses", topicTitle: "Courses", audience: "faculty_staff" },
+      { slug: "grades", title: "Post final grades", summary: "", topicSlug: "courses", topicTitle: "Courses", topicIcon: "book-open", audience: "faculty_staff" },
     ]);
     await submit({ q: "grades", audience: "students" });
+    expect(recordSearchMiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts a new search in every topic and never lets a topic decide a miss", async () => {
+    // The form sends no topic; one sent anyway is left out of the address and of the miss check.
+    expect(await submit({ q: "zebra", topic: "network" })).toBe("/search?q=zebra");
+    expect(searchArticles).toHaveBeenCalledWith("zebra", expect.any(Number));
+    expect(vi.mocked(searchArticles).mock.calls.every((call) => call.length === 2)).toBe(true);
     expect(recordSearchMiss).toHaveBeenCalledTimes(1);
   });
 
@@ -132,7 +140,7 @@ describe("submitting a search", () => {
   });
 
   it("records a miss for a search that picks an audience only when neither search finds anything", async () => {
-    const guide = { slug: "borrow", title: "Borrow a laptop", summary: "", topicSlug: "it", topicTitle: "IT", audience: "students" as const };
+    const guide = { slug: "borrow", title: "Borrow a laptop", summary: "", topicSlug: "it", topicTitle: "IT", topicIcon: "book-open", audience: "students" as const };
     // A bare "student" lists the guides tagged for students even though no guide says "student".
     vi.mocked(searchGuides).mockResolvedValue({ results: [guide], inferredAudience: "students", taggedLeftOut: false, otherLeftOut: false });
     await submit({ q: "student" });

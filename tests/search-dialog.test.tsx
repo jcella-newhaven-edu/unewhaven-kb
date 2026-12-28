@@ -114,11 +114,21 @@ describe("SearchDialog", () => {
 
   it("highlights typed words only where a word starts, as the server's prefix search matches", async () => {
     const { user, input } = await openWithSuggestions();
-    await search(user, input, "on print", [
+    await search(user, input, "pho on print", [
       { ...article("phone", "Connect your phone online"), summary: "Print on campus (reprint jobs)." },
     ]);
     const marks = screen.getByRole("option").querySelectorAll("mark");
-    expect([...marks].map((mark) => mark.textContent)).toEqual(["on", "Print", "on"]);
+    // "on" is a word search ignores, so it marks neither "on" nor "online".
+    expect([...marks].map((mark) => mark.textContent)).toEqual(["pho", "Print"]);
+  });
+
+  it("shows each result's topic, with its icon, and keeps the title first in the option's name", async () => {
+    const { user, input } = await openWithSuggestions();
+    await search(user, input, "vpn", [{ ...article("vpn", "Connect to the VPN"), topicTitle: "Wi-Fi and network", topicIcon: "wifi", audience: "students" }]);
+    const option = screen.getByRole("option");
+    expect(option.textContent?.replace(/\s+/g, " ").trim()).toMatch(/^Connect to the VPN, For students Wi-Fi and network/);
+    expect(within(option).getByText("Wi-Fi and network").parentElement?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(option.querySelector("[data-slot='chip']")?.textContent?.trim()).toBe("For students");
   });
 
   it("keeps the previous results on screen while a new query is pending", async () => {

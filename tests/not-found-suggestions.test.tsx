@@ -1,16 +1,16 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NotFoundSuggestions from "@/app/not-found-suggestions";
-import { getRecentArticles } from "@/lib/data/articles";
+import { getSearchSuggestions } from "@/lib/data/search";
 import { resetThrottledLogs } from "@/lib/throttled-log";
 import { axeViolations } from "./axe";
 
-vi.mock("@/lib/data/articles", () => ({ getRecentArticles: vi.fn() }));
+vi.mock("@/lib/data/search", () => ({ getSearchSuggestions: vi.fn() }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
 
 const recent = [
-  { slug: "reset-a-forgotten-password", title: "Reset a forgotten password", summary: "Choose a new password.", topicSlug: "passwords", topicSlugs: ["passwords"], audience: "everyone" as const, updated: new Date("2026-12-19T00:00:00Z") },
-  { slug: "my-account-is-locked", title: "My account is locked", summary: "", topicSlug: "accounts", topicSlugs: ["accounts"], audience: "everyone" as const, updated: new Date("2026-12-04T00:00:00Z") },
+  { slug: "reset-a-forgotten-password", title: "Reset a forgotten password", summary: "Choose a new password.", topicSlug: "passwords", topicTitle: "Passwords", topicIcon: "key", audience: "everyone" as const },
+  { slug: "my-account-is-locked", title: "My account is locked", summary: "", topicSlug: "accounts", topicTitle: "Accounts", topicIcon: "users", audience: "students" as const },
 ];
 
 afterEach(() => {
@@ -18,19 +18,21 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  vi.mocked(getRecentArticles).mockReset();
+  vi.mocked(getSearchSuggestions).mockReset();
 });
 
 describe("NotFoundSuggestions", () => {
   it("lists the four most recently updated articles under their own heading", async () => {
-    vi.mocked(getRecentArticles).mockResolvedValue(recent);
+    vi.mocked(getSearchSuggestions).mockResolvedValue(recent);
     render(await NotFoundSuggestions({}));
-    expect(getRecentArticles).toHaveBeenCalledWith(4);
+    expect(getSearchSuggestions).toHaveBeenCalledWith(4);
     const section = screen.getByRole("region", { name: "Recently updated articles" });
-    expect(within(section).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+    expect(within(section).getAllByRole("heading", { level: 3 }).map((h) => h.textContent?.replace(/\s+/g, " "))).toEqual([
       "Reset a forgotten password",
-      "My account is locked",
+      "My account is locked, For students",
     ]);
+    // In the search results' style: each guide's topic shows with it.
+    expect(within(section).getByText("Passwords")).toBeTruthy();
     expect(within(section).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
       "/articles/reset-a-forgotten-password",
       "/articles/my-account-is-locked",
@@ -38,7 +40,7 @@ describe("NotFoundSuggestions", () => {
   });
 
   it("takes the spacing the page gives it", async () => {
-    vi.mocked(getRecentArticles).mockResolvedValue(recent);
+    vi.mocked(getSearchSuggestions).mockResolvedValue(recent);
     render(await NotFoundSuggestions({ className: "mt-10" }));
     expect(screen.getByRole("region", { name: "Recently updated articles" }).className).toBe("mt-10");
   });
@@ -46,7 +48,7 @@ describe("NotFoundSuggestions", () => {
   it("shows nothing, instead of an error page, when the database can't be reached", async () => {
     resetThrottledLogs();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(getRecentArticles).mockRejectedValue(new Error("connect ECONNREFUSED"));
+    vi.mocked(getSearchSuggestions).mockRejectedValue(new Error("connect ECONNREFUSED"));
     expect(await NotFoundSuggestions({})).toBeNull();
     // One JSON line through lib/log.ts: the error's name and message, without the stack.
     expect(error).toHaveBeenCalledTimes(1);
@@ -59,7 +61,7 @@ describe("NotFoundSuggestions", () => {
   });
 
   it("has no axe violations", async () => {
-    vi.mocked(getRecentArticles).mockResolvedValue(recent);
+    vi.mocked(getSearchSuggestions).mockResolvedValue(recent);
     const { container } = render(<main><h1>Not found</h1>{await NotFoundSuggestions({})}</main>);
     expect(await axeViolations(container)).toEqual([]);
   });

@@ -9,7 +9,7 @@ import AToZIndex from "@/app/articles/a-to-z-index";
 import GuideColumns from "@/app/guide-columns";
 import { groupGuides } from "@/app/topics/guide-groups";
 import { ArticleHeader } from "@/components/ArticlePresentation";
-import AudienceBadge from "@/components/AudienceBadge";
+import AudienceChip from "@/components/AudienceChip";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import RelatedGuides from "@/components/RelatedGuides";
 import {
@@ -81,25 +81,40 @@ describe("the Audience filter", () => {
   });
 });
 
-describe("AudienceBadge", () => {
+describe("AudienceChip", () => {
   it("says who the guide is for in words, with a decorative icon, and renders nothing for everyone", () => {
-    const { container, rerender } = render(<AudienceBadge audience="students" />);
+    const { container, rerender } = render(<AudienceChip audience="students" />);
     expect(container.textContent?.trim()).toBe("For students");
     expect(container.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    rerender(<AudienceBadge audience="faculty_staff" separated />);
+    rerender(<AudienceChip audience="faculty_staff" separated />);
     // The comma is for screen readers only, after a title in the same link or heading.
     expect(container.textContent?.replace(/\s+/g, " ")).toBe(", For faculty and staff");
     expect(container.querySelector(".sr-only")?.textContent).toBe(",");
     // A real space before the label, where a long title wraps, outside the label itself.
     expect(container.querySelector("[data-audience]")?.previousSibling?.textContent).toBe(" ");
-    rerender(<AudienceBadge audience="everyone" />);
+    rerender(<AudienceChip audience="everyone" />);
     expect(container.innerHTML).toBe("");
   });
 
   it("never marks itself with a coloured edge bar, only a full outline", () => {
-    const html = renderToStaticMarkup(<AudienceBadge audience="students" />);
+    const html = renderToStaticMarkup(<AudienceChip audience="students" />);
     expect(html).not.toMatch(/border-[sltrbe]-|border-(?:inline|block)/);
     expect(html).toContain("rounded-full border border-kb-line");
+  });
+
+  it("is HeroUI's Chip, a plain non-interactive <span>, in the site's colours at both sizes", () => {
+    const { container, rerender } = render(<AudienceChip audience="students" />);
+    const chip = container.querySelector("[data-slot='chip']")!;
+    expect(chip.tagName).toBe("SPAN");
+    expect(chip.className).toMatch(/\bchip\b/);
+    expect(chip.className).toContain("bg-kb-highlight");
+    expect(chip.className).toContain("text-kb-heading");
+    expect(chip.className).toContain("text-xs");
+    expect(chip.querySelector("[data-slot='chip-label']")?.textContent?.trim()).toBe("For students");
+    expect(chip.querySelector("[tabindex], a, button")).toBeNull();
+    rerender(<AudienceChip audience="faculty_staff" size="md" />);
+    expect(container.querySelector("[data-slot='chip']")?.className).toContain("text-[0.8125rem]");
+    expect(container.querySelector("[data-slot='chip'] svg")?.getAttribute("class")).toContain("size-3.5");
   });
 });
 

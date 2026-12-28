@@ -1,5 +1,5 @@
 import Link from "next/link";
-import AudienceBadge from "@/components/AudienceBadge";
+import AudienceChip from "@/components/AudienceChip";
 import type { ArticleAudience } from "@/lib/article-audience";
 
 // From 56rem, a columns list drops its shared border and dividers, and each row is a card of its own.
@@ -60,7 +60,7 @@ export default function ArticleList({
             <div className="min-w-0 flex-1">
               <Heading className="text-[0.9375rem] leading-snug font-[650] wrap-anywhere underline-offset-4 group-hover:underline">
                 {title}
-                <AudienceBadge audience={audience} separated className="ms-1 align-[0.0625rem]" />
+                <AudienceChip audience={audience} separated className="ms-1 align-[0.0625rem]" />
               </Heading>
               {summary && <p className="mt-0.5 text-sm leading-[1.45] text-kb-muted wrap-anywhere">{summary}</p>}
             </div>

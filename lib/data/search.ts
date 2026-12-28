@@ -5,6 +5,7 @@ import { queryRows } from "@/lib/postgres";
 import { getRecentArticles, type Article } from "@/lib/data/articles";
 import { getSearchSynonymGroups } from "@/lib/data/search-synonyms";
 import { getAllTopics } from "@/lib/data/topics";
+import { defaultTopicIcon } from "@/lib/topic-icons";
 import { inferSearchAudience, type SearchedAudience } from "@/lib/search-audience";
 import { synonymQuery, synonymSearchTerms } from "@/lib/search-synonyms";
 import { throttledLog } from "@/lib/throttled-log";
@@ -15,6 +16,8 @@ export type SearchResult = {
   summary: string;
   topicSlug: string;
   topicTitle: string;
+  /** The primary topic's icon name (lib/topic-icons.ts). */
+  topicIcon: string;
   audience: ArticleAudience;
 };
 
@@ -44,25 +47,40 @@ async function synonymTerms(words: string[]) {
 // The audiences to search, or null for every one. Matches the Audience filter on the results page.
 type Audiences = ArticleAudience[] | null;
 
-function textSearch(query: string, limit: number, audiences: Audiences, excludeSlugs: string[] = []) {
+/**
+ * The topics to search, or null for every one: the Topic filter on the results page, as a topic's
+ * slug and its subtopics' (topicFilterSlugs() in lib/search-facets.ts). A guide listed under any of
+ * them, as its primary topic or another, is searched.
+ */
+export type SearchTopics = readonly string[] | null;
+
+/** Where a search looks: the audiences and topics it is narrowed to, null for every one. */
+type Scope = { audiences: Audiences; topics: SearchTopics };
+
+// The SQL that narrows a search to its scope, with the audiences in parameter $a and the topics in $t.
+const inScope = (a: number, t: number) =>
+  `($${a}::text[] IS NULL OR audience = ANY($${a}::text[]))
+   AND ($${t}::text[] IS NULL OR slug IN (SELECT article_slug FROM article_topic_memberships WHERE topic_slug = ANY($${t}::text[])))`;
+
+function textSearch(query: string, limit: number, scope: Scope, excludeSlugs: string[] = []) {
   return queryRows<Hit>(
     `WITH search_terms AS (SELECT websearch_to_tsquery('english', $1) AS terms)
      SELECT ${fields} FROM articles CROSS JOIN search_terms
      WHERE published AND search_document @@ terms AND slug <> ALL($3::text[])
-       AND ($4::text[] IS NULL OR audience = ANY($4::text[]))
+       AND ${inScope(4, 5)}
      ORDER BY ts_rank(search_document, terms) DESC, title, slug LIMIT $2`,
-    [query, limit, excludeSlugs, audiences],
+    [query, limit, excludeSlugs, scope.audiences, scope.topics],
   );
 }
 
 // Articles whose title or summary has a word starting with each of `words`, in title order.
-function prefixSearch(words: string[], limit: number, audiences: Audiences) {
+function prefixSearch(words: string[], limit: number, scope: Scope) {
   return queryRows<Hit>(
-    `SELECT ${fields} FROM articles WHERE published AND ($3::text[] IS NULL OR audience = ANY($3::text[])) AND NOT EXISTS (
+    `SELECT ${fields} FROM articles WHERE published AND ${inScope(3, 4)} AND NOT EXISTS (
        SELECT 1 FROM unnest($1::text[]) AS prefixes(pattern)
        WHERE title !~* pattern AND summary !~* pattern
      ) ORDER BY title, slug LIMIT $2`,
-    [words.map((word) => `(^|[^[:alnum:]])${escapeRegex(word)}`), limit, audiences],
+    [words.map((word) => `(^|[^[:alnum:]])${escapeRegex(word)}`), limit, scope.audiences, scope.topics],
   );
 }
 
@@ -87,15 +105,15 @@ function planQuery(query: string): QueryPlan {
  * (left out with `prefixes: false`), then, when those are fewer than `limit`, the synonym groups'
  * matches. Searches with quotes or a leading "-" are taken as typed: no prefixes or synonyms.
  */
-async function matchArticles(plan: QueryPlan, limit: number, audiences: Audiences, prefixes = true): Promise<Hit[]> {
+async function matchArticles(plan: QueryPlan, limit: number, scope: Scope, prefixes = true): Promise<Hit[]> {
   const [textHits, prefixHits] = await Promise.all([
-    textSearch(plan.text, limit, audiences),
-    plan.advanced || !prefixes ? [] : prefixSearch(plan.words, limit, audiences),
+    textSearch(plan.text, limit, scope),
+    plan.advanced || !prefixes ? [] : prefixSearch(plan.words, limit, scope),
   ]);
   // Whole-word matches first (they're ranked), then prefix matches not already included.
   const merged = unique([...textHits, ...prefixHits]).slice(0, limit);
   const synonyms = !plan.advanced && merged.length < limit ? await synonymTerms(plan.words) : "";
-  if (synonyms) merged.push(...await textSearch(synonyms, limit - merged.length, audiences, merged.map((hit) => hit.slug)));
+  if (synonyms) merged.push(...await textSearch(synonyms, limit - merged.length, scope, merged.map((hit) => hit.slug)));
   return merged;
 }
 
@@ -108,19 +126,20 @@ function unique(hits: Hit[]) {
 // Every published guide tagged for one audience, in title order: a search that is just "student".
 // `excluded` are the words and phrases typed after "-", as in "student -vpn"; guides with any of
 // them are left out. If they are all words search ignores ("-the"), none is left out.
-function taggedArticles(audience: SearchedAudience, limit: number, excluded: string[]) {
+// `topics` narrows them to the Topic filter's topics.
+function taggedArticles(audience: SearchedAudience, limit: number, excluded: string[], topics: SearchTopics) {
   return queryRows<Hit>(
     `SELECT ${fields} FROM articles
-     WHERE published AND audience = $1
+     WHERE published AND ${inScope(1, 4)}
        AND ($3 = '' OR NOT search_document @@ websearch_to_tsquery('english', $3))
      ORDER BY title, slug LIMIT $2`,
-    [audience, limit, excluded.join(" OR ")],
+    [[audience], limit, excluded.join(" OR "), topics],
   );
 }
 
-/** Whether the plain search, with only these audiences, finds any guide. */
-async function anyMatch(plan: QueryPlan, audiences: ArticleAudience[]) {
-  return (await matchArticles(plan, 1, audiences)).length > 0;
+/** Whether the plain search, with only these audiences (and the topics), finds any guide. */
+async function anyMatch(plan: QueryPlan, audiences: ArticleAudience[], topics: SearchTopics) {
+  return (await matchArticles(plan, 1, { audiences, topics })).length > 0;
 }
 
 /** The search text with curly quotes straight, as both searches read it. */
@@ -131,13 +150,14 @@ function searchedText(rawQuery: string) {
 type Topics = Awaited<ReturnType<typeof getAllTopics>>;
 
 function withTopics(hits: Hit[], topics: Topics): SearchResult[] {
-  const topicTitle = new Map(topics.map((t) => [t.slug, t.title]));
+  const bySlug = new Map(topics.map((t) => [t.slug, t]));
   return hits.map(({ slug, title, summary, topicSlug, audience }) => ({
     slug,
     title,
     summary,
     topicSlug,
-    topicTitle: topicTitle.get(topicSlug) ?? topicSlug,
+    topicTitle: bySlug.get(topicSlug)?.title ?? topicSlug,
+    topicIcon: bySlug.get(topicSlug)?.icon ?? defaultTopicIcon,
     audience,
   }));
 }
@@ -153,8 +173,8 @@ function withTopics(hits: Hit[], topics: Topics): SearchResult[] {
  * When those find fewer than `limit`, the words' synonym groups are searched for the rest.
  *
  * `audience` narrows the results as the Audience filter does: Students leaves out guides for faculty
- * and staff only, and the other way round. It is applied in the queries, so a narrowed search still
- * finds up to `limit` guides.
+ * and staff only, and the other way round. `topics` narrows them to the Topic filter's topics. Both
+ * are applied in the queries, so a narrowed search still finds up to `limit` guides.
  *
  * Search insights use this, unfiltered, to decide whether a search found nothing. Readers' searches
  * go through searchGuides(), which also reads audience words.
@@ -164,11 +184,19 @@ function withTopics(hits: Hit[], topics: Topics): SearchResult[] {
  * search dialog's requests (/api/search) and the results page (/search) are rate-limited at the
  * reverse proxy.
  */
-export async function searchArticles(rawQuery: string, limit = 8, audience: AudienceFilter = "all"): Promise<SearchResult[]> {
+export async function searchArticles(
+  rawQuery: string,
+  limit = 8,
+  audience: AudienceFilter = "all",
+  topics: SearchTopics = null,
+): Promise<SearchResult[]> {
   const query = searchedText(rawQuery);
   if (!query) return [];
-  const [hits, topics] = await Promise.all([matchArticles(planQuery(query), limit, audiencesForFilter(audience)), getAllTopics()]);
-  return withTopics(hits, topics);
+  const [hits, allTopics] = await Promise.all([
+    matchArticles(planQuery(query), limit, { audiences: audiencesForFilter(audience), topics }),
+    getAllTopics(),
+  ]);
+  return withTopics(hits, allTopics);
 }
 
 export type GuideSearch = {
@@ -187,7 +215,9 @@ export type GuideSearch = {
 
 /**
  * A reader's search, in the search dialog and on the results page. `audience` is the Audience
- * filter chosen on the results page, or null when none was.
+ * filter chosen on the results page, or null when none was. `topics` is the Topic filter's topics,
+ * or null for every topic; it narrows every part of the search below, the audience's tiers and the
+ * lookups of what was left out included, so those are said of the chosen topic.
  *
  * A chosen filter, "all" included, searches as searchArticles() does. With none, a search whose
  * words name one audience (lib/search-audience.ts), such as "student" or "staff email", picks that
@@ -214,30 +244,52 @@ export type GuideSearch = {
  * the dialog say it truthfully (audienceSearchNotice() in lib/search-audience.ts). Not cached,
  * for the same reasons.
  */
-export async function searchGuides(rawQuery: string, limit = 8, audience: AudienceFilter | null = null): Promise<GuideSearch> {
+export async function searchGuides(
+  rawQuery: string,
+  limit = 8,
+  audience: AudienceFilter | null = null,
+  topics: SearchTopics = null,
+): Promise<GuideSearch> {
   const query = searchedText(rawQuery);
   const inferred = audience === null && query ? inferSearchAudience(query) : null;
   if (!inferred) {
-    return { results: await searchArticles(query, limit, audience ?? "all"), inferredAudience: null, taggedLeftOut: false, otherLeftOut: false };
+    return { results: await searchArticles(query, limit, audience ?? "all", topics), inferredAudience: null, taggedLeftOut: false, otherLeftOut: false };
   }
 
   const whole = planQuery(query);
   const rest = inferred.rest ? planQuery(inferred.rest) : null;
-  const [tagged, everyoneRest, everyoneWhole, topics] = await Promise.all([
-    rest ? matchArticles(rest, limit, [inferred.audience]) : taggedArticles(inferred.audience, limit, inferred.excluded),
-    rest ? matchArticles(rest, limit, ["everyone"]) : [],
+  const tier = (audience: ArticleAudience): Scope => ({ audiences: [audience], topics });
+  const [tagged, everyoneRest, everyoneWhole, allTopics] = await Promise.all([
+    rest ? matchArticles(rest, limit, tier(inferred.audience)) : taggedArticles(inferred.audience, limit, inferred.excluded, topics),
+    rest ? matchArticles(rest, limit, tier("everyone")) : [],
     // The whole search's prefixes are the rest's and more, so they would add nothing.
-    matchArticles(whole, limit, ["everyone"], !rest),
+    matchArticles(whole, limit, tier("everyone"), !rest),
     getAllTopics(),
   ]);
   const hits = [...tagged, ...unique([...everyoneRest, ...everyoneWhole])].slice(0, limit);
   // A bare word lists every tagged guide the plain search could find, so it leaves none out.
   const other: SearchedAudience = inferred.audience === "students" ? "faculty_staff" : "students";
   const [taggedLeftOut, otherLeftOut] = await Promise.all([
-    tagged.length === 0 && rest !== null && anyMatch(whole, [inferred.audience]),
-    hits.length === 0 && anyMatch(whole, [other]),
+    tagged.length === 0 && rest !== null && anyMatch(whole, [inferred.audience], topics),
+    hits.length === 0 && anyMatch(whole, [other], topics),
   ]);
-  return { results: withTopics(hits, topics), inferredAudience: inferred.audience, taggedLeftOut, otherLeftOut };
+  return { results: withTopics(hits, allTopics), inferredAudience: inferred.audience, taggedLeftOut, otherLeftOut };
+}
+
+/** A guide's place under a topic: each topic it is listed under, its primary topic included. */
+export type TopicMembership = { articleSlug: string; topicSlug: string };
+
+/**
+ * Every topic the given guides are listed under, for the results page's Topic counts. One query
+ * for the whole page of results. Not cached, like the searches it follows.
+ */
+export async function getTopicMemberships(slugs: readonly string[]): Promise<TopicMembership[]> {
+  if (slugs.length === 0) return [];
+  return queryRows<TopicMembership>(
+    `SELECT article_slug AS "articleSlug", topic_slug AS "topicSlug"
+     FROM article_topic_memberships WHERE article_slug = ANY($1::text[])`,
+    [slugs],
+  );
 }
 
 /** What the search dialog shows before anything is typed: the most recently updated articles. */

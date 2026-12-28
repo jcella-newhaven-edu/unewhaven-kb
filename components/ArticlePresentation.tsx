@@ -3,7 +3,7 @@ import type { JSONContent } from "@tiptap/core";
 import { IconChevronDown } from "@heroui/react";
 import type { ArticleAudience } from "@/lib/article-audience";
 import ArticleBody, { type ArticleHeading } from "./ArticleBody";
-import AudienceBadge from "./AudienceBadge";
+import AudienceChip from "./AudienceChip";
 
 /**
  * The article's title, its audience label when it isn't for everyone, its summary, then
@@ -30,7 +30,7 @@ export function ArticleHeader({
       </h1>
       {audience && audience !== "everyone" && (
         <p className="mt-2.5">
-          <AudienceBadge audience={audience} size="md" />
+          <AudienceChip audience={audience} size="md" />
         </p>
       )}
       {summary && <p className="mt-3 max-w-[40rem] text-[1.0625rem] leading-[1.55] text-kb-muted">{summary}</p>}

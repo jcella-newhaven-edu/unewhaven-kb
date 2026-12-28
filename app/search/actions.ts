@@ -23,9 +23,10 @@ export async function submitSearch(form: FormData) {
   const raw = form.get("q");
   const query = typeof raw === "string" ? normalizeSearchQuery(raw) : "";
   const rawAudience = form.get("audience");
-  // The form's select sends "all" by default, so "all" from the form is no choice: it is left out
-  // of the address, and the search may pick an audience from its words. Only the results page's
-  // "Search all audiences" link asks for ?audience=all.
+  // The form sends the Audience filter chosen in Refine results only when it narrows the search,
+  // and "all" from it is no choice either: it is left out of the address, and the search may pick
+  // an audience from its words. Only the results page's links ask for ?audience=all. The form sends
+  // no topic, so a new search starts in every topic and a miss is never one only a topic emptied.
   const filter = parseAudienceFilter(typeof rawAudience === "string" ? rawAudience : null);
   const audience = filter === "all" ? null : filter;
   if (!query) redirect(searchPageHref("", audience));
