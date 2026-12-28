@@ -1,11 +1,25 @@
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 import packageJson from "./package.json";
 import { readChangelog, resolveBuildInfo, resolveVersion } from "./lib/resolve-build-info";
 
 // Headers set here take precedence over the same headers set by route handlers.
 const sitePolicy = "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'";
 const imagePolicy = "default-src 'none'; sandbox; frame-ancestors 'none'";
+
+// User agents that get a page's metadata (title, preview tags, canonical link) in <head>. Article,
+// topic and Getting started group pages resolve their metadata at request time, so Next.js streams
+// it into <body> for everyone else, and it stays there after hydration. Next.js's own list covers
+// most preview services (Teams' SkypeUriPreview, Slackbot, facebookexternalhit, LinkedInBot,
+// Twitterbot) and Bingbot; setting this option replaces that list, so it's kept and extended.
+// Googlebot: Google ignores a rel=canonical outside <head>, even though it reads the other streamed
+// tags. Mastodon: its servers fetch previews without running scripts. A matched request skips the
+// prerendered shell and waits for the metadata, which reads the cached article or topic, so the
+// list stays to crawlers and previewers rather than everyone (/.*/ would make every page,
+// the home page included, render per request).
+const htmlLimitedBots = new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|Googlebot|Mastodon`, "i");
+
 // The app uses none of these browser features, so no page or embedded frame may ask for them.
 const permissionsPolicy = [
   "camera=()",
@@ -37,6 +51,7 @@ export default function nextConfig(phase: string): NextConfig {
     cacheComponents: true,
     partialPrefetching: true,
     output: "standalone",
+    htmlLimitedBots,
 
     // Next.js replaces process.env.KB_* in the app code with these values at build time.
     // Only lib/build-info.ts, which is server-only, reads them, so they stay out of the
