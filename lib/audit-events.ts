@@ -3,6 +3,7 @@
 // server code that writes events and the admin page that shows them, so it must stay free of
 // server-only imports. lib/admin/audit.ts writes events; lib/data/audit-log.ts reads them.
 
+import { duplicateSourceLabel } from "@/lib/admin/article-duplicate";
 import { roleLabel } from "@/lib/admin/roles";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { formatSiteTime, shortDate } from "@/lib/date-format";
@@ -42,6 +43,7 @@ export type AuditEntityType = (typeof auditEntityTypes)[number];
  */
 export const auditActions = {
   "article.created": { entity: "article", label: "Article created" },
+  "article.duplicated": { entity: "article", label: "Article duplicated" },
   "article.draft_saved": { entity: "article", label: "Draft saved" },
   "article.published": { entity: "article", label: "Article published" },
   "article.unpublished": { entity: "article", label: "Article unpublished" },
@@ -405,6 +407,14 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
         summary: details.published === true ? `Created and published ${name}` : `Created ${name} as a draft`,
         detail: null,
       };
+    case "article.duplicated": {
+      // The copy is the event's article; the original is named in the details, with its title then.
+      const from = quoted(details.sourceTitle) || quoted(details.sourceSlug) || "another article";
+      const what = details.copied === "working-draft" || details.copied === "published" || details.copied === "draft"
+        ? duplicateSourceLabel(details.copied) : "the article";
+      const where = typeof details.sourceSlug === "string" && details.sourceSlug ? ` The original’s URL slug is ${details.sourceSlug}.` : "";
+      return { summary: `Created ${name} as a draft copy of ${from}`, detail: `Copied ${what}.${where}` };
+    }
     case "article.draft_saved": {
       const saves = repeatCount > 1 ? ` (${plural(repeatCount, "save")})` : "";
       const draft = details.workingDraft === true ? "a working draft of" : "draft";

@@ -19,6 +19,7 @@ const actions = vi.hoisted(() => ({
   discardWorkingDraft: vi.fn<Action>(),
   restoreArticleRevision: vi.fn<Action>(),
   trashArticle: vi.fn<Action>(),
+  duplicateArticle: vi.fn<Action>(),
 }));
 const requestActions = vi.hoisted(() => ({
   withdrawReviewRequest: vi.fn<Action>(),

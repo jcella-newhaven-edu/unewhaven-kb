@@ -227,6 +227,15 @@ describe("describeAuditEvent", () => {
       .toBe("Saved a working draft of “VPN setup”");
     expect(describe_("article.created", { published: true }).summary).toBe("Created and published “VPN setup”");
     expect(describe_("article.created", { published: false }).summary).toBe("Created “VPN setup” as a draft");
+    expect(describe_("article.duplicated", { sourceSlug: "vpn", sourceTitle: "VPN", copied: "working-draft" }, "VPN setup (copy)"))
+      .toEqual({
+        summary: "Created “VPN setup (copy)” as a draft copy of “VPN”",
+        detail: "Copied the working draft. The original’s URL slug is vpn.",
+      });
+    expect(describe_("article.duplicated", { sourceSlug: "vpn", copied: "published" }, "VPN (copy)").detail)
+      .toBe("Copied the published version. The original’s URL slug is vpn.");
+    expect(describe_("article.duplicated", {}, "VPN (copy)"))
+      .toEqual({ summary: "Created “VPN (copy)” as a draft copy of another article", detail: "Copied the article." });
     expect(describe_("article.topics_changed", { topics: { from: ["it"], to: ["network", "it"] } }).summary)
       .toBe("Changed the topics of “VPN setup” from it to network, it");
     expect(describe_("article.revision_restored", { revisionId: "12", workingDraft: true, changed: [] }).summary)

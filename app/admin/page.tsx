@@ -20,6 +20,7 @@ import { articleSortValues, hasMyReviews, myReviewCount, opensOnMyReviews, type 
 import { articleStatuses, matchesStatus, statusCounts, type ArticleStatus } from "./article-status-filters";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "./shell";
 import { adminStyles, adminTable } from "./admin-styles";
+import DuplicateArticle from "./articles/duplicate-article";
 import { MoveToTrash } from "./articles/move-to-trash";
 import MarkReviewed from "./articles/mark-reviewed";
 import { LastReviewedCell } from "./last-reviewed";
@@ -282,7 +283,8 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                         {visibleColumns.map((column) => (
                           <SortHeader key={column.key} column={column} active={sort} href={sortHref(nextSort(column, sort))} className={column.className} />
                         ))}
-                        <th scope="col" className={`${adminTable.column} w-36`}>Actions</th>
+                        {/* Wide enough for an administrator's four icon actions on one line. */}
+                        <th scope="col" className={`${adminTable.column} w-46`}>Actions</th>
                       </tr>
                     </thead>
                     <tbody className={adminTable.body}>
@@ -345,6 +347,15 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                     returnQuery={returnQuery}
                                   />
                                 )}
+                                <DuplicateArticle
+                                  compact
+                                  slug={article.slug}
+                                  title={article.title}
+                                  sourceTitle={article.workingDraftTitle ?? article.title}
+                                  published={article.published}
+                                  updatedToken={article.updatedToken}
+                                  draftToken={article.workingDraftToken ?? ""}
+                                />
                                 {showAttribution && (
                                   <MoveToTrash compact slug={article.slug} title={article.title} updatedToken={article.updatedToken} draftToken={article.workingDraftToken ?? ""} />
                                 )}

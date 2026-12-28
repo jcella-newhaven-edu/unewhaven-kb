@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminArticleSummary } from "@/lib/admin/articles";
@@ -19,7 +20,7 @@ vi.mock("@/lib/data/article-feedback", async (importOriginal) => ({
   listArticleFeedback: async () => ({ articles: [], leastHelpful: [] }),
 }));
 vi.mock("@/lib/admin/review-actions", () => ({ markArticleReviewed: vi.fn() }));
-vi.mock("@/lib/admin/article-actions", () => ({ trashArticle: vi.fn() }));
+vi.mock("@/lib/admin/article-actions", () => ({ trashArticle: vi.fn(), duplicateArticle: vi.fn() }));
 vi.mock("@/app/admin/shell", () => ({
   AdminPage: ({ children }: { children: ReactNode }) => children,
   AdminGate: () => null,
@@ -236,5 +237,31 @@ describe("the Articles dashboard's Last reviewed column", () => {
     const { container } = await renderDashboard({}, pat);
     const cells = [...container.querySelectorAll<HTMLElement>('td[data-label="Last reviewed"]')].map((cell) => cell.textContent);
     expect(cells).toEqual(["Dec 20, 2026", "Not reviewed yet", "Mar 1, 2025"]);
+  });
+});
+
+describe("the Articles dashboard's Duplicate row action", () => {
+  beforeEach(() => {
+    data.articles = [
+      article("live"),
+      article("drafted", { workingDraftUpdated: new Date("2026-12-02T15:00:00Z"), workingDraftToken: "2026-12-02T15:00:00.000000Z", workingDraftTitle: "Drafted title" }),
+    ];
+  });
+
+  it.each([["student workers", sam], ["editors", pat], ["administrators", alex]])("is offered to %s on every row", async (_name, session) => {
+    await renderDashboard({ owner: "all" }, session);
+    expect(screen.getAllByRole("button", { name: /^Duplicate / }).map((button) => button.getAttribute("aria-label")))
+      .toEqual(["Duplicate Article live", "Duplicate Article drafted"]);
+  });
+
+  it("copies the working draft when there is one, naming the copy after its title", async () => {
+    const user = userEvent.setup();
+    await renderDashboard({ owner: "all" }, sam);
+
+    await user.click(screen.getByRole("button", { name: "Duplicate Article drafted" }));
+    const dialog = await waitFor(() => screen.getByRole("alertdialog", { name: "Duplicate this article?" }));
+    expect(dialog.textContent).toContain("This copies the working draft of Article drafted into a new private draft called Drafted title (copy)");
+    expect((dialog.querySelector("input[name=draftToken]") as HTMLInputElement).value).toBe("2026-12-02T15:00:00.000000Z");
+    expect(await axeViolations(dialog)).toEqual([]);
   });
 });

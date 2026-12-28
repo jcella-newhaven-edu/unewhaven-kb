@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createArticle,
   discardWorkingDraft,
+  duplicateArticle,
   restoreArticleRevision,
   trashArticle,
   unpublishArticle,
@@ -792,6 +793,29 @@ describe("listActivity", () => {
 
     const reused = await listActivity(parseActivityFilters({ article: original }));
     expect(reused.events.map(({ action, entityLabel }) => [action, entityLabel])).toEqual([["article.created", "Second"]]);
+  });
+
+  it("starts a copy's activity at its Duplicate, leaving out an earlier article that used its slug", async () => {
+    await signInAs("editor");
+    const topicSlug = await createTopic();
+    const source = uniqueSlug("source");
+    await run(createArticle({}, formOf({ slug: source, title: "Source", summary: "", topicSlug, published: "false", body: body("One") })));
+    // A draft takes the copy's slug, then moves away from it, which frees it.
+    await run(createArticle({}, formOf({ slug: `${source}-copy`, title: "Earlier", summary: "", topicSlug, published: "false", body: body("Two") })));
+    await run(updateArticle({}, await editForm(`${source}-copy`, topicSlug, { slug: uniqueSlug("moved"), intent: "apply", published: "false" })));
+    const [tokens] = await queryRows<{ updatedToken: string }>(
+      `SELECT to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken" FROM articles WHERE slug = $1`,
+      [source],
+    );
+    expect(await run(duplicateArticle({}, formOf({ slug: source, updatedToken: tokens.updatedToken, draftToken: "" }))))
+      .toEqual({ redirectedTo: `/admin/articles/${source}-copy?saved=duplicated` });
+
+    await signInAs("admin");
+    const copy = await listActivity(parseActivityFilters({ article: `${source}-copy` }));
+    expect(copy.events.map(({ action, entityLabel, href }) => [action, entityLabel, href])).toEqual([
+      ["article.duplicated", "Source (copy)", `/admin/articles/${source}-copy`],
+    ]);
+    expect(describeAuditEvent(copy.events[0]).summary).toBe("Created “Source (copy)” as a draft copy of “Source”");
   });
 
   it("doesn't link a permanently deleted article's events to a new article with the same slug", async () => {

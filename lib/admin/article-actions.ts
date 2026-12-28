@@ -1,5 +1,6 @@
 "use server";
 
+import { isDeepStrictEqual } from "node:util";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { JSONContent } from "@tiptap/core";
@@ -25,6 +26,7 @@ import {
   type AuditActor,
 } from "@/lib/admin/audit";
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { duplicateSlugCandidates, duplicateSource, duplicateTitle } from "@/lib/admin/article-duplicate";
 import { canPublish } from "@/lib/admin/roles";
 import { lockArticleImages, missingImageError } from "@/lib/admin/image-cleanup";
 import {
@@ -680,6 +682,102 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
   } catch (error) {
     log("error", "Article revision restore failed.", { error });
     return { error: "The revision could not be restored. Try again." };
+  }
+  return finishChange(change);
+}
+
+/**
+ * Copies an article into a new private draft called "<title> (copy)", at the first free URL of
+ * `<slug>-copy`, `<slug>-copy-2` and so on, and opens it in the editor. The copy takes the title,
+ * summary, topics and body of the working draft if there is one, else of the article itself, which
+ * the form's tokens pin to what the dialog described. It starts its own history: the review owner,
+ * due date and last review, any review request, the revisions, old URLs, feedback and audit events
+ * stay with the source. Uploaded images are shared by ID, as they are between revisions. Anyone who
+ * can create articles may duplicate one, student workers included, since the copy is never
+ * published.
+ */
+export async function duplicateArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
+  const session = await readAdminSession();
+  if (session === undefined) return sessionUnavailable;
+  if (!session) return signIn;
+
+  const version = validateArticleEditVersion(form, "slug");
+  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
+  const { slug: sourceSlug, updatedToken, draftToken } = version.data;
+  let change: Change;
+  try {
+    change = await withTransaction(async (client) => {
+      // Topics lock before the slug namespace and the article, as in every other article change, so
+      // read which topics the copy needs first. The token checks below catch a save in between.
+      const { rows: [peek] } = await client.query<{ topicSlugs: string[] }>(
+        `SELECT COALESCE(d.topic_slugs, ARRAY(
+                  SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
+                  ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug
+                )) AS "topicSlugs"
+         FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
+        [sourceSlug],
+      );
+      if (!peek) return { failure: { error: staleArticle } };
+      if (await lockSelectedTopics(client, peek.topicSlugs)) {
+        return { failure: { error: "This article refers to a topic that has been removed. Reload the page before trying again." } };
+      }
+      await client.query("SELECT lock_article_slug_namespace()");
+      const prior = await readLockedArticle(client, sourceSlug, updatedToken);
+      if (prior === "trashed") return { failure: inTrash };
+      if (!prior) return { failure: { error: staleArticle } };
+      const draft = await readWorkingDraft(client, sourceSlug);
+      if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+      const source = draft ?? prior;
+      if (!isDeepStrictEqual(source.topicSlugs, peek.topicSlugs)) return { failure: { error: staleArticle } };
+      if (await hasMissingImage(client, source.body)) {
+        return { failure: { error: "This article uses an uploaded image that is no longer available. Remove it from the article, then duplicate it again." } };
+      }
+
+      const { rows: [free] } = await client.query<{ slug: string }>(
+        `SELECT c.slug FROM unnest($1::text[]) WITH ORDINALITY AS c(slug, n)
+         WHERE NOT EXISTS (SELECT 1 FROM articles a WHERE a.slug = c.slug)
+           AND NOT EXISTS (SELECT 1 FROM article_slug_redirects r WHERE r.old_slug = c.slug)
+         ORDER BY c.n LIMIT 1`,
+        [duplicateSlugCandidates(sourceSlug)],
+      );
+      if (!free) {
+        return { failure: { error: "Too many copies of this article already use its URL. Rename or remove some of them, then try again." } };
+      }
+      const copy: ArticleSnapshot = {
+        slug: free.slug,
+        title: duplicateTitle(source.title),
+        summary: source.summary,
+        topicSlug: source.topicSlug,
+        topicSlugs: source.topicSlugs,
+        body: source.body,
+        bodyText: source.bodyText,
+      };
+      const result = await client.query(
+        `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, updated, author_id, last_editor_id)
+         VALUES ($1, $2, $3, $4, false, $5::jsonb, $6, statement_timestamp(), $7, $7)
+         ON CONFLICT (slug) DO NOTHING`,
+        [copy.slug, copy.title, copy.summary, copy.topicSlug, JSON.stringify(copy.body), copy.bodyText, session.id],
+      );
+      if (result.rowCount !== 1) return { failure: saveFailed };
+      await saveTopicMemberships(client, copy.slug, copy.topicSlugs);
+      const revisionId = await recordRevision(client, copy.slug, copy, "draft", session.id);
+      await recordAudit(client, auditActor(session), {
+        action: "article.duplicated",
+        entityId: copy.slug,
+        entityLabel: copy.title,
+        details: {
+          sourceSlug,
+          sourceTitle: prior.title,
+          copied: duplicateSource({ published: prior.published, hasWorkingDraft: draft !== null }),
+          topics: articleTopicList(copy),
+          revisionId,
+        },
+      });
+      return { slug: copy.slug, notice: "duplicated" };
+    });
+  } catch (error) {
+    log("error", "Article duplicate failed.", { error });
+    return { error: "The article could not be duplicated. Try again." };
   }
   return finishChange(change);
 }

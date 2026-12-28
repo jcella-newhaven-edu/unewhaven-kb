@@ -24,6 +24,8 @@ export type AdminArticle = Article & {
   lastReviewerName: string | null;
   workingDraftUpdated: Date | null;
   workingDraftToken: string | null;
+  /** The working draft's title, which Duplicate names the copy after. */
+  workingDraftTitle: string | null;
   workingDraftEditorName: string | null;
   workingDraftEditorId: string | null;
   /**
@@ -76,7 +78,7 @@ const fields = `
   to_char(a.review_due_on, 'YYYY-MM-DD') AS "reviewDueOn",
   a.review_version::text AS "reviewToken", a.last_reviewed_at AS "lastReviewedAt",
   reviewer.display_name AS "lastReviewerName",
-  draft.updated AS "workingDraftUpdated", ${draftToken} AS "workingDraftToken",
+  draft.updated AS "workingDraftUpdated", ${draftToken} AS "workingDraftToken", draft.title AS "workingDraftTitle",
   draft_editor.display_name AS "workingDraftEditorName", draft_editor.id AS "workingDraftEditorId",
   COALESCE(draft.sole_editor_id = $1, false) AS "workingDraftMine",
   review.submitted_at AS "reviewSubmittedAt", submitter.display_name AS "reviewSubmitterName",

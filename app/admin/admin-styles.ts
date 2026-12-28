@@ -54,8 +54,8 @@ export const adminStyles = {
   // Every button at the end of an admin table row shares one outlined style: a 1px edge in
   // --kb-control-line (at least 3:1 on the row, the hover tint and the table header, in both themes),
   // heading-coloured icon and text (at least 12:1), no fill and a tint on hover. 32px tall, 44px on
-  // phone cards. Add rowActionIcon for the frequent icon-only actions (Edit, Mark reviewed, Move to
-  // trash, Delete topic), which also need a RowActionTooltip so the name shows on hover, or
+  // phone cards. Add rowActionIcon for the frequent icon-only actions (Edit, Mark reviewed, Duplicate,
+  // Move to trash, Delete topic), which also need a RowActionTooltip so the name shows on hover, or
   // rowActionText for the rarer ones with a label (End now, Delete alert, Restore, Delete
   // permanently). Pair with a HeroUI outline Button or with rowActionLinkFocus on a link. Danger
   // actions turn red only on hover and focus (red text on the row would pass, but a table full of

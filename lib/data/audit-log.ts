@@ -71,7 +71,8 @@ function nextDay(date: string) {
  * through its URL slug changes to its creation. An event recorded under a slug counts as this
  * article's only within that slug's span, so a slug reused by another article after a rename or
  * deletion doesn't mix the two histories. Articles created by an import or before the audit log
- * have no creation event, so their earliest name has no start.
+ * have no creation event, so their earliest name has no start. A copy made with Duplicate is
+ * created by its article.duplicated event.
  */
 const articleNames = (slug: string) => `names AS (
   SELECT start.slug, 'infinity'::timestamptz AS until, boundary.occurred_at AS since,
@@ -80,7 +81,7 @@ const articleNames = (slug: string) => `names AS (
   LEFT JOIN LATERAL (
     SELECT occurred_at, action, details->'slug'->>'from' AS from_slug FROM audit_events
     WHERE entity_type = 'article' AND entity_id = start.slug
-      AND action IN ('article.created', 'article.slug_changed')
+      AND action IN ('article.created', 'article.duplicated', 'article.slug_changed')
     ORDER BY occurred_at DESC, id DESC LIMIT 1
   ) boundary ON true
   UNION ALL
@@ -89,7 +90,7 @@ const articleNames = (slug: string) => `names AS (
   LEFT JOIN LATERAL (
     SELECT occurred_at, action, details->'slug'->>'from' AS from_slug FROM audit_events
     WHERE entity_type = 'article' AND entity_id = n.from_slug AND occurred_at < n.since
-      AND action IN ('article.created', 'article.slug_changed')
+      AND action IN ('article.created', 'article.duplicated', 'article.slug_changed')
     ORDER BY occurred_at DESC, id DESC LIMIT 1
   ) boundary ON true
   WHERE n.boundary = 'article.slug_changed' AND n.from_slug IS NOT NULL AND n.depth < 20

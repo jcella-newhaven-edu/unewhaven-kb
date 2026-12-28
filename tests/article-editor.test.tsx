@@ -19,6 +19,7 @@ const actions = vi.hoisted(() => ({
   discardWorkingDraft: vi.fn<ArticleAction>(),
   restoreArticleRevision: vi.fn<ArticleAction>(),
   trashArticle: vi.fn<ArticleAction>(),
+  duplicateArticle: vi.fn<ArticleAction>(),
 }));
 const router = vi.hoisted(() => ({
   push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn(),
@@ -875,5 +876,124 @@ describe("AdminArticleForm", () => {
 
     expect(screen.getByRole("status").textContent).toBe(notice);
   });
-});
 
+  describe("templates", () => {
+    function templates() {
+      return screen.getByRole("group", { name: "Start from a template" });
+    }
+
+    function templateButton(name: string) {
+      return within(templates()).getByRole("button", { name });
+    }
+
+    it("offers templates for a new article, starting on Blank, and fills the body with the one chosen", async () => {
+      actions.createArticle.mockResolvedValue({ error: "Stop here." });
+      const user = userEvent.setup();
+      const { container } = renderForm();
+      await bodyEditor();
+
+      expect(within(templates()).getAllByRole("button").map((button) => button.textContent))
+        .toEqual(["Blank", "How-to", "Troubleshooting", "Known issue", "FAQ"]);
+      expect(templateButton("Blank").getAttribute("aria-pressed")).toBe("true");
+      await user.click(templateButton("How-to"));
+
+      expect(templateButton("How-to").getAttribute("aria-pressed")).toBe("true");
+      expect(templateButton("Blank").getAttribute("aria-pressed")).toBe("false");
+      const body = await bodyEditor();
+      expect([...body.querySelectorAll("h2")].map((heading) => heading.textContent))
+        .toEqual(["Before you start", "Steps", "If it didn’t work"]);
+      // Placeholder text alone isn't an unsaved change.
+      expect(unloadIsBlocked()).toBe(false);
+      expect(await axeViolations(container)).toEqual([]);
+
+      await user.click(templateButton("FAQ"));
+      expect(body.querySelectorAll("h2")).toHaveLength(0);
+      expect([...body.querySelectorAll("input")].map((input) => input.value)).toEqual(["Question one?", "Question two?", "Question three?"]);
+
+      await user.click(saveButton());
+      await screen.findByText("Stop here.");
+      const sent = String(actions.createArticle.mock.lastCall![1].get("body"));
+      expect(sent).toContain('"type":"articleAccordion"');
+      expect(sent).toContain('"title":"Question two?"');
+    });
+
+    it("stops offering templates once the body is edited, so typed work is never replaced, until it is cleared", async () => {
+      renderForm();
+      const body = await bodyEditor();
+      const editor = (body as HTMLElement & { editor: Editor }).editor;
+      await userEvent.setup().click(templateButton("Troubleshooting"));
+
+      act(() => { editor.chain().focus("end").insertContent("My own words.").run(); });
+      await waitFor(() => expect(templateButton("Blank").hasAttribute("disabled")).toBe(true));
+      expect(templates().textContent).toContain("To choose a template, clear the article body first.");
+      expect(templateButton("Troubleshooting").getAttribute("aria-pressed")).toBe("true");
+      expect(unloadIsBlocked()).toBe(true);
+
+      act(() => { editor.commands.clearContent(true); });
+      await waitFor(() => expect(templateButton("Blank").getAttribute("aria-pressed")).toBe("true"));
+      expect(templateButton("How-to").hasAttribute("disabled")).toBe(false);
+    });
+
+    it("isn't offered when editing an existing article", async () => {
+      renderForm(vpnArticle);
+      await bodyEditor();
+      expect(screen.queryByRole("group", { name: "Start from a template" })).toBeNull();
+    });
+  });
+
+  describe("Duplicate", () => {
+    const draftUpdated = "2026-12-02T10:00:00.000000Z";
+    const withWorkingDraft: Article = {
+      ...vpnArticle,
+      published: true,
+      workingDraft: { ...vpnArticle, title: "VPN on a phone", bodyText: "", updated: new Date("2026-12-02T10:00:00Z"), updatedToken: draftUpdated },
+    };
+
+    it.each([
+      ["the saved draft", vpnArticle, "", "Connect to the VPN (copy)"],
+      ["the published version", { ...vpnArticle, published: true }, "", "Connect to the VPN (copy)"],
+      ["the working draft", withWorkingDraft, draftUpdated, "VPN on a phone (copy)"],
+    ] as const)("says it copies %s, names the copy, and sends the version it described", async (source, article, draftToken, copy) => {
+      actions.duplicateArticle.mockResolvedValue({ error: "Stop here." });
+      const user = userEvent.setup();
+      renderForm(article, undefined, "student_worker");
+      await bodyEditor();
+
+      await user.click(within(publication()).getByRole("button", { name: "Duplicate" }));
+      const dialog = await waitFor(() => screen.getByRole("alertdialog", { name: "Duplicate this article?" }));
+      expect(dialog.textContent).toContain(`This copies ${source} of`);
+      expect(dialog.textContent).toContain(`called ${copy}`);
+      expect(dialog.textContent).toContain("Its review owner and due date start empty.");
+      expect(dialog.textContent).not.toContain("unsaved edits");
+      expect(await axeViolations(dialog)).toEqual([]);
+
+      await user.click(within(dialog).getByRole("button", { name: "Duplicate" }));
+      expect(await within(dialog).findByText("Stop here.")).toBeTruthy();
+      const form = actions.duplicateArticle.mock.lastCall![1];
+      expect(Object.fromEntries(form)).toEqual({ slug: "vpn", updatedToken: vpnArticle.updatedToken, draftToken });
+    });
+
+    it("warns that unsaved edits aren't copied", async () => {
+      const user = userEvent.setup();
+      renderForm(vpnArticle);
+      await bodyEditor();
+      await user.type(screen.getByRole("textbox", { name: "Title" }), " now");
+
+      await user.click(within(publication()).getByRole("button", { name: "Duplicate" }));
+      const dialog = await waitFor(() => screen.getByRole("alertdialog"));
+      expect(dialog.textContent).toContain("Your unsaved edits aren’t copied");
+    });
+
+    it("isn't offered for a new article, and shows a notice when the copy opens", async () => {
+      const { unmount } = renderForm();
+      await bodyEditor();
+      expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+      unmount();
+
+      renderForm({ ...vpnArticle, title: "Connect to the VPN (copy)", slug: "vpn-copy" }, "duplicated");
+      await bodyEditor();
+      expect(screen.getByRole("status").textContent)
+        .toBe("Copy created as a private draft. Check its title, URL slug and content before it goes live.");
+    });
+  });
+});

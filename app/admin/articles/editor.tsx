@@ -5,10 +5,12 @@ import type { JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, TextField } from "@heroui/react";
+import { CheckIcon } from "@heroicons/react/16/solid";
 import Link from "next/link";
 import { find } from "linkifyjs";
 import { createArticle, updateArticle } from "@/lib/admin/article-actions";
 import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/articles";
+import { articleTemplate, articleTemplates, type ArticleTemplateId } from "@/lib/admin/article-templates";
 import { isAwaitingReview } from "@/lib/admin/review-request";
 import { canPublish, type AdminRole } from "@/lib/admin/roles";
 import { articleTableExtensions } from "./editor-extensions";
@@ -23,6 +25,7 @@ import AutoGrowTextArea, { toSingleLine } from "../auto-grow-text-area";
 import { adminStyles as styles } from "../admin-styles";
 import DiscardDraft from "./discard-draft";
 import DraftPreview from "./draft-preview";
+import DuplicateArticle from "./duplicate-article";
 import {
   EditorArticleAccordion,
   EditorArticleAccordionItem,
@@ -60,6 +63,7 @@ const saveMessages = new Map([
   ["submitted", "Submitted for review."],
   ["withdrawn", "Submission withdrawn."],
   ["returned", "Returned with your note."],
+  ["duplicated", "Copy created as a private draft. Check its title, URL slug and content before it goes live."],
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
@@ -194,6 +198,9 @@ export default function AdminArticleForm({
   const [initialBody] = useState(() => editorContent(editable));
   const originalDocument = useRef<Editor["state"]["doc"] | null>(null);
   const [bodyChanged, setBodyChanged] = useState(false);
+  // The template a new article's body was last set to. Choosing one replaces the body, so it's
+  // offered only while the body is untouched since then, or empty.
+  const [templateId, setTemplateId] = useState<ArticleTemplateId>("blank");
   const editor = useEditor({
     extensions,
     content: initialBody,
@@ -264,6 +271,16 @@ export default function AdminArticleForm({
     observer.observe(save);
     return () => observer.disconnect();
   }, []);
+
+  function applyTemplate(id: ArticleTemplateId) {
+    if (!editor) return;
+    editor.commands.setContent(withTrailingParagraph(articleTemplate(id).body));
+    // Placeholder text isn't anyone's work, so a body that is still just the template doesn't
+    // count as an unsaved change, and another template can replace it.
+    originalDocument.current = editor.state.doc;
+    setBodyChanged(false);
+    setTemplateId(id);
+  }
 
   const errors = result.fieldErrors ?? {};
   const saveError = result.error || (Object.keys(errors).length ? "Review the highlighted fields." : undefined);
@@ -386,6 +403,16 @@ export default function AdminArticleForm({
             onImageRequestDone={() => setImageRequest(null)}
             onUploadChange={changeUploading}
             uploadNotice={imagesIgnored ? { id: imagesIgnored, message: imageIgnoredMessage } : undefined}
+            templates={article ? undefined : (
+              <TemplatePicker
+                // A body emptied by hand is blank again, whatever template it started from.
+                current={bodyChanged && editor?.isEmpty ? "blank" : templateId}
+                // An untouched template, or a body emptied by hand, can be replaced without losing work.
+                replaceable={!bodyChanged || !!editor?.isEmpty}
+                disabled={!editor || saving || uploading}
+                onChoose={applyTemplate}
+              />
+            )}
           />
         </div>
 
@@ -458,9 +485,19 @@ export default function AdminArticleForm({
               />
               <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
             </div>
-            {(canDiscard || canUnpublish) && (
+            {article && (
               <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
-                {article && workingDraft && canDiscard && (
+                <DuplicateArticle
+                  slug={article.slug}
+                  title={article.title}
+                  sourceTitle={editable?.title}
+                  published={article.published}
+                  updatedToken={article.updatedToken}
+                  draftToken={workingDraft?.updatedToken ?? ""}
+                  hasUnsavedChanges={hasUnsavedChanges}
+                  disabled={saving || uploading}
+                />
+                {workingDraft && canDiscard && (
                   <DiscardDraft
                     slug={article.slug}
                     title={article.title}
@@ -688,6 +725,7 @@ function BodyField({
   onImageRequestDone,
   onUploadChange,
   uploadNotice,
+  templates,
 }: {
   editor: Editor | null;
   labelId: string;
@@ -696,6 +734,8 @@ function BodyField({
   onImageRequestDone: () => void;
   onUploadChange: (uploading: boolean) => void;
   uploadNotice?: UploadNotice;
+  /** The template picker, for a new article. */
+  templates?: ReactNode;
 }) {
   const helpId = `${labelId}-help`;
   const errorId = `${labelId}-error`;
@@ -713,6 +753,7 @@ function BodyField({
       <p id={helpId} className={fieldHint}>
         Use headings for sections and lists for steps. Paste or drop a screenshot to add it with alt text.
       </p>
+      {templates}
       <div className={`${styles.editor} bg-background`}>
         {editor ? (
           <>
@@ -728,6 +769,52 @@ function BodyField({
         ) : <p className={styles.editorLoading} role="status">Loading editor…</p>}
       </div>
       {error && <AdminFeedback id={errorId} status="danger">{error}</AdminFeedback>}
+    </div>
+  );
+}
+
+/**
+ * A new article's choice of starting structure. Each button replaces the body with that template's
+ * headings and placeholder text, and shows it pressed with a fill, bold text and a tick. Once the
+ * body has been edited the buttons are disabled, so typed work is never replaced, and the hint says
+ * how to choose again.
+ */
+function TemplatePicker({ current, replaceable, disabled, onChoose }: {
+  current: ArticleTemplateId;
+  /** Whether the body is still the template, or empty, so choosing another loses no work. */
+  replaceable: boolean;
+  disabled: boolean;
+  onChoose: (id: ArticleTemplateId) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="grid gap-1.5" role="group" aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`}>
+      <span id={`${id}-label`} className="text-sm font-[650] text-kb-heading">Start from a template</span>
+      <div className="flex flex-wrap gap-1.5">
+        {articleTemplates.map((template) => {
+          const pressed = template.id === current;
+          return (
+            <Button
+              key={template.id}
+              type="button"
+              size="sm"
+              variant={pressed ? "secondary" : "outline"}
+              aria-pressed={pressed}
+              isDisabled={disabled || !replaceable}
+              className={`max-[52rem]:h-11 ${pressed ? "font-bold" : "font-medium"}`}
+              onPress={() => onChoose(template.id)}
+            >
+              {pressed && <CheckIcon aria-hidden="true" className="size-4" />}
+              {template.label}
+            </Button>
+          );
+        })}
+      </div>
+      <p id={`${id}-hint`} className={fieldHint}>
+        {replaceable
+          ? "A template adds headings and placeholder text to the body for you to replace."
+          : "To choose a template, clear the article body first. Templates replace the whole body."}
+      </p>
     </div>
   );
 }
