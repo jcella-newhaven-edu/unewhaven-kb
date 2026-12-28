@@ -57,7 +57,8 @@ export default function nextConfig(phase: string): NextConfig {
           // tags, and keeps form posts on this site: the only plain form posts to the same-origin
           // sign-out route, which redirects to /admin, and server actions post to the page itself.
           // Sign-in is a link, not a form. No script-src yet: the static shell is built without a
-          // nonce, so the policy would need hashes or dynamic rendering.
+          // nonce, so the policy would need hashes or dynamic rendering. Articles' JSON-LD
+          // (components/JsonLd.tsx) is a data block browsers never run, so a script-src won't affect it.
           source: "/:path*",
           headers: [
             { key: "Content-Security-Policy", value: sitePolicy },

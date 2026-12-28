@@ -2,9 +2,10 @@ import { Suspense, isValidElement, type ReactElement, type ReactNode } from "rea
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import GettingStartedGroupPage, { generateMetadata } from "@/app/getting-started/[slug]/page";
-import GettingStartedIndex, { metadata } from "@/app/getting-started/page";
+import GettingStartedIndex, { generateMetadata as indexMetadata } from "@/app/getting-started/page";
 import { getGettingStartedGroups, getGettingStartedPage, type GettingStartedPage } from "@/lib/data/getting-started";
 import { axeViolations } from "./axe";
+import { parentMetadata, shareImage, siteOpenGraph } from "./link-preview-parent";
 
 vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
 vi.mock("@/lib/data/getting-started", () => ({ getGettingStartedGroups: vi.fn(), getGettingStartedPage: vi.fn() }));
@@ -72,8 +73,14 @@ const breadcrumb = () => within(screen.getByRole("navigation", { name: "Breadcru
   .map((item) => item.textContent);
 
 describe("the Getting started page", () => {
-  it("is titled and describes itself generically", () => {
-    expect(metadata).toEqual({ title: "Getting started", description: "Guides for your first days at the University, by group." });
+  it("is titled and describes itself generically, with its canonical address and link preview", async () => {
+    const description = "Guides for your first days at the University, by group.";
+    expect(await indexMetadata({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }, parentMetadata())).toEqual({
+      title: "Getting started",
+      description,
+      alternates: { canonical: "/getting-started" },
+      openGraph: { ...siteOpenGraph, images: [shareImage], url: "/getting-started", title: "Getting started", description },
+    });
   });
 
   it("shows one card per group in order: a link to another site marked as such, and a page here with its guide count", async () => {
@@ -137,17 +144,29 @@ describe("a group's getting started page", () => {
   });
 
   it("is titled after the group, with the intro's first paragraph as its description", async () => {
-    const metadataFor = (slug: string) => generateMetadata({ params: Promise.resolve({ slug }), searchParams: Promise.resolve({}) });
+    const metadataFor = (slug: string) =>
+      generateMetadata({ params: Promise.resolve({ slug }), searchParams: Promise.resolve({}) }, parentMetadata());
     expect(await metadataFor("faculty-and-staff")).toEqual({
       title: "Getting started: Faculty and staff",
       description: "Placeholder intro for the first paragraph.",
+      alternates: { canonical: "/getting-started/faculty-and-staff" },
+      openGraph: {
+        ...siteOpenGraph,
+        images: [shareImage],
+        url: "/getting-started/faculty-and-staff",
+        title: "Getting started: Faculty and staff",
+        description: "Placeholder intro for the first paragraph.",
+      },
     });
     vi.mocked(getGettingStartedPage).mockResolvedValue({ ...facultyPage, intro: `${"word ".repeat(60)}end` });
     const long = await metadataFor("faculty-and-staff");
     expect(long.description!.length).toBeLessThanOrEqual(160);
     expect(String(long.description)).toMatch(/word…$/);
     vi.mocked(getGettingStartedPage).mockResolvedValue({ ...facultyPage, intro: "" });
-    expect(await metadataFor("faculty-and-staff")).toEqual({ title: "Getting started: Faculty and staff" });
+    const noIntro = await metadataFor("faculty-and-staff");
+    expect(noIntro).toMatchObject({ title: "Getting started: Faculty and staff", openGraph: { title: "Getting started: Faculty and staff" } });
+    expect(noIntro).not.toHaveProperty("description");
+    expect(noIntro.openGraph).not.toHaveProperty("description");
     vi.mocked(getGettingStartedPage).mockResolvedValue(null);
     expect(await metadataFor("missing")).toEqual({});
   });

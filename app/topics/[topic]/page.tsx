@@ -1,9 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getAllArticles } from "@/lib/data/articles";
 import { getTopics } from "@/lib/data/topics";
+import { topicHref } from "@/lib/browse-links";
+import { pagePreview } from "@/lib/link-previews";
 import { browseStyles as styles } from "../../browse-styles";
 import { groupGuides, selectionTrail, selectTopic } from "../guide-groups";
 import TopicBrowser from "../topic-browser";
@@ -17,9 +19,16 @@ async function chosenTrail(params: PageProps<"/topics/[topic]">["params"]) {
 }
 
 // Topics render at request time, so the build needs no database. proxy.ts sends a 404 for unknown topics.
-export async function generateMetadata({ params }: PageProps<"/topics/[topic]">): Promise<Metadata> {
+// A topic without a description of its own uses the site's, as its link preview does.
+export async function generateMetadata({ params }: PageProps<"/topics/[topic]">, parent: ResolvingMetadata): Promise<Metadata> {
   const topic = (await chosenTrail(params)).at(-1);
-  return topic ? { title: topic.title, ...(topic.description && { description: topic.description }) } : {};
+  if (!topic) return {};
+  const description = topic.description || undefined;
+  return {
+    title: topic.title,
+    ...(description && { description }),
+    ...await pagePreview(parent, { url: topicHref(topic.slug), title: topic.title, ...(description && { description }) }),
+  };
 }
 
 /**

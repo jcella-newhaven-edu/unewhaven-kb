@@ -12,6 +12,15 @@ export function siteUrl(path: string) {
   return new URL(path, SITE_ORIGIN).href;
 }
 
+/** The University's name as the header and footer write it. Link previews name it as the publisher. */
+export const UNIVERSITY_NAME = "University of New Haven";
+
+/**
+ * The site's name as the header shows it ("University of New Haven" over "Knowledge Base"). Link
+ * previews show it as the site a shared page comes from, and the share image shows it.
+ */
+export const SITE_NAME = `${UNIVERSITY_NAME} Knowledge Base`;
+
 /**
  * The site's description for search results and link previews, and the home page's intro line.
  * Pages with a description of their own, such as articles, use theirs instead.

@@ -25,6 +25,16 @@ describe("getArticle", () => {
     expect(cacheTag).toHaveBeenCalledWith("articles", `article:${slug}`);
   });
 
+  it("returns when the article was first published, for its structured data, or null when unknown", async () => {
+    const { slug } = await createArticle({ published: true });
+    expect(await getArticle(slug)).toMatchObject({ publishedAt: null });
+    const [{ publishedAt }] = await queryRows<{ publishedAt: Date }>(
+      `UPDATE articles SET published_at = updated - interval '1 day' WHERE slug = $1 RETURNING published_at AS "publishedAt"`,
+      [slug],
+    );
+    expect((await getArticle(slug))?.publishedAt).toEqual(publishedAt);
+  });
+
   it("caches an old slug's article like the current one", async () => {
     const { slug } = await createArticle({ published: true });
     const renamed = uniqueSlug("renamed");

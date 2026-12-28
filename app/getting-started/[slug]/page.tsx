@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +8,7 @@ import NeedMoreHelp from "@/components/NeedMoreHelp";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { getGettingStartedPage } from "@/lib/data/getting-started";
 import { gettingStartedHref, introParagraphs } from "@/lib/getting-started";
+import { pagePreview } from "@/lib/link-previews";
 import ArticleList from "../../article-list";
 import { browseStyles as styles } from "../../browse-styles";
 
@@ -21,12 +22,17 @@ function describe(intro: string) {
 }
 
 // Rendered at request time, so the build needs no database. proxy.ts sends a 404 for unknown pages.
-export async function generateMetadata({ params }: PageProps<"/getting-started/[slug]">): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps<"/getting-started/[slug]">, parent: ResolvingMetadata): Promise<Metadata> {
   await connection();
   const page = await getGettingStartedPage((await params).slug);
   if (!page) return {};
+  const title = `Getting started: ${page.title}`;
   const description = describe(page.intro);
-  return { title: `Getting started: ${page.title}`, ...(description && { description }) };
+  return {
+    title,
+    ...(description && { description }),
+    ...await pagePreview(parent, { url: gettingStartedHref(page.slug), title, ...(description && { description }) }),
+  };
 }
 
 /**

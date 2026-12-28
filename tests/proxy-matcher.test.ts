@@ -23,8 +23,8 @@ describe("proxy matcher", () => {
     expect(runsProxy("/articles?utm_source=newsletter")).toBe(false);
   });
 
-  it("leaves robots.txt and the sitemap alone, so they never get the proxy's not-found rewrite", () => {
-    for (const path of ["/robots.txt", "/sitemap.xml"]) {
+  it("leaves robots.txt, the sitemap and the share image alone, so they never get the proxy's not-found rewrite", () => {
+    for (const path of ["/robots.txt", "/sitemap.xml", "/opengraph-image"]) {
       expect(runsProxy(path), path).toBe(false);
       expect(runsProxy(`${path}?utm_source=crawler`), path).toBe(false);
     }

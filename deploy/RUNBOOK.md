@@ -83,6 +83,7 @@ If production uses Nginx Proxy Manager, it is a separate instance from dev's, so
 - Read [Open items](#open-items): production has **no backups** yet, and they must cover both volumes.
 - Set up uptime monitoring with Uptime Kuma and Teams alerts, following [monitoring/README.md](monitoring/README.md).
 - Put the client secret's expiry date in the team calendar.
+- Paste a guide's link into a Teams chat and check its preview card shows the guide's title, summary and the share image, which Teams fetches from `https://kb.newhaven.edu/opengraph-image` without signing in. Optionally run the guide's address through Google's [Rich Results Test](https://search.google.com/test/rich-results) to check its breadcrumb and article data. Previews only work once the site is reachable from the internet; see the README's [Link previews and structured data](../README.md#link-previews-and-structured-data).
 - Have the University's accessibility office sign off the accessibility statement (see [Open items](#open-items)).
 
 ## Routine deploy

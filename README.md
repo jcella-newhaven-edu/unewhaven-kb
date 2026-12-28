@@ -62,6 +62,21 @@ The app sends `Content-Security-Policy: frame-ancestors 'none'; object-src 'none
 
 To move content from another knowledge base, convert it to the JSON format in [Bulk import and export](#bulk-import-and-export) and import it from the admin area.
 
+### Link previews and structured data
+
+A link to a public page pasted into Teams, Outlook, Slack or a social site shows a preview card from the page's Open Graph and Twitter card tags. Every public page names the site as "University of New Haven Knowledge Base" (`SITE_NAME`, as the header shows it), with locale `en_US`, a `summary_large_image` Twitter card, and the share image. The image (`app/opengraph-image.tsx`, served at `/opengraph-image`) is a 1200 × 630 PNG with the header's book icon, the site's name, `SITE_DESCRIPTION` and `kb.newhaven.edu` on the home page hero's navy, built once by `next build` with no database. Its text is Geist Regular, which `next/og` bundles: the image renderer can't read the WOFF2 file in `app/fonts`. It has no logo, so there's nothing to keep in step with the University's branding.
+
+- **Articles:** type `article`, the article's title and summary, its URL, `article:modified_time` (its **Updated** time) and `article:published_time` (when it was first published, if that's recorded and not after the last update).
+- **Home page, topics and subtopics, Getting started and each group page:** the page's title and description (a topic without a description, and the home page, use `SITE_DESCRIPTION`) and its URL.
+- **Other public pages** (Topics, All guides, Search, the accessibility statement): the site's fields with the page's own title and description, and no URL.
+- **Admin pages:** no preview tags at all, and `noindex, nofollow` as before.
+
+Articles, topics, the home page and the Getting started pages also name their canonical address (`<link rel="canonical">`), always the current URL slug on `https://kb.newhaven.edu`, which is also the preview's URL. Preview URLs and the image address use `SITE_ORIGIN` on every stack, like the sitemap, so a link shared from dev previews with production's address and image. `lib/link-previews.ts` holds the shared fields and `pagePreview()`, which pages with their own preview use: Next.js replaces a parent's Open Graph fields whole instead of merging them, so `pagePreview()` adds the site's fields and carries the share image over.
+
+Each article page also has structured data for search engines: one `<script type="application/ld+json">` (`components/JsonLd.tsx`, built by `lib/structured-data.ts`) with a schema.org `BreadcrumbList` matching the page's breadcrumb (Home, the topic, the subtopic if any, then the article) and a `TechArticle` with the title, summary, URL, `dateModified`, `datePublished` when known, and the University as publisher. The JSON escapes `<`, `>` and `&`, so a title such as `</script>` can't end the element. The browser never runs it, so the Content-Security-Policy's script rules don't apply to it: it works with today's policy, which has no `script-src`, and would keep working, without a nonce, if a nonce-based `script-src` were added. Check a page with Google's [Rich Results Test](https://search.google.com/test/rich-results) or the [Schema Markup Validator](https://validator.schema.org/).
+
+Preview services cache what they fetch, often for days, so a changed title or image can take a while to show in a card that was already shared.
+
 ### Server logs
 
 The app writes its own log entries as JSON lines, one object per line, through `lib/log.ts`. Each line has `time`, `level` (`info`, `warn` or `error`), `message`, the app's `version` and `build` number, and fields for the event. In Docker they appear in `docker compose logs nextjs` next to Next.js's own output.
@@ -283,7 +298,9 @@ docker run --rm --init -p 127.0.0.1:3080:3000 \
 | Constant | Used for |
 | --- | --- |
 | `SITE_ORIGIN` | The production site, `https://kb.newhaven.edu`: the base for relative URLs in page metadata (`metadataBase`), and the address of every URL in `/robots.txt` and `/sitemap.xml`. Dev uses it too; dev is internal-only, so search engines never see it |
-| `SITE_DESCRIPTION` | The home page's intro line, "Guides for your University account, campus Wi-Fi, printing, and classroom technology.", which is also the site's meta description. Articles, topics with a description and the accessibility statement use their own |
+| `UNIVERSITY_NAME` | "University of New Haven", the publisher in articles' structured data and the share image's first line |
+| `SITE_NAME` | "University of New Haven Knowledge Base", the site name in link previews and their image's alt text. See [Link previews and structured data](#link-previews-and-structured-data) |
+| `SITE_DESCRIPTION` | The home page's intro line, "Guides for your University account, campus Wi-Fi, printing, and classroom technology.", which is also the site's meta description, the description in link previews of pages without their own, and the text on the share image. Articles, topics with a description, Getting started pages and the accessibility statement use their own |
 | `KACE_PORTAL_URL` | The KACE service desk portal (`https://supportservices.newhaven.edu/`): **Submit a ticket** in the **Contact the Help Desk** panel and on the home page |
 | `IT_SUPPORT_URL` | The IT department's support page on newhaven.edu, which lists the other IT teams too: **Help Desk** in the navigation and footer, and **All IT support contacts** in the panel and on the accessibility statement |
 | `SUPPORT_CONTACTS` | The teams to call or email, in the order they appear: the **Help Desk** for faculty and staff and **Student Technical Support** for students. Each has `audience`, `team`, `phone`, `phoneOption`, `email`, `hours` and, for a walk-in desk, `location` |

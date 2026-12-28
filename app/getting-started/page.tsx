@@ -1,14 +1,23 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Breadcrumbs } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { getGettingStartedGroups } from "@/lib/data/getting-started";
+import { gettingStartedHref } from "@/lib/getting-started";
+import { pagePreview } from "@/lib/link-previews";
 import { browseStyles as styles } from "../browse-styles";
 import GroupCards, { GETTING_STARTED_INTRO } from "./group-cards";
 
-export const metadata: Metadata = { title: "Getting started", description: GETTING_STARTED_INTRO };
+export async function generateMetadata(_props: PageProps<"/getting-started">, parent: ResolvingMetadata): Promise<Metadata> {
+  const title = "Getting started";
+  return {
+    title,
+    description: GETTING_STARTED_INTRO,
+    ...await pagePreview(parent, { url: gettingStartedHref(), title, description: GETTING_STARTED_INTRO }),
+  };
+}
 
 export default function GettingStartedIndex() {
   return (

@@ -8,6 +8,7 @@ import SiteAlerts from "@/components/SiteAlerts";
 import AppRouterProvider from "@/components/AppRouterProvider";
 import LinkChoiceRecorder from "@/components/LinkChoice";
 import { SearchProvider } from "@/components/SearchDialog";
+import { SITE_OPEN_GRAPH, SITE_TWITTER } from "@/lib/link-previews";
 import { SITE_DESCRIPTION, SITE_ORIGIN } from "@/lib/site-links";
 import { themeScript } from "@/lib/theme";
 
@@ -27,6 +28,11 @@ export const metadata: Metadata = {
   },
   // Pages without a description of their own, such as Topics and All guides, use the home page's intro.
   description: SITE_DESCRIPTION,
+  // Link previews. Pages without Open Graph fields of their own get these, with their own title and
+  // description filled in by Next.js, and the share image from ./opengraph-image.tsx. Pages that
+  // set their own use pagePreview() from lib/link-previews.ts. The admin layout turns both off.
+  openGraph: SITE_OPEN_GRAPH,
+  twitter: SITE_TWITTER,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -8,6 +8,7 @@ import {
   WifiIcon,
 } from "@heroicons/react/24/outline";
 import { Card } from "@heroui/react";
+import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -16,6 +17,7 @@ import { SearchTrigger } from "@/components/SearchDialog";
 import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords } from "@/components/text-wrap";
 import { resolvePublishedArticleSlugs } from "@/lib/data/articles";
+import { pagePreview } from "@/lib/link-previews";
 import { getTopics } from "@/lib/data/topics";
 import { SITE_DESCRIPTION } from "@/lib/site-links";
 import { throttledLog } from "@/lib/throttled-log";
@@ -75,6 +77,12 @@ function HeroArtwork() {
       </div>
     </div>
   );
+}
+
+// The title and description are the site's, from the root layout; this adds the canonical address
+// and the link preview's.
+export async function generateMetadata(_props: PageProps<"/">, parent: ResolvingMetadata): Promise<Metadata> {
+  return pagePreview(parent, { url: "/" });
 }
 
 // The database sections render at request time inside <Suspense>, so the build needs no

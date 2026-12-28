@@ -19,6 +19,9 @@ export type Article = {
 // What lists need: everything except the body.
 export type ArticleSummary = Omit<Article, "body" | "bodyText" | "published">;
 
+/** An article as its page shows it: when it was first published is for search engines' structured data. */
+export type PublishedArticle = Article & { publishedAt: Date | null };
+
 const summaryFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", a.updated,
   ARRAY(SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
         ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug) AS "topicSlugs"`;
@@ -33,8 +36,8 @@ export async function getArticle(slug: string) {
     return null;
   }
 
-  const [article] = await queryRows<Article>(
-    `SELECT ${summaryFields}, a.body, a.body_text AS "bodyText", a.published
+  const [article] = await queryRows<PublishedArticle>(
+    `SELECT ${summaryFields}, a.body, a.body_text AS "bodyText", a.published, a.published_at AS "publishedAt"
      FROM articles a
      WHERE a.slug = COALESCE((SELECT article_slug FROM article_slug_redirects WHERE old_slug = $1), $1)
        AND a.published`,

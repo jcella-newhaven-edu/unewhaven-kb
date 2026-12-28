@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
@@ -10,23 +10,42 @@ import { ArticleHeader, ArticleText, MobileOutline, OutlineHelpLink, OutlineLink
 import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
 import ArticleFeedback from "@/components/ArticleFeedback";
 import ArticleViewBeacon from "@/components/ArticleViewBeacon";
+import JsonLd from "@/components/JsonLd";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import PrintButton from "@/components/PrintButton";
 import RelatedGuides from "@/components/RelatedGuides";
 import TopicSidebar from "@/components/TopicSidebar";
+import { guideHref } from "@/lib/browse-links";
+import { pagePreview } from "@/lib/link-previews";
 import { siteUrl } from "@/lib/site-links";
+import { articleStructuredData, publishedDate } from "@/lib/structured-data";
 
 // The Help Desk panel's heading, which both outlines link to.
 const HELP_HEADING_ID = "need-more-help-heading";
 
 // Articles render at request time, so the build needs no database and a restart can't
 // bring back a page that was unpublished. proxy.ts handles old slugs and unknown articles first.
-export async function generateMetadata({ params }: PageProps<"/articles/[slug]">): Promise<Metadata> {
+// A shared link previews as an article, with its summary and the site's share image, and names the
+// current URL slug as canonical.
+export async function generateMetadata({ params }: PageProps<"/articles/[slug]">, parent: ResolvingMetadata): Promise<Metadata> {
   await connection();
   const { slug } = await params;
   const article = await getArticle(slug);
   if (article && article.slug !== slug) permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
-  return article ? { title: article.title, description: article.summary } : {};
+  if (!article) return {};
+  const published = publishedDate(article);
+  return {
+    title: article.title,
+    description: article.summary,
+    ...await pagePreview(parent, {
+      type: "article",
+      url: guideHref(article.slug),
+      title: article.title,
+      ...(article.summary && { description: article.summary }),
+      modifiedTime: article.updated.toISOString(),
+      ...(published && { publishedTime: published.toISOString() }),
+    }),
+  };
 }
 
 // Inside Suspense so the page shell stays static. These checks are a fallback for proxy.ts:
@@ -45,6 +64,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
 
   return (
     <>
+      <JsonLd data={articleStructuredData(article, trail)} />
       <ArticleBreadcrumb trail={trail} />
 
       <div
