@@ -16,6 +16,10 @@ const HELP_DESK_INTRO = "Can’t find an answer in the guides? Submit a ticket."
  * "Contact the Help Desk": a ticket first, then the teams to call or email from SUPPORT_CONTACTS
  * in lib/site-links.ts, then the IT support page, which lists the other IT teams. Static (no
  * database), so it can render in cached and prerendered pages and in the search dialog.
+ *
+ * A printed article keeps the panel, tighter and without the copy button, since a guide on paper
+ * is often used away from a screen, where the phone numbers and email addresses are the way to
+ * get help. The links' addresses print after them (globals.css).
  */
 export default function NeedMoreHelp({
   headingId = "need-more-help-heading",
@@ -35,14 +39,15 @@ export default function NeedMoreHelp({
   return (
     <section
       aria-labelledby={headingId}
-      className={`${endCard} text-start ${className}`}
+      className={`${endCard} text-start print:break-inside-avoid print:px-4 print:py-3 ${className}`}
     >
       <Heading id={headingId} className={endCardHeading}>
         {HELP_DESK_HEADING}
       </Heading>
       <p className="mt-1.5 max-w-[60ch]">
         {HELP_DESK_INTRO}
-        {showCopyLink && " Copy the link to this page first and paste it into the ticket, so they know which page you were on."}
+        {/* Not on paper, where there's no link to copy; the printed page ends with its address. */}
+        {showCopyLink && <span className="print:hidden"> Copy the link to this page first and paste it into the ticket, so they know which page you were on.</span>}
       </p>
       <p className="mt-2.5">
         <a href={KACE_PORTAL_URL} className={`${contactLink} gap-1`}>

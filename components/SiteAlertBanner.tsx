@@ -31,7 +31,7 @@ export default function SiteAlertBanner({ alerts }: { alerts: BannerAlert[] }) {
   if (shown.length === 0) return null;
 
   return (
-    <section aria-label="Service alerts" className="kb-shell mt-3 grid gap-2">
+    <section aria-label="Service alerts" className="kb-shell mt-3 grid gap-2 print:hidden">
       {shown.map((alert) => {
         const { box, icon, Icon } = styles[alert.severity];
         return (

@@ -16,7 +16,7 @@ export default function ArticleBreadcrumb({ trail }: { trail: { slug: string; ti
   }))];
   const parent = crumbs[crumbs.length - 1];
   return (
-    <nav aria-label={BREADCRUMBS_LABEL} className="mb-[1.8rem] text-sm leading-5 max-[791px]:-mt-2.5 max-[791px]:mb-3.5">
+    <nav aria-label={BREADCRUMBS_LABEL} className="mb-[1.8rem] text-sm leading-5 max-[791px]:-mt-2.5 max-[791px]:mb-3.5 print:hidden">
       <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 max-[791px]:hidden">
         {crumbs.map(({ href, title }, index) => (
           <li key={href} className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">

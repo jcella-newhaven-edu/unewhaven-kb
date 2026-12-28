@@ -74,7 +74,7 @@ function CurrentNavbar() {
 
 export function NavbarView({ pathname }: { pathname: string | null }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-kb-line bg-background/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-kb-line bg-background/95 backdrop-blur print:hidden">
       <div className="kb-shell flex min-h-(--kb-header-height) items-center justify-between gap-2 sm:gap-5">
         {/* Named by its visible text, plus "home" for screen readers (WCAG 2.5.3). */}
         <Link

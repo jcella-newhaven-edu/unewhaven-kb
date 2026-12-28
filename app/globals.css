@@ -185,3 +185,137 @@
 html:has([data-kb-sticky-actions]) {
   scroll-padding-bottom: 6rem;
 }
+
+/* Printing, from an article's Print button or the browser's own print. Black text on white with no
+   backgrounds, whichever theme is on, and the article's own layout for paper. The site's header,
+   footer and alerts and the article's navigation, related guides, feedback and buttons carry
+   print:hidden where they're rendered. Unlayered, so these win over Tailwind's and HeroUI's
+   layered rules without !important. The colours and backgrounds are !important so they also beat
+   inline styles. */
+@media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --background: #ffffff;
+    --foreground: #000000;
+    --surface: #ffffff;
+    --link: #000000;
+    --border: #8a8a8a;
+    --kb-heading: #000000;
+    --kb-muted: #333333;
+    --kb-line: #8a8a8a;
+    --kb-panel: #ffffff;
+    --kb-hover: #ffffff;
+    --kb-highlight: #ffffff;
+  }
+
+  *,
+  *::before,
+  *::after {
+    background: transparent !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    /* A section opened for paper prints at once, not partway through fading in. */
+    transition: none !important;
+  }
+
+  @page {
+    margin: 1.5cm;
+  }
+
+  /* The page's full width, without the screen's top and bottom space. */
+  main.kb-shell {
+    width: auto;
+    margin: 0;
+    padding-block: 0;
+  }
+
+  /* A web link's address after its text, since paper can't follow it. Not for a link whose text
+     is already its address or that continues in the next <a> (ArticleBody marks those), and
+     without the arrow icon after a Help Desk link. */
+  article a[href^="http"]:not([data-no-print-address])::after {
+    content: " (" attr(href) ")";
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  article a[href^="http"] > svg {
+    display: none;
+  }
+
+  /* Links and the Help Desk panel's rows at the text's height: a page narrower than a tablet
+     would otherwise get the 44px rows meant for fingers, and a link set as a flex box would put
+     its address in a column beside it. */
+  article a {
+    display: inline;
+  }
+
+  article :is(a, dd) {
+    min-height: 0;
+  }
+
+  /* Every tab panel, one after another under its label (ArticleBody keeps them all in the page). */
+  [data-article-body] .tabs__panel[data-inert] {
+    display: block;
+  }
+
+  [data-article-body] .tabs__panel + .tabs__panel {
+    border-top: 1px solid var(--kb-line);
+  }
+
+  /* Every accordion section open. A closed one is hidden until found, at no height. */
+  [data-article-body] .accordion__panel {
+    display: block;
+    content-visibility: visible;
+    height: auto;
+    opacity: 1;
+    overflow: visible;
+  }
+
+  [data-article-body] .accordion__item::after {
+    content: none;
+  }
+
+  [data-article-body] .accordion__item + .accordion__item {
+    border-top: 1px solid var(--kb-line);
+  }
+
+  /* Tables at the page's width, wrapping instead of scrolling, without the sticky first column. */
+  [data-article-body] [role="region"] {
+    overflow: visible;
+  }
+
+  [data-article-body] :is(th, td) {
+    position: static;
+    min-width: 0;
+  }
+
+  /* Code wraps instead of scrolling, in a box now that it has no background. */
+  [data-article-body] pre {
+    overflow: visible;
+    white-space: pre-wrap;
+    border: 1px solid var(--kb-line);
+  }
+
+  /* A step's number keeps its circle as an outline. */
+  [data-article-body] ol[role="list"] > li::before {
+    border: 1px solid var(--kb-line);
+  }
+
+  [data-article-body] img {
+    max-width: 100%;
+  }
+
+  /* Keep each step, table row, table, callout, code example and image on one page where it fits,
+     and each heading with what follows it. */
+  [data-article-body] :is(li, tr, table, pre, blockquote, img, .alert) {
+    break-inside: avoid;
+  }
+
+  [data-article-body] :is(h2, h3),
+  [data-article-body] .tabs__panel > p:first-child,
+  [data-article-body] .accordion__heading {
+    break-after: avoid;
+  }
+}

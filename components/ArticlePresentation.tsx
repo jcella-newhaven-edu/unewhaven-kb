@@ -27,7 +27,8 @@ export function ArticleHeader({
 
 export function ArticleText({ body }: { body: JSONContent }) {
   return (
-    <div className="text-base leading-[1.6] text-foreground [&>:first-child]:mt-[1.5625rem]">
+    // data-article-body: globals.css lays the body out for paper by it.
+    <div data-article-body="" className="text-base leading-[1.6] text-foreground [&>:first-child]:mt-[1.5625rem]">
       <ArticleBody body={body} />
     </div>
   );
@@ -92,7 +93,7 @@ export function MobileOutline({
   className?: string;
 }) {
   return (
-    <details className={`group rounded-lg border border-kb-line bg-kb-panel ${className}`}>
+    <details className={`group rounded-lg border border-kb-line bg-kb-panel print:hidden ${className}`}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-[0.8125rem] text-sm font-[650] text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
         On this page
         <IconChevronDown aria-hidden="true" className="size-4 flex-none text-kb-muted group-open:rotate-180 motion-safe:transition-transform" />

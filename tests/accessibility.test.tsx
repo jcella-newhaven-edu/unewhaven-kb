@@ -119,7 +119,7 @@ describe("article bodies", () => {
     walk(content);
     expect(labels).toEqual(["Article tabs 1", "Install the app tabs", "Install the app tabs 2", "Inside a section tabs"]);
 
-    // The tab set in the closed accordion section isn't rendered until it opens.
+    // The tab set in the closed accordion section is hidden from screen readers until it opens.
     render(<ArticleText body={content} />);
     expect(screen.getAllByRole("tablist").map((list) => list.getAttribute("aria-label"))).toEqual(labels.slice(0, 3));
   });

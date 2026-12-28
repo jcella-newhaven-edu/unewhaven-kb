@@ -4,7 +4,7 @@ import { IT_SUPPORT_URL } from "@/lib/site-links";
 
 export default function Footer() {
   return (
-    <footer className="border-t border-kb-line bg-kb-panel/55 text-sm text-kb-muted">
+    <footer className="border-t border-kb-line bg-kb-panel/55 text-sm text-kb-muted print:hidden">
       <div className="kb-shell flex min-h-17 flex-wrap items-center justify-between gap-x-5 gap-y-2 py-4">
         <p>
           University of New Haven

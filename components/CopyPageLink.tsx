@@ -28,7 +28,7 @@ export default function CopyPageLink() {
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-3 print:hidden">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <button
           type="button"

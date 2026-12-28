@@ -30,7 +30,7 @@ export default async function TopicSidebar({
   return (
     <aside
       data-article-sidebar=""
-      className="sticky top-[calc(var(--kb-header-height)+1.625rem)] me-[1.6875rem] hidden max-h-[calc(100dvh-var(--kb-header-height)-3.25rem)] overflow-y-auto border-e border-kb-line pe-4 pb-[1.1875rem] scrollbar-thin [grid-area:topics] min-[791px]:block min-[1071px]:me-9"
+      className="sticky top-[calc(var(--kb-header-height)+1.625rem)] me-[1.6875rem] hidden max-h-[calc(100dvh-var(--kb-header-height)-3.25rem)] overflow-y-auto border-e border-kb-line pe-4 pb-[1.1875rem] scrollbar-thin [grid-area:topics] min-[791px]:block min-[1071px]:me-9 print:hidden"
     >
       <nav aria-labelledby="article-topics">
         <h2 id="article-topics" className="mb-[0.5625rem] text-sm leading-[1.4] font-[720] text-kb-heading">Topics</h2>

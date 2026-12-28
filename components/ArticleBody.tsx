@@ -18,6 +18,33 @@ function safeHref(value: unknown) {
   return /^(https?:\/\/|mailto:|#|\/(?![/\\]))/i.test(href) ? href : undefined;
 }
 
+/**
+ * Whether a link's text is its own address, such as "portal.example.com" linking to
+ * https://portal.example.com/. A printed page shows each web link's address after its text
+ * (globals.css), which these would only repeat.
+ */
+function showsOwnAddress(href: string, text: unknown) {
+  if (typeof text !== "string" || !text.trim()) return false;
+  const bare = (value: string) => value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return bare(text) === bare(href);
+}
+
+function linkHref(node: JSONContent | undefined): unknown {
+  return node?.type === "text" ? node.marks?.find((mark) => mark.type === "link")?.attrs?.href : undefined;
+}
+
+/**
+ * A link whose text changes style partway, such as "**Sign in** here", is several text nodes, each
+ * rendered as its own <a>. Marks all but the last, so the printed address follows the whole link.
+ */
+function markContinuedLinks(content: JSONContent[]) {
+  content.forEach((child, index) => {
+    const href = linkHref(child);
+    if (typeof href !== "string" || href !== linkHref(content[index + 1])) return;
+    child.marks = child.marks?.map((mark) => mark.type === "link" ? { ...mark, attrs: { ...mark.attrs, continues: true } } : mark);
+  });
+}
+
 const tableCell = [
   // On phones the sticky column is narrower and the others wider, so rows need fewer lines.
   "min-w-40 px-3 py-2 first:min-w-24 sm:min-w-32 sm:first:min-w-32",
@@ -99,7 +126,7 @@ const nodeMapping = {
       : "Article tabs";
     return (
       <Tabs className="my-6 min-w-0 rounded-xl border border-kb-line bg-kb-panel" variant="secondary" defaultSelectedKey={tabs[0].id}>
-        <Tabs.ListContainer className="overflow-x-auto px-3">
+        <Tabs.ListContainer className="overflow-x-auto px-3 print:hidden">
           {/* Labels keep to one line; a strip wider than the column scrolls sideways. */}
           <Tabs.List aria-label={label} className="w-max min-w-full">
             {tabs.map(({ id, label }) => (
@@ -109,8 +136,15 @@ const nodeMapping = {
             ))}
           </Tabs.List>
         </Tabs.ListContainer>
-        {tabs.map(({ id }, index) => (
-          <Tabs.Panel id={id} key={id} className="px-4 py-[0.8rem]">{panels[index]}</Tabs.Panel>
+        {/* Every panel stays in the page, so a printed article shows them all, one after another
+            under their labels (globals.css). On screen the unselected ones are inert and hidden,
+            so they're out of view, out of the tab order and hidden from screen readers. */}
+        {tabs.map(({ id, label }, index) => (
+          <Tabs.Panel id={id} key={id} shouldForceMount className="px-4 py-[0.8rem] data-[inert]:hidden">
+            {/* Only on paper, where the tab list isn't, to say which panel is which. */}
+            <p className="mb-2 hidden text-[1.0625rem] leading-[1.3] font-bold text-kb-heading print:block">{label}</p>
+            {panels[index]}
+          </Tabs.Panel>
         ))}
       </Tabs>
     );
@@ -147,6 +181,8 @@ const nodeMapping = {
   articleAccordion: ({ node, children }) => {
     if (!node.content?.length) return null;
     const panels = Children.toArray(children);
+    // A closed section's content stays in the page, hidden until opened or found by the browser's
+    // find, so a printed article shows every section open (globals.css).
     return (
       <Accordion allowsMultipleExpanded className="my-6 min-w-0 overflow-hidden rounded-xl border border-kb-line bg-kb-panel">
         {node.content.map((section, index) => {
@@ -158,7 +194,7 @@ const nodeMapping = {
               <Accordion.Heading>
                 <Accordion.Trigger className="min-w-0 gap-3 px-4 py-3.5 text-base font-semibold text-kb-heading wrap-anywhere hover:bg-kb-hover focus-visible:-outline-offset-2">
                   <span className="min-w-0">{title}</span>
-                  <Accordion.Indicator />
+                  <Accordion.Indicator className="print:hidden" />
                 </Accordion.Trigger>
               </Accordion.Heading>
               <Accordion.Panel>
@@ -192,11 +228,20 @@ const markMapping = {
   underline: ({ children }) => <u>{children}</u>,
   strike: ({ children }) => <s>{children}</s>,
   code: ({ children }) => <code className="rounded bg-kb-panel px-[0.3em] py-[0.1em]">{children}</code>,
-  link: ({ mark, children }) => {
+  link: ({ mark, node, children }) => {
     const href = safeHref(mark.attrs?.href);
-    return href
-      ? <a href={href} className="font-semibold text-link underline underline-offset-[0.2em]">{children}</a>
-      : <>{children}</>;
+    if (!href) return <>{children}</>;
+    // Each text node is rendered on its own, so node.text is this <a>'s text.
+    const printsAddress = !mark.attrs?.continues && !showsOwnAddress(href, node?.text);
+    return (
+      <a
+        href={href}
+        data-no-print-address={!printsAddress || undefined}
+        className="font-semibold text-link underline underline-offset-[0.2em]"
+      >
+        {children}
+      </a>
+    );
   },
 } satisfies RendererOptions["markMapping"];
 
@@ -259,6 +304,7 @@ export function prepareArticleBody(body: JSONContent, headingPrefix = "section")
         return preparedChild;
       }).filter((child) => child !== undefined)
       : undefined;
+    if (content) markContinuedLinks(content);
     const marks = Array.isArray(node.marks)
       ? node.marks.filter((mark) => typeof mark?.type === "string" && Object.hasOwn(markMapping, mark.type))
       : undefined;
