@@ -312,6 +312,50 @@ describe("collapsing the menu", () => {
     expect(menuCookie()).toBeUndefined();
   });
 
+  it("keeps the browser's latest choice over a page rendered before it, as when Back shows a page from the router's cache", async () => {
+    const user = userEvent.setup();
+    // Collapsed on one page...
+    const first = renderFrame();
+    await user.click(toggle());
+    expect(menuCookie()).toBe("kb-admin-menu=collapsed");
+    first.unmount();
+
+    // ...then expanded on the next, which removes the cookie...
+    const second = renderFrame(admin, "topics", true);
+    expect(frame().getAttribute("data-menu")).toBe("collapsed");
+    await user.click(toggle());
+    expect(menuCookie()).toBeUndefined();
+    second.unmount();
+
+    // ...and Back brings the first page back from the cache, still rendered collapsed: it opens expanded.
+    renderFrame(admin, "articles", true);
+    expect(frame().getAttribute("data-menu")).toBe("expanded");
+    expect(toggle()).toBe(screen.getByRole("button", { name: "Collapse menu" }));
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("keeps the choice on later pages when the browser refuses the cookie", async () => {
+    // A browser that drops every cookie the page writes.
+    Object.defineProperty(document, "cookie", { configurable: true, get: () => "", set: () => {} });
+    try {
+      const user = userEvent.setup();
+      const first = renderFrame();
+      await user.click(toggle());
+      expect(frame().getAttribute("data-menu")).toBe("collapsed");
+      expect(document.cookie).toBe("");
+      first.unmount();
+
+      // The server never saw a cookie, so it rendered the next page expanded; the browser's choice wins.
+      renderFrame(admin, "topics", false);
+      expect(frame().getAttribute("data-menu")).toBe("collapsed");
+      expect(toggle()).toBe(screen.getByRole("button", { name: "Expand menu" }));
+      expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    } finally {
+      // Back to jsdom's own cookie jar, on Document.prototype.
+      delete (document as { cookie?: string }).cookie;
+    }
+  });
+
   it("starts collapsed when the server read the cookie, with the button saying Expand menu", async () => {
     document.cookie = "kb-admin-menu=collapsed; Path=/admin";
     const { container } = renderFrame(admin, "articles", true);

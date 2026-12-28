@@ -33,7 +33,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **Recently updated articles**, under a search that finds nothing and on the not-found page, use the same style as the search results.
 - **The admin menu can be collapsed** to a rail of icons, from 64rem wide, so the page beside it gets 160 more pixels: **Collapse menu** at the top of the menu, and **Expand menu** in the same place to bring the labels back.
   - In the rail each page's icon is named in a tooltip on hover and keyboard focus and keeps its name for screen readers. Group headings become thin lines. The current page keeps its shaded background. The signed-in name becomes a badge of initials, named in a tooltip, and **Sign out** an icon button with a tooltip.
-  - The page takes the room: the **Article** column of the **Articles** and **Trash** tables widens while the other columns keep their widths, and the article editor puts **Article settings** beside the body sooner. The header and footer don't move.
+  - The page takes the room: the **Article** column of the **Articles** and **Trash** tables widens while the other columns keep their widths, and the article editor puts **Article settings** beside the body from a window about 1096 pixels wide instead of about 1256. The header and footer don't move.
   - The choice is kept per browser in a small cookie, `kb-admin-menu`, with no personal data, and read by the server so each admin page opens with the menu as it was left. The width eases unless the system asks for reduced motion.
   - Narrower windows and phones keep the **Menu** button as before, and touch screens keep 44-pixel targets in the rail.
 
