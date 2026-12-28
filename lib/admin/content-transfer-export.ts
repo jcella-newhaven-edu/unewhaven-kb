@@ -40,7 +40,7 @@ const topicFields = `t.slug, t.title, t.description, t.sort_order AS "sortOrder"
 const articleFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug",
   ARRAY(SELECT m.topic_slug FROM article_topics m
     WHERE m.article_slug = a.slug AND m.topic_slug <> a.topic_slug ORDER BY m.topic_slug) AS "additionalTopicSlugs",
-  a.published, a.body, a.keywords,
+  a.published, a.body, a.keywords, a.audience,
   ARRAY(SELECT g.related_slug FROM article_related_guides g
     WHERE g.article_slug = a.slug ORDER BY g.position) AS "relatedSlugs"`;
 

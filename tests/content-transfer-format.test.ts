@@ -49,6 +49,8 @@ describe("parseContentTransfer", () => {
           keywords: [],
           // Nor related guides, from before those were exported.
           relatedSlugs: [],
+          // And they're for everyone, from before audiences were exported.
+          audience: "everyone",
         }],
         images: [],
         // Files from before redirects were exported have none.
@@ -201,6 +203,18 @@ describe("parseContentTransfer", () => {
     expect(articleIssue({ keywords: ["a".repeat(41)] }))
       .toEqual([`Article 1. Keep each keyword to 40 characters or fewer. Shorten “${"a".repeat(41)}”.`]);
     expect(issues(transfer({ articles: [{ ...article, keywords: ["vpn", "remote access"] }] }))).toEqual([]);
+  });
+
+  it("checks the audience: one of the three values, for everyone when it's left out", () => {
+    const audienceIssue = ['Article 1. Use "everyone", "students", "faculty_staff" for audience.'];
+    for (const audience of ["", "Students", "faculty-staff", "staff", null, 1, ["students"]]) {
+      expect(articleIssue({ audience }), String(audience)).toEqual(audienceIssue);
+    }
+    for (const audience of ["everyone", "students", "faculty_staff"]) {
+      const parsed = parseContentTransfer(transfer({ articles: [{ ...article, audience }] }));
+      if (!("data" in parsed)) throw new Error(parsed.issues.join("\n"));
+      expect(parsed.data.articles[0].audience).toBe(audience);
+    }
   });
 
   it("checks related guides: up to five different article slugs, in order, never the article itself", () => {

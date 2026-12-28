@@ -4,6 +4,7 @@ import { Button, Disclosure, Modal } from "@heroui/react";
 import { ArrowUturnLeftIcon } from "@heroicons/react/24/outline";
 import type { JSONContent } from "@tiptap/core";
 import { useId, useState } from "react";
+import { audienceName, type ArticleAudience } from "@/lib/article-audience";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { DraftPreviewContent } from "./draft-preview";
 import { relatedGuideTitles } from "./related-guides";
@@ -17,6 +18,7 @@ type ArticleDetails = {
   topicSlugs: string[];
   keywords: string[];
   relatedSlugs: string[];
+  audience: ArticleAudience;
 };
 
 function PublicationComparison({ current, live, topicOptions, relatedTitles }: {
@@ -54,6 +56,8 @@ function PublicationComparison({ current, live, topicOptions, relatedTitles }: {
       before: live && relatedGuideTitles(live.relatedSlugs, relatedTitles),
       after: relatedGuideTitles(current.relatedSlugs, relatedTitles),
     },
+    // A label readers see by the title; the guide stays public whatever it says.
+    { label: "Audience", before: live && audienceName(live.audience), after: audienceName(current.audience) },
   ].filter(({ before, after, changed }) => !live || (changed ?? (before !== after)));
 
   return (
@@ -79,7 +83,7 @@ function PublicationComparison({ current, live, topicOptions, relatedTitles }: {
             </div>
           ))}
         </dl>
-      ) : <p className="text-sm text-kb-muted">The title, summary, URL, topics, search keywords, and related guides match the live version.</p>}
+      ) : <p className="text-sm text-kb-muted">The title, summary, URL, topics, search keywords, related guides, and audience match the live version.</p>}
     </section>
   );
 }
@@ -98,7 +102,7 @@ function LiveArticlePreview({ article }: { article: ArticleDetails & { body: JSO
       <Disclosure.Content>
         {expanded && (
           <Disclosure.Body className="p-2">
-            <DraftPreviewContent title={article.title} summary={article.summary} body={article.body} />
+            <DraftPreviewContent title={article.title} summary={article.summary} body={article.body} audience={article.audience} />
           </Disclosure.Body>
         )}
       </Disclosure.Content>
@@ -205,7 +209,7 @@ export default function PublishReview({
                   <section className="grid min-w-0 gap-3 border-t border-kb-line pt-4" aria-label="Article preview">
                     <h3 className="font-semibold text-kb-heading">{live && changesLiveBody ? "Proposed article preview" : "Article preview"}</h3>
                     {live && changesLiveBody && <LiveArticlePreview article={live} />}
-                    <DraftPreviewContent title={current.title} summary={current.summary} body={body} />
+                    <DraftPreviewContent title={current.title} summary={current.summary} body={body} audience={current.audience} />
                   </section>
                 </>
               )}

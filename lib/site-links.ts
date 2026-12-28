@@ -1,5 +1,6 @@
 // The public site's own address and description, and every support channel the public pages link
 // to. Change them here, not in the pages.
+import type { ArticleAudience } from "@/lib/article-audience";
 
 /**
  * The production site's origin. Page metadata, robots.txt and the sitemap use it for absolute
@@ -40,6 +41,11 @@ export const IT_SUPPORT_URL = "https://www.newhaven.edu/about/departments/inform
 export type SupportContact = {
   /** Who the team helps, such as "Faculty and staff". */
   audience: string;
+  /**
+   * The article audience the team serves, so a guide for that group lists the team first. The same
+   * group as `audience`, in the form articles store it.
+   */
+  serves: Exclude<ArticleAudience, "everyone">;
   /** The team's name. */
   team: string;
   /** The number to dial, written as it should appear. The tel: link dials it. */
@@ -61,6 +67,7 @@ export type SupportContact = {
 export const SUPPORT_CONTACTS: readonly SupportContact[] = [
   {
     audience: "Faculty and staff",
+    serves: "faculty_staff",
     team: "Help Desk",
     phone: "(203) 932-8324",
     phoneOption: "4",
@@ -69,6 +76,7 @@ export const SUPPORT_CONTACTS: readonly SupportContact[] = [
   },
   {
     audience: "Students",
+    serves: "students",
     team: "Student Technical Support",
     phone: "(203) 932-8324",
     phoneOption: "3",
@@ -77,6 +85,18 @@ export const SUPPORT_CONTACTS: readonly SupportContact[] = [
     location: "Maxcy Hall, Room 109",
   },
 ];
+
+/**
+ * The contacts in the order a guide for `audience` lists them: the team that serves that group
+ * first, then the others in their usual order. A guide for everyone keeps SUPPORT_CONTACTS' order.
+ */
+export function supportContactsFor(
+  audience: ArticleAudience | undefined,
+  contacts: readonly SupportContact[] = SUPPORT_CONTACTS,
+): readonly SupportContact[] {
+  if (!audience || audience === "everyone") return contacts;
+  return [...contacts.filter((contact) => contact.serves === audience), ...contacts.filter((contact) => contact.serves !== audience)];
+}
 
 /**
  * The phone line as shown, with its option, such as "(203) 932-8324, option 4". A no-break space

@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { notCached } from "@/lib/data/cache";
+import type { ArticleAudience } from "@/lib/article-audience";
 import { queryRows } from "@/lib/postgres";
 
 /** The cache tag the admin Getting started actions update. */
@@ -22,7 +23,7 @@ export type GettingStartedPage = {
   slug: string;
   title: string;
   intro: string;
-  guides: { slug: string; title: string; summary: string }[];
+  guides: { slug: string; title: string; summary: string; audience: ArticleAudience }[];
 };
 
 /**
@@ -65,7 +66,7 @@ export async function getGettingStartedPage(slug: string): Promise<GettingStarte
   const [page] = await queryRows<GettingStartedPage>(
     `SELECT g.slug, g.title, g.intro,
             COALESCE((
-              SELECT jsonb_agg(jsonb_build_object('slug', a.slug, 'title', a.title, 'summary', a.summary) ORDER BY i.position)
+              SELECT jsonb_agg(jsonb_build_object('slug', a.slug, 'title', a.title, 'summary', a.summary, 'audience', a.audience) ORDER BY i.position)
               FROM getting_started_items i JOIN articles a ON a.slug = i.article_slug AND a.published
               WHERE i.group_id = g.id
             ), '[]'::jsonb) AS guides

@@ -28,6 +28,7 @@ import {
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { duplicateSlugCandidates, duplicateSource, duplicateTitle } from "@/lib/admin/article-duplicate";
 import { canPublish } from "@/lib/admin/roles";
+import { defaultArticleAudience } from "@/lib/article-audience";
 import { lockArticleImages, missingImageError } from "@/lib/admin/image-cleanup";
 import {
   type ArticleActionState,
@@ -304,11 +305,11 @@ async function applySnapshot(
   ownerId?: string | null,
   reviewDueOn?: string | null,
 ) {
-  const { slug, title, summary, topicSlug, topicSlugs, body, bodyText, keywords } = snapshot;
+  const { slug, title, summary, topicSlug, topicSlugs, body, bodyText, keywords, audience } = snapshot;
   await client.query(
     `UPDATE articles
      SET slug = $2, title = $3, summary = $4, topic_slug = $5, published = $6,
-         body = $7::jsonb, body_text = $8, keywords = $14,
+         body = $7::jsonb, body_text = $8, keywords = $14, audience = $15,
          updated = GREATEST(statement_timestamp(), updated + interval '1 microsecond'),
          last_editor_id = $9,
          published_at = CASE WHEN $6 THEN COALESCE(published_at, statement_timestamp()) ELSE published_at END,
@@ -316,7 +317,7 @@ async function applySnapshot(
          review_due_on = CASE WHEN $12 THEN $13::date ELSE review_due_on END
      WHERE slug = $1`,
     [previousSlug, slug, title, summary, topicSlug, published, JSON.stringify(body), bodyText, editorId,
-      ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null, keywords],
+      ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null, keywords, audience],
   );
   await saveTopicMemberships(client, slug, topicSlugs);
   await saveRelatedGuides(client, slug, snapshot.relatedSlugs);
@@ -411,6 +412,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
   if (forbidden) return forbidden;
   if (!content) return saveFailed;
   const keywords = parsed.data.keywords ?? [];
+  const audience = parsed.data.audience ?? defaultArticleAudience;
   const submittedRelatedSlugs = parsed.data.relatedSlugs ?? [];
   let change: Change;
   try {
@@ -425,17 +427,17 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       const related = await lockRelatedGuides(client, submittedRelatedSlugs, [slug]);
       if ("failure" in related) return related;
       const { relatedSlugs } = related;
-      const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content, keywords, relatedSlugs };
+      const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content, keywords, relatedSlugs, audience };
       if (await hasMissingImage(client, content.body)) return { failure: missingImage };
 
       const result = await client.query(
         `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, updated,
-                               author_id, last_editor_id, published_at, owner_id, review_due_on, keywords)
+                               author_id, last_editor_id, published_at, owner_id, review_due_on, keywords, audience)
          VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, statement_timestamp(), $8, $8,
-                 CASE WHEN $5 THEN statement_timestamp() END, $9, $10, $11)
+                 CASE WHEN $5 THEN statement_timestamp() END, $9, $10, $11, $12)
          ON CONFLICT (slug) DO NOTHING`,
         [slug, title, summary, topicSlug, published, JSON.stringify(content.body), content.bodyText,
-          session.id, ownerId ?? null, reviewDueOn ?? null, keywords],
+          session.id, ownerId ?? null, reviewDueOn ?? null, keywords, audience],
       );
       if (result.rowCount !== 1) return { failure: slugConflict };
       await saveTopicMemberships(client, slug, topicSlugs);
@@ -448,6 +450,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
         details: {
           published,
           topics: articleTopicList(snapshot),
+          ...(audience !== defaultArticleAudience ? { audience } : {}),
           owner: await accountName(client, ownerId),
           reviewDueOn: reviewDueOn ?? null,
           revisionId,
@@ -507,6 +510,7 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       const source = content ?? draft ?? prior;
       // A form without the keywords field keeps the ones being edited, like a form without the body.
       const keywords = parsed.data.keywords ?? (draft ?? prior).keywords;
+      const audience = parsed.data.audience ?? (draft ?? prior).audience;
       // Related guides go through the working draft like the topics, and the same way keep the ones
       // being edited when the form leaves them out.
       const related = await lockRelatedGuides(
@@ -515,7 +519,7 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if ("failure" in related) return related;
       const { relatedSlugs } = related;
       const snapshot = {
-        slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText, keywords, relatedSlugs,
+        slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText, keywords, relatedSlugs, audience,
       };
       const savesWorkingDraft = prior.published && intent !== "apply";
       const actor = auditActor(session);
@@ -765,7 +769,7 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
 /**
  * Copies an article into a new private draft called "<title> (copy)", at the first free URL of
  * `<slug>-copy`, `<slug>-copy-2` and so on, and opens it in the editor. The copy takes the title,
- * summary, topics, body, search keywords and related guides of the working draft if there is one, else of the
+ * summary, topics, body, search keywords, related guides and audience of the working draft if there is one, else of the
  * article itself, which the form's tokens pin to what the dialog described. It starts its own
  * history: the review owner, due date and last review, any review request, the revisions, old URLs,
  * feedback and audit events stay with the source. Uploaded images are shared by ID, as they are
@@ -829,13 +833,14 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
         bodyText: source.bodyText,
         keywords: source.keywords,
         relatedSlugs: source.relatedSlugs,
+        audience: source.audience,
       };
       if ("failure" in await lockRelatedGuides(client, copy.relatedSlugs)) return { failure: { error: staleArticle } };
       const result = await client.query(
-        `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, keywords, updated, author_id, last_editor_id)
-         VALUES ($1, $2, $3, $4, false, $5::jsonb, $6, $7, statement_timestamp(), $8, $8)
+        `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, keywords, audience, updated, author_id, last_editor_id)
+         VALUES ($1, $2, $3, $4, false, $5::jsonb, $6, $7, $8, statement_timestamp(), $9, $9)
          ON CONFLICT (slug) DO NOTHING`,
-        [copy.slug, copy.title, copy.summary, copy.topicSlug, JSON.stringify(copy.body), copy.bodyText, copy.keywords, session.id],
+        [copy.slug, copy.title, copy.summary, copy.topicSlug, JSON.stringify(copy.body), copy.bodyText, copy.keywords, copy.audience, session.id],
       );
       if (result.rowCount !== 1) return { failure: saveFailed };
       await saveTopicMemberships(client, copy.slug, copy.topicSlugs);

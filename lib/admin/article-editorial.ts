@@ -2,6 +2,7 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import type { JSONContent } from "@tiptap/core";
 import type { PoolClient } from "pg";
+import type { ArticleAudience } from "@/lib/article-audience";
 
 export type ArticleSnapshot = {
   slug: string;
@@ -15,6 +16,8 @@ export type ArticleSnapshot = {
   keywords: string[];
   /** The related guides' current slugs, in the order the article lists them. */
   relatedSlugs: string[];
+  /** Who the article is written for: a label, never access control. */
+  audience: ArticleAudience;
 };
 
 export type LockedArticle = ArticleSnapshot & {
@@ -26,7 +29,7 @@ export type LockedArticle = ArticleSnapshot & {
 
 type WorkingDraft = ArticleSnapshot & { updatedToken: string; soleEditorId: string | null };
 
-const snapshotFields = 'slug, title, summary, topic_slug AS "topicSlug", body, body_text AS "bodyText", keywords';
+const snapshotFields = 'slug, title, summary, topic_slug AS "topicSlug", body, body_text AS "bodyText", keywords, audience';
 const topicSlugsField = 'topic_slugs AS "topicSlugs"';
 // Working drafts and revisions keep their related guides in a column; the live article's are rows.
 const relatedSlugsField = 'related_slugs AS "relatedSlugs"';
@@ -91,12 +94,12 @@ export function sameSnapshot(a: ArticleSnapshot, b: ArticleSnapshot) {
   return a.slug === b.slug && a.title === b.title && a.summary === b.summary && a.topicSlug === b.topicSlug
     && a.topicSlugs[0] === b.topicSlugs[0] && isDeepStrictEqual(additional(a), additional(b))
     && a.bodyText === b.bodyText && isDeepStrictEqual(a.body, b.body) && isDeepStrictEqual(a.keywords, b.keywords)
-    && isDeepStrictEqual(a.relatedSlugs, b.relatedSlugs);
+    && isDeepStrictEqual(a.relatedSlugs, b.relatedSlugs) && a.audience === b.audience;
 }
 
 function snapshotValues(snapshot: ArticleSnapshot) {
-  const { slug, title, summary, topicSlug, topicSlugs, body, bodyText, keywords, relatedSlugs } = snapshot;
-  return [slug, title, summary, topicSlug, topicSlugs, JSON.stringify(body), bodyText, keywords, relatedSlugs];
+  const { slug, title, summary, topicSlug, topicSlugs, body, bodyText, keywords, relatedSlugs, audience } = snapshot;
+  return [slug, title, summary, topicSlug, topicSlugs, JSON.stringify(body), bodyText, keywords, relatedSlugs, audience];
 }
 
 /**
@@ -107,14 +110,14 @@ function snapshotValues(snapshot: ArticleSnapshot) {
 export async function saveWorkingDraft(client: PoolClient, slug: string, snapshot: ArticleSnapshot, editorId: string) {
   await client.query(
     `INSERT INTO article_working_drafts AS draft
-       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs,
+       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, audience,
         last_editor_id, sole_editor_id, updated)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $11, statement_timestamp())
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $12, statement_timestamp())
      ON CONFLICT (article_slug) DO UPDATE SET
        slug = excluded.slug, title = excluded.title, summary = excluded.summary,
        topic_slug = excluded.topic_slug, topic_slugs = excluded.topic_slugs,
        body = excluded.body, body_text = excluded.body_text, keywords = excluded.keywords,
-       related_slugs = excluded.related_slugs, last_editor_id = excluded.last_editor_id,
+       related_slugs = excluded.related_slugs, audience = excluded.audience, last_editor_id = excluded.last_editor_id,
        sole_editor_id = CASE WHEN draft.sole_editor_id = excluded.sole_editor_id THEN draft.sole_editor_id END,
        updated = GREATEST(excluded.updated, draft.updated + interval '1 microsecond')`,
     [slug, ...snapshotValues(snapshot), editorId],
@@ -149,12 +152,12 @@ export async function recordRevision(
        )
        UPDATE article_revisions r
        SET slug = $2, title = $3, summary = $4, topic_slug = $5, topic_slugs = $6,
-           body = $7::jsonb, body_text = $8, keywords = $9, related_slugs = $10,
+           body = $7::jsonb, body_text = $8, keywords = $9, related_slugs = $10, audience = $11,
            created_at = GREATEST(statement_timestamp(), latest.created_at)
        FROM latest
-       WHERE r.id = latest.id AND latest.kind = 'draft' AND latest.mergeable AND latest.editor_id = $11
-         AND latest.created_at > statement_timestamp() - $12::interval
-         AND latest.merged_since > statement_timestamp() - $13::interval
+       WHERE r.id = latest.id AND latest.kind = 'draft' AND latest.mergeable AND latest.editor_id = $12
+         AND latest.created_at > statement_timestamp() - $13::interval
+         AND latest.merged_since > statement_timestamp() - $14::interval
        RETURNING r.id::text`,
       [articleSlug, ...snapshotValues(snapshot), editorId, draftMergeWindow, draftMergeSpan],
     );
@@ -163,9 +166,9 @@ export async function recordRevision(
 
   const { rows: [inserted] } = await client.query<{ id: string }>(
     `INSERT INTO article_revisions
-       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs,
+       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, audience,
         kind, published, editor_id, mergeable, merged_since)
-     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, CASE WHEN $14 THEN statement_timestamp() END)
+     VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13, $14, $15, CASE WHEN $15 THEN statement_timestamp() END)
      RETURNING id::text`,
     [articleSlug, ...snapshotValues(snapshot), kind, kind === "published", editorId, mergeable],
   );
@@ -176,9 +179,9 @@ export async function recordRevision(
 export async function recordBaseline(client: PoolClient, article: LockedArticle) {
   await client.query(
     `INSERT INTO article_revisions
-       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs,
+       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, audience,
         kind, published, editor_id, created_at)
-     SELECT $1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, 'baseline', $11, $12, $13
+     SELECT $1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, 'baseline', $12, $13, $14
      WHERE NOT EXISTS (SELECT 1 FROM article_revisions WHERE article_slug = $1)`,
     [article.slug, ...snapshotValues(article), article.published, article.lastEditorId, article.updatedToken],
   );
@@ -188,7 +191,7 @@ export async function recordBaseline(client: PoolClient, article: LockedArticle)
 export async function recordBaselines(client: PoolClient, slugs: string[]) {
   await client.query(
     `INSERT INTO article_revisions
-       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs,
+       (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, audience,
         kind, published, editor_id, created_at)
      SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug,
             ARRAY(
@@ -197,7 +200,7 @@ export async function recordBaselines(client: PoolClient, slugs: string[]) {
             ),
             a.body, a.body_text, a.keywords,
             ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position),
-            'baseline', a.published, a.last_editor_id, a.updated
+            a.audience, 'baseline', a.published, a.last_editor_id, a.updated
      FROM articles a
      WHERE a.slug = ANY($1::text[])
        AND NOT EXISTS (SELECT 1 FROM article_revisions r WHERE r.article_slug = a.slug)`,

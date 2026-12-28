@@ -51,6 +51,7 @@ const liveArticle: Article = {
   body,
   keywords: [],
   relatedSlugs: [],
+  audience: "everyone",
   published: true,
   workingDraft: null,
   ownerId: "1",

@@ -107,7 +107,7 @@ describe.each(dialogs)("the %s dialog", (_name, action, dialog, trigger, submit,
 });
 
 describe("the Review and publish dialog", () => {
-  const current = { title: "Connect to the VPN", summary: "", slug: "vpn", topicSlug: "it", topicSlugs: ["it"], keywords: [], relatedSlugs: [] };
+  const current = { title: "Connect to the VPN", summary: "", slug: "vpn", topicSlug: "it", topicSlugs: ["it"], keywords: [], relatedSlugs: [], audience: "everyone" as const };
 
   function renderReview(error: string, signInRequired: boolean) {
     return render(

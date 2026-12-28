@@ -1,0 +1,126 @@
+import type { ReactElement } from "react";
+import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import AllGuidesPage from "@/app/articles/page";
+import { submitSearch } from "@/app/search/actions";
+import { getAllArticles, type ArticleSummary } from "@/lib/data/articles";
+import { searchArticles } from "@/lib/data/search";
+import { recordSearchMiss } from "@/lib/data/search-insights";
+import { axeViolations } from "./axe";
+
+const REDIRECT = vi.hoisted(() => new Error("NEXT_REDIRECT (test)"));
+const redirect = vi.hoisted(() => vi.fn((location: string) => {
+  void location;
+  throw REDIRECT;
+}));
+vi.mock("next/navigation", async (importOriginal) => ({ ...await importOriginal<typeof import("next/navigation")>(), redirect }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "192.0.2.1" }) }));
+vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
+vi.mock("@/lib/data/articles", () => ({ getAllArticles: vi.fn() }));
+vi.mock("@/lib/data/search", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/data/search")>(),
+  searchArticles: vi.fn(),
+}));
+vi.mock("@/lib/data/search-insights", () => ({ recordSearchMiss: vi.fn(), searchMissLabel: (raw: string) => raw.trim() || null }));
+
+const updated = new Date("2026-12-01T00:00:00Z");
+const guides: ArticleSummary[] = [
+  { slug: "wifi", title: "Connect to Wi-Fi", summary: "", topicSlug: "network", topicSlugs: ["network"], updated, audience: "everyone" },
+  { slug: "canvas", title: "Submit an assignment", summary: "", topicSlug: "courses", topicSlugs: ["courses"], updated, audience: "students" },
+  { slug: "grades", title: "Post final grades", summary: "", topicSlug: "courses", topicSlugs: ["courses"], updated, audience: "faculty_staff" },
+];
+
+beforeEach(() => {
+  redirect.mockClear();
+  vi.mocked(getAllArticles).mockReset().mockResolvedValue(guides);
+  vi.mocked(searchArticles).mockReset().mockResolvedValue([]);
+  vi.mocked(recordSearchMiss).mockReset();
+});
+
+type Child = ReactElement<object, (props: object) => Promise<ReactElement>>;
+
+/** Renders app/articles/page.tsx, awaiting its two async parts inside Suspense. */
+async function renderAllGuides(searchParams: Record<string, string | string[]> = {}) {
+  const page = AllGuidesPage({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }) as ReactElement<{ children: ReactElement[] }>;
+  const children = page.props.children.map((child) => {
+    const inner = typeof child === "object" && child !== null ? (child.props as { children?: Child }).children : undefined;
+    return typeof inner === "object" && inner !== null && typeof inner.type === "function" ? inner : null;
+  });
+  const parts = await Promise.all(children.map((child) => child ? child.type(child.props) : null));
+  return render(<main>{page.props.children.map((child, index) => parts[index] ?? child)}</main>);
+}
+
+const guideLinks = () => screen.getAllByRole("link")
+  .filter((link) => link.getAttribute("href")?.startsWith("/articles/"))
+  .map((link) => link.textContent?.replace(/\s+/g, " ").trim());
+
+describe("the All guides page's Audience filter", () => {
+  it("is a GET form for /articles with a labelled select and a button, so it works without JavaScript", async () => {
+    const { container } = await renderAllGuides();
+    const form = screen.getByRole("form", { name: "Filter guides" }) as HTMLFormElement;
+    expect(form.getAttribute("method")).toBe("get");
+    expect(form.getAttribute("action")).toBe("/articles");
+    const select = within(form).getByRole("combobox", { name: "Audience" }) as HTMLSelectElement;
+    expect(select.name).toBe("audience");
+    expect(select.value).toBe("all");
+    expect(within(form).getByRole("button", { name: "Show guides" })).toHaveProperty("type", "submit");
+    expect(guideLinks()).toEqual(["Connect to Wi-Fi", "Post final grades, For faculty and staff", "Submit an assignment, For students"]);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("shows guides for everyone and students for Students, hiding only those for faculty and staff", async () => {
+    await renderAllGuides({ audience: "students" });
+    expect(guideLinks()).toEqual(["Connect to Wi-Fi", "Submit an assignment, For students"]);
+    expect((screen.getByRole("combobox", { name: "Audience" }) as HTMLSelectElement).value).toBe("students");
+    expect(screen.getByText(/^2 guides for students, including guides for everyone\./)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Show all guides" }).getAttribute("href")).toBe("/articles");
+    // The cached list is read once and narrowed in memory.
+    expect(getAllArticles).toHaveBeenCalledTimes(1);
+  });
+
+  it("and the other way round for Faculty and staff", async () => {
+    await renderAllGuides({ audience: "faculty-staff" });
+    expect(guideLinks()).toEqual(["Connect to Wi-Fi", "Post final grades, For faculty and staff"]);
+  });
+
+  it("says when a filter leaves nothing, and ignores a value it doesn't know", async () => {
+    vi.mocked(getAllArticles).mockResolvedValue([guides[1]]);
+    await renderAllGuides({ audience: "faculty-staff" });
+    expect(screen.getByText("No guides for this audience yet.")).toBeTruthy();
+
+    document.body.innerHTML = "";
+    vi.mocked(getAllArticles).mockResolvedValue(guides);
+    await renderAllGuides({ audience: "everyone" });
+    expect(guideLinks()).toHaveLength(3);
+    expect(screen.queryByRole("link", { name: "Show all guides" })).toBeNull();
+  });
+});
+
+describe("submitting a search", () => {
+  const submit = async (fields: Record<string, string>) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    await expect(submitSearch(form)).rejects.toBe(REDIRECT);
+    return redirect.mock.lastCall?.[0];
+  };
+
+  it("keeps the Audience filter in the results address, leaving out All", async () => {
+    expect(await submit({ q: " wifi ", audience: "students" })).toBe("/search?q=wifi&audience=students");
+    expect(await submit({ q: "wifi", audience: "faculty-staff" })).toBe("/search?q=wifi&audience=faculty-staff");
+    expect(await submit({ q: "wifi", audience: "all" })).toBe("/search?q=wifi");
+    expect(await submit({ q: "wifi", audience: "staff" })).toBe("/search?q=wifi");
+    expect(await submit({ q: "wifi" })).toBe("/search?q=wifi");
+    expect(await submit({ q: "  ", audience: "students" })).toBe("/search?audience=students");
+  });
+
+  it("records a miss only when no guide matches at all, whatever the filter", async () => {
+    await submit({ q: "grades", audience: "students" });
+    expect(searchArticles).toHaveBeenCalledWith("grades", expect.any(Number));
+    expect(recordSearchMiss).toHaveBeenCalledTimes(1);
+    vi.mocked(searchArticles).mockResolvedValue([
+      { slug: "grades", title: "Post final grades", summary: "", topicSlug: "courses", topicTitle: "Courses", audience: "faculty_staff" },
+    ]);
+    await submit({ q: "grades", audience: "students" });
+    expect(recordSearchMiss).toHaveBeenCalledTimes(1);
+  });
+});

@@ -2,6 +2,7 @@
 // and where it sits, so results can show the topic path instead of the bare address.
 
 import { guideHref, topicHref } from "@/lib/browse-links";
+import { audienceName, type ArticleAudience } from "@/lib/article-audience";
 import { SITE_NAME, UNIVERSITY_NAME, siteUrl } from "@/lib/site-links";
 
 type ArticleFacts = {
@@ -11,6 +12,8 @@ type ArticleFacts = {
   updated: Date;
   /** When the article was first published, or null when that isn't recorded. */
   publishedAt: Date | null;
+  /** Who it's written for. Left out of the data for everyone, as the page shows no label then. */
+  audience?: ArticleAudience;
 };
 
 /**
@@ -25,6 +28,8 @@ export function publishedDate({ publishedAt, updated }: Pick<ArticleFacts, "publ
  * An article page's structured data: a BreadcrumbList with the same path as the page's breadcrumb
  * (Home, the topic, the subtopic if any, then the article) and a TechArticle. The publisher is the
  * University, as the footer names it. datePublished is left out when publishedDate() has none.
+ * A guide for students or for faculty and staff names them as its audience (a schema.org Audience
+ * with the audienceType the page's label uses); a guide for everyone has none.
  */
 export function articleStructuredData(article: ArticleFacts, trail: readonly { slug: string; title: string }[]) {
   const url = siteUrl(guideHref(article.slug));
@@ -50,6 +55,9 @@ export function articleStructuredData(article: ArticleFacts, trail: readonly { s
         mainEntityOfPage: url,
         ...(published && { datePublished: published.toISOString() }),
         dateModified: article.updated.toISOString(),
+        ...(article.audience && article.audience !== "everyone" && {
+          audience: { "@type": "Audience", audienceType: audienceName(article.audience) },
+        }),
         inLanguage: "en-US",
         isPartOf: { "@type": "WebSite", name: SITE_NAME, url: siteUrl("/") },
         publisher: { "@type": "Organization", name: UNIVERSITY_NAME },

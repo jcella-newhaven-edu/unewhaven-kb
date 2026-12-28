@@ -104,7 +104,10 @@ CREATE TABLE IF NOT EXISTS articles (
         OR (deleted_at IS NOT NULL AND was_published IS NOT NULL)
     ),
     CONSTRAINT articles_trash_not_published CHECK (deleted_at IS NULL OR NOT published),
-    keywords text[] NOT NULL DEFAULT '{}'
+    keywords text[] NOT NULL DEFAULT '{}',
+    -- Who the article is written for: a label readers see and can filter lists by, never access
+    -- control. Working drafts and revisions keep their own copy.
+    audience text NOT NULL DEFAULT 'everyone' CHECK (audience IN ('everyone', 'students', 'faculty_staff'))
 );
 
 CREATE INDEX IF NOT EXISTS article_search
@@ -162,7 +165,8 @@ CREATE TABLE IF NOT EXISTS article_working_drafts (
     sole_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
     keywords text[] NOT NULL DEFAULT '{}',
     -- The related guides' current slugs, in order. The trigger below follows renames and deletions.
-    related_slugs text[] NOT NULL DEFAULT '{}' CHECK (cardinality(related_slugs) <= 5)
+    related_slugs text[] NOT NULL DEFAULT '{}' CHECK (cardinality(related_slugs) <= 5),
+    audience text NOT NULL DEFAULT 'everyone' CHECK (audience IN ('everyone', 'students', 'faculty_staff'))
 );
 
 CREATE INDEX IF NOT EXISTS article_working_drafts_image_sources
@@ -208,7 +212,8 @@ CREATE TABLE IF NOT EXISTS article_revisions (
     -- When a merged revision got its first save, so merging stops after a bounded span.
     merged_since timestamptz,
     keywords text[] NOT NULL DEFAULT '{}',
-    related_slugs text[] NOT NULL DEFAULT '{}' CHECK (cardinality(related_slugs) <= 5)
+    related_slugs text[] NOT NULL DEFAULT '{}' CHECK (cardinality(related_slugs) <= 5),
+    audience text NOT NULL DEFAULT 'everyone' CHECK (audience IN ('everyone', 'students', 'faculty_staff'))
 );
 
 CREATE INDEX IF NOT EXISTS article_revisions_history

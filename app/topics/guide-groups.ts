@@ -30,7 +30,7 @@ export type GuideGroups = {
 
 type TreeSubtopic = { slug: string; title: string; icon: string; description: string };
 type TreeTopic = TreeSubtopic & { subtopics: TreeSubtopic[] };
-type GuideInput = { slug: string; title: string; topicSlugs: readonly string[] };
+type GuideInput = { slug: string; title: string; topicSlugs: readonly string[]; audience?: GuideLink["audience"] };
 
 /**
  * Groups guides under the topic tree (top-level topics in display order, each with its subtopics).
@@ -41,7 +41,7 @@ export function groupGuides(tree: readonly TreeTopic[], guides: readonly GuideIn
   const order = new Map(unique.map((guide, index) => [guide.slug, index]));
   const byTopic = new Map<string, GuideLink[]>();
   for (const guide of unique) {
-    const link = { slug: guide.slug, title: guide.title, href: guideHref(guide.slug) };
+    const link: GuideLink = { slug: guide.slug, title: guide.title, href: guideHref(guide.slug), audience: guide.audience };
     for (const topicSlug of new Set(guide.topicSlugs)) {
       const list = byTopic.get(topicSlug);
       if (list) list.push(link);
@@ -73,7 +73,7 @@ export function groupGuides(tree: readonly TreeTopic[], guides: readonly GuideIn
 
   const otherGuides = unique
     .filter((guide) => !listed.has(guide.slug))
-    .map((guide) => ({ slug: guide.slug, title: guide.title, href: guideHref(guide.slug) }));
+    .map((guide) => ({ slug: guide.slug, title: guide.title, href: guideHref(guide.slug), audience: guide.audience }));
   return { topics, otherGuides, total: unique.length };
 }
 

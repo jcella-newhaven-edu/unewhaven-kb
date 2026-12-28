@@ -6,16 +6,17 @@ import { Button, Modal } from "@heroui/react";
 import { EyeIcon } from "@heroicons/react/24/outline";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, MobileOutline } from "@/components/ArticlePresentation";
+import type { ArticleAudience } from "@/lib/article-audience";
 
-type PreviewArticle = { title: string; summary: string; body: JSONContent };
+type PreviewArticle = { title: string; summary: string; body: JSONContent; audience?: ArticleAudience };
 
-export function DraftPreviewContent({ title, summary, body }: PreviewArticle) {
+export function DraftPreviewContent({ title, summary, body, audience }: PreviewArticle) {
   const id = useId();
   const { content, headings } = prepareArticleBody(body, `preview-${id}`);
 
   return (
     <article className="mx-auto min-w-0 max-w-[49rem] wrap-anywhere">
-      <ArticleHeader title={title.trim() || "Untitled article"} summary={summary.trim()} />
+      <ArticleHeader title={title.trim() || "Untitled article"} summary={summary.trim()} audience={audience} />
       {headings.length > 0 && (
         <MobileOutline
           headings={headings}
@@ -34,6 +35,7 @@ export default function DraftPreview({
   title,
   summary,
   body,
+  audience,
   isDisabled,
 }: PreviewArticle & { isDisabled?: boolean }) {
   return (
@@ -50,7 +52,7 @@ export default function DraftPreview({
               <Modal.CloseTrigger aria-label="Close draft preview" />
             </Modal.Header>
             <Modal.Body className="min-w-0">
-              <DraftPreviewContent title={title} summary={summary} body={body} />
+              <DraftPreviewContent title={title} summary={summary} body={body} audience={audience} />
             </Modal.Body>
           </Modal.Dialog>
         </Modal.Container>

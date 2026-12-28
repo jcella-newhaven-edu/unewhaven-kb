@@ -84,6 +84,7 @@ describe("NeedMoreHelp", () => {
     expect(SUPPORT_CONTACTS).toEqual([
       {
         audience: "Faculty and staff",
+        serves: "faculty_staff",
         team: "Help Desk",
         phone: "(203) 932-8324",
         phoneOption: "4",
@@ -92,6 +93,7 @@ describe("NeedMoreHelp", () => {
       },
       {
         audience: "Students",
+        serves: "students",
         team: "Student Technical Support",
         phone: "(203) 932-8324",
         phoneOption: "3",
@@ -189,7 +191,7 @@ describe("HelpDeskBand", () => {
 describe("SupportContacts", () => {
   it("leaves out the hours and location lines and the tel: link when they're empty", () => {
     render(<SupportContacts headingLevel={3} contacts={[
-      { audience: "Everyone", team: "Example team", phone: "Ask at the desk", phoneOption: "", email: "team@example.edu", hours: " ", location: " " },
+      { audience: "Everyone", serves: "students", team: "Example team", phone: "Ask at the desk", phoneOption: "", email: "team@example.edu", hours: " ", location: " " },
     ]} />);
     expect([...document.querySelectorAll("dt")].map((dt) => dt.textContent)).toEqual(["Phone", "Email"]);
     expect(screen.getByText("Ask at the desk").closest("a")).toBeNull();

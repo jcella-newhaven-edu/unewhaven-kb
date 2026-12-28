@@ -1,16 +1,22 @@
 import Link from "next/link";
+import AudienceBadge from "@/components/AudienceBadge";
+import type { ArticleAudience } from "@/lib/article-audience";
 
 type ArticleRow = {
   slug: string;
   title: string;
   summary: string;
   topicTitle?: string;
+  /** Shows "For students" or "For faculty and staff" after the title; nothing for everyone. */
+  audience?: ArticleAudience;
 };
 
 /**
  * Guides as one column of divided rows: read top to bottom in the order given (A to Z, or
  * search rank), with no uneven card heights. Each row
- * is one link holding the title, summary and, when given, the topic. `ordered` makes it a numbered
+ * is one link holding the title, with its audience label when it isn't for everyone, the summary
+ * and, when given, the topic. The label sits in the heading, so it's heard with the title when
+ * moving by headings too. `ordered` makes it a numbered
  * list, for guides meant to be read in turn, such as a getting started page's.
  */
 export default function ArticleList({
@@ -27,7 +33,7 @@ export default function ArticleList({
   const List = ordered ? "ol" : "ul";
   return (
     <List role="list" className={`divide-y divide-kb-line overflow-hidden rounded-2xl border border-kb-line ${className}`}>
-      {articles.map(({ slug, title, summary, topicTitle }, index) => (
+      {articles.map(({ slug, title, summary, topicTitle, audience }, index) => (
         <li key={slug}>
           <Link
             href={`/articles/${encodeURIComponent(slug)}`}
@@ -42,6 +48,7 @@ export default function ArticleList({
             <div className="min-w-0 flex-1">
               <Heading className="text-[0.9375rem] leading-snug font-[650] wrap-anywhere underline-offset-4 group-hover:underline">
                 {title}
+                <AudienceBadge audience={audience} separated className="ms-1 align-[0.0625rem]" />
               </Heading>
               {summary && <p className="mt-0.5 text-sm leading-[1.45] text-kb-muted wrap-anywhere">{summary}</p>}
             </div>

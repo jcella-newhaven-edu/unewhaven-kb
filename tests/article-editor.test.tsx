@@ -52,6 +52,7 @@ const vpnArticle: Article = {
   },
   keywords: [],
   relatedSlugs: [],
+  audience: "everyone",
   published: false,
   workingDraft: null,
   ownerId: null,
@@ -415,6 +416,71 @@ describe("AdminArticleForm", () => {
     const row = within(dialog).getByText("Search keywords (not shown to readers)").closest("div")!;
     expect(row.textContent).toContain("GlobalProtect");
     expect(row.textContent).toContain("GlobalProtect, Duo");
+  });
+
+  it("chooses the audience in Article settings, Everyone by default, saying it's only a label", async () => {
+    actions.updateArticle.mockResolvedValue({ error: "Stop here." });
+    const user = userEvent.setup();
+    const { container } = renderForm(vpnArticle);
+    await bodyEditor();
+
+    const group = screen.getByRole("group", { name: "Audience" });
+    const radios = within(group).getAllByRole("radio") as HTMLInputElement[];
+    expect(radios.map((radio) => [radio.value, (radio.labels?.[0]?.textContent ?? "")])).toEqual([
+      ["everyone", "Everyone"], ["students", "Students only"], ["faculty_staff", "Faculty and staff only"],
+    ]);
+    expect(within(group).getByRole("radio", { name: "Everyone" })).toHaveProperty("checked", true);
+    const hint = document.getElementById(group.getAttribute("aria-describedby")!.split(" ")[0]);
+    expect(hint?.textContent).toMatch(/only a label: the guide stays public, and everyone can still find and read it/);
+    expect(unloadIsBlocked()).toBe(false);
+
+    await user.click(within(group).getByRole("radio", { name: "Students only" }));
+    expect(unloadIsBlocked()).toBe(true);
+    expect(await axeViolations(container)).toEqual([]);
+
+    // The draft preview shows the label readers will see.
+    await user.click(within(publication()).getByRole("button", { name: "Preview" }));
+    const preview = await screen.findByRole("dialog", { name: "Draft preview" });
+    expect(within(preview).getByText("For students")).toBeTruthy();
+    await user.click(within(preview).getByRole("button", { name: "Close draft preview" }));
+
+    await user.click(saveButton());
+    await screen.findByText("Stop here.");
+    expect(submittedForm().get("audience")).toBe("students");
+  });
+
+  it("starts from the working draft's audience and shows a changed one in the publication review", async () => {
+    const user = userEvent.setup();
+    renderForm({ ...vpnArticle, published: true, audience: "everyone" });
+    await bodyEditor();
+    await user.click(screen.getByRole("radio", { name: "Faculty and staff only" }));
+    await user.click(within(actionBar()).getByRole("button", { name: "Review and publish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    const row = within(dialog).getByText("Audience").closest("div")!;
+    expect(row.textContent).toContain("Live versionEveryone");
+    expect(row.textContent).toContain("After publishingFaculty and staff");
+  });
+
+  it("leaves the audience out of the review when it matches the live version", async () => {
+    const user = userEvent.setup();
+    renderForm({ ...vpnArticle, published: true, audience: "students" });
+    await bodyEditor();
+    expect(screen.getByRole("radio", { name: "Students only" })).toHaveProperty("checked", true);
+    await user.type(screen.getByRole("textbox", { name: "Search keywords" }), "Duo");
+    await user.click(within(actionBar()).getByRole("button", { name: "Review and publish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    expect(within(dialog).queryByText("Audience")).toBeNull();
+  });
+
+  it("shows an audience the server refused", async () => {
+    actions.updateArticle.mockResolvedValue({ fieldErrors: { audience: "Choose Everyone, Students only, or Faculty and staff only." } });
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    await bodyEditor();
+    await user.click(screen.getByRole("radio", { name: "Students only" }));
+    await user.click(saveButton());
+    const error = await screen.findByText("Choose Everyone, Students only, or Faculty and staff only.");
+    expect(screen.getByRole("group", { name: "Audience" }).getAttribute("aria-describedby")).toContain(error.closest("[id]")!.id);
   });
 
   it("picks related guides in Article settings, as a change that is saved with the article", async () => {

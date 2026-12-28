@@ -12,6 +12,7 @@ const stored: ArticleSnapshot = {
   bodyText: "Install",
   keywords: ["GlobalProtect"],
   relatedSlugs: ["install-globalprotect", "duo-mobile"],
+  audience: "everyone",
 };
 
 describe("sameSnapshot", () => {
@@ -37,6 +38,7 @@ describe("sameSnapshot", () => {
     ["related guides", { relatedSlugs: ["install-globalprotect"] }],
     // Readers see related guides in order, so unlike additional topics the order counts.
     ["related guides' order", { relatedSlugs: ["duo-mobile", "install-globalprotect"] }],
+    ["audience", { audience: "students" }],
   ])("sees a changed %s", (_field, change) => {
     expect(sameSnapshot({ ...stored, ...change }, stored)).toBe(false);
   });

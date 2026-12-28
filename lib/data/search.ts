@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_rethrow } from "next/navigation";
+import { audiencesForFilter, type ArticleAudience, type AudienceFilter } from "@/lib/article-audience";
 import { queryRows } from "@/lib/postgres";
 import { getRecentArticles, type Article } from "@/lib/data/articles";
 import { getSearchSynonymGroups } from "@/lib/data/search-synonyms";
@@ -13,13 +14,14 @@ export type SearchResult = {
   summary: string;
   topicSlug: string;
   topicTitle: string;
+  audience: ArticleAudience;
 };
 
 export const FULL_SEARCH_RESULT_LIMIT = 50;
 const MAX_QUERY_LENGTH = 100;
-const fields = 'slug, title, summary, topic_slug AS "topicSlug"';
+const fields = 'slug, title, summary, topic_slug AS "topicSlug", audience';
 
-type Hit = Pick<Article, "slug" | "title" | "summary" | "topicSlug">;
+type Hit = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "audience">;
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -38,13 +40,17 @@ async function synonymTerms(words: string[]) {
   }
 }
 
-function textSearch(query: string, limit: number, excludeSlugs: string[] = []) {
+// The audiences to search, or null for every one. Matches the Audience filter on the results page.
+type Audiences = ArticleAudience[] | null;
+
+function textSearch(query: string, limit: number, audiences: Audiences, excludeSlugs: string[] = []) {
   return queryRows<Hit>(
     `WITH search_terms AS (SELECT websearch_to_tsquery('english', $1) AS terms)
      SELECT ${fields} FROM articles CROSS JOIN search_terms
      WHERE published AND search_document @@ terms AND slug <> ALL($3::text[])
+       AND ($4::text[] IS NULL OR audience = ANY($4::text[]))
      ORDER BY ts_rank(search_document, terms) DESC, title, slug LIMIT $2`,
-    [query, limit, excludeSlugs],
+    [query, limit, excludeSlugs, audiences],
   );
 }
 
@@ -63,12 +69,16 @@ export function normalizeSearchQuery(rawQuery: string): string {
  *
  * When those find fewer than `limit`, the words' synonym groups are searched for the rest.
  *
+ * `audience` narrows the results as the Audience filter does: Students leaves out guides for faculty
+ * and staff only, and the other way round. It is applied in the queries, so a narrowed search still
+ * finds up to `limit` guides.
+ *
  * Not cached: each query anyone types would get its own entry in the in-memory cache and push
  * out article and topic data. The topic list and the synonym groups it reads are cached. The
  * search dialog's requests (/api/search) and the results page (/search) are rate-limited at the
  * reverse proxy.
  */
-export async function searchArticles(rawQuery: string, limit = 8): Promise<SearchResult[]> {
+export async function searchArticles(rawQuery: string, limit = 8, audience: AudienceFilter = "all"): Promise<SearchResult[]> {
   const query = normalizeSearchQuery(rawQuery).replace(/[“”＂]/g, '"');
   if (!query) return [];
 
@@ -76,15 +86,16 @@ export async function searchArticles(rawQuery: string, limit = 8): Promise<Searc
   // Match any ordinary term, while keeping quoted phrases and exclusions intact.
   const advanced = /"|(^|\s)-/.test(query);
   const textQuery = advanced ? query : words.join(" OR ");
+  const audiences = audiencesForFilter(audience);
 
   const [textHits, prefixHits, topics] = await Promise.all([
-    textSearch(textQuery, limit),
+    textSearch(textQuery, limit, audiences),
     advanced ? [] : queryRows<Hit>(
-      `SELECT ${fields} FROM articles WHERE published AND NOT EXISTS (
+      `SELECT ${fields} FROM articles WHERE published AND ($3::text[] IS NULL OR audience = ANY($3::text[])) AND NOT EXISTS (
          SELECT 1 FROM unnest($1::text[]) AS prefixes(pattern)
          WHERE title !~* pattern AND summary !~* pattern
        ) ORDER BY title, slug LIMIT $2`,
-      [words.map((word) => `(^|[^[:alnum:]])${escapeRegex(word)}`), limit],
+      [words.map((word) => `(^|[^[:alnum:]])${escapeRegex(word)}`), limit, audiences],
     ),
     getAllTopics(),
   ]);
@@ -93,15 +104,16 @@ export async function searchArticles(rawQuery: string, limit = 8): Promise<Searc
   const seen = new Set<string>();
   const merged = [...textHits, ...prefixHits].filter((a) => !seen.has(a.slug) && seen.add(a.slug)).slice(0, limit);
   const synonyms = !advanced && merged.length < limit ? await synonymTerms(words) : "";
-  if (synonyms) merged.push(...await textSearch(synonyms, limit - merged.length, [...seen]));
+  if (synonyms) merged.push(...await textSearch(synonyms, limit - merged.length, audiences, [...seen]));
 
   const topicTitle = new Map(topics.map((t) => [t.slug, t.title]));
-  return merged.map(({ slug, title, summary, topicSlug }) => ({
+  return merged.map(({ slug, title, summary, topicSlug, audience }) => ({
     slug,
     title,
     summary,
     topicSlug,
     topicTitle: topicTitle.get(topicSlug) ?? topicSlug,
+    audience,
   }));
 }
 
@@ -109,11 +121,12 @@ export async function searchArticles(rawQuery: string, limit = 8): Promise<Searc
 export async function getSearchSuggestions(limit = 5): Promise<SearchResult[]> {
   const [recent, topics] = await Promise.all([getRecentArticles(limit), getAllTopics()]);
   const topicTitle = new Map(topics.map((t) => [t.slug, t.title]));
-  return recent.map(({ slug, title, summary, topicSlug }) => ({
+  return recent.map(({ slug, title, summary, topicSlug, audience }) => ({
     slug,
     title,
     summary,
     topicSlug,
     topicTitle: topicTitle.get(topicSlug) ?? topicSlug,
+    audience,
   }));
 }

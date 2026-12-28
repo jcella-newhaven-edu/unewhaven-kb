@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { articleChanges, articleTopicList, auditPersonName } from "@/lib/admin/audit";
+import type { ArticleAudience } from "@/lib/article-audience";
 import {
   activityHref,
   AUDIT_ACTION_PATTERN,
@@ -281,6 +282,13 @@ describe("describeAuditEvent", () => {
       .toBe("Changed search keywords from none to Duo, 2FA.");
     expect(describe_("article.draft_saved", { changed: ["relatedGuides"], relatedGuides: { from: ["duo"], to: ["wifi", "duo"] } }).detail)
       .toBe("Changed related guides from duo to wifi, duo.");
+    expect(describe_("article.draft_saved", { changed: ["audience"], audience: { from: "everyone", to: "students" } }).detail)
+      .toBe("Changed audience from Everyone to Students.");
+    expect(describe_("article.published", { changed: ["audience"], audience: { from: "students", to: "faculty_staff" } }).detail)
+      .toBe("Changed audience from Students to Faculty and staff.");
+    // A new article records its audience only when it isn't for everyone.
+    expect(describe_("article.created", { published: false, audience: "faculty_staff" }).detail).toBe("Audience: Faculty and staff.");
+    expect(describe_("article.created", { published: false }).detail).toBeNull();
   });
 
   it("describes article changes in plain English", () => {
@@ -428,6 +436,7 @@ describe("articleChanges", () => {
   const article = {
     slug: "vpn", title: "VPN", summary: "Off campus", topicSlug: "it", topicSlugs: ["it", "remote", "network"],
     body: paragraph("Steps"), bodyText: "Steps", keywords: [] as string[], relatedSlugs: [] as string[],
+    audience: "everyone" as ArticleAudience,
   };
 
   it("lists the primary topic first and the others in order", () => {
@@ -457,6 +466,10 @@ describe("articleChanges", () => {
     // Related guides by slug, in order, since readers see them in order.
     expect(articleChanges({ ...article, relatedSlugs: ["duo", "wifi"] }, { ...article, relatedSlugs: ["wifi", "duo"] })).toEqual({
       changed: ["relatedGuides"], relatedGuides: { from: ["duo", "wifi"], to: ["wifi", "duo"] },
+    });
+    // The audience is one of three short values, copied like the title.
+    expect(articleChanges(article, { ...article, audience: "students" })).toEqual({
+      changed: ["audience"], audience: { from: "everyone", to: "students" },
     });
   });
 });

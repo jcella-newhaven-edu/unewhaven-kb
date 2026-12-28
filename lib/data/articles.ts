@@ -3,6 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { notCached } from "@/lib/data/cache";
 import { queryRows } from "@/lib/postgres";
 import type { JSONContent } from "@tiptap/core";
+import type { ArticleAudience } from "@/lib/article-audience";
 
 export type Article = {
   slug: string;
@@ -14,6 +15,8 @@ export type Article = {
   bodyText: string;
   published: boolean;
   updated: Date;
+  /** Who the article is written for: a label readers see, never access control. */
+  audience: ArticleAudience;
 };
 
 // What lists need: everything except the body.
@@ -22,7 +25,7 @@ export type ArticleSummary = Omit<Article, "body" | "bodyText" | "published">;
 /** An article as its page shows it: when it was first published is for search engines' structured data. */
 export type PublishedArticle = Article & { publishedAt: Date | null };
 
-const summaryFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", a.updated,
+const summaryFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", a.updated, a.audience,
   ARRAY(SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
         ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug) AS "topicSlugs"`;
 
@@ -99,7 +102,7 @@ export function readingMinutes(text: string) {
 }
 
 /** A guide listed under "Related guides" on an article page. */
-export type RelatedGuide = Pick<Article, "slug" | "title" | "summary">;
+export type RelatedGuide = Pick<Article, "slug" | "title" | "summary" | "audience">;
 
 const relatedGuidesShown = 5;
 
@@ -123,24 +126,24 @@ export async function getRelatedGuides(slug: string) {
        FROM articles a LEFT JOIN topics t ON t.slug = a.topic_slug
        WHERE a.slug = $1 AND a.published
      ), picked AS (
-       SELECT target.slug, target.title, target.summary, g.position
+       SELECT target.slug, target.title, target.summary, target.audience, g.position
        FROM source
        JOIN article_related_guides g ON g.article_slug = source.slug
        JOIN articles target ON target.slug = g.related_slug AND target.published
      ), nearby AS (
-       SELECT c.slug, c.title, c.summary, c.updated,
+       SELECT c.slug, c.title, c.summary, c.audience, c.updated,
               min(CASE WHEN m.topic_slug = s.topic_slug THEN 1 ELSE 2 END) AS tier
        FROM source s
        JOIN topics scope ON scope.slug = s.root_slug OR scope.parent_slug = s.root_slug
        JOIN article_topic_memberships m ON m.topic_slug = scope.slug
        JOIN articles c ON c.slug = m.article_slug AND c.published AND c.slug <> s.slug
        WHERE NOT EXISTS (SELECT 1 FROM picked)
-       GROUP BY c.slug, c.title, c.summary, c.updated
+       GROUP BY c.slug, c.title, c.summary, c.audience, c.updated
      )
-     SELECT slug, title, summary FROM (
-       SELECT slug, title, summary, 0 AS tier, position AS n, NULL::timestamptz AS updated FROM picked
+     SELECT slug, title, summary, audience FROM (
+       SELECT slug, title, summary, audience, 0 AS tier, position AS n, NULL::timestamptz AS updated FROM picked
        UNION ALL
-       SELECT slug, title, summary, tier, 0, updated FROM nearby
+       SELECT slug, title, summary, audience, tier, 0, updated FROM nearby
      ) listed
      ORDER BY tier, n, updated DESC NULLS LAST, slug
      LIMIT $2`,

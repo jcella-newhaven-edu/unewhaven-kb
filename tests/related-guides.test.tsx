@@ -6,8 +6,8 @@ import RelatedGuides from "@/components/RelatedGuides";
 import { axeViolations } from "./axe";
 
 const guides = [
-  { slug: "set-up-duo", title: "Set up Duo", summary: "Add a second sign-in step." },
-  { slug: "wifi", title: "Connect to campus Wi-Fi", summary: "" },
+  { slug: "set-up-duo", title: "Set up Duo", summary: "Add a second sign-in step.", audience: "everyone" as const },
+  { slug: "wifi", title: "Connect to campus Wi-Fi", summary: "", audience: "everyone" as const },
 ];
 
 describe("Related guides on an article page", () => {

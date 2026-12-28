@@ -41,7 +41,7 @@ export type AdminArticle = Article & {
   relatedSlugs: string[];
 };
 
-type WorkingDraft = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "body" | "bodyText" | "updated"> & {
+type WorkingDraft = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "body" | "bodyText" | "updated" | "audience"> & {
   updatedToken: string;
   keywords: string[];
   relatedSlugs: string[];
@@ -63,7 +63,7 @@ export function latestArticleEdit(article: AdminArticleSummary) {
 export type AdminTopic = { slug: string; title: string; parentSlug: string | null };
 export type ArticleOwner = { id: string; name: string };
 // Body text is left out of the list; the history panel fetches it when a revision is opened.
-export type ArticleRevision = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "published"> & {
+export type ArticleRevision = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "published" | "audience"> & {
   id: string;
   keywords: string[];
   relatedSlugs: string[];
@@ -81,7 +81,7 @@ const fields = `
   a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", COALESCE(t.title, a.topic_slug) AS "topicTitle",
   assigned.slugs AS "topicSlugs", assigned.topics, creator.display_name AS "authorName",
   creator.id AS "authorId", editor.display_name AS "lastEditorName", editor.id AS "lastEditorId", a.published_at AS "publishedAt", a.published, a.updated,
-  a.keywords,
+  a.keywords, a.audience,
   ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position) AS "relatedSlugs",
   to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
   owner.id AS "ownerId", owner.display_name AS "ownerName", a.owner_id IS NOT NULL AS "ownerAssigned",
@@ -190,7 +190,7 @@ export async function getAdminArticle(slug: string): Promise<AdminArticle | Tras
               'slug', draft.slug, 'title', draft.title, 'summary', draft.summary,
               'topicSlug', draft.topic_slug, 'topicSlugs', draft.topic_slugs,
               'body', draft.body, 'bodyText', draft.body_text, 'keywords', draft.keywords,
-              'relatedSlugs', draft.related_slugs, 'updatedToken', ${draftToken}
+              'relatedSlugs', draft.related_slugs, 'audience', draft.audience, 'updatedToken', ${draftToken}
             ) END AS "workingDraft"
      ${from} WHERE a.slug = $2 AND a.deleted_at IS NULL`,
     [session.id, slug],
@@ -230,7 +230,7 @@ export async function listArticleRevisions(slug: string): Promise<{ revisions: A
   // Read one extra row to tell whether older revisions exist.
   const rows = await queryRows<ArticleRevision>(
     `SELECT r.id::text, r.slug, r.title, r.summary, r.topic_slug AS "topicSlug", r.topic_slugs AS "topicSlugs",
-            r.keywords, r.related_slugs AS "relatedSlugs", r.published, r.kind, r.created_at AS "createdAt",
+            r.keywords, r.related_slugs AS "relatedSlugs", r.audience, r.published, r.kind, r.created_at AS "createdAt",
             editor.display_name AS "editorName",
             r.body IS DISTINCT FROM COALESCE(draft.body, a.body) AS "bodyChanged",
             r.body_text IS DISTINCT FROM COALESCE(draft.body_text, a.body_text) AS "bodyTextChanged"

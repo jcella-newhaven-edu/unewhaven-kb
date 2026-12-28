@@ -3,6 +3,7 @@ import type { JSONContent } from "@tiptap/core";
 import { articleImageMaxBytes, isArticleImageId } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
+import { articleAudiences, defaultArticleAudience, isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import {
   transferFormat,
   transferMaxBytes,
@@ -17,7 +18,7 @@ import { articleKeywordsMax, isArticleSlug, isRecord, relatedGuidesMax, validate
 
 export type ValidatedTransfer = {
   topics: TransferTopic[];
-  articles: (TransferArticle & { bodyText: string; keywords: string[]; relatedSlugs: string[] })[];
+  articles: (TransferArticle & { bodyText: string; keywords: string[]; relatedSlugs: string[]; audience: ArticleAudience })[];
   images: { id: string; contentType: string; content: Buffer }[];
   redirects: TransferRedirect[];
 };
@@ -68,7 +69,8 @@ export function paragraphsFromText(value: string): JSONContent {
 
 function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | string {
   if (!isRecord(value)) return "Expected an article object.";
-  const { slug, title, summary = "", topicSlug, additionalTopicSlugs = [], published = false, body, bodyText, keywords = [], relatedSlugs = [] } = value;
+  const { slug, title, summary = "", topicSlug, additionalTopicSlugs = [], published = false, body, bodyText, keywords = [], relatedSlugs = [],
+    audience = defaultArticleAudience } = value;
   if (!validTransferSlug(slug)) return slugError;
   if (typeof title !== "string") return "Enter a title.";
   if (typeof summary !== "string") return "Enter a text summary.";
@@ -84,6 +86,7 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
   if ("error" in related || !related.relatedSlugs.every((relatedSlug) => validTransferSlug(relatedSlug))) {
     return `Use an array of up to ${relatedGuidesMax} different article slugs, other than the article’s own, for relatedSlugs.`;
   }
+  if (!isArticleAudience(audience)) return `Use ${articleAudiences.map((value) => `"${value}"`).join(", ")} for audience.`;
   if (body === undefined ? !textField(bodyText, 200_000) : !isRecord(body)) {
     return "Provide a rich-text body or plain bodyText.";
   }
@@ -97,6 +100,7 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
   article.set("published", String(published));
   // Checked as the editor checks them, so an import can't store keywords a save would refuse.
   article.set("keywords", keywords.join(", "));
+  article.set("audience", audience);
 
   try {
     const document = body === undefined && typeof bodyText === "string" ? paragraphsFromText(bodyText) : body;
@@ -119,6 +123,7 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
     ...checked.data.content,
     keywords: checked.data.keywords ?? [],
     relatedSlugs: related.relatedSlugs,
+    audience: checked.data.audience ?? defaultArticleAudience,
   };
 }
 

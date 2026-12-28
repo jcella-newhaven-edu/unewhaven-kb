@@ -3,13 +3,16 @@
 import { Disclosure } from "@heroui/react";
 import { useState } from "react";
 import type { AdminTopic, ArticleRevision } from "@/lib/admin/articles";
+import { audienceName } from "@/lib/article-audience";
 import SiteTime from "../site-time";
 import { readArticleRevisionText } from "@/lib/admin/revision-actions";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { relatedGuideTitles } from "./related-guides";
 import RestoreArticleRevision from "./restore-revision";
 
-type ComparisonVersion = Pick<ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "published" | "keywords" | "relatedSlugs"> & {
+type ComparisonVersion = Pick<
+  ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "published" | "keywords" | "relatedSlugs" | "audience"
+> & {
   bodyText: string;
 };
 type RevisionText =
@@ -62,6 +65,7 @@ function RevisionComparison({ current, revision, topicsBySlug, guideTitles }: {
       after: relatedGuideTitles(revision.relatedSlugs, guideTitles),
       changed: current.relatedSlugs.join("\0") !== revision.relatedSlugs.join("\0"),
     },
+    { label: "Audience", before: audienceName(current.audience), after: audienceName(revision.audience) },
     { label: "Publication status", before: current.published ? "Published" : "Draft", after: revision.published ? "Published" : "Draft" },
     { label: "Body text", before: current.bodyText, after: revision.bodyText, scrollable: true },
   ].filter(({ before, after, changed }) => changed ?? (before !== after));

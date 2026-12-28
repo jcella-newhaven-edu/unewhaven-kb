@@ -173,6 +173,27 @@ describe("SearchDialog", () => {
     expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
   });
 
+  it("labels a result written for one audience, and reads older responses without an audience", async () => {
+    const { user, input } = await openWithSuggestions();
+    await search(user, input, "laptop", [
+      { ...article("lab-laptops", "Borrow a lab laptop"), audience: "students" },
+      { ...article("grades", "Submit final grades"), audience: "faculty_staff" },
+      article("wifi-laptop", "Laptop Wi-Fi"),
+    ]);
+    const options = screen.getAllByRole("option");
+    expect(options.map((option) => option.querySelector("[data-audience]")?.textContent?.replace(/^, */, "").trim() ?? null))
+      .toEqual(["For students", "For faculty and staff", null]);
+  });
+
+  it("treats an unknown audience as a malformed response", async () => {
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "vpn");
+    await advance(150);
+    await respond(callsFor("vpn")[0], { results: [{ ...article("vpn", "Connect to the VPN"), audience: "alumni" }] });
+
+    expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
+  });
+
   it("treats a malformed response as a failure", async () => {
     const { user, input } = await openWithSuggestions();
     await user.type(input, "vpn");

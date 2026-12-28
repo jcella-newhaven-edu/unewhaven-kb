@@ -250,7 +250,7 @@ describe("the public getting started data", () => {
     expect(cacheLife).toHaveBeenCalledWith("days");
 
     expect(await getGettingStartedPage(shown)).toEqual({
-      slug: shown, title: `Group ${shown}`, intro: "Placeholder intro.", guides: [{ slug: live.slug, title: "Live guide", summary: "" }],
+      slug: shown, title: `Group ${shown}`, intro: "Placeholder intro.", guides: [{ slug: live.slug, title: "Live guide", summary: "", audience: "everyone" }],
     });
     // Still found with no guides, so a saved link to it works.
     expect(await getGettingStartedPage(empty)).toMatchObject({ slug: empty, guides: [] });

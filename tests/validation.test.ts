@@ -192,6 +192,17 @@ describe("validateArticle", () => {
       .toEqual({ keywords: `Keep each keyword to 40 characters or fewer. Shorten “${"a".repeat(41)}”.` });
   });
 
+  it("reads the audience, leaving it out when the form doesn't send the field", () => {
+    expect(validateArticle(form(newArticle))).toMatchObject({ data: { audience: undefined } });
+    for (const audience of ["everyone", "students", "faculty_staff"]) {
+      expect(validateArticle(form({ ...newArticle, audience })), audience).toMatchObject({ data: { audience } });
+    }
+    for (const audience of ["", "Students", "faculty-staff", "staff", ["students", "everyone"]]) {
+      expect(fieldErrors(validateArticle(form({ ...newArticle, audience }))), String(audience))
+        .toEqual({ audience: "Choose Everyone, Students only, or Faculty and staff only." });
+    }
+  });
+
   it("reports every invalid field at once", () => {
     expect(Object.keys(fieldErrors(validateArticle(form({ slug: "new", title: "", topicSlug: "" }))))).toEqual(
       ["slug", "title", "summary", "topicSlug", "body"],

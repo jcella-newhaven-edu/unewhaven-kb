@@ -1,4 +1,5 @@
 import type { JSONContent } from "@tiptap/core";
+import type { ArticleAudience } from "@/lib/article-audience";
 
 export const transferFormat = "unewhaven-kb";
 export const transferVersion = 1;
@@ -32,6 +33,9 @@ export type TransferArticle = {
   // Added after version 1 shipped: the related guides' slugs, in order. An article without it
   // imports with none. A slug that names no article here, in the file or by an old URL, is left out.
   relatedSlugs?: string[];
+  // Added after version 1 shipped: who the article is written for, "everyone", "students" or
+  // "faculty_staff". An article without it imports for everyone.
+  audience?: ArticleAudience;
 };
 
 /** An old article URL that redirects to an article in the same file. */

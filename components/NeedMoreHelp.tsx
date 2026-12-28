@@ -1,6 +1,7 @@
 import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
 import { ArrowUpRightIcon as ArrowUpRightOutlineIcon } from "@heroicons/react/24/outline";
-import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
+import type { ArticleAudience } from "@/lib/article-audience";
+import { IT_SUPPORT_URL, KACE_PORTAL_URL, supportContactsFor } from "@/lib/site-links";
 import CopyPageLink from "./CopyPageLink";
 import SupportContacts, { contactLink } from "./SupportContacts";
 import { endCard, endCardHeading } from "./end-card-styles";
@@ -20,11 +21,15 @@ const HELP_DESK_INTRO = "Can’t find an answer in the guides? Submit a ticket."
  * A printed article keeps the panel, tighter and without the copy button, since a guide on paper
  * is often used away from a screen, where the phone numbers and email addresses are the way to
  * get help. The links' addresses print after them (globals.css).
+ *
+ * On a guide for students, Student Technical Support comes first; on one for faculty and staff, the
+ * Help Desk. Everywhere else the teams keep their usual order.
  */
 export default function NeedMoreHelp({
   headingId = "need-more-help-heading",
   headingLevel = 2,
   showCopyLink = true,
+  audience,
   className = "",
 }: {
   /** Must be unique on the page; the search dialog passes its own. */
@@ -32,6 +37,8 @@ export default function NeedMoreHelp({
   headingLevel?: 2 | 3;
   /** Off where the current page isn't what the visitor needs help with, such as the search dialog. */
   showCopyLink?: boolean;
+  /** The audience of the guide the panel ends, which decides which team is listed first. */
+  audience?: ArticleAudience;
   className?: string;
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
@@ -55,7 +62,11 @@ export default function NeedMoreHelp({
         </a>
       </p>
       {showCopyLink && <CopyPageLink />}
-      <SupportContacts headingLevel={headingLevel === 2 ? 3 : 4} className="mt-4 border-t border-kb-line pt-4" />
+      <SupportContacts
+        headingLevel={headingLevel === 2 ? 3 : 4}
+        contacts={supportContactsFor(audience)}
+        className="mt-4 border-t border-kb-line pt-4"
+      />
       <p className="mt-3.5 max-[49.375rem]:mt-5 pointer-coarse:mt-5">
         <a href={IT_SUPPORT_URL} className={`${contactLink} gap-1`}>
           All IT support contacts <ArrowUpRightIcon aria-hidden="true" className="size-3.5 flex-none" />

@@ -1,5 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { articleAlertTitleMaxLength, defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
+import { isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { articleImageAltMaxLength, siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
 
 export type ArticleActionState = {
@@ -35,6 +36,11 @@ export type ArticleInput = {
    * the saved ones. The action checks that each one is an article.
    */
   relatedSlugs: string[] | undefined;
+  /**
+   * Who the article is written for, or undefined when the form didn't send it, which keeps the
+   * saved one (a new article is for everyone).
+   */
+  audience: ArticleAudience | undefined;
 };
 
 const NEW_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -258,6 +264,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   const keywords = rawKeywords === undefined ? undefined
     : rawKeywords === null ? { error: "Enter the keywords in one field." } : validateArticleKeywords(rawKeywords);
   const related = form.has("relatedSlugs") ? parseRelatedSlugsField(formString(form, "relatedSlugs"), originalSlug) : undefined;
+  const audience = form.has("audience") ? formString(form, "audience") : undefined;
   const fieldErrors: Record<string, string> = {};
 
   if (rawSlug !== originalSlug) {
@@ -298,6 +305,9 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   }
   if (keywords && "error" in keywords) fieldErrors.keywords = keywords.error;
   if (related && "error" in related) fieldErrors.relatedSlugs = related.error;
+  if (audience !== undefined && !isArticleAudience(audience)) {
+    fieldErrors.audience = "Choose Everyone, Students only, or Faculty and staff only.";
+  }
 
   let content: ArticleBody | null = null;
   if (originalSlug === undefined || form.has("body")) {
@@ -321,6 +331,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
       reviewToken,
       keywords: keywords && "keywords" in keywords ? keywords.keywords : undefined,
       relatedSlugs: related && "relatedSlugs" in related ? related.relatedSlugs : undefined,
+      audience: isArticleAudience(audience) ? audience : undefined,
     },
   };
 }

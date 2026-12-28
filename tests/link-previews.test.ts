@@ -32,6 +32,7 @@ const article = {
   body: { type: "doc", content: [] },
   bodyText: "",
   published: true,
+  audience: "everyone",
   updated: new Date("2026-12-20T15:30:00Z"),
   publishedAt: new Date("2026-11-02T09:00:00Z"),
 } satisfies PublishedArticle;

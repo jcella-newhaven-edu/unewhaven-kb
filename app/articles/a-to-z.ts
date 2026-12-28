@@ -41,12 +41,12 @@ const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: tr
  * Letters with no guides are left out. Inside a letter, titles sort ignoring case, accents and
  * leading punctuation, with numbers in number order ("Step 2" before "Step 10"), then by slug.
  */
-export function groupByLetter(guides: readonly { slug: string; title: string }[]): LetterGroup[] {
+export function groupByLetter(guides: readonly { slug: string; title: string; audience?: GuideLink["audience"] }[]): LetterGroup[] {
   const unique = [...new Map(guides.map((guide) => [guide.slug, guide])).values()];
   const byLetter = new Map<string, GuideLink[]>();
   for (const guide of unique) {
     const letter = letterFor(guide.title);
-    const link = { slug: guide.slug, title: guide.title, href: guideHref(guide.slug) };
+    const link: GuideLink = { slug: guide.slug, title: guide.title, href: guideHref(guide.slug), audience: guide.audience };
     const list = byLetter.get(letter);
     if (list) list.push(link);
     else byLetter.set(letter, [link]);

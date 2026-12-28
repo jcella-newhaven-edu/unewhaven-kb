@@ -51,7 +51,7 @@ export async function createArticle(fields: ArticleFields = {}) {
 }
 
 export function snapshot(slug: string, topicSlug: string, text: string): ArticleSnapshot {
-  return { slug, title: `Title ${text}`, summary: "", topicSlug, topicSlugs: [topicSlug], body: paragraph(text), bodyText: text, keywords: [], relatedSlugs: [] };
+  return { slug, title: `Title ${text}`, summary: "", topicSlug, topicSlugs: [topicSlug], body: paragraph(text), bodyText: text, keywords: [], relatedSlugs: [], audience: "everyone" };
 }
 
 export type RevisionRow = {

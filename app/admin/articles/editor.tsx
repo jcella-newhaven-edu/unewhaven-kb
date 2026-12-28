@@ -16,6 +16,7 @@ import { canPublish, type AdminRole } from "@/lib/admin/roles";
 import { articleTableExtensions } from "./editor-extensions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { articleKeywordMaxLength, articleKeywordsMax, splitArticleKeywords, validHref } from "@/lib/admin/validation";
+import { audienceChoices, defaultArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { shortDate } from "@/lib/date-format";
 import SiteTime from "../site-time";
 import { LastReviewedDetail } from "../last-reviewed";
@@ -49,7 +50,9 @@ import { ReviewRequestBanner } from "./review-request";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "../unsaved-changes";
 
-type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "keywords" | "relatedSlugs">;
+type EditableArticle = Pick<
+  AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "keywords" | "relatedSlugs" | "audience"
+>;
 type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken"> &
   Partial<Pick<AdminArticle, "reviewRequest" | "workingDraftMine" | "lastReviewedAt" | "lastReviewerName">>;
 
@@ -69,6 +72,9 @@ const saveMessages = new Map([
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
 const fieldHint = "text-[.8125rem] leading-[1.5] text-kb-muted";
+// The Audience choices: 44px rows on phones and touch screens.
+const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-[52rem]:min-h-11 pointer-coarse:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
+const choiceInput = "size-4 flex-none accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const editorSurface = [
   "[&_.tiptap]:min-h-60 min-[58rem]:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-[1.65] [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
   "[&_.tiptap:focus-visible]:-outline-offset-2 [&_.tiptap:focus-visible]:outline-2 [&_.tiptap:focus-visible]:outline-focus",
@@ -177,6 +183,9 @@ export default function AdminArticleForm({
   const keywords = splitArticleKeywords(keywordsText);
   const [savedRelatedSlugs] = useState(() => editable?.relatedSlugs ?? []);
   const [relatedSlugs, setRelatedSlugs] = useState(savedRelatedSlugs);
+  const savedAudience = editable?.audience ?? defaultArticleAudience;
+  const [audience, setAudience] = useState<ArticleAudience>(savedAudience);
+  const audienceId = `${formId}-audience`;
   const savedOwnerId = article?.ownerId ?? "";
   const savedReviewDueOn = article?.reviewDueOn ?? "";
   // A new article has no review history to show.
@@ -323,6 +332,7 @@ export default function AdminArticleForm({
     || reviewChanged
     || keywords.join("\0") !== savedKeywords.join("\0")
     || relatedSlugs.join("\0") !== savedRelatedSlugs.join("\0")
+    || audience !== savedAudience
     || extraTopics.length !== initialExtraTopics.length
     || extraTopics.some((candidate) => !initialExtraTopics.includes(candidate));
 
@@ -353,6 +363,7 @@ export default function AdminArticleForm({
     topicSlugs: [topic, ...extraTopics],
     keywords,
     relatedSlugs,
+    audience,
   };
   const relatedTitles = new Map(relatedOptions.map(({ slug, title }) => [slug, title]));
 
@@ -495,6 +506,7 @@ export default function AdminArticleForm({
               <DraftPreview
                 title={title}
                 summary={summary}
+                audience={audience}
                 body={body ?? initialBody}
                 isDisabled={!editor || saving || uploading}
               />
@@ -622,6 +634,32 @@ export default function AdminArticleForm({
               </Description>
               {errors.keywords && <FieldError>{errors.keywords}</FieldError>}
             </TextField>
+
+            {/* A label for readers, not access control, so the help text says the guide stays public. */}
+            <fieldset
+              className="grid min-w-0 gap-1"
+              aria-describedby={`${audienceId}-hint${errors.audience ? ` ${audienceId}-error` : ""}`}
+            >
+              <legend className="pb-1.5 text-sm font-[650] text-kb-heading">Audience</legend>
+              {audienceChoices.map((choice) => (
+                <label key={choice.value} className={choiceRow}>
+                  <input
+                    type="radio"
+                    name="audience"
+                    value={choice.value}
+                    checked={audience === choice.value}
+                    onChange={() => setAudience(choice.value)}
+                    className={choiceInput}
+                  />
+                  <span>{choice.label}</span>
+                </label>
+              ))}
+              <p id={`${audienceId}-hint`} className={fieldHint}>
+                Who the guide is written for. Students only or Faculty and staff only adds a label by its title and
+                lets readers filter lists. It’s only a label: the guide stays public, and everyone can still find and read it.
+              </p>
+              {errors.audience && <AdminFeedback id={`${audienceId}-error`} status="danger">{errors.audience}</AdminFeedback>}
+            </fieldset>
 
             <RelatedGuidesPicker
               options={relatedOptions}

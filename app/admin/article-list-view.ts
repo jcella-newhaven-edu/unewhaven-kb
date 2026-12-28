@@ -28,7 +28,7 @@ export const articleSortValues: Record<ArticleSortKey, (article: SortableArticle
 };
 
 // The query parameters that filter or sort the list. Notices such as ?reviewed=1 aren't filters.
-const filterParams = ["status", "q", "review", "owner", "sort", "dir"] as const;
+const filterParams = ["status", "q", "review", "owner", "audience", "sort", "dir"] as const;
 
 /** Whether the dashboard was opened with no filter or sort in its address. */
 export function isPlainVisit(query: Partial<Record<(typeof filterParams)[number], string | string[]>>) {

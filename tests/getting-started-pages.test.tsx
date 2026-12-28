@@ -36,8 +36,8 @@ const facultyPage: GettingStartedPage = {
   title: "Faculty and staff",
   intro: faculty.intro,
   guides: [
-    { slug: "set-up-duo", title: "Set up Duo", summary: "Placeholder summary one." },
-    { slug: "connect-to-wifi", title: "Connect to Wi-Fi", summary: "" },
+    { slug: "set-up-duo", title: "Set up Duo", summary: "Placeholder summary one.", audience: "everyone" },
+    { slug: "connect-to-wifi", title: "Connect to Wi-Fi", summary: "", audience: "everyone" },
   ],
 };
 

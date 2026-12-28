@@ -1,15 +1,24 @@
 import type { ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { IconChevronDown } from "@heroui/react";
+import type { ArticleAudience } from "@/lib/article-audience";
 import ArticleBody, { type ArticleHeading } from "./ArticleBody";
+import AudienceBadge from "./AudienceBadge";
 
+/**
+ * The article's title, its audience label when it isn't for everyone, its summary, then
+ * `children`. The label is a paragraph of its own under the title, so it prints and is read after
+ * the title, not as part of the H1.
+ */
 export function ArticleHeader({
   title,
   summary,
+  audience,
   children,
 }: {
   title: string;
   summary: string;
+  audience?: ArticleAudience;
   children?: ReactNode;
 }) {
   return (
@@ -19,6 +28,11 @@ export function ArticleHeader({
       <h1 className="m-0 text-[clamp(1.625rem,1.1rem+2vw,2.5rem)] leading-[1.12] font-[750] tracking-[-0.045em] text-balance text-kb-heading">
         {title}
       </h1>
+      {audience && audience !== "everyone" && (
+        <p className="mt-2.5">
+          <AudienceBadge audience={audience} size="md" />
+        </p>
+      )}
       {summary && <p className="mt-3 max-w-[40rem] text-[1.0625rem] leading-[1.55] text-kb-muted">{summary}</p>}
       {children}
     </header>

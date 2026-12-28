@@ -7,8 +7,10 @@ import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
 import { submitSearch } from "@/app/search/actions";
 import { markSearchSubmitted } from "@/app/search/search-focus";
+import { isArticleAudience } from "@/lib/article-audience";
 import type { SearchResult } from "@/lib/data/search";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
+import AudienceBadge from "./AudienceBadge";
 import NeedMoreHelp from "./NeedMoreHelp";
 
 // Mac shows ⌘K, everything else Ctrl K. Read from the browser; the server renders the Mac version.
@@ -31,7 +33,9 @@ function isSearchResult(value: unknown): value is SearchResult {
     && "title" in value && typeof value.title === "string"
     && "summary" in value && typeof value.summary === "string"
     && "topicSlug" in value && typeof value.topicSlug === "string"
-    && "topicTitle" in value && typeof value.topicTitle === "string";
+    && "topicTitle" in value && typeof value.topicTitle === "string"
+    // Missing from a server older than the page, which listed every guide as for everyone.
+    && (!("audience" in value) || isArticleAudience(value.audience));
 }
 
 function useSearchOpen(): SearchOpenState {
@@ -249,7 +253,11 @@ function SearchDialog() {
                   {(r) => (
                     <ListBox.Item id={r.slug} textValue={r.title} className="min-w-0 flex-col items-start gap-1 rounded-lg px-3 py-2.5">
                       <span className="flex w-full min-w-0 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3">
-                        <span className="min-w-0 font-medium text-foreground wrap-anywhere">{highlight(r.title, shownQuery)}</span>
+                        <span className="min-w-0 font-medium text-foreground wrap-anywhere">
+                          {highlight(r.title, shownQuery)}
+                          {/* Inside the option, so its name says who the guide is for, as the pages' lists do. */}
+                          <AudienceBadge audience={r.audience} separated className="ms-1 align-[0.0625rem]" />
+                        </span>
                         <span className="min-w-0 text-xs text-muted wrap-anywhere sm:max-w-[38%] sm:shrink-0 sm:text-end">{r.topicTitle}</span>
                       </span>
                       {r.summary && <span className="line-clamp-1 w-full min-w-0 text-sm text-muted">{highlight(r.summary, shownQuery)}</span>}

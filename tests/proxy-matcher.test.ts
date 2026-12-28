@@ -21,6 +21,9 @@ describe("proxy matcher", () => {
     expect(runsProxy("/articles?topic=printing")).toBe(true);
     expect(runsProxy("/articles?topic=printing", { rsc: "1" })).toBe(true);
     expect(runsProxy("/articles?utm_source=newsletter")).toBe(false);
+    // The Audience filter never waits for the proxy, on All guides or Search.
+    expect(runsProxy("/articles?audience=students")).toBe(false);
+    expect(runsProxy("/search?q=wifi&audience=faculty-staff")).toBe(false);
   });
 
   it("leaves robots.txt, the sitemap and the share image alone, so they never get the proxy's not-found rewrite", () => {
@@ -59,6 +62,11 @@ describe("old All guides topic links", () => {
   it("keep any other query and encode the slug", async () => {
     const response = await visit("/articles?utm_source=news&topic=wi-fi%20%26%20network");
     expect(response.headers.get("location")).toBe("https://kb.newhaven.edu/topics/wi-fi%20%26%20network?utm_source=news");
+  });
+
+  it("keep the Audience filter when an old topic link is sent on", async () => {
+    const response = await visit("/articles?topic=printing&audience=students");
+    expect(response.headers.get("location")).toBe("https://kb.newhaven.edu/topics/printing?audience=students");
   });
 
   it("use the first of repeated topics", async () => {

@@ -19,7 +19,7 @@ export default async function NotFoundSuggestions({ className = "mt-14 border-t 
       <h2 id="suggestions-heading" className="text-2xl leading-[1.18] font-[720] tracking-[-0.045em] text-kb-heading">
         Recently updated articles
       </h2>
-      <ArticleList articles={suggestions.map(({ slug, title, summary }) => ({ slug, title, summary }))} heading="h3" className="mt-4" />
+      <ArticleList articles={suggestions.map(({ slug, title, summary, audience }) => ({ slug, title, summary, audience }))} heading="h3" className="mt-4" />
     </section>
   );
 }

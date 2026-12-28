@@ -52,6 +52,14 @@ describe.each(["light", "dark"] as const)("outlined controls in the %s theme", (
   });
 });
 
+// components/AudienceBadge.tsx: heading-coloured text and icon on the highlight fill, with a line
+// edge only as decoration (the text says who the guide is for).
+describe.each(["light", "dark"] as const)("the audience badge in the %s theme", (theme) => {
+  it("has heading-coloured text at 4.5:1 on its fill", () => {
+    expect(ratio(hex(theme, "--kb-heading"), hex(theme, "--kb-highlight"))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 // The current admin tab (adminStyles.tab) is filled with HeroUI's --segment, the colour of its
 // selected tab, which app/globals.css doesn't override: white in light, an oklch grey in dark. Like
 // HeroUI's, it has no outline; its bold label is what marks it beyond the fill.

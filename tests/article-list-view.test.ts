@@ -20,7 +20,7 @@ describe("My reviews", () => {
 
   it("treats an address with only notices as a plain visit, and any filter or sort as not", () => {
     expect(isPlainVisit({})).toBe(true);
-    for (const name of ["status", "q", "review", "owner", "sort", "dir"] as const) {
+    for (const name of ["status", "q", "review", "owner", "audience", "sort", "dir"] as const) {
       expect(isPlainVisit({ [name]: "" }), name).toBe(false);
     }
     expect(isPlainVisit({ owner: "all" })).toBe(false);

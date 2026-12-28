@@ -86,6 +86,7 @@ function article(slug: string, fields: Partial<AdminArticleSummary> = {}): Admin
     workingDraftEditorId: null,
     workingDraftMine: false,
     reviewRequest: null,
+    audience: "everyone",
     ...fields,
   } as AdminArticleSummary;
 }
@@ -333,5 +334,49 @@ describe("the Articles dashboard's Views column", () => {
   it("has no axe violations", async () => {
     const { container } = await renderDashboard({ owner: "all" }, alex);
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("the Articles dashboard's Audience filter", () => {
+  beforeEach(() => {
+    data.articles = [
+      article("for-everyone"),
+      article("for-students", { audience: "students" }),
+      article("for-staff", { audience: "faculty_staff" }),
+    ];
+  });
+
+  it("notes a students-only or faculty and staff-only article under its title", async () => {
+    const { container } = await renderDashboard({ owner: "all" }, pat);
+    const details = [...container.querySelectorAll("tbody tr")].map((row) => row.textContent ?? "");
+    expect(details.map((text) => text.match(/Audience: (Students|Faculty and staff)/)?.[1] ?? null))
+      .toEqual([null, "Students", "Faculty and staff"]);
+  });
+
+  it("lists only the articles with the chosen audience, keeping it in the search form", async () => {
+    const { container } = await renderDashboard({ audience: "students" }, pat);
+    expect(rowTitles()).toEqual(["Article for-students"]);
+    expect(screen.getByRole("button", { name: "Audience: Students only" })).toBeTruthy();
+    expect(container.querySelector<HTMLInputElement>('form[action="/admin"] input[name="audience"]')?.value).toBe("students");
+  });
+
+  it("offers each audience as a link that keeps the other filters", async () => {
+    const user = userEvent.setup();
+    await renderDashboard({ owner: "all", status: "published" }, pat);
+    await user.click(screen.getByRole("button", { name: "Audience: All audiences" }));
+    const option = await waitFor(() => screen.getByRole("menuitem", { name: "Faculty and staff only" }));
+    expect(option.getAttribute("href")).toBe("/admin?status=published&audience=faculty_staff");
+  });
+
+  it("ignores an unknown audience", async () => {
+    await renderDashboard({ owner: "all", audience: "alumni" }, pat);
+    expect(rowTitles()).toHaveLength(3);
+  });
+
+  it("says when no article has the audience, with a way to clear the filter", async () => {
+    data.articles = [article("for-everyone")];
+    await renderDashboard({ audience: "faculty_staff" }, pat);
+    expect(screen.getByText("No articles have this audience.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Clear audience filter" }).getAttribute("href")).not.toContain("audience");
   });
 });

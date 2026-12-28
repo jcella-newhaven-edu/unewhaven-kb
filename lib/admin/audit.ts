@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { JSONContent } from "@tiptap/core";
 import type { PoolClient } from "pg";
 import type { AdminRole } from "@/lib/admin/roles";
+import type { ArticleAudience } from "@/lib/article-audience";
 import {
   AUDIT_DRAFT_MERGE_SPAN_MINUTES,
   auditActions,
@@ -173,6 +174,7 @@ type ArticleFields = {
   bodyText: string;
   keywords: string[];
   relatedSlugs: string[];
+  audience: ArticleAudience;
 };
 
 /** The primary topic, then the additional topics in name order. */
@@ -182,7 +184,7 @@ export function articleTopicList({ topicSlug, topicSlugs }: Pick<ArticleFields, 
 
 /**
  * What changed between two versions of an article, as audit details: the names of the changed
- * fields, the old and new title, search keywords and related guides (by slug, in order), and with
+ * fields, the old and new title, search keywords, related guides (by slug, in order) and audience, and with
  * the options the old and new URL slug and topics. The summary and body are named but never copied: a body change is recorded as
  * "content".
  */
@@ -216,6 +218,10 @@ export function articleChanges(
   if (!isDeepStrictEqual(before.relatedSlugs, after.relatedSlugs)) {
     changed.push("relatedGuides");
     details.relatedGuides = { from: before.relatedSlugs, to: after.relatedSlugs };
+  }
+  if (before.audience !== after.audience) {
+    changed.push("audience");
+    details.audience = { from: before.audience, to: after.audience };
   }
   return { changed, ...details };
 }

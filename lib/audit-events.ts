@@ -5,6 +5,7 @@
 
 import { duplicateSourceLabel } from "@/lib/admin/article-duplicate";
 import { roleLabel } from "@/lib/admin/roles";
+import { audienceName, isArticleAudience } from "@/lib/article-audience";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { formatSiteTime, shortDate } from "@/lib/date-format";
 import { GETTING_STARTED_INTRO_MAX, GETTING_STARTED_URL_MAX } from "@/lib/getting-started";
@@ -325,6 +326,7 @@ const fieldNames: Record<string, string> = {
   reviewDueOn: "review date",
   keywords: "search keywords",
   relatedGuides: "related guides",
+  audience: "audience",
   terms: "terms",
   intro: "intro",
   kind: "type",
@@ -355,6 +357,7 @@ function formatValue(key: string, value: AuditValue | undefined): string {
     if (key === "severity" && isAlertSeverity(value)) return severityLabel(value);
     if (key === "role") return roleLabel(value);
     if (key === "kind") return value === "link" ? "link to another site" : value === "page" ? "page on this site" : value;
+    if (key === "audience" && isArticleAudience(value)) return audienceName(value);
     return value;
   }
   if (key === "published" && typeof value === "boolean") return value ? "published" : "not published";
@@ -453,7 +456,8 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
     case "article.created":
       return {
         summary: details.published === true ? `Created and published ${name}` : `Created ${name} as a draft`,
-        detail: null,
+        // Recorded only when it isn't for everyone, the default.
+        detail: isArticleAudience(details.audience) ? `Audience: ${audienceName(details.audience)}.` : null,
       };
     case "article.duplicated": {
       // The copy is the event's article; the original is named in the details, with its title then.

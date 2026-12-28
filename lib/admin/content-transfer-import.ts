@@ -95,8 +95,8 @@ function resolvedRelatedSlugs(known: string) {
 }
 
 /**
- * Slugs of the file's articles that already have this content, topics, related guides and
- * publication status here. Bodies are compared as jsonb, which ignores key order, and topics as
+ * Slugs of the file's articles that already have this content, topics, related guides, audience
+ * and publication status here. Bodies are compared as jsonb, which ignores key order, and topics as
  * sets. Stored topics come from article_topic_memberships, which counts articles.topic_slug even
  * without an article_topics row. Related guides compare in order, leaving out the file's picks of
  * articles that exist neither here nor in the file, since those are never stored.
@@ -106,12 +106,12 @@ async function unchangedArticles(client: PoolClient, articles: Article[]) {
     `SELECT a.slug
      FROM jsonb_to_recordset($1::jsonb) AS incoming(
        slug text, title text, summary text, "topicSlug" text, "additionalTopicSlugs" text[],
-       body jsonb, "bodyText" text, published boolean, keywords text[], "relatedSlugs" text[]
+       body jsonb, "bodyText" text, published boolean, keywords text[], "relatedSlugs" text[], audience text
      )
      JOIN articles a ON a.slug = incoming.slug
      WHERE a.title = incoming.title AND a.summary = incoming.summary AND a.topic_slug = incoming."topicSlug"
        AND a.body = incoming.body AND a.body_text = incoming."bodyText" AND a.published = incoming.published
-       AND a.keywords = incoming.keywords
+       AND a.keywords = incoming.keywords AND a.audience = incoming.audience
        AND ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position)
          = ${resolvedRelatedSlugs("resolved.slug = ANY($2::text[]) OR EXISTS (SELECT 1 FROM articles x WHERE x.slug = resolved.slug)")}
        AND ARRAY(SELECT topic_slug FROM article_topic_memberships WHERE article_slug = a.slug ORDER BY topic_slug)
@@ -381,11 +381,11 @@ async function recordImportedRevisions(client: PoolClient, articles: Article[], 
   }));
   await client.query(
     `INSERT INTO article_revisions (
-       article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, published, kind, editor_id
+       article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, audience, published, kind, editor_id
      )
      SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug, incoming."topicSlugs", a.body, a.body_text, a.keywords,
             ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position),
-            a.published, CASE WHEN a.published THEN 'published' ELSE 'draft' END, $2::uuid
+            a.audience, a.published, CASE WHEN a.published THEN 'published' ELSE 'draft' END, $2::uuid
      FROM articles a
      JOIN jsonb_to_recordset($1::jsonb) AS incoming(slug text, "topicSlugs" text[]) ON incoming.slug = a.slug`,
     [JSON.stringify(memberships), actorId],
@@ -457,12 +457,13 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
   await recordBaselines(client, articles.map(({ slug }) => slug));
   await client.query(
     `INSERT INTO articles AS current_article (
-       slug, title, summary, topic_slug, body, body_text, keywords, published, updated, author_id, last_editor_id, published_at
+       slug, title, summary, topic_slug, body, body_text, keywords, audience, published, updated, author_id, last_editor_id, published_at
      )
-     SELECT slug, title, summary, "topicSlug", body, "bodyText", keywords, published,
+     SELECT slug, title, summary, "topicSlug", body, "bodyText", keywords, audience, published,
             statement_timestamp(), $2::uuid, $2::uuid, CASE WHEN published THEN statement_timestamp() END
      FROM jsonb_to_recordset($1::jsonb) AS incoming(
-       slug text, title text, summary text, "topicSlug" text, body jsonb, "bodyText" text, keywords text[], published boolean
+       slug text, title text, summary text, "topicSlug" text, body jsonb, "bodyText" text, keywords text[], audience text,
+       published boolean
      )
      ON CONFLICT (slug) DO UPDATE SET
        title = excluded.title,
@@ -471,6 +472,7 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
        body = excluded.body,
        body_text = excluded.body_text,
        keywords = excluded.keywords,
+       audience = excluded.audience,
        published = excluded.published,
        updated = GREATEST(excluded.updated, current_article.updated + interval '1 microsecond'),
        last_editor_id = excluded.last_editor_id,

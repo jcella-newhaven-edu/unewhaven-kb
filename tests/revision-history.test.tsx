@@ -6,6 +6,7 @@ import ArticleRevisions from "@/app/admin/articles/revision-history";
 import type { ArticleActionState } from "@/lib/admin/article-actions";
 import type { ArticleRevision } from "@/lib/admin/articles";
 import type { RevisionTextResult } from "@/lib/admin/revision-actions";
+import type { ArticleAudience } from "@/lib/article-audience";
 
 type ArticleAction = (previous: ArticleActionState, form: FormData) => Promise<ArticleActionState>;
 const readArticleRevisionText = vi.hoisted(() => vi.fn<(slug: unknown, id: unknown) => Promise<RevisionTextResult>>());
@@ -25,6 +26,7 @@ const current = {
   bodyText: "Open GlobalProtect and sign in.",
   keywords: [] as string[],
   relatedSlugs: [] as string[],
+  audience: "everyone" as ArticleAudience,
 };
 
 function revision(overrides: Partial<ArticleRevision> = {}): ArticleRevision {
@@ -41,6 +43,7 @@ function revision(overrides: Partial<ArticleRevision> = {}): ArticleRevision {
     published: current.published,
     keywords: current.keywords,
     relatedSlugs: current.relatedSlugs,
+    audience: current.audience,
     bodyChanged: true,
     bodyTextChanged: true,
     ...overrides,
@@ -239,6 +242,19 @@ describe("ArticleRevisions", () => {
     // A guide since deleted is named by its slug.
     expect([...within(related).getAllByRole("definition")].map((dd) => dd.textContent))
       .toEqual(["Set up Duo · Connect to campus Wi-Fi", "Connect to campus Wi-Fi · Set up Duo · gone"]);
+  });
+
+  it("compares the audience by name", async () => {
+    const user = userEvent.setup();
+    render(<ArticleRevisions {...props({
+      current: { ...current, audience: "students" },
+      revisions: [revision({ bodyTextChanged: false, audience: "everyone" })],
+    })} />);
+    await openHistory(user);
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+
+    const audience = screen.getByRole("heading", { name: "Audience", level: 5 }).parentElement!;
+    expect([...within(audience).getAllByRole("definition")].map((dd) => dd.textContent)).toEqual(["Students", "Everyone"]);
   });
 
   it("refetches the text when a merged save moves the revision's time", async () => {

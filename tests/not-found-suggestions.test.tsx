@@ -9,8 +9,8 @@ vi.mock("@/lib/data/articles", () => ({ getRecentArticles: vi.fn() }));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
 
 const recent = [
-  { slug: "reset-a-forgotten-password", title: "Reset a forgotten password", summary: "Choose a new password.", topicSlug: "passwords", topicSlugs: ["passwords"], updated: new Date("2026-12-19T00:00:00Z") },
-  { slug: "my-account-is-locked", title: "My account is locked", summary: "", topicSlug: "accounts", topicSlugs: ["accounts"], updated: new Date("2026-12-04T00:00:00Z") },
+  { slug: "reset-a-forgotten-password", title: "Reset a forgotten password", summary: "Choose a new password.", topicSlug: "passwords", topicSlugs: ["passwords"], audience: "everyone" as const, updated: new Date("2026-12-19T00:00:00Z") },
+  { slug: "my-account-is-locked", title: "My account is locked", summary: "", topicSlug: "accounts", topicSlugs: ["accounts"], audience: "everyone" as const, updated: new Date("2026-12-04T00:00:00Z") },
 ];
 
 afterEach(() => {

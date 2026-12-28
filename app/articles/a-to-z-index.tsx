@@ -27,10 +27,13 @@ const tile = "grid size-9 place-items-center rounded-md text-[0.9375rem] leading
  * The All guides page body: a bar of letters that jump to their part of the page, then every guide
  * title under its letter (H2), in up to three columns that read down. The bar doesn't stick: on
  * phones it wraps to several rows, which would cover much of the screen. Each letter instead
- * ends its heading row with a link back to the bar.
+ * ends its heading row with a link back to the bar. `filtered` says the Audience filter narrowed
+ * the list, for the message when it leaves nothing.
  */
-export default function AToZIndex({ groups }: { groups: LetterGroup[] }) {
-  if (groups.length === 0) return <p className={browseStyles.status}>No guides published yet.</p>;
+export default function AToZIndex({ groups, filtered = false }: { groups: LetterGroup[]; filtered?: boolean }) {
+  if (groups.length === 0) {
+    return <p className={browseStyles.status}>{filtered ? "No guides for this audience yet." : "No guides published yet."}</p>;
+  }
 
   const present = new Set(groups.map((group) => group.letter));
   // 0–9 and # only when some title needs them; every letter from A to Z always, so the bar's shape never changes.

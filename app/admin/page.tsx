@@ -4,6 +4,7 @@ import { Button, Dropdown, SearchField } from "@heroui/react";
 import { CheckIcon, ChevronDownIcon } from "@heroicons/react/16/solid";
 import { latestArticleEdit, listAdminArticles, type AdminArticleSummary } from "@/lib/admin/articles";
 import type { AdminSession } from "@/lib/admin/auth";
+import { audienceChoices, audienceName, isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { submissionState, type ReviewRequest } from "@/lib/admin/review-request";
 import { canPublish } from "@/lib/admin/roles";
 import { isReviewDue, reviewDueState } from "@/lib/admin/review-due";
@@ -39,6 +40,7 @@ type AdminSearch = {
   dir?: string | string[];
   review?: string | string[];
   owner?: string | string[];
+  audience?: string | string[];
   reviewed?: string | string[];
 };
 
@@ -48,6 +50,8 @@ type ArticleFilters = {
   sort: SortState<ArticleSortKey>;
   reviewDue: boolean;
   owner: string;
+  /** "all", or the one audience to list: the exact value, unlike the public filter. */
+  audience: "all" | ArticleAudience;
 };
 
 const columns: (SortColumn<ArticleSortKey> & { className?: string })[] = [
@@ -72,12 +76,13 @@ function isDefaultSort(sort: SortState<ArticleSortKey>) {
  * The list's address for these filters. With keepAll, an address that would have no filters says
  * owner=all instead, so it shows every article rather than opening on My reviews again.
  */
-function articleListQuery({ status, search, sort, reviewDue, owner }: ArticleFilters, keepAll: boolean) {
+function articleListQuery({ status, search, sort, reviewDue, owner, audience }: ArticleFilters, keepAll: boolean) {
   const params = new URLSearchParams();
   if (status !== "all") params.set("status", status);
   if (search) params.set("q", search);
   if (reviewDue) params.set("review", "due");
   if (owner !== "all") params.set("owner", owner);
+  if (audience !== "all") params.set("audience", audience);
   if (!isDefaultSort(sort)) {
     params.set("sort", sort.key);
     params.set("dir", sort.direction);
@@ -105,6 +110,10 @@ function ownerOptions(articles: AdminArticleSummary[], me: AdminSession | null) 
       .sort((left, right) => left.label.localeCompare(right.label)),
   ];
 }
+
+// The Audience filter's choices. Each lists only the articles with that exact audience, so editors
+// can find every guide labelled for one group, or every guide with no label.
+const audienceOptions = [{ value: "all", label: "All audiences" }, ...audienceChoices] as const;
 
 /** "Submitted 27 Dec 2026 by Sam" or "Returned … by Alex", under the article's title. */
 function SubmissionDetail({ request }: { request: ReviewRequest }) {
@@ -193,14 +202,18 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
           const selectedOwner = owners.find(({ value }) => value === ownerQuery) ?? owners[0];
           const owner = selectedOwner.value;
           const myReviews = myReviewsShown && reviewDue && owner === session.id;
+          const audienceQuery = typeof query.audience === "string" ? query.audience : undefined;
+          const audience = isArticleAudience(audienceQuery) ? audienceQuery : "all";
+          const selectedAudience = audienceOptions.find(({ value }) => value === audience) ?? audienceOptions[0];
           const visibleColumns = columns.filter(({ key }) => key !== "author" || showAttribution);
           const sort = parseSort(query, visibleColumns, defaultSort);
-          const filters = { status: current, search, sort, reviewDue, owner };
+          const filters: ArticleFilters = { status: current, search, sort, reviewDue, owner, audience };
           const sortHref = (next: SortState<ArticleSortKey>) => listHref({ ...filters, sort: next });
           const returnQuery = articleListQuery(filters, keepAll);
           const term = search.toLowerCase();
-          const owned = owner === "all" ? articles : articles.filter((article) => (
-            owner === "unassigned" ? !article.ownerAssigned : article.ownerId === owner
+          const owned = articles.filter((article) => (
+            (owner === "all" || (owner === "unassigned" ? !article.ownerAssigned : article.ownerId === owner))
+            && (audience === "all" || article.audience === audience)
           ));
           const counts = statusCounts(owned);
           const approver = canPublish(session.role);
@@ -276,10 +289,33 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                       </Dropdown.Menu>
                     </Dropdown.Popover>
                   </Dropdown>
+                  <Dropdown>
+                    <Button type="button" variant="secondary" size="sm" className="min-w-0 max-w-full border border-kb-line bg-kb-panel max-[52rem]:min-h-11">
+                      <span className="truncate">Audience: {selectedAudience.label}</span>
+                      <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
+                    </Button>
+                    <Dropdown.Popover className="min-w-48 max-w-[min(20rem,calc(100vw_-_2rem))]">
+                      <Dropdown.Menu aria-label="Filter by audience">
+                        {audienceOptions.map(({ value, label }) => (
+                          <Dropdown.Item
+                            key={value}
+                            id={value}
+                            href={listHref({ ...filters, audience: value })}
+                            aria-current={value === audience ? "true" : undefined}
+                            textValue={label}
+                            className="whitespace-normal wrap-anywhere aria-[current=true]:font-semibold"
+                          >
+                            {label}
+                          </Dropdown.Item>
+                        ))}
+                      </Dropdown.Menu>
+                    </Dropdown.Popover>
+                  </Dropdown>
                   <form action="/admin" method="get" className="flex min-w-[min(19rem,100%)] max-w-[27rem] flex-1 items-center gap-2 [&>[data-slot=search-field]]:min-w-0 [&>[data-slot=search-field]]:flex-1 [&>button]:shrink-0">
                     {current !== "all" && <input type="hidden" name="status" value={current} />}
                     {reviewDue && <input type="hidden" name="review" value="due" />}
                     {owner !== "all" && <input type="hidden" name="owner" value={owner} />}
+                    {audience !== "all" && <input type="hidden" name="audience" value={audience} />}
                     {!isDefaultSort(sort) && (
                       <>
                         <input type="hidden" name="sort" value={sort.key} />
@@ -323,6 +359,10 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                 <span className={adminStyles.rowDetail}>
                                   {article.topics.length ? article.topics.map(({ title }) => title).join(" · ") : article.topicTitle}
                                 </span>
+                                {/* The live article's, which readers see; a working draft may change it. */}
+                                {article.audience !== "everyone" && (
+                                  <span className={adminStyles.rowDetail}>Audience: {audienceName(article.audience)}</span>
+                                )}
                                 {article.workingDraftUpdated && <span className={adminStyles.rowDetail}>Working draft</span>}
                                 {article.reviewRequest && <SubmissionDetail request={article.reviewRequest} />}
                                 {article.ownerName && <span className={adminStyles.rowDetail}>Owner {article.ownerName}</span>}
@@ -397,6 +437,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                       : myReviews ? "None of your articles due for review match this status."
                       : reviewDue ? "No matching articles are due for review."
                         : owner !== "all" ? "No articles match this owner filter."
+                        : audience !== "all" ? "No articles have this audience."
                         : current === "all" ? "No articles yet."
                           : current === "draft" ? "No drafts."
                             : current === "working" ? "No working drafts."
@@ -407,6 +448,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     {!search && myReviews && current !== "all" && <Link className={adminStyles.backLink} href={listHref({ ...filters, status: "all" })} prefetch={false}>Show all statuses</Link>}
                     {!search && myReviews && <Link className={adminStyles.backLink} href={listHref({ ...filters, status: "all", owner: "all", reviewDue: false })} prefetch={false}>Show all articles</Link>}
                     {!search && !myReviews && owner !== "all" && <Link className={adminStyles.backLink} href={listHref({ ...filters, owner: "all" })} prefetch={false}>Clear owner filter</Link>}
+                    {!search && !myReviews && owner === "all" && audience !== "all" && <Link className={adminStyles.backLink} href={listHref({ ...filters, audience: "all" })} prefetch={false}>Clear audience filter</Link>}
                   </div>
                 )}
               </div>

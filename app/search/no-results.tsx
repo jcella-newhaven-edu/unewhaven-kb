@@ -7,9 +7,10 @@ import NotFoundSuggestions from "../not-found-suggestions";
 /**
  * What a search that finds nothing shows under its heading: ways to search again, links to browse,
  * recently updated articles and how to reach the Help Desk. The suggestions are optional, so the
- * rest still shows when they can't be loaded.
+ * rest still shows when they can't be loaded. A search narrowed by the Audience filter offers the
+ * same search for every audience first, at `allAudiencesHref`.
  */
-export default function NoResults() {
+export default function NoResults({ allAudiencesHref }: { allAudiencesHref?: string }) {
   return (
     <div className="max-w-[50.625rem]">
       <p className="mt-2 max-w-[40rem] text-[0.9375rem] leading-[1.55] text-kb-muted">
@@ -17,6 +18,7 @@ export default function NoResults() {
         instead of pasting an error message.
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
+        {allAudiencesHref && <Link href={allAudiencesHref} className={errorPageStyles.secondary}>Search all audiences</Link>}
         <Link href="/topics" className={errorPageStyles.secondary}>Browse topics</Link>
         {/* For a guide whose name someone half remembers but didn't search for in the same words. */}
         <Link href="/articles" className={errorPageStyles.secondary}>See all guides</Link>

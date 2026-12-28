@@ -78,10 +78,10 @@ const tablesAddedByMigrations = [
 // Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
 // drops its constraints and indexes too.
 const columnsAddedByMigrations = {
-  articles: ["deleted_at", "deleted_by", "was_published", "keywords"],
+  articles: ["deleted_at", "deleted_by", "was_published", "keywords", "audience"],
   article_images: ["byte_size", "sha256", "width", "height"],
-  article_working_drafts: ["sole_editor_id", "keywords", "related_slugs"],
-  article_revisions: ["keywords", "related_slugs"],
+  article_working_drafts: ["sole_editor_id", "keywords", "related_slugs", "audience"],
+  article_revisions: ["keywords", "related_slugs", "audience"],
 };
 
 // The search vector before 020, without the keywords.
@@ -482,6 +482,52 @@ describe("db/schema.sql and migrations", () => {
     });
   });
 
+  it("add audiences to a database with content: everything for everyone, and only the three values", async () => {
+    const upgraded = await freshDatabase([schemaFile]);
+    await withClient(upgraded, async (client) => {
+      await dropMigratedObjects(client);
+      const migration = migrationFiles.find((file) => file.endsWith("024-article-audience.sql"))!;
+      for (const file of migrationFiles.filter((name) => name !== migration)) await applySqlFile(client, file);
+      await applySqlFile(client, seedFile);
+      await client.query(
+        `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, updated)
+         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, now() FROM articles WHERE slug = $1`,
+        [sampleSlug],
+      );
+      await client.query(
+        `INSERT INTO article_revisions (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, published, kind)
+         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, published, 'published'
+         FROM articles WHERE slug = $1`,
+        [sampleSlug],
+      );
+      await applySqlFile(client, migration);
+
+      // Existing articles, drafts and revisions are for everyone, as they were before labels.
+      const audiences = async () => (await client.query(
+        `SELECT (SELECT audience FROM articles WHERE slug = $1) AS article,
+                (SELECT audience FROM article_working_drafts WHERE article_slug = $1) AS draft,
+                (SELECT audience FROM article_revisions WHERE article_slug = $1) AS revision`,
+        [sampleSlug],
+      )).rows[0];
+      expect(await audiences()).toEqual({ article: "everyone", draft: "everyone", revision: "everyone" });
+
+      // Only the three values, never empty.
+      for (const table of ["articles", "article_working_drafts", "article_revisions"]) {
+        const key = table === "articles" ? "slug" : "article_slug";
+        await expect(client.query(`UPDATE ${table} SET audience = 'staff' WHERE ${key} = $1`, [sampleSlug]))
+          .rejects.toThrow(new RegExp(`${table}_audience_check`));
+        await expect(client.query(`UPDATE ${table} SET audience = NULL WHERE ${key} = $1`, [sampleSlug]))
+          .rejects.toThrow(/null value/);
+      }
+      await client.query("UPDATE articles SET audience = 'students' WHERE slug = $1", [sampleSlug]);
+      await client.query("UPDATE article_working_drafts SET audience = 'faculty_staff' WHERE article_slug = $1", [sampleSlug]);
+
+      // Running it again keeps the labels editors set.
+      await applySqlFile(client, migration);
+      expect(await audiences()).toEqual({ article: "students", draft: "faculty_staff", revision: "everyone" });
+    });
+  });
+
   it("can run again without changing the schema or existing content", async () => {
     const url = await freshDatabase([schemaFile, ...migrationFiles, seedFile]);
     await withClient(url, async (client) => {
@@ -546,6 +592,9 @@ describe("db/schema.sql and migrations", () => {
       );
       await client.query("INSERT INTO article_related_guides (article_slug, related_slug, position) VALUES ($1, 'related-guide', 1)", [sampleSlug]);
       await client.query("UPDATE article_working_drafts SET related_slugs = ARRAY['related-guide'] WHERE article_slug = $1", [sampleSlug]);
+      // Audience labels on the article and its draft.
+      await client.query("UPDATE articles SET audience = 'students' WHERE slug = $1", [sampleSlug]);
+      await client.query("UPDATE article_working_drafts SET audience = 'faculty_staff' WHERE article_slug = $1", [sampleSlug]);
 
       const content = async () => {
         const rows = async (table: string, order: string) =>
