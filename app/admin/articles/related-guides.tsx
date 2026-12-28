@@ -1,27 +1,11 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Button, ComboBox, Description, Input, Label, ListBox } from "@heroui/react";
-import { ArrowDownIcon, ArrowUpIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import type { RelatedGuideOption } from "@/lib/admin/articles";
 import { relatedGuidesMax } from "@/lib/admin/validation";
-import AdminFeedback from "../admin-feedback";
-import { adminStyles as styles } from "../admin-styles";
-import { RowActionTooltip } from "../row-actions";
-
-// A long list would be slow to open and no easier to scan: typing narrows it.
-const shownMatches = 50;
-
-function searchable(value: string) {
-  return value.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
-}
+import GuidePicker, { guideStatus, type GuidePickerText } from "../guide-picker";
 
 /** What readers will see of a picked guide, for the editor: only published guides are listed. */
-export function relatedGuideStatus(option: RelatedGuideOption | undefined) {
-  if (!option) return "Deleted: not listed";
-  if (option.trashed) return "In the trash: not listed";
-  return option.published ? null : "Draft: listed once it’s published";
-}
+export const relatedGuideStatus = guideStatus;
 
 /**
  * The picked guides' titles, in order, for the publication review and revision history. With none
@@ -31,21 +15,22 @@ export function relatedGuideTitles(slugs: string[], titles: ReadonlyMap<string, 
   return slugs.length ? slugs.map((slug) => titles.get(slug) ?? slug).join(" · ") : "None chosen: guides from the same topic";
 }
 
-type Focus = { slug: string; control: "up" | "down" | "remove" } | "search" | null;
+const text: GuidePickerText = {
+  legend: "Related guides",
+  hint: (count, max) => (
+    <>
+      Listed after the article, in this order, up to {max} ({count} of {max}).
+      With none chosen, the page lists recently updated guides from the same topic.
+    </>
+  ),
+  listLabel: "Chosen related guides",
+  addLabel: "Add a related guide",
+  noun: "related guides",
+  fieldName: "relatedSlugs",
+};
 
-/**
- * Up to relatedGuidesMax related guides, in order: a search box to add one, and the picked ones
- * with buttons to move and remove each. The form gets them as one JSON array, so a save with none
- * picked can be told from a form without the field.
- */
-export default function RelatedGuidesPicker({
-  options,
-  selfSlug,
-  value,
-  onChange,
-  error,
-  disabled = false,
-}: {
+/** Up to relatedGuidesMax related guides for the article editor's Article settings. */
+export default function RelatedGuidesPicker(props: {
   options: RelatedGuideOption[];
   /** The article being edited, which can't be its own related guide. */
   selfSlug?: string;
@@ -54,213 +39,5 @@ export default function RelatedGuidesPicker({
   error?: string;
   disabled?: boolean;
 }) {
-  const id = useId();
-  const [query, setQuery] = useState("");
-  const [announcement, setAnnouncement] = useState("");
-  // Where focus goes once a change has re-rendered the list. A ref, since setting it needn't render.
-  const pendingFocus = useRef<Focus>(null);
-  // Bumped to start the search box afresh after each pick: closed and empty, rather than
-  // reopening its list over the guides just chosen.
-  const [searchKey, setSearchKey] = useState(0);
-  const list = useRef<HTMLOListElement>(null);
-  const search = useRef<HTMLInputElement>(null);
-  const bySlug = useMemo(() => new Map(options.map((option) => [option.slug, option])), [options]);
-  const full = value.length >= relatedGuidesMax;
-  const matches = useMemo(() => {
-    const words = searchable(query).split(" ").filter(Boolean);
-    return options
-      .filter(({ slug, trashed }) => !trashed && slug !== selfSlug && !value.includes(slug))
-      .filter(({ slug, title }) => {
-        const text = searchable(`${title} ${slug}`);
-        return words.every((word) => text.includes(word));
-      })
-      .slice(0, shownMatches);
-  }, [options, query, selfSlug, value]);
-
-  // Moving or removing re-renders the list, so put focus back where the person was working:
-  // on the moved guide's button, the next guide's Remove, or the search box.
-  useEffect(() => {
-    const focus = pendingFocus.current;
-    pendingFocus.current = null;
-    if (!focus) return;
-    if (focus === "search") {
-      search.current?.focus();
-    } else {
-      const item = list.current?.querySelector<HTMLElement>(`[data-related-slug="${CSS.escape(focus.slug)}"]`);
-      const preferred = item?.querySelector<HTMLButtonElement>(`[data-control="${focus.control}"]:not(:disabled)`);
-      (preferred ?? item?.querySelector<HTMLButtonElement>('[data-control="remove"]'))?.focus();
-    }
-  }, [value, searchKey]);
-
-  const titleOf = (slug: string) => bySlug.get(slug)?.title ?? slug;
-
-  function add(slug: string) {
-    if (full || value.includes(slug)) return;
-    const next = [...value, slug];
-    onChange(next);
-    setQuery("");
-    setSearchKey((key) => key + 1);
-    setAnnouncement(`Added “${titleOf(slug)}”. ${next.length} of ${relatedGuidesMax} related guides.`);
-    // With the list full, the search box goes away, so focus goes to the guide just added.
-    pendingFocus.current = next.length >= relatedGuidesMax ? { slug, control: "remove" } : "search";
-  }
-
-  function move(index: number, by: -1 | 1) {
-    const next = [...value];
-    const [slug] = next.splice(index, 1);
-    next.splice(index + by, 0, slug);
-    onChange(next);
-    setAnnouncement(`Moved “${titleOf(slug)}” to position ${index + by + 1} of ${next.length}.`);
-    pendingFocus.current = { slug, control: by < 0 ? "up" : "down" };
-  }
-
-  function remove(index: number) {
-    const slug = value[index];
-    const next = value.filter((_, position) => position !== index);
-    onChange(next);
-    setAnnouncement(`Removed “${titleOf(slug)}”. ${next.length} of ${relatedGuidesMax} related guides.`);
-    const neighbour = next[index] ?? next[index - 1];
-    pendingFocus.current = neighbour ? { slug: neighbour, control: "remove" } : "search";
-  }
-
-  // Enter picks the highlighted guide while the list is open. With it closed, Enter would submit
-  // the article form and save the draft, which nobody typing a search means to do.
-  function keepFormFromSubmitting(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") event.preventDefault();
-  }
-
-  return (
-    <fieldset className="grid min-w-0 gap-2" aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`} disabled={disabled}>
-      <legend className="pb-1.5 text-sm font-[650] text-kb-heading">Related guides</legend>
-      <p id={`${id}-hint`} className="text-[.8125rem] leading-[1.5] text-kb-muted">
-        Listed after the article, in this order, up to {relatedGuidesMax} ({value.length} of {relatedGuidesMax}).
-        With none chosen, the page lists recently updated guides from the same topic.
-      </p>
-      <input type="hidden" name="relatedSlugs" value={JSON.stringify(value)} />
-
-      {value.length > 0 && (
-        <ol ref={list} className="grid divide-y divide-kb-line rounded-lg border border-kb-line bg-background" aria-label="Chosen related guides">
-          {value.map((slug, index) => {
-            const title = titleOf(slug);
-            const status = relatedGuideStatus(bySlug.get(slug));
-            return (
-              <li key={slug} data-related-slug={slug} className="grid min-w-0 gap-1.5 px-2.5 py-2">
-                <div className="flex min-w-0 items-baseline gap-2 text-[.8125rem] leading-[1.4]">
-                  <span className="flex-none text-kb-muted" aria-hidden="true">{index + 1}.</span>
-                  <span className="min-w-0 wrap-anywhere">
-                    <span className="font-semibold text-kb-heading">{title}</span>
-                    {status && <span className="block text-kb-muted">{status}</span>}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5 ps-5">
-                  <RowActionTooltip label="Move up">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      isIconOnly
-                      data-control="up"
-                      aria-label={`Move “${title}” up`}
-                      className={`${styles.rowAction} ${styles.rowActionIcon}`}
-                      isDisabled={disabled || index === 0}
-                      onPress={() => move(index, -1)}
-                    >
-                      <ArrowUpIcon aria-hidden="true" />
-                    </Button>
-                  </RowActionTooltip>
-                  <RowActionTooltip label="Move down">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      isIconOnly
-                      data-control="down"
-                      aria-label={`Move “${title}” down`}
-                      className={`${styles.rowAction} ${styles.rowActionIcon}`}
-                      isDisabled={disabled || index === value.length - 1}
-                      onPress={() => move(index, 1)}
-                    >
-                      <ArrowDownIcon aria-hidden="true" />
-                    </Button>
-                  </RowActionTooltip>
-                  <RowActionTooltip label="Remove">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      isIconOnly
-                      data-control="remove"
-                      aria-label={`Remove “${title}”`}
-                      className={`${styles.rowAction} ${styles.rowActionIcon} ${styles.rowActionDanger}`}
-                      isDisabled={disabled}
-                      onPress={() => remove(index)}
-                    >
-                      <XMarkIcon aria-hidden="true" />
-                    </Button>
-                  </RowActionTooltip>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
-      {full ? (
-        <p className="text-[.8125rem] leading-[1.5] text-kb-muted">Remove a guide to choose another.</p>
-      ) : (
-        <ComboBox
-          key={searchKey}
-          className={styles.field}
-          fullWidth
-          items={matches}
-          inputValue={query}
-          onInputChange={setQuery}
-          selectedKey={null}
-          onSelectionChange={(key) => {
-            if (key !== null) add(String(key));
-          }}
-          allowsEmptyCollection
-          // Opens as you type, or from the button or the down arrow, not on focus: focus comes back
-          // to the box after each pick, and a list popping open would cover the chosen guides.
-          menuTrigger="input"
-          isDisabled={disabled}
-        >
-          <Label>Add a related guide</Label>
-          <ComboBox.InputGroup>
-            {/* On phones the box is 44px tall and its list button 44px wide, the editor's touch
-                target size; HeroUI's button is only as wide as its icon. The end padding keeps
-                typed text clear of the wider button. */}
-            <Input
-              ref={search}
-              placeholder="Search by title"
-              autoComplete="off"
-              onKeyDown={keepFormFromSubmitting}
-              className="max-[52rem]:min-h-11 max-[52rem]:pe-11"
-            />
-            <ComboBox.Trigger aria-label="Show guides" className="max-[52rem]:w-11 max-[52rem]:pe-0" />
-          </ComboBox.InputGroup>
-          <Description>Published guides and drafts. Drafts are listed once they’re published.</Description>
-          {/* As wide as the field, like the editor's other lists, so it stays inside the window. */}
-          <ComboBox.Popover className="w-(--trigger-width)">
-            <ListBox
-              className="max-h-60 overflow-y-auto"
-              renderEmptyState={() => <p className="px-3 py-2 text-sm text-kb-muted">No other guides match.</p>}
-            >
-              {(option: RelatedGuideOption) => (
-                <ListBox.Item id={option.slug} textValue={option.title}>
-                  <span className="grid min-w-0 flex-1 whitespace-normal wrap-anywhere">
-                    <span>{option.title}</span>
-                    {!option.published && <span className="text-xs text-kb-muted">Draft</span>}
-                  </span>
-                </ListBox.Item>
-              )}
-            </ListBox>
-          </ComboBox.Popover>
-        </ComboBox>
-      )}
-      {error && <AdminFeedback id={`${id}-error`} status="danger">{error}</AdminFeedback>}
-      {/* A polite live region rather than role="status", which the editor keeps for save messages. */}
-      <p aria-live="polite" className="sr-only">{announcement}</p>
-    </fieldset>
-  );
+  return <GuidePicker text={text} max={relatedGuidesMax} {...props} />;
 }

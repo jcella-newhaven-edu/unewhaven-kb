@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Button } from "@heroui/react";
-import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, ClockIcon, DocumentTextIcon, MegaphoneIcon, PlusIcon, RectangleStackIcon, TagIcon, TrashIcon, UsersIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, ArrowsRightLeftIcon, ChartBarIcon, ClockIcon, DocumentTextIcon, MapIcon, MegaphoneIcon, PlusIcon, RectangleStackIcon, TagIcon, TrashIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { canPublish, roleLabel } from "@/lib/admin/roles";
 import AdminBar from "./admin-bar";
@@ -14,11 +14,12 @@ import { AdminVersion } from "./version";
 type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
 type EditableSection = "articles" | "topics";
 // "versions" has no navigation item; the version line at the end of each page links to it.
-type AdminSection = EditableSection | "content-transfer" | "users" | "search-insights" | "search-synonyms" | "alerts" | "activity" | "trash" | "versions";
+type AdminSection = EditableSection | "getting-started" | "content-transfer" | "users" | "search-insights" | "search-synonyms" | "alerts" | "activity" | "trash" | "versions";
 
 const sections = [
   { id: "articles", label: "Articles", href: "/admin", icon: DocumentTextIcon },
   { id: "topics", label: "Topics", href: "/admin/topics", icon: RectangleStackIcon },
+  { id: "getting-started", label: "Getting started", href: "/admin/getting-started", icon: MapIcon },
   { id: "content-transfer", label: "Import / Export", href: "/admin/content-transfer", icon: ArrowsRightLeftIcon },
   { id: "users", label: "Users", href: "/admin/users", icon: UsersIcon },
   { id: "search-insights", label: "Search insights", href: "/admin/search-insights", icon: ChartBarIcon },
@@ -32,8 +33,9 @@ const sections = [
 const adminOnlySections: ReadonlySet<AdminSection> = new Set([
   "content-transfer", "users", "search-insights", "search-synonyms", "alerts", "activity", "trash",
 ]);
-// Sections student workers don't see: they choose topics in the editor but don't manage them.
-const publisherSections: ReadonlySet<AdminSection> = new Set(["topics"]);
+// Sections student workers don't see: they choose topics in the editor but don't manage them, and
+// don't manage the Getting started page.
+const publisherSections: ReadonlySet<AdminSection> = new Set(["topics", "getting-started"]);
 
 function showsSection(id: AdminSection, session: AdminSession) {
   if (adminOnlySections.has(id)) return session.role === "admin";
@@ -168,7 +170,7 @@ export function AdminHeader({
   );
 }
 
-export function AdminBackLink({ section }: { section: EditableSection | "alerts" | "search-synonyms" }) {
+export function AdminBackLink({ section }: { section: EditableSection | "getting-started" | "alerts" | "search-synonyms" }) {
   const { href, label } = sections.find(({ id }) => id === section) ?? sections[0];
   return (
     <Link href={href} className="inline-flex items-center justify-self-start gap-[0.35rem] text-sm font-semibold text-link hover:underline hover:underline-offset-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" prefetch={false}>

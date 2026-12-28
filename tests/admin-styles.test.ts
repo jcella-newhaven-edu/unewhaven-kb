@@ -44,7 +44,8 @@ describe("admin form and table styles", () => {
       .map((file) => [file, readFileSync(new URL(`../app/admin/${file}`, import.meta.url), "utf8")] as const)
       .filter(([, source]) => source.includes("className={adminTable.actions}"));
     expect(files.map(([file]) => file).sort()).toEqual([
-      "alerts/page.tsx", "page.tsx", "search-insights/page.tsx", "search-synonyms/page.tsx", "topics/page.tsx", "trash/trash-view.tsx",
+      "alerts/page.tsx", "getting-started/group-list.tsx", "page.tsx", "search-insights/page.tsx", "search-synonyms/page.tsx",
+      "topics/page.tsx", "trash/trash-view.tsx",
     ]);
     for (const [file, source] of files) {
       const cells = [...source.matchAll(/className=\{adminTable\.actions\}>\s*\n\s*(<[^\n]*)/g)];

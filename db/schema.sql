@@ -367,6 +367,51 @@ CREATE TABLE IF NOT EXISTS site_alerts (
 CREATE INDEX IF NOT EXISTS site_alerts_ends_at
     ON site_alerts (ends_at);
 
+-- Getting started ------------------------------------------------------------------------------
+
+-- The groups on the public Getting started page (/getting-started), in position order. A group is
+-- either a link to a page on another site (external_url, https:// only) or a page on this site at
+-- /getting-started/<slug> with an intro and the guides in getting_started_items. Only published
+-- groups are shown. Editors and administrators manage them on Admin -> Getting started. The
+-- Students link, to the student getting started page the University already has, is added only
+-- when the table is created, so a group an administrator deletes doesn't come back when this file
+-- runs again.
+DO $groups$
+BEGIN
+    IF to_regclass('getting_started_groups') IS NULL THEN
+        CREATE TABLE getting_started_groups (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            slug text NOT NULL UNIQUE CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 96),
+            title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 120 AND btrim(title) <> ''),
+            intro text NOT NULL DEFAULT '' CHECK (char_length(intro) <= 1000),
+            external_url text CHECK (external_url LIKE 'https://_%' AND char_length(external_url) <= 2000),
+            published boolean NOT NULL DEFAULT false,
+            position integer NOT NULL CHECK (position >= 1),
+            created_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+            updated_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+            created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+            updated_at timestamptz NOT NULL DEFAULT statement_timestamp()
+        );
+        INSERT INTO getting_started_groups (slug, title, external_url, published, position)
+        VALUES ('students', 'Students', 'https://studentsupport.newhaven.edu/newstudent/', true, 1);
+    END IF;
+END;
+$groups$;
+
+-- The guides a group's page lists, up to 30, in order. Only published guides are shown, so a guide
+-- that is unpublished or in the trash stays listed here but drops off the page until it is
+-- published again. A renamed guide stays listed and one deleted permanently is removed.
+CREATE TABLE IF NOT EXISTS getting_started_items (
+    group_id bigint NOT NULL REFERENCES getting_started_groups(id) ON DELETE CASCADE,
+    article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    position smallint NOT NULL CHECK (position BETWEEN 1 AND 30),
+    PRIMARY KEY (group_id, article_slug),
+    UNIQUE (group_id, position)
+);
+
+CREATE INDEX IF NOT EXISTS getting_started_items_by_article
+    ON getting_started_items (article_slug);
+
 -- Audit log ----------------------------------------------------------------------------------------
 
 -- Who changed what in the admin area, for the administrators' Activity page. Each row is written in
@@ -384,7 +429,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
     actor_role text CHECK (actor_role IN ('admin', 'editor', 'student_worker')),
     action text NOT NULL CHECK (action ~ '^[a-z_]+\.[a-z_]+$' AND char_length(action) <= 64),
     entity_type text NOT NULL
-        CHECK (entity_type IN ('article', 'topic', 'alert', 'account', 'content', 'image', 'system', 'synonym')),
+        CHECK (entity_type IN ('article', 'topic', 'alert', 'account', 'content', 'image', 'system', 'synonym', 'getting_started')),
     entity_id text,
     entity_label text,
     details jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(details) = 'object'),

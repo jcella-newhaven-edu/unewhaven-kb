@@ -69,10 +69,13 @@ describe("admin menu bar", () => {
 
     render(<AdminHeader title="Articles" session={editor} />);
     for (const name of adminOnly) expect(within(bar()).queryByRole("link", { name }), name).toBeNull();
-    expect(within(bar()).getAllByRole("link")).toHaveLength(2);
+    // Editors manage topics and the Getting started page.
+    expect(within(bar()).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/admin", "/admin/topics", "/admin/getting-started",
+    ]);
   });
 
-  it("shows student workers only Articles, since they don't manage topics, and names their role", async () => {
+  it("shows student workers only Articles, since they don't manage topics or Getting started, and names their role", async () => {
     const { container } = render(<AdminHeader title="Articles" session={studentWorker} />);
     expect(within(bar()).getAllByRole("link").map((link) => link.textContent)).toEqual(["ArticlesArticles"]);
     expect(screen.getByText("Student worker")).toBeTruthy();

@@ -379,6 +379,9 @@ function refreshArticle(slug: string, affectedTopics: string[], aliases: string[
   // Every topic's page lists the topics with their guide counts, so all of them change, not only affectedTopics'.
   revalidatePath("/topics");
   revalidatePath("/topics/[topic]", "page");
+  // Getting started pages list guides by title and summary and leave out unpublished ones.
+  revalidatePath("/getting-started");
+  revalidatePath("/getting-started/[slug]", "page");
   revalidatePath("/search");
   revalidatePath("/api/search");
   revalidatePath("/_not-found");

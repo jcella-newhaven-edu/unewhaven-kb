@@ -73,7 +73,7 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 // a database as it was before those migrations, which the migrations must bring back exactly.
 const tablesAddedByMigrations = [
   "article_feedback_daily", "site_alerts", "audit_events", "article_review_requests", "search_synonym_groups", "article_related_guides",
-  "article_view_daily",
+  "article_view_daily", "getting_started_items", "getting_started_groups",
 ];
 // Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
 // drops its constraints and indexes too.
@@ -143,7 +143,10 @@ describe("db/schema.sql and migrations", () => {
                 to_regclass('public.article_search')::text AS "searchIndex",
                 to_regclass('public.article_related_guides')::text AS "relatedGuides",
                 to_regclass('public.article_view_daily')::text AS views,
-                to_regclass('public.article_view_daily_day')::text AS "viewsByDay"`,
+                to_regclass('public.article_view_daily_day')::text AS "viewsByDay",
+                to_regclass('public.getting_started_groups')::text AS "gettingStarted",
+                to_regclass('public.getting_started_items')::text AS "gettingStartedItems",
+                to_regclass('public.getting_started_items_by_article')::text AS "gettingStartedByArticle"`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
@@ -164,7 +167,17 @@ describe("db/schema.sql and migrations", () => {
         relatedGuides: "article_related_guides",
         views: "article_view_daily",
         viewsByDay: "article_view_daily_day",
+        gettingStarted: "getting_started_groups",
+        gettingStartedItems: "getting_started_items",
+        gettingStartedByArticle: "getting_started_items_by_article",
       });
+      // The Students link is added once, by whichever of db/schema.sql and 023 runs first.
+      const { rows: startGroups } = await client.query(
+        "SELECT slug, title, intro, external_url, published, position FROM getting_started_groups ORDER BY id",
+      );
+      expect(startGroups).toEqual([{
+        slug: "students", title: "Students", intro: "", external_url: "https://studentsupport.newhaven.edu/newstudent/", published: true, position: 1,
+      }]);
       // The built-in synonym groups are added once, by whichever of db/schema.sql and 020 runs first.
       const { rows: synonymGroups } = await client.query("SELECT terms FROM search_synonym_groups ORDER BY id");
       expect(synonymGroups).toEqual([
@@ -228,6 +241,7 @@ describe("db/schema.sql and migrations", () => {
       );
       await audit("article.published");
       await audit("synonym.created", "synonym");
+      await audit("getting_started.moved", "getting_started");
       await expect(audit("Article.Published")).rejects.toThrow(/audit_events_action_check/);
       await expect(audit("published")).rejects.toThrow(/audit_events_action_check/);
       await expect(audit("article.published", "page")).rejects.toThrow(/audit_events_entity_type_check/);
@@ -425,6 +439,46 @@ describe("db/schema.sql and migrations", () => {
       // A guide deleted for good is taken out, so its slug can't come to mean another article.
       await client.query("DELETE FROM articles WHERE slug = 'renamed'");
       expect(await related()).toEqual({ live: null, draft: [], revision: [] });
+    });
+  });
+
+  it("add getting started groups with the Students link once, and the audit entity type for them", async () => {
+    const upgraded = await freshDatabase([schemaFile]);
+    await withClient(upgraded, async (client) => {
+      await dropMigratedObjects(client);
+      for (const file of migrationFiles.filter((name) => !name.endsWith("023-getting-started.sql"))) await applySqlFile(client, file);
+      await applySqlFile(client, seedFile);
+      await expect(client.query("INSERT INTO audit_events (action, entity_type) VALUES ('getting_started.moved', 'getting_started')"))
+        .rejects.toThrow(/audit_events_entity_type_check/);
+      const migration = migrationFiles.find((file) => file.endsWith("023-getting-started.sql"))!;
+      await applySqlFile(client, migration);
+
+      const groups = async () => (await client.query("SELECT slug, external_url, published FROM getting_started_groups ORDER BY id")).rows;
+      expect(await groups()).toEqual([{ slug: "students", external_url: "https://studentsupport.newhaven.edu/newstudent/", published: true }]);
+      await client.query("INSERT INTO audit_events (action, entity_type) VALUES ('getting_started.moved', 'getting_started')");
+
+      // Links are https:// only, slugs are URL-safe, and a page lists up to 30 guides, each once.
+      const group = (slug: string, url: string | null) => client.query(
+        "INSERT INTO getting_started_groups (slug, title, external_url, position) VALUES ($1, 'Title', $2, 2) RETURNING id",
+        [slug, url],
+      );
+      await expect(group("http-link", "http://example.edu/")).rejects.toThrow(/getting_started_groups_external_url_check/);
+      await expect(group("Bad Slug", null)).rejects.toThrow(/getting_started_groups_slug_check/);
+      await expect(group("students", null)).rejects.toThrow(/getting_started_groups_slug_key/);
+      const { rows: [page] } = await group("faculty-and-staff", null);
+      const item = (slug: string, position: number) => client.query(
+        "INSERT INTO getting_started_items (group_id, article_slug, position) VALUES ($1, $2, $3)", [page.id, slug, position],
+      );
+      await item(sampleSlug, 1);
+      await expect(item(sampleSlug, 2)).rejects.toThrow(/getting_started_items_pkey/);
+      await expect(item(sampleSlug, 31)).rejects.toThrow(/getting_started_items_position_check/);
+      await client.query("UPDATE articles SET slug = 'renamed-guide' WHERE slug = $1", [sampleSlug]);
+      expect((await client.query("SELECT article_slug FROM getting_started_items")).rows).toEqual([{ article_slug: "renamed-guide" }]);
+
+      // Running it again doesn't bring back a link an administrator deleted.
+      await client.query("DELETE FROM getting_started_groups WHERE slug = 'students'");
+      await applySqlFile(client, migration);
+      expect((await groups()).map(({ slug }) => slug)).toEqual(["faculty-and-staff"]);
     });
   });
 

@@ -124,7 +124,9 @@ type EventRow = Omit<ActivityEvent, "href" | "articleSlug"> & { linkId: string |
 
 function linkFor(entityType: string, id: string | null) {
   if (!id) return null;
-  const path = { article: "articles", topic: "topics", alert: "alerts", account: "users", synonym: "search-synonyms" }[entityType];
+  const path = {
+    article: "articles", topic: "topics", alert: "alerts", account: "users", synonym: "search-synonyms", getting_started: "getting-started",
+  }[entityType];
   return path ? `/admin/${path}/${encodeURIComponent(id)}` : null;
 }
 
@@ -191,6 +193,7 @@ export async function listActivity(filters: ActivityFilters): Promise<ActivityPa
                 WHEN 'alert' THEN s.id::text
                 WHEN 'account' THEN account.id::text
                 WHEN 'synonym' THEN synonyms.id::text
+                WHEN 'getting_started' THEN starter.id::text
               END AS "linkId"
        FROM (
          SELECT e.* FROM audit_events e ${where}
@@ -203,6 +206,7 @@ export async function listActivity(filters: ActivityFilters): Promise<ActivityPa
        LEFT JOIN site_alerts s ON e.entity_type = 'alert' AND s.id::text = e.entity_id
        LEFT JOIN admin_accounts account ON e.entity_type = 'account' AND account.id::text = e.entity_id
        LEFT JOIN search_synonym_groups synonyms ON e.entity_type = 'synonym' AND synonyms.id::text = e.entity_id
+       LEFT JOIN getting_started_groups starter ON e.entity_type = 'getting_started' AND starter.id::text = e.entity_id
        ORDER BY e.occurred_at DESC, e.id DESC`,
       values,
     ),

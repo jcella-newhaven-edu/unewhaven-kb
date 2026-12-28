@@ -215,6 +215,31 @@ describe("describeAuditEvent", () => {
       .toBe("Role of “Sam Student” changed from Student worker to Editor");
   });
 
+  it("describes getting started group changes", () => {
+    const label = "Faculty and staff";
+    expect(describe_("getting_started.created", { kind: "page", published: false, guides: ["Set up Duo"] }, label)).toEqual({
+      summary: "Created getting started group “Faculty and staff”",
+      detail: "It is a page on this site.",
+    });
+    expect(describe_("getting_started.created", { kind: "link", published: true, externalUrl: "https://example.edu/" }, "Students"))
+      .toEqual({ summary: "Created and published getting started group “Students”", detail: "It is a link to another site." });
+    expect(describe_("getting_started.updated", {
+      changed: ["title", "intro", "kind", "guides", "published"],
+      title: { from: "Faculty", to: "Faculty and staff" },
+      kind: { from: "link", to: "page" },
+      guides: { from: [], to: ["Set up Duo", "Connect to Wi-Fi"] },
+      published: { from: false, to: true },
+    }, label).detail).toBe(
+      "Changed title from “Faculty” to “Faculty and staff”; intro; type from link to another site to page on this site; "
+      + "guides from none to Set up Duo, Connect to Wi-Fi; visibility from not published to published.",
+    );
+    expect(describe_("getting_started.updated", { changed: [] }, label).detail).toBe("Saved with no changes.");
+    expect(describe_("getting_started.moved", { position: { from: 2, to: 1 } }, label))
+      .toEqual({ summary: "Moved getting started group “Faculty and staff” from position 2 to 1", detail: null });
+    expect(describe_("getting_started.deleted", { slug: "faculty-and-staff" }, label))
+      .toEqual({ summary: "Deleted getting started group “Faculty and staff”", detail: null });
+  });
+
   it("describes search synonym changes and keyword changes", () => {
     const label = "wifi, wireless";
     expect(describe_("synonym.created", { terms: ["wifi", "wireless"] }, label)).toEqual({

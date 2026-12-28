@@ -18,6 +18,9 @@ export default function Footer() {
           >
             Help Desk <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
           </a>
+          <Link href="/getting-started" className="rounded-sm text-kb-muted underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
+            Getting started
+          </Link>
           <Link href="/accessibility" className="rounded-sm text-kb-muted underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus">
             Accessibility
           </Link>

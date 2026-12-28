@@ -7,13 +7,14 @@ const runsProxy = (url: string, headers: Record<string, string> = {}) =>
   unstable_doesMiddlewareMatch({ config, url: `https://kb.newhaven.edu${url}`, headers });
 
 describe("proxy matcher", () => {
-  it("checks article and topic pages, including client-side navigations", () => {
-    for (const path of ["/articles/reset-password", "/topics/accounts"]) {
+  it("checks article, topic and getting started pages, including client-side navigations", () => {
+    for (const path of ["/articles/reset-password", "/topics/accounts", "/getting-started/faculty-and-staff"]) {
       expect(runsProxy(path), path).toBe(true);
       expect(runsProxy(path, { rsc: "1" }), path).toBe(true);
     }
     expect(runsProxy("/search")).toBe(false);
     expect(runsProxy("/articles")).toBe(false);
+    expect(runsProxy("/getting-started")).toBe(false);
   });
 
   it("checks the All guides page only for an old topic link", () => {
@@ -34,7 +35,7 @@ describe("proxy matcher", () => {
   });
 
   it("skips router prefetches", () => {
-    for (const path of ["/articles/reset-password", "/topics/accounts"]) {
+    for (const path of ["/articles/reset-password", "/topics/accounts", "/getting-started/faculty-and-staff"]) {
       expect(runsProxy(path, { rsc: "1", "next-router-prefetch": "1" }), path).toBe(false);
     }
   });

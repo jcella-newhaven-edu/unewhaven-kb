@@ -46,6 +46,11 @@ describe("navCurrent", () => {
     ["All guides", "/articles/connect-to-campus-wifi", undefined],
     ["All guides", "/topics", undefined],
     ["All guides", "/articlesx", undefined],
+    ["Getting started", "/getting-started", "page"],
+    ["Getting started", "/getting-started/faculty-and-staff", "true"],
+    ["Getting started", "/getting-startedx", undefined],
+    ["Getting started", "/articles/connect-to-campus-wifi", undefined],
+    ["Topics", "/getting-started/faculty-and-staff", undefined],
     ["Help Desk", "/", undefined],
   ])("marks %s on %s as %s", (label, pathname, expected) => {
     expect(navCurrent(item(label), pathname)).toBe(expected);
@@ -57,20 +62,24 @@ describe("Navbar", () => {
     expect(NAV_ITEMS.map(({ label, href }) => [label, href])).toEqual([
       ["Topics", "/topics"],
       ["All guides", "/articles"],
+      ["Getting started", "/getting-started"],
       ["Help Desk", IT_SUPPORT_URL],
     ]);
   });
 
   it.each([
-    ["/topics", "page", null],
-    ["/topics/wifi-network", "true", null],
-    ["/articles", null, "page"],
-    ["/articles/connect-to-campus-wifi", "true", null],
-  ])("on %s marks Topics %s and All guides %s, underlining the marked link", (pathname, topics, aToZ) => {
+    ["/topics", "page", null, null],
+    ["/topics/wifi-network", "true", null, null],
+    ["/articles", null, "page", null],
+    ["/articles/connect-to-campus-wifi", "true", null, null],
+    ["/getting-started", null, null, "page"],
+    ["/getting-started/faculty-and-staff", null, null, "true"],
+  ])("on %s marks Topics %s, All guides %s and Getting started %s, underlining the marked link", (pathname, topics, aToZ, gettingStarted) => {
     renderNavbar(pathname);
     expect(linkSummary(desktopNav())).toEqual([
       ["Topics", "/topics", topics],
       ["All guides", "/articles", aToZ],
+      ["Getting started", "/getting-started", gettingStarted],
       ["Help Desk", IT_SUPPORT_URL, null],
     ]);
     for (const link of within(desktopNav()).getAllByRole("link")) {
@@ -125,6 +134,7 @@ describe("Navbar", () => {
     expect(linkSummary(nav)).toEqual([
       ["Topics", "/topics", "true"],
       ["All guides", "/articles", null],
+      ["Getting started", "/getting-started", null],
       ["Help Desk", IT_SUPPORT_URL, null],
     ]);
     expect(within(nav).getByRole("link", { name: "Help Desk" }).querySelector("svg[aria-hidden='true']")).not.toBeNull();

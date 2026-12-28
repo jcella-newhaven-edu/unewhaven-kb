@@ -33,7 +33,7 @@ export const AUDIT_IMPORT_SLUG_LIMIT = 25;
 export const AUDIT_ACTION_PATTERN = /^[a-z_]+\.[a-z_]+$/;
 
 /** The database allows only these entity types. */
-export const auditEntityTypes = ["article", "topic", "alert", "account", "content", "image", "system", "synonym"] as const;
+export const auditEntityTypes = ["article", "topic", "alert", "account", "content", "image", "system", "synonym", "getting_started"] as const;
 export type AuditEntityType = (typeof auditEntityTypes)[number];
 
 /**
@@ -69,6 +69,10 @@ export const auditActions = {
   "synonym.created": { entity: "synonym", label: "Search synonyms added" },
   "synonym.updated": { entity: "synonym", label: "Search synonyms changed" },
   "synonym.deleted": { entity: "synonym", label: "Search synonyms deleted" },
+  "getting_started.created": { entity: "getting_started", label: "Getting started group created" },
+  "getting_started.updated": { entity: "getting_started", label: "Getting started group changed" },
+  "getting_started.moved": { entity: "getting_started", label: "Getting started group moved" },
+  "getting_started.deleted": { entity: "getting_started", label: "Getting started group deleted" },
   "content.imported": { entity: "content", label: "Content imported" },
   "content.exported": { entity: "content", label: "Content exported" },
   "image.uploaded": { entity: "image", label: "Image uploaded" },
@@ -315,6 +319,11 @@ const fieldNames: Record<string, string> = {
   keywords: "search keywords",
   relatedGuides: "related guides",
   terms: "terms",
+  intro: "intro",
+  kind: "type",
+  externalUrl: "link",
+  guides: "guides",
+  published: "visibility",
 };
 
 function quoted(value: AuditValue | undefined) {
@@ -338,8 +347,10 @@ function formatValue(key: string, value: AuditValue | undefined): string {
     if ((key === "startsAt" || key === "endsAt") && !Number.isNaN(Date.parse(value))) return formatSiteTime(new Date(value));
     if (key === "severity" && isAlertSeverity(value)) return severityLabel(value);
     if (key === "role") return roleLabel(value);
+    if (key === "kind") return value === "link" ? "link to another site" : value === "page" ? "page on this site" : value;
     return value;
   }
+  if (key === "published" && typeof value === "boolean") return value ? "published" : "not published";
   return String(value);
 }
 
@@ -532,6 +543,23 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
       return { summary: `Changed search synonyms ${name}`, detail: changes ? `Changed ${changes}.` : "Saved with no changes." };
     case "synonym.deleted":
       return { summary: `Deleted search synonyms ${name}`, detail: null };
+    case "getting_started.created": {
+      const what = details.kind === "link" ? "a link to another site" : "a page on this site";
+      return {
+        summary: `${details.published === true ? "Created and published" : "Created"} getting started group ${name}`,
+        detail: `It is ${what}.`,
+      };
+    }
+    case "getting_started.updated":
+      return { summary: `Changed getting started group ${name}`, detail: changes ? `Changed ${changes}.` : "Saved with no changes." };
+    case "getting_started.moved": {
+      const change = details.position;
+      const where = isChange(change) && typeof change.from === "number" && typeof change.to === "number"
+        ? ` from position ${change.from} to ${change.to}` : "";
+      return { summary: `Moved getting started group ${name}${where}`, detail: null };
+    }
+    case "getting_started.deleted":
+      return { summary: `Deleted getting started group ${name}`, detail: null };
     case "content.imported": {
       const mode = details.mode === "update" ? "updating existing content" : "skipping existing content";
       return { summary: `Imported content: ${importSummary(details)}`, detail: `Imported ${mode}.` };

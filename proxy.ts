@@ -23,6 +23,14 @@ async function currentSlug(section: string, slug: string): Promise<string | null
     );
     return article?.slug ?? null;
   }
+  if (section === "getting-started") {
+    // Only published pages on this site have a page here; a link to another site has none.
+    const [group] = await queryLookupRows<{ found: number }>(
+      "SELECT 1 AS found FROM getting_started_groups WHERE slug = $1 AND published AND external_url IS NULL",
+      [slug],
+    );
+    return group ? slug : null;
+  }
   const [topic] = await queryLookupRows<{ found: number }>("SELECT 1 AS found FROM topics WHERE slug = $1", [slug]);
   return topic ? slug : null;
 }
@@ -55,8 +63,8 @@ function oldTopicListRedirect(request: NextRequest) {
   return NextResponse.redirect(url, 308);
 }
 
-// Article and topic pages stream with a 200 status once rendering starts, so check the slug
-// here first: renamed articles get a permanent redirect and unknown slugs a real 404.
+// Article, topic and getting started pages stream with a 200 status once rendering starts, so check
+// the slug here first: renamed articles get a permanent redirect and unknown slugs a real 404.
 // If the lookup fails the request goes through and the page does the same checks.
 export async function proxy(request: NextRequest) {
   if (request.method !== "GET" && request.method !== "HEAD") return NextResponse.next();
@@ -105,5 +113,7 @@ export const config = {
     { source: "/articles/:slug", missing: [{ type: "header", key: "rsc" }] },
     { source: "/topics/:topic", missing: [{ type: "header", key: "next-router-prefetch" }] },
     { source: "/topics/:topic", missing: [{ type: "header", key: "rsc" }] },
+    { source: "/getting-started/:slug", missing: [{ type: "header", key: "next-router-prefetch" }] },
+    { source: "/getting-started/:slug", missing: [{ type: "header", key: "rsc" }] },
   ],
 };
