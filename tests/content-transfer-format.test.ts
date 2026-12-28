@@ -47,6 +47,8 @@ describe("parseContentTransfer", () => {
           bodyText: "First line\nSecond line",
           // Files from before keywords were exported have none.
           keywords: [],
+          // Nor related guides, from before those were exported.
+          relatedSlugs: [],
         }],
         images: [],
         // Files from before redirects were exported have none.
@@ -199,6 +201,21 @@ describe("parseContentTransfer", () => {
     expect(articleIssue({ keywords: ["a".repeat(41)] }))
       .toEqual([`Article 1. Keep each keyword to 40 characters or fewer. Shorten “${"a".repeat(41)}”.`]);
     expect(issues(transfer({ articles: [{ ...article, keywords: ["vpn", "remote access"] }] }))).toEqual([]);
+  });
+
+  it("checks related guides: up to five different article slugs, in order, never the article itself", () => {
+    const relatedIssue = ["Article 1. Use an array of up to 5 different article slugs, other than the article’s own, for relatedSlugs."];
+    expect(articleIssue({ relatedSlugs: "vpn" })).toEqual(relatedIssue);
+    expect(articleIssue({ relatedSlugs: [5] })).toEqual(relatedIssue);
+    expect(articleIssue({ relatedSlugs: ["a", "b", "c", "d", "e", "f"] })).toEqual(relatedIssue);
+    expect(articleIssue({ relatedSlugs: ["duo", "duo"] })).toEqual(relatedIssue);
+    expect(articleIssue({ relatedSlugs: [article.slug] })).toEqual(relatedIssue);
+    // Slugs import can't route, such as one with a "?", are refused like article slugs.
+    expect(articleIssue({ relatedSlugs: ["a?b"] })).toEqual(relatedIssue);
+    const parsed = parseContentTransfer(transfer({ articles: [{ ...article, relatedSlugs: ["wifi", "duo", "printing"] }] }));
+    if (!("data" in parsed)) throw new Error(parsed.issues.join("\n"));
+    // Targets needn't be in the file: import leaves out any that name no article.
+    expect(parsed.data.articles[0].relatedSlugs).toEqual(["wifi", "duo", "printing"]);
   });
 
   it("reports the article validation messages", () => {

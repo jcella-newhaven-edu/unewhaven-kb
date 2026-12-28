@@ -75,26 +75,50 @@ async function unchangedTopics(client: PoolClient, topics: Topic[]) {
 }
 
 /**
- * Slugs of the file's articles that already have this content, topics and publication status here.
- * Bodies are compared as jsonb, which ignores key order, and topics as sets. Stored topics come
- * from article_topic_memberships, which counts articles.topic_slug even without an article_topics row.
+ * An imported article's related guides as the import stores them, from the file's `incoming`
+ * record: each slug as the article it names here, directly or through an old URL, in the file's
+ * order, without the article itself or repeats. `known` is SQL for whether a resolved slug counts:
+ * imports store only articles that exist, and the unchanged check also counts the file's own
+ * articles, which may not exist yet, so one picking a new article is updated.
+ */
+function resolvedRelatedSlugs(known: string) {
+  return `ARRAY(
+    SELECT resolved.slug FROM (
+      SELECT COALESCE(redirect.article_slug, picked.slug) AS slug, min(picked.n) AS n
+      FROM unnest(incoming."relatedSlugs") WITH ORDINALITY AS picked(slug, n)
+      LEFT JOIN article_slug_redirects redirect ON redirect.old_slug = picked.slug
+      GROUP BY 1
+    ) resolved
+    WHERE resolved.slug <> incoming.slug AND (${known})
+    ORDER BY resolved.n
+  )`;
+}
+
+/**
+ * Slugs of the file's articles that already have this content, topics, related guides and
+ * publication status here. Bodies are compared as jsonb, which ignores key order, and topics as
+ * sets. Stored topics come from article_topic_memberships, which counts articles.topic_slug even
+ * without an article_topics row. Related guides compare in order, leaving out the file's picks of
+ * articles that exist neither here nor in the file, since those are never stored.
  */
 async function unchangedArticles(client: PoolClient, articles: Article[]) {
   const { rows } = await client.query<{ slug: string }>(
     `SELECT a.slug
      FROM jsonb_to_recordset($1::jsonb) AS incoming(
        slug text, title text, summary text, "topicSlug" text, "additionalTopicSlugs" text[],
-       body jsonb, "bodyText" text, published boolean, keywords text[]
+       body jsonb, "bodyText" text, published boolean, keywords text[], "relatedSlugs" text[]
      )
      JOIN articles a ON a.slug = incoming.slug
      WHERE a.title = incoming.title AND a.summary = incoming.summary AND a.topic_slug = incoming."topicSlug"
        AND a.body = incoming.body AND a.body_text = incoming."bodyText" AND a.published = incoming.published
        AND a.keywords = incoming.keywords
+       AND ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position)
+         = ${resolvedRelatedSlugs("resolved.slug = ANY($2::text[]) OR EXISTS (SELECT 1 FROM articles x WHERE x.slug = resolved.slug)")}
        AND ARRAY(SELECT topic_slug FROM article_topic_memberships WHERE article_slug = a.slug ORDER BY topic_slug)
          = ARRAY(SELECT DISTINCT topic_slug
                  FROM unnest(array_prepend(incoming."topicSlug", incoming."additionalTopicSlugs")) AS chosen(topic_slug)
                  ORDER BY topic_slug)`,
-    [JSON.stringify(articles)],
+    [JSON.stringify(articles), articles.map(({ slug }) => slug)],
   );
   return new Set(rows.map(({ slug }) => slug));
 }
@@ -323,6 +347,49 @@ async function applyPlan(client: PoolClient, plan: TransferPlan, actorId: string
       [JSON.stringify(plan.redirects)],
     );
   }
+
+  // After the articles and redirects, so a related guide can be any article in the file, or one
+  // here under an old URL, then the revisions, which record them.
+  if (plan.articles.length) {
+    await saveRelatedGuides(client, plan.articles);
+    await recordImportedRevisions(client, plan.articles, actorId);
+  }
+}
+
+/**
+ * Replaces the imported articles' related guides. A related guide that names no article here,
+ * such as one left out of a topic export, is left out rather than refusing the file. One in the
+ * trash here is kept, as the editor keeps it, and readers don't see it.
+ */
+async function saveRelatedGuides(client: PoolClient, articles: Article[]) {
+  await client.query("DELETE FROM article_related_guides WHERE article_slug = ANY($1::text[])", [articles.map(({ slug }) => slug)]);
+  await client.query(
+    `INSERT INTO article_related_guides (article_slug, related_slug, position)
+     SELECT incoming.slug, chosen.slug, chosen.position
+     FROM jsonb_to_recordset($1::jsonb) AS incoming(slug text, "relatedSlugs" text[])
+     CROSS JOIN LATERAL unnest(${resolvedRelatedSlugs("EXISTS (SELECT 1 FROM articles x WHERE x.slug = resolved.slug)")})
+       WITH ORDINALITY AS chosen(slug, position)`,
+    [JSON.stringify(articles.map(({ slug, relatedSlugs }) => ({ slug, relatedSlugs })))],
+  );
+}
+
+/** Records each imported article as a revision, keeping any separate working draft. */
+async function recordImportedRevisions(client: PoolClient, articles: Article[], actorId: string) {
+  const memberships = articles.map(({ slug, topicSlug, additionalTopicSlugs }) => ({
+    slug,
+    topicSlugs: [topicSlug, ...additionalTopicSlugs],
+  }));
+  await client.query(
+    `INSERT INTO article_revisions (
+       article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, published, kind, editor_id
+     )
+     SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug, incoming."topicSlugs", a.body, a.body_text, a.keywords,
+            ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position),
+            a.published, CASE WHEN a.published THEN 'published' ELSE 'draft' END, $2::uuid
+     FROM articles a
+     JOIN jsonb_to_recordset($1::jsonb) AS incoming(slug text, "topicSlugs" text[]) ON incoming.slug = a.slug`,
+    [JSON.stringify(memberships), actorId],
+  );
 }
 
 /**
@@ -430,17 +497,6 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
      FROM jsonb_to_recordset($1::jsonb) AS incoming(slug text, "topicSlugs" text[])
      CROSS JOIN LATERAL unnest(incoming."topicSlugs") AS chosen(topic_slug)`,
     [membershipJson],
-  );
-  // Record the imported canonical snapshot and keep any separate working draft.
-  await client.query(
-    `INSERT INTO article_revisions (
-       article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, published, kind, editor_id
-     )
-     SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug, incoming."topicSlugs", a.body, a.body_text, a.keywords, a.published,
-            CASE WHEN a.published THEN 'published' ELSE 'draft' END, $2::uuid
-     FROM articles a
-     JOIN jsonb_to_recordset($1::jsonb) AS incoming(slug text, "topicSlugs" text[]) ON incoming.slug = a.slug`,
-    [membershipJson, actorId],
   );
 }
 

@@ -313,6 +313,7 @@ const fieldNames: Record<string, string> = {
   owner: "review owner",
   reviewDueOn: "review date",
   keywords: "search keywords",
+  relatedGuides: "related guides",
   terms: "terms",
 };
 

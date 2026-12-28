@@ -7,6 +7,7 @@ import {
   listAdminTopics,
   listArticleOwners,
   listArticleRevisions,
+  listRelatedGuideOptions,
   type AdminArticle,
   type AdminTopic,
   type ArticleRevision,
@@ -20,14 +21,15 @@ import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "../../admin-feedback";
 import { ClearNoticeQuery } from "../../clear-notice-query";
 
-function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAttribution }: {
+function ArticleHistory({ article, topics, guideTitles, revisions, hasOlderRevisions, showAttribution }: {
   article: AdminArticle;
   topics: AdminTopic[];
+  guideTitles: ReadonlyMap<string, string>;
   revisions: ArticleRevision[];
   hasOlderRevisions: boolean;
   showAttribution: boolean;
 }) {
-  const { slug, title, summary, topicSlug, topicSlugs, bodyText, keywords } = article.workingDraft ?? article;
+  const { slug, title, summary, topicSlug, topicSlugs, bodyText, keywords, relatedSlugs } = article.workingDraft ?? article;
   const { edited, editorName } = latestArticleEdit(article);
 
   return (
@@ -72,11 +74,15 @@ function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAtt
         </p>
       )}
       <ArticleRevisions
-        current={{ slug, title, summary, topicSlug, topicSlugs, bodyText, keywords, published: article.published && !article.workingDraft }}
+        current={{
+          slug, title, summary, topicSlug, topicSlugs, bodyText, keywords, relatedSlugs,
+          published: article.published && !article.workingDraft,
+        }}
         revisions={revisions}
         hasOlder={hasOlderRevisions}
         limit={articleRevisionListLimit}
         topics={topics}
+        guideTitles={guideTitles}
         version={{
           slug: article.slug,
           updatedToken: article.updatedToken,
@@ -127,6 +133,14 @@ export default function EditAdminArticle({
           );
         }
 
+        // Every article the live version, working draft and shown revisions pick, so the editor and
+        // history can name them, trashed ones included.
+        const picked = [...new Set([
+          ...article.relatedSlugs, ...article.workingDraft?.relatedSlugs ?? [], ...revisions.flatMap(({ relatedSlugs }) => relatedSlugs),
+        ])];
+        const relatedOptions = await listRelatedGuideOptions(picked);
+        const guideTitles = new Map(relatedOptions.map(({ slug: related, title }) => [related, title]));
+
         return (
           <>
             <AdminHeader title="Edit article" session={session}>
@@ -145,6 +159,7 @@ export default function EditAdminArticle({
                 updatedToken: article.updatedToken,
                 body: article.body,
                 keywords: article.keywords,
+                relatedSlugs: article.relatedSlugs,
                 workingDraft: article.workingDraft,
                 ownerId: article.ownerId,
                 reviewDueOn: article.reviewDueOn,
@@ -156,10 +171,12 @@ export default function EditAdminArticle({
               }}
               topics={topics}
               owners={owners}
+              relatedOptions={relatedOptions}
               history={
                 <ArticleHistory
                   article={article}
                   topics={topics}
+                  guideTitles={guideTitles}
                   revisions={revisions}
                   hasOlderRevisions={hasOlder}
                   showAttribution={session.role === "admin"}

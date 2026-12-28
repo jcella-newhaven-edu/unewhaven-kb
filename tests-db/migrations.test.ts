@@ -71,14 +71,16 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 
 // Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
 // a database as it was before those migrations, which the migrations must bring back exactly.
-const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit_events", "article_review_requests", "search_synonym_groups"];
+const tablesAddedByMigrations = [
+  "article_feedback_daily", "site_alerts", "audit_events", "article_review_requests", "search_synonym_groups", "article_related_guides",
+];
 // Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
 // drops its constraints and indexes too.
 const columnsAddedByMigrations = {
   articles: ["deleted_at", "deleted_by", "was_published", "keywords"],
   article_images: ["byte_size", "sha256", "width", "height"],
-  article_working_drafts: ["sole_editor_id", "keywords"],
-  article_revisions: ["keywords"],
+  article_working_drafts: ["sole_editor_id", "keywords", "related_slugs"],
+  article_revisions: ["keywords", "related_slugs"],
 };
 
 // The search vector before 020, without the keywords.
@@ -88,6 +90,10 @@ const searchDocumentBefore020 = `setweight(to_tsvector('english', title), 'A') |
 /** Takes a fresh schema back to before the migrations, so they can be applied to it. */
 async function dropMigratedObjects(client: Client) {
   await client.query(`DROP TABLE ${tablesAddedByMigrations.join(", ")}`);
+  // Before 021, nothing followed renamed or deleted related guides.
+  await client.query("DROP TRIGGER follow_renamed_related_guide ON articles");
+  await client.query("DROP TRIGGER follow_deleted_related_guide ON articles");
+  await client.query("DROP FUNCTION follow_related_guide_slug()");
   // Before 020, the search vector had no keywords, so they and their function can go.
   await client.query(`ALTER TABLE articles ALTER COLUMN search_document SET EXPRESSION AS (${searchDocumentBefore020})`);
   for (const [table, columns] of Object.entries(columnsAddedByMigrations)) {
@@ -133,7 +139,8 @@ describe("db/schema.sql and migrations", () => {
                 to_regclass('public.articles_trash')::text AS "articlesTrash",
                 to_regclass('public.article_review_requests')::text AS "reviewRequests",
                 to_regclass('public.search_synonym_groups')::text AS synonyms,
-                to_regclass('public.article_search')::text AS "searchIndex"`,
+                to_regclass('public.article_search')::text AS "searchIndex",
+                to_regclass('public.article_related_guides')::text AS "relatedGuides"`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
@@ -151,6 +158,7 @@ describe("db/schema.sql and migrations", () => {
         reviewRequests: "article_review_requests",
         synonyms: "search_synonym_groups",
         searchIndex: "article_search",
+        relatedGuides: "article_related_guides",
       });
       // The built-in synonym groups are added once, by whichever of db/schema.sql and 020 runs first.
       const { rows: synonymGroups } = await client.query("SELECT terms FROM search_synonym_groups ORDER BY id");
@@ -355,6 +363,66 @@ describe("db/schema.sql and migrations", () => {
     });
   });
 
+  it("add related guides to a database with content, following renamed and deleted guides", async () => {
+    const upgraded = await freshDatabase([schemaFile]);
+    await withClient(upgraded, async (client) => {
+      await dropMigratedObjects(client);
+      for (const file of migrationFiles.filter((name) => !name.endsWith("021-related-guides.sql"))) await applySqlFile(client, file);
+      await applySqlFile(client, seedFile);
+      await client.query(
+        `INSERT INTO articles (slug, title, topic_slug, body, body_text, published, updated)
+         VALUES ('other', 'Other', $1, '{}'::jsonb, '', true, now())`,
+        [sampleTopic],
+      );
+      await client.query(
+        `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, updated)
+         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, now() FROM articles WHERE slug = $1`,
+        [sampleSlug],
+      );
+      const migration = migrationFiles.find((file) => file.endsWith("021-related-guides.sql"))!;
+      await applySqlFile(client, migration);
+
+      // Existing drafts and revisions start with none.
+      const { rows: [draft] } = await client.query("SELECT related_slugs FROM article_working_drafts WHERE article_slug = $1", [sampleSlug]);
+      expect(draft.related_slugs).toEqual([]);
+
+      // Up to five, never the article itself, each once and in a distinct place.
+      const pick = (article: string, related: string, position: number) => client.query(
+        "INSERT INTO article_related_guides (article_slug, related_slug, position) VALUES ($1, $2, $3)", [article, related, position],
+      );
+      await pick(sampleSlug, "other", 1);
+      await expect(pick(sampleSlug, sampleSlug, 2)).rejects.toThrow(/article_related_guides_not_self/);
+      await expect(pick("other", sampleSlug, 6)).rejects.toThrow(/article_related_guides_position_check/);
+      await expect(pick(sampleSlug, "other", 2)).rejects.toThrow(/article_related_guides_pkey/);
+      await expect(client.query(
+        "UPDATE article_working_drafts SET related_slugs = ARRAY['a', 'b', 'c', 'd', 'e', 'f'] WHERE article_slug = $1", [sampleSlug],
+      )).rejects.toThrow(/article_working_drafts_related_slugs_check/);
+      await client.query("UPDATE article_working_drafts SET related_slugs = ARRAY['other'] WHERE article_slug = $1", [sampleSlug]);
+      await client.query(
+        `INSERT INTO article_revisions (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text,
+                                        published, kind, related_slugs)
+         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, published, 'draft', ARRAY['other']
+         FROM articles WHERE slug = $1`,
+        [sampleSlug],
+      );
+
+      // A renamed guide is followed everywhere: the live picks by their foreign key, drafts and
+      // revisions by the trigger.
+      await client.query("UPDATE articles SET slug = 'renamed' WHERE slug = 'other'");
+      const related = async () => (await client.query(
+        `SELECT (SELECT array_agg(related_slug) FROM article_related_guides) AS live,
+                (SELECT related_slugs FROM article_working_drafts WHERE article_slug = $1) AS draft,
+                (SELECT related_slugs FROM article_revisions WHERE article_slug = $1) AS revision`,
+        [sampleSlug],
+      )).rows[0];
+      expect(await related()).toEqual({ live: ["renamed"], draft: ["renamed"], revision: ["renamed"] });
+
+      // A guide deleted for good is taken out, so its slug can't come to mean another article.
+      await client.query("DELETE FROM articles WHERE slug = 'renamed'");
+      expect(await related()).toEqual({ live: null, draft: [], revision: [] });
+    });
+  });
+
   it("can run again without changing the schema or existing content", async () => {
     const url = await freshDatabase([schemaFile, ...migrationFiles, seedFile]);
     await withClient(url, async (client) => {
@@ -411,6 +479,14 @@ describe("db/schema.sql and migrations", () => {
       await client.query("DELETE FROM search_synonym_groups WHERE 'mfa' = ANY(terms)");
       await client.query("UPDATE search_synonym_groups SET terms = terms || 'wlan'::text WHERE 'wifi' = ANY(terms)");
       await client.query("INSERT INTO search_synonym_groups (terms) VALUES (ARRAY['printer', 'printing'])");
+      // A related guide, live and in the draft.
+      await client.query(
+        `INSERT INTO articles (slug, title, topic_slug, body, body_text, published, updated)
+         VALUES ('related-guide', 'Related', $1, '{}'::jsonb, '', true, now())`,
+        [sampleTopic],
+      );
+      await client.query("INSERT INTO article_related_guides (article_slug, related_slug, position) VALUES ($1, 'related-guide', 1)", [sampleSlug]);
+      await client.query("UPDATE article_working_drafts SET related_slugs = ARRAY['related-guide'] WHERE article_slug = $1", [sampleSlug]);
 
       const content = async () => {
         const rows = async (table: string, order: string) =>
@@ -426,10 +502,12 @@ describe("db/schema.sql and migrations", () => {
           audit: await rows("audit_events", "id"),
           reviewRequests: await rows("article_review_requests", "article_slug"),
           synonyms: await rows("search_synonym_groups", "id"),
+          relatedGuides: await rows("article_related_guides", "article_slug, position"),
         };
       };
       const before = { schema: await schemaSnapshot(client), content: await content() };
-      expect(before.content.articles).toHaveLength(1);
+      expect(before.content.articles).toHaveLength(2);
+      expect(before.content.relatedGuides).toHaveLength(1);
       expect(before.content.articleTopics).toHaveLength(2);
       expect(before.content.revisions).toHaveLength(1);
       expect(before.content.workingDrafts).toHaveLength(1);

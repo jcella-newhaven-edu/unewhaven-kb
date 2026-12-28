@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listAdminTopics, listArticleOwners } from "@/lib/admin/articles";
+import { listAdminTopics, listArticleOwners, listRelatedGuideOptions } from "@/lib/admin/articles";
 import { canPublish } from "@/lib/admin/roles";
 import AdminFeedback from "../../admin-feedback";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
@@ -10,14 +10,14 @@ export default function NewAdminArticle() {
   return (
     <AdminPage>
       <AdminGate render={async (session) => {
-        const [topics, owners] = await Promise.all([listAdminTopics(), listArticleOwners()]);
+        const [topics, owners, relatedOptions] = await Promise.all([listAdminTopics(), listArticleOwners(), listRelatedGuideOptions()]);
         return (
           <>
             <AdminHeader title="New article" session={session}>
               <AdminBackLink section="articles" />
             </AdminHeader>
             {topics.length
-              ? <AdminArticleForm role={session.role} topics={topics} owners={owners} />
+              ? <AdminArticleForm role={session.role} topics={topics} owners={owners} relatedOptions={relatedOptions} />
               : (
                 <AdminFeedback status="warning" className="max-w-3xl">
                   {canPublish(session.role) ? (

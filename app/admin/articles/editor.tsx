@@ -9,7 +9,7 @@ import { CheckIcon } from "@heroicons/react/16/solid";
 import Link from "next/link";
 import { find } from "linkifyjs";
 import { createArticle, updateArticle } from "@/lib/admin/article-actions";
-import type { AdminArticle, AdminTopic, ArticleOwner } from "@/lib/admin/articles";
+import type { AdminArticle, AdminTopic, ArticleOwner, RelatedGuideOption } from "@/lib/admin/articles";
 import { articleTemplate, articleTemplates, type ArticleTemplateId } from "@/lib/admin/article-templates";
 import { isAwaitingReview } from "@/lib/admin/review-request";
 import { canPublish, type AdminRole } from "@/lib/admin/roles";
@@ -44,11 +44,12 @@ import {
 } from "./image-files";
 import { MoveToTrash } from "./move-to-trash";
 import PublishReview, { reviewButtonLabel } from "./publish-review";
+import RelatedGuidesPicker from "./related-guides";
 import { ReviewRequestBanner } from "./review-request";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "../unsaved-changes";
 
-type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "keywords">;
+type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "keywords" | "relatedSlugs">;
 type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken"> &
   Partial<Pick<AdminArticle, "reviewRequest" | "workingDraftMine" | "lastReviewedAt" | "lastReviewerName">>;
 
@@ -138,6 +139,7 @@ export default function AdminArticleForm({
   role,
   topics,
   owners,
+  relatedOptions = [],
   history,
   trash,
   saved,
@@ -147,6 +149,8 @@ export default function AdminArticleForm({
   role: AdminRole;
   topics: AdminTopic[];
   owners: ArticleOwner[];
+  /** The articles the related guides picker offers, and any already picked. */
+  relatedOptions?: RelatedGuideOption[];
   history?: ReactNode;
   /** Shows Move to trash, for administrators: the action checks too. */
   trash?: { draftToken: string };
@@ -171,6 +175,8 @@ export default function AdminArticleForm({
   const savedKeywords = editable?.keywords ?? [];
   const [keywordsText, setKeywordsText] = useState(() => savedKeywords.join(", "));
   const keywords = splitArticleKeywords(keywordsText);
+  const [savedRelatedSlugs] = useState(() => editable?.relatedSlugs ?? []);
+  const [relatedSlugs, setRelatedSlugs] = useState(savedRelatedSlugs);
   const savedOwnerId = article?.ownerId ?? "";
   const savedReviewDueOn = article?.reviewDueOn ?? "";
   // A new article has no review history to show.
@@ -316,6 +322,7 @@ export default function AdminArticleForm({
     || slug !== (editable?.slug ?? "")
     || reviewChanged
     || keywords.join("\0") !== savedKeywords.join("\0")
+    || relatedSlugs.join("\0") !== savedRelatedSlugs.join("\0")
     || extraTopics.length !== initialExtraTopics.length
     || extraTopics.some((candidate) => !initialExtraTopics.includes(candidate));
 
@@ -345,7 +352,9 @@ export default function AdminArticleForm({
     topicSlug: topic,
     topicSlugs: [topic, ...extraTopics],
     keywords,
+    relatedSlugs,
   };
+  const relatedTitles = new Map(relatedOptions.map(({ slug, title }) => [slug, title]));
 
   return (
     <Form
@@ -470,6 +479,7 @@ export default function AdminArticleForm({
                 live={live}
                 changesLiveBody={changesLiveBody}
                 topicOptions={topicOptions}
+                relatedTitles={relatedTitles}
                 disabled={actionsDisabled}
                 saving={saving}
                 error={saveError}
@@ -612,6 +622,15 @@ export default function AdminArticleForm({
               </Description>
               {errors.keywords && <FieldError>{errors.keywords}</FieldError>}
             </TextField>
+
+            <RelatedGuidesPicker
+              options={relatedOptions}
+              selfSlug={article?.slug}
+              value={relatedSlugs}
+              onChange={setRelatedSlugs}
+              error={errors.relatedSlugs}
+              disabled={saving}
+            />
           </div>
           <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={reviewId}>
             <h2 id={reviewId} className="text-[1.0625rem] font-bold tracking-[-.025em] text-kb-heading">Review schedule</h2>

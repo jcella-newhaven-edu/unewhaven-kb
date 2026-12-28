@@ -11,6 +11,7 @@ const stored: ArticleSnapshot = {
   body: { type: "doc", content: [{ type: "paragraph", content: [{ text: "Install", type: "text" }] }] },
   bodyText: "Install",
   keywords: ["GlobalProtect"],
+  relatedSlugs: ["install-globalprotect", "duo-mobile"],
 };
 
 describe("sameSnapshot", () => {
@@ -32,6 +33,10 @@ describe("sameSnapshot", () => {
     ["body", { body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Install", marks: [{ type: "bold" }] }] }] } }],
     ["trailing paragraph", { body: { type: "doc", content: [...stored.body!.content!, { type: "paragraph" }] } }],
     ["body text", { bodyText: "Install now" }],
+    ["search keywords", { keywords: ["GlobalProtect", "VPN"] }],
+    ["related guides", { relatedSlugs: ["install-globalprotect"] }],
+    // Readers see related guides in order, so unlike additional topics the order counts.
+    ["related guides' order", { relatedSlugs: ["duo-mobile", "install-globalprotect"] }],
   ])("sees a changed %s", (_field, change) => {
     expect(sameSnapshot({ ...stored, ...change }, stored)).toBe(false);
   });

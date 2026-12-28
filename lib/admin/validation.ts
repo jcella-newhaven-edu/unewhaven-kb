@@ -30,6 +30,11 @@ export type ArticleInput = {
   reviewToken: string | null;
   /** Search keywords, or undefined when the form didn't send them, which keeps the saved ones. */
   keywords: string[] | undefined;
+  /**
+   * The related guides' slugs in order, or undefined when the form didn't send them, which keeps
+   * the saved ones. The action checks that each one is an article.
+   */
+  relatedSlugs: string[] | undefined;
 };
 
 const NEW_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -118,6 +123,33 @@ export function validateArticleEditVersion(
   }
 
   return { data: { ...version.data, draftToken: draftToken || null } };
+}
+
+/** How many related guides an article can list. db/schema.sql has the same limit. */
+export const relatedGuidesMax = 5;
+
+/**
+ * Checks related guide slugs: up to relatedGuidesMax article slugs, each once, and never
+ * `selfSlug`, the article's own slug.
+ */
+export function validateRelatedSlugs(value: unknown, selfSlug?: string): { relatedSlugs: string[] } | { error: string } {
+  if (!Array.isArray(value) || !value.every((slug): slug is string => typeof slug === "string" && isArticleSlug(slug))) {
+    return { error: "Choose related guides from the list." };
+  }
+  if (value.length > relatedGuidesMax) return { error: `Choose up to ${relatedGuidesMax} related guides.` };
+  if (new Set(value).size !== value.length) return { error: "Choose each related guide only once." };
+  if (selfSlug !== undefined && value.includes(selfSlug)) return { error: "An article can’t be its own related guide." };
+  return { relatedSlugs: value };
+}
+
+/** The editor's related guides field, a JSON array of slugs. */
+function parseRelatedSlugsField(raw: string | null, selfSlug?: string) {
+  if (raw === null) return { error: "Choose related guides from the list." };
+  try {
+    return validateRelatedSlugs(JSON.parse(raw), selfSlug);
+  } catch {
+    return { error: "Choose related guides from the list." };
+  }
 }
 
 export const articleKeywordsMax = 20;
@@ -225,6 +257,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   const rawKeywords = form.has("keywords") ? formString(form, "keywords") : undefined;
   const keywords = rawKeywords === undefined ? undefined
     : rawKeywords === null ? { error: "Enter the keywords in one field." } : validateArticleKeywords(rawKeywords);
+  const related = form.has("relatedSlugs") ? parseRelatedSlugsField(formString(form, "relatedSlugs"), originalSlug) : undefined;
   const fieldErrors: Record<string, string> = {};
 
   if (rawSlug !== originalSlug) {
@@ -264,6 +297,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
     fieldErrors.reviewToken = "Undo your review changes, then save again.";
   }
   if (keywords && "error" in keywords) fieldErrors.keywords = keywords.error;
+  if (related && "error" in related) fieldErrors.relatedSlugs = related.error;
 
   let content: ArticleBody | null = null;
   if (originalSlug === undefined || form.has("body")) {
@@ -286,6 +320,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
       reviewDueOn: form.has("reviewDueOn") ? review || null : undefined,
       reviewToken,
       keywords: keywords && "keywords" in keywords ? keywords.keywords : undefined,
+      relatedSlugs: related && "relatedSlugs" in related ? related.relatedSlugs : undefined,
     },
   };
 }

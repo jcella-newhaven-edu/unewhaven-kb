@@ -6,6 +6,7 @@ import type { JSONContent } from "@tiptap/core";
 import { useId, useState } from "react";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { DraftPreviewContent } from "./draft-preview";
+import { relatedGuideTitles } from "./related-guides";
 import { ReturnReviewForm } from "./review-request";
 
 type ArticleDetails = {
@@ -15,12 +16,14 @@ type ArticleDetails = {
   topicSlug: string;
   topicSlugs: string[];
   keywords: string[];
+  relatedSlugs: string[];
 };
 
-function PublicationComparison({ current, live, topicOptions }: {
+function PublicationComparison({ current, live, topicOptions, relatedTitles }: {
   current: ArticleDetails;
   live?: ArticleDetails;
   topicOptions: { value: string; label: string }[];
+  relatedTitles: ReadonlyMap<string, string>;
 }) {
   const topicLabels = new Map(topicOptions.map(({ value, label }) => [value, label]));
   const labelForTopic = (slug: string) => topicLabels.get(slug) ?? slug;
@@ -44,6 +47,12 @@ function PublicationComparison({ current, live, topicOptions }: {
       label: "Search keywords (not shown to readers)",
       before: live?.keywords.join(", "),
       after: current.keywords.join(", "),
+    },
+    // In order, since readers see them in this order. With none, the page lists guides from the same topic.
+    {
+      label: "Related guides",
+      before: live && relatedGuideTitles(live.relatedSlugs, relatedTitles),
+      after: relatedGuideTitles(current.relatedSlugs, relatedTitles),
     },
   ].filter(({ before, after, changed }) => !live || (changed ?? (before !== after)));
 
@@ -70,7 +79,7 @@ function PublicationComparison({ current, live, topicOptions }: {
             </div>
           ))}
         </dl>
-      ) : <p className="text-sm text-kb-muted">The title, summary, URL, topics, and search keywords match the live version.</p>}
+      ) : <p className="text-sm text-kb-muted">The title, summary, URL, topics, search keywords, and related guides match the live version.</p>}
     </section>
   );
 }
@@ -114,6 +123,7 @@ export default function PublishReview({
   live,
   changesLiveBody,
   topicOptions,
+  relatedTitles = new Map(),
   disabled,
   saving,
   error,
@@ -130,6 +140,8 @@ export default function PublishReview({
   live?: ArticleDetails & { body: JSONContent };
   changesLiveBody: boolean;
   topicOptions: { value: string; label: string }[];
+  /** Titles of the articles the related guides can name, by slug. */
+  relatedTitles?: ReadonlyMap<string, string>;
   disabled: boolean;
   saving: boolean;
   error?: string;
@@ -189,7 +201,7 @@ export default function PublishReview({
                       ? "An editor or administrator checks the version shown below before it’s published. Submitting saves your changes first, and you can keep editing while you wait."
                       : "Publishing makes the version shown below public."}
                   </p>
-                  <PublicationComparison current={current} live={live} topicOptions={topicOptions} />
+                  <PublicationComparison current={current} live={live} topicOptions={topicOptions} relatedTitles={relatedTitles} />
                   <section className="grid min-w-0 gap-3 border-t border-kb-line pt-4" aria-label="Article preview">
                     <h3 className="font-semibold text-kb-heading">{live && changesLiveBody ? "Proposed article preview" : "Article preview"}</h3>
                     {live && changesLiveBody && <LiveArticlePreview article={live} />}

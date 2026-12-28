@@ -37,7 +37,9 @@ const topicFields = `t.slug, t.title, t.description, t.sort_order AS "sortOrder"
 const articleFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug",
   ARRAY(SELECT m.topic_slug FROM article_topics m
     WHERE m.article_slug = a.slug AND m.topic_slug <> a.topic_slug ORDER BY m.topic_slug) AS "additionalTopicSlugs",
-  a.published, a.body, a.keywords`;
+  a.published, a.body, a.keywords,
+  ARRAY(SELECT g.related_slug FROM article_related_guides g JOIN articles target ON target.slug = g.related_slug
+    WHERE g.article_slug = a.slug AND target.deleted_at IS NULL ORDER BY g.position) AS "relatedSlugs"`;
 
 async function readBoundedRows<Row extends QueryResultRow>(
   client: PoolClient,
@@ -170,7 +172,12 @@ async function readExport(
         budget,
       );
       if ("error" in results) return results;
-      articles = results.rows;
+      // Trashed guides are left out above, as trashed articles are. A slug import couldn't route
+      // is left out too: import refuses such an article, so the pick could never be restored.
+      articles = results.rows.map((article) => ({
+        ...article,
+        relatedSlugs: (article.relatedSlugs ?? []).filter((related) => validTransferSlug(related)),
+      }));
       budget -= results.bytes;
     }
 

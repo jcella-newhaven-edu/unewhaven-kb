@@ -6,9 +6,10 @@ import type { AdminTopic, ArticleRevision } from "@/lib/admin/articles";
 import SiteTime from "../site-time";
 import { readArticleRevisionText } from "@/lib/admin/revision-actions";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
+import { relatedGuideTitles } from "./related-guides";
 import RestoreArticleRevision from "./restore-revision";
 
-type ComparisonVersion = Pick<ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "published" | "keywords"> & {
+type ComparisonVersion = Pick<ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "published" | "keywords" | "relatedSlugs"> & {
   bodyText: string;
 };
 type RevisionText =
@@ -26,10 +27,11 @@ const revisionLabels = new Map([
 
 const comparisonValue = "rounded-md border border-kb-line bg-kb-panel px-2 py-1.5 text-sm whitespace-pre-wrap wrap-anywhere";
 
-function RevisionComparison({ current, revision, topicsBySlug }: {
+function RevisionComparison({ current, revision, topicsBySlug, guideTitles }: {
   current: ComparisonVersion;
   revision: ComparisonVersion & Pick<ArticleRevision, "bodyChanged" | "bodyTextChanged">;
   topicsBySlug: Map<string, string>;
+  guideTitles: ReadonlyMap<string, string>;
 }) {
   function topicName(slug: string) {
     return topicsBySlug.get(slug) ?? slug;
@@ -54,6 +56,12 @@ function RevisionComparison({ current, revision, topicsBySlug }: {
       changed: currentTopics.join("\0") !== revisionTopics.join("\0"),
     },
     { label: "Search keywords", before: current.keywords.join(", "), after: revision.keywords.join(", ") },
+    {
+      label: "Related guides",
+      before: relatedGuideTitles(current.relatedSlugs, guideTitles),
+      after: relatedGuideTitles(revision.relatedSlugs, guideTitles),
+      changed: current.relatedSlugs.join("\0") !== revision.relatedSlugs.join("\0"),
+    },
     { label: "Publication status", before: current.published ? "Published" : "Draft", after: revision.published ? "Published" : "Draft" },
     { label: "Body text", before: current.bodyText, after: revision.bodyText, scrollable: true },
   ].filter(({ before, after, changed }) => changed ?? (before !== after));
@@ -87,18 +95,19 @@ function RevisionComparison({ current, revision, topicsBySlug }: {
   );
 }
 
-function RevisionDetails({ current, revision, text, topicsBySlug, onRetry }: {
+function RevisionDetails({ current, revision, text, topicsBySlug, guideTitles, onRetry }: {
   current: ComparisonVersion;
   revision: ArticleRevision;
   text: RevisionText | undefined;
   topicsBySlug: Map<string, string>;
+  guideTitles: ReadonlyMap<string, string>;
   onRetry: () => void;
 }) {
   if (!revision.bodyTextChanged) {
-    return <RevisionComparison current={current} revision={{ ...revision, bodyText: current.bodyText }} topicsBySlug={topicsBySlug} />;
+    return <RevisionComparison current={current} revision={{ ...revision, bodyText: current.bodyText }} topicsBySlug={topicsBySlug} guideTitles={guideTitles} />;
   }
   if (text?.status === "ready") {
-    return <RevisionComparison current={current} revision={{ ...revision, bodyText: text.bodyText }} topicsBySlug={topicsBySlug} />;
+    return <RevisionComparison current={current} revision={{ ...revision, bodyText: text.bodyText }} topicsBySlug={topicsBySlug} guideTitles={guideTitles} />;
   }
   if (text?.status === "error") {
     return (
@@ -116,12 +125,16 @@ function RevisionDetails({ current, revision, text, topicsBySlug, onRetry }: {
   return <p className="text-xs text-kb-muted" role="status">Loading this revision…</p>;
 }
 
-export default function ArticleRevisions({ current, revisions, hasOlder, limit, topics, version, showAttribution }: {
+export default function ArticleRevisions({
+  current, revisions, hasOlder, limit, topics, guideTitles = new Map(), version, showAttribution,
+}: {
   current: ComparisonVersion;
   revisions: ArticleRevision[];
   hasOlder: boolean;
   limit: number;
   topics: AdminTopic[];
+  /** Titles of the articles revisions name as related guides, by slug. */
+  guideTitles?: ReadonlyMap<string, string>;
   version: { slug: string; updatedToken: string; draftToken: string; published: boolean };
   showAttribution: boolean;
 }) {
@@ -206,6 +219,7 @@ export default function ArticleRevisions({ current, revisions, hasOlder, limit, 
                         revision={revision}
                         text={texts[textKey(revision)]}
                         topicsBySlug={topicsBySlug}
+                        guideTitles={guideTitles}
                         onRetry={() => void loadText(revision)}
                       />
                       <RestoreArticleRevision {...version} revisionId={revision.id} />

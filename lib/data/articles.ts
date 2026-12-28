@@ -94,3 +94,53 @@ export function readingMinutes(text: string) {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / WORDS_PER_MINUTE));
 }
+
+/** A guide listed under "Related guides" on an article page. */
+export type RelatedGuide = Pick<Article, "slug" | "title" | "summary">;
+
+const relatedGuidesShown = 5;
+
+/**
+ * The guides an article lists after its body, up to five: the ones its editor picked, in their
+ * order, leaving out any that aren't published (drafts and articles in the trash). When none of
+ * the picks can be shown, other published guides nearby instead, most recently updated first:
+ * those in the article's primary topic, then those anywhere in that topic's top-level topic, its
+ * subtopics included. Tagged "articles", which every publish, unpublish, rename and move to the
+ * trash refreshes, so a picked guide's title, URL and visibility stay current; and "topics", since
+ * the nearby guides depend on where the topics sit.
+ */
+export async function getRelatedGuides(slug: string) {
+  "use cache";
+  cacheLife("days");
+  cacheTag("articles", "topics", `article:${slug}`);
+
+  return queryRows<RelatedGuide>(
+    `WITH source AS (
+       SELECT a.slug, a.topic_slug, COALESCE(t.parent_slug, a.topic_slug) AS root_slug
+       FROM articles a LEFT JOIN topics t ON t.slug = a.topic_slug
+       WHERE a.slug = $1 AND a.published
+     ), picked AS (
+       SELECT target.slug, target.title, target.summary, g.position
+       FROM source
+       JOIN article_related_guides g ON g.article_slug = source.slug
+       JOIN articles target ON target.slug = g.related_slug AND target.published
+     ), nearby AS (
+       SELECT c.slug, c.title, c.summary, c.updated,
+              min(CASE WHEN m.topic_slug = s.topic_slug THEN 1 ELSE 2 END) AS tier
+       FROM source s
+       JOIN topics scope ON scope.slug = s.root_slug OR scope.parent_slug = s.root_slug
+       JOIN article_topic_memberships m ON m.topic_slug = scope.slug
+       JOIN articles c ON c.slug = m.article_slug AND c.published AND c.slug <> s.slug
+       WHERE NOT EXISTS (SELECT 1 FROM picked)
+       GROUP BY c.slug, c.title, c.summary, c.updated
+     )
+     SELECT slug, title, summary FROM (
+       SELECT slug, title, summary, 0 AS tier, position AS n, NULL::timestamptz AS updated FROM picked
+       UNION ALL
+       SELECT slug, title, summary, tier, 0, updated FROM nearby
+     ) listed
+     ORDER BY tier, n, updated DESC NULLS LAST, slug
+     LIMIT $2`,
+    [slug, relatedGuidesShown],
+  );
+}

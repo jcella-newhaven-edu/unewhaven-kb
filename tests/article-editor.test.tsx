@@ -51,12 +51,19 @@ const vpnArticle: Article = {
     ],
   },
   keywords: [],
+  relatedSlugs: [],
   published: false,
   workingDraft: null,
   ownerId: null,
   reviewDueOn: null,
   reviewToken: "1",
 };
+
+const relatedOptions = [
+  { slug: "vpn", title: "Connect to the VPN", published: true, trashed: false },
+  { slug: "duo", title: "Set up Duo", published: true, trashed: false },
+  { slug: "wifi", title: "Connect to campus Wi-Fi", published: false, trashed: false },
+];
 
 function renderForm(article?: Article, saved?: string, role: AdminRole = "editor") {
   return render(
@@ -65,6 +72,7 @@ function renderForm(article?: Article, saved?: string, role: AdminRole = "editor
       role={role}
       topics={[{ slug: "it", title: "IT Services", parentSlug: null }]}
       owners={[{ id: "1", name: "Pat Editor" }]}
+      relatedOptions={relatedOptions}
       saved={saved}
     />,
   );
@@ -407,6 +415,49 @@ describe("AdminArticleForm", () => {
     const row = within(dialog).getByText("Search keywords (not shown to readers)").closest("div")!;
     expect(row.textContent).toContain("GlobalProtect");
     expect(row.textContent).toContain("GlobalProtect, Duo");
+  });
+
+  it("picks related guides in Article settings, as a change that is saved with the article", async () => {
+    actions.updateArticle.mockResolvedValue({ error: "Stop here." });
+    const user = userEvent.setup();
+    const { container } = renderForm({ ...vpnArticle, relatedSlugs: ["duo"] });
+    await bodyEditor();
+
+    const settings = screen.getByRole("group", { name: "Related guides" });
+    expect(within(settings).getByText("Set up Duo")).toBeTruthy();
+    // The article itself is never offered.
+    await user.type(within(settings).getByRole("combobox", { name: "Add a related guide" }), "connect");
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Connect to campus Wi-FiDraft"]);
+    await user.click(screen.getByRole("option", { name: /Connect to campus Wi-Fi/ }));
+    expect(within(settings).getByText("Draft: listed once it’s published")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(saveButton());
+    await screen.findByText("Stop here.");
+    expect(JSON.parse(String(submittedForm().get("relatedSlugs")))).toEqual(["duo", "wifi"]);
+  });
+
+  it("shows changed related guides, in order, in the publication review", async () => {
+    const user = userEvent.setup();
+    renderForm({ ...vpnArticle, published: true, relatedSlugs: ["duo", "wifi"] });
+    await bodyEditor();
+
+    await user.click(screen.getByRole("button", { name: "Move “Connect to campus Wi-Fi” up" }));
+    await user.click(within(actionBar()).getByRole("button", { name: "Review and publish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    const row = within(dialog).getByText("Related guides").closest("div")!;
+    expect(row.textContent).toContain("Set up Duo · Connect to campus Wi-Fi");
+    expect(row.textContent).toContain("Connect to campus Wi-Fi · Set up Duo");
+  });
+
+  it("shows no related guides row in the review when they match the live version", async () => {
+    const user = userEvent.setup();
+    renderForm({ ...vpnArticle, published: true, relatedSlugs: ["duo"] });
+    await bodyEditor();
+    await user.type(screen.getByRole("textbox", { name: "Search keywords" }), "Duo");
+    await user.click(within(actionBar()).getByRole("button", { name: "Review and publish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    expect(within(dialog).queryByText("Related guides")).toBeNull();
   });
 
   it("sends a changed review date with its token, and can undo it after someone else changes the review", async () => {

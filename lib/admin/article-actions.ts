@@ -134,6 +134,34 @@ async function lockSelectedTopics(client: PoolClient, topicSlugs: string[]): Pro
 }
 
 /**
+ * Checks that each related guide is an article, and keeps it from being renamed or deleted until
+ * commit. Call after the article locks: every article change takes the slug namespace lock first,
+ * so two saves can't wait on each other's picks. An article in the trash is accepted, so a save
+ * keeps a pick of one, which readers don't see, until someone removes it.
+ */
+async function lockRelatedGuides(client: PoolClient, relatedSlugs: string[]): Promise<ArticleActionState | null> {
+  if (!relatedSlugs.length) return null;
+  const { rows } = await client.query<{ slug: string }>(
+    "SELECT slug FROM articles WHERE slug = ANY($1::text[]) ORDER BY slug FOR KEY SHARE",
+    [relatedSlugs],
+  );
+  return rows.length === relatedSlugs.length
+    ? null
+    : { fieldErrors: { relatedSlugs: "A related guide was deleted. Remove it and save again." } };
+}
+
+/** Replaces the live article's related guides with `relatedSlugs`, in that order. */
+async function saveRelatedGuides(client: PoolClient, slug: string, relatedSlugs: string[]) {
+  await client.query("DELETE FROM article_related_guides WHERE article_slug = $1", [slug]);
+  if (!relatedSlugs.length) return;
+  await client.query(
+    `INSERT INTO article_related_guides (article_slug, related_slug, position)
+     SELECT $1, picked.slug, picked.position FROM unnest($2::text[]) WITH ORDINALITY AS picked(slug, position)`,
+    [slug, relatedSlugs],
+  );
+}
+
+/**
  * Whether another article, or a redirect to one, uses `slug`: "free", "taken", or "trash" when the
  * article using it is in the trash, so the editor can be told to restore or purge it first.
  */
@@ -271,6 +299,7 @@ async function applySnapshot(
       ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null, keywords],
   );
   await saveTopicMemberships(client, slug, topicSlugs);
+  await saveRelatedGuides(client, slug, snapshot.relatedSlugs);
 }
 
 async function saveReviewSettings(
@@ -359,7 +388,8 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
   if (forbidden) return forbidden;
   if (!content) return saveFailed;
   const keywords = parsed.data.keywords ?? [];
-  const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content, keywords };
+  const relatedSlugs = parsed.data.relatedSlugs ?? [];
+  const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content, keywords, relatedSlugs };
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
@@ -370,6 +400,8 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       if (use !== "free") return { failure: slugFailure(use) };
       const ownershipFailure = await validateOwner(client, ownerId, session.id, null);
       if (ownershipFailure) return { failure: ownershipFailure };
+      const relatedFailure = await lockRelatedGuides(client, relatedSlugs);
+      if (relatedFailure) return { failure: relatedFailure };
       if (await hasMissingImage(client, content.body)) return { failure: missingImage };
 
       const result = await client.query(
@@ -383,6 +415,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
       );
       if (result.rowCount !== 1) return { failure: slugConflict };
       await saveTopicMemberships(client, slug, topicSlugs);
+      await saveRelatedGuides(client, slug, relatedSlugs);
       const revisionId = await recordRevision(client, slug, snapshot, published ? "published" : "draft", session.id);
       await recordAudit(client, auditActor(session), {
         action: "article.created",
@@ -450,7 +483,14 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       const source = content ?? draft ?? prior;
       // A form without the keywords field keeps the ones being edited, like a form without the body.
       const keywords = parsed.data.keywords ?? (draft ?? prior).keywords;
-      const snapshot = { slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText, keywords };
+      // Related guides go through the working draft like the topics, and the same way keep the ones
+      // being edited when the form leaves them out.
+      const relatedSlugs = parsed.data.relatedSlugs ?? (draft ?? prior).relatedSlugs;
+      const relatedFailure = await lockRelatedGuides(client, relatedSlugs);
+      if (relatedFailure) return { failure: relatedFailure };
+      const snapshot = {
+        slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText, keywords, relatedSlugs,
+      };
       const savesWorkingDraft = prior.published && intent !== "apply";
       const actor = auditActor(session);
       const review = await reviewChanges(client, originalSlug, ownerId, reviewDueOn);
@@ -657,7 +697,13 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
       }
 
       const restoredSlug = await slugUse(client, revision.slug, slug) === "free" ? revision.slug : slug;
-      const snapshot = { ...revision, slug: restoredSlug };
+      // The database keeps revisions' related guides current, so each is an article; lock them as a
+      // save does, and leave out the article itself, which can't be its own related guide.
+      const relatedSlugs = revision.relatedSlugs.filter((related) => related !== slug && related !== restoredSlug);
+      if (await lockRelatedGuides(client, relatedSlugs)) {
+        return { failure: { error: "This revision refers to a related guide that has been deleted." } };
+      }
+      const snapshot = { ...revision, slug: restoredSlug, relatedSlugs };
       const restoreWorkingDraft = prior.published || draft !== null;
       if (restoreWorkingDraft) {
         await saveWorkingDraft(client, slug, snapshot, session.id);
@@ -692,7 +738,7 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
 /**
  * Copies an article into a new private draft called "<title> (copy)", at the first free URL of
  * `<slug>-copy`, `<slug>-copy-2` and so on, and opens it in the editor. The copy takes the title,
- * summary, topics, body and search keywords of the working draft if there is one, else of the
+ * summary, topics, body, search keywords and related guides of the working draft if there is one, else of the
  * article itself, which the form's tokens pin to what the dialog described. It starts its own
  * history: the review owner, due date and last review, any review request, the revisions, old URLs,
  * feedback and audit events stay with the source. Uploaded images are shared by ID, as they are
@@ -755,7 +801,9 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
         body: source.body,
         bodyText: source.bodyText,
         keywords: source.keywords,
+        relatedSlugs: source.relatedSlugs,
       };
+      if (await lockRelatedGuides(client, copy.relatedSlugs)) return { failure: { error: staleArticle } };
       const result = await client.query(
         `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, keywords, updated, author_id, last_editor_id)
          VALUES ($1, $2, $3, $4, false, $5::jsonb, $6, $7, statement_timestamp(), $8, $8)
@@ -764,6 +812,7 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
       );
       if (result.rowCount !== 1) return { failure: saveFailed };
       await saveTopicMemberships(client, copy.slug, copy.topicSlugs);
+      await saveRelatedGuides(client, copy.slug, copy.relatedSlugs);
       const revisionId = await recordRevision(client, copy.slug, copy, "draft", session.id);
       await recordAudit(client, auditActor(session), {
         action: "article.duplicated",

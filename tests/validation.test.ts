@@ -10,6 +10,7 @@ import {
   validateArticleRevisionId,
   validateArticleVersion,
   validateReviewNote,
+  validateRelatedSlugs,
   validateReviewRequestToken,
   validHref,
   validReviewDate,
@@ -195,6 +196,37 @@ describe("validateArticle", () => {
     expect(Object.keys(fieldErrors(validateArticle(form({ slug: "new", title: "", topicSlug: "" }))))).toEqual(
       ["slug", "title", "summary", "topicSlug", "body"],
     );
+  });
+});
+
+describe("related guides", () => {
+  it("are read from one JSON field, in order, and left out when the form doesn't send it", () => {
+    expect(validateArticle(form(newArticle))).toMatchObject({ data: { relatedSlugs: undefined } });
+    expect(validateArticle(form({ ...newArticle, relatedSlugs: "[]" }))).toMatchObject({ data: { relatedSlugs: [] } });
+    expect(validateArticle(form({ ...newArticle, relatedSlugs: JSON.stringify(["wifi", "duo"]) })))
+      .toMatchObject({ data: { relatedSlugs: ["wifi", "duo"] } });
+  });
+
+  it("refuse more than five, repeats, the article itself, and anything that isn't a list of slugs", () => {
+    const choose = "Choose related guides from the list.";
+    for (const raw of ["wifi", "{}", JSON.stringify([5]), JSON.stringify(["a/b"]), JSON.stringify([""])]) {
+      expect(fieldErrors(validateArticle(form({ ...newArticle, relatedSlugs: raw }))), raw).toEqual({ relatedSlugs: choose });
+    }
+    expect(fieldErrors(validateArticle(form({ ...newArticle, relatedSlugs: ["[]", "[]"] })))).toEqual({ relatedSlugs: choose });
+    expect(fieldErrors(validateArticle(form({ ...newArticle, relatedSlugs: JSON.stringify(["a", "b", "c", "d", "e", "f"]) }))))
+      .toEqual({ relatedSlugs: "Choose up to 5 related guides." });
+    expect(fieldErrors(validateArticle(form({ ...newArticle, relatedSlugs: JSON.stringify(["wifi", "wifi"]) }))))
+      .toEqual({ relatedSlugs: "Choose each related guide only once." });
+    // An existing article can't pick itself, by its saved slug.
+    expect(fieldErrors(validateArticle(form({ ...newArticle, relatedSlugs: JSON.stringify(["reset-password"]) }), "reset-password")))
+      .toEqual({ relatedSlugs: "An article can’t be its own related guide." });
+  });
+
+  it("allow exactly five", () => {
+    const five = ["a", "b", "c", "d", "e"];
+    expect(validateRelatedSlugs(five)).toEqual({ relatedSlugs: five });
+    expect(validateRelatedSlugs([...five, "f"])).toEqual({ error: "Choose up to 5 related guides." });
+    expect(validateRelatedSlugs(five, "c")).toEqual({ error: "An article can’t be its own related guide." });
   });
 });
 

@@ -29,6 +29,9 @@ export type TransferArticle = {
   bodyText?: string;
   // Added after version 1 shipped. An article without it imports with no search keywords.
   keywords?: string[];
+  // Added after version 1 shipped: the related guides' slugs, in order. An article without it
+  // imports with none. A slug that names no article here, in the file or by an old URL, is left out.
+  relatedSlugs?: string[];
 };
 
 /** An old article URL that redirects to an article in the same file. */

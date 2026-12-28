@@ -228,6 +228,8 @@ describe("describeAuditEvent", () => {
       .toEqual({ summary: "Deleted search synonyms “wifi, wireless”", detail: null });
     expect(describe_("article.draft_saved", { changed: ["keywords"], keywords: { from: [], to: ["Duo", "2FA"] } }).detail)
       .toBe("Changed search keywords from none to Duo, 2FA.");
+    expect(describe_("article.draft_saved", { changed: ["relatedGuides"], relatedGuides: { from: ["duo"], to: ["wifi", "duo"] } }).detail)
+      .toBe("Changed related guides from duo to wifi, duo.");
   });
 
   it("describes article changes in plain English", () => {
@@ -374,7 +376,7 @@ describe("articleChanges", () => {
   const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
   const article = {
     slug: "vpn", title: "VPN", summary: "Off campus", topicSlug: "it", topicSlugs: ["it", "remote", "network"],
-    body: paragraph("Steps"), bodyText: "Steps", keywords: [] as string[],
+    body: paragraph("Steps"), bodyText: "Steps", keywords: [] as string[], relatedSlugs: [] as string[],
   };
 
   it("lists the primary topic first and the others in order", () => {
@@ -400,6 +402,10 @@ describe("articleChanges", () => {
     // Keywords are short and never shown to readers, so they are copied like the title.
     expect(articleChanges(article, { ...article, keywords: ["GlobalProtect"] })).toEqual({
       changed: ["keywords"], keywords: { from: [], to: ["GlobalProtect"] },
+    });
+    // Related guides by slug, in order, since readers see them in order.
+    expect(articleChanges({ ...article, relatedSlugs: ["duo", "wifi"] }, { ...article, relatedSlugs: ["wifi", "duo"] })).toEqual({
+      changed: ["relatedGuides"], relatedGuides: { from: ["duo", "wifi"], to: ["wifi", "duo"] },
     });
   });
 });

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
-import { getArticle, readingMinutes } from "@/lib/data/articles";
+import { getArticle, getRelatedGuides, readingMinutes } from "@/lib/data/articles";
 import { getTopicTrail } from "@/lib/data/topics";
 import { siteDate } from "@/lib/date-format";
 import { prepareArticleBody } from "@/components/ArticleBody";
@@ -10,6 +10,7 @@ import { ArticleHeader, ArticleText, MobileOutline, OutlineHelpLink, OutlineLink
 import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
 import ArticleFeedback from "@/components/ArticleFeedback";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
+import RelatedGuides from "@/components/RelatedGuides";
 import TopicSidebar from "@/components/TopicSidebar";
 
 // The Help Desk panel's heading, which both outlines link to.
@@ -34,7 +35,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
   if (!article) notFound();
   if (article.slug !== slug) permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
 
-  const trail = await getTopicTrail(article.topicSlug);
+  const [trail, relatedGuides] = await Promise.all([getTopicTrail(article.topicSlug), getRelatedGuides(article.slug)]);
   const { content, headings } = prepareArticleBody(article.body);
   const hasOutline = headings.length > 0;
 
@@ -55,6 +56,8 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
           </ArticleHeader>
           {hasOutline && <MobileOutline headings={headings} helpTargetId={HELP_HEADING_ID} className="mt-[1.125rem] min-[1071px]:hidden" />}
           <ArticleText body={content} />
+          {/* After the body and before the feedback card, so the Help Desk panel stays last. */}
+          <RelatedGuides guides={relatedGuides} className="mt-10" />
           <ArticleFeedback key={article.slug} slug={article.slug} className="mt-10" />
           <NeedMoreHelp headingId={HELP_HEADING_ID} className="mt-6" />
         </article>

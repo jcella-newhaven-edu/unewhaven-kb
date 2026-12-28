@@ -13,11 +13,11 @@ import {
   type TransferRedirect,
   type TransferTopic,
 } from "./content-transfer-types";
-import { articleKeywordsMax, isArticleSlug, isRecord, validateArticle } from "./validation";
+import { articleKeywordsMax, isArticleSlug, isRecord, relatedGuidesMax, validateArticle, validateRelatedSlugs } from "./validation";
 
 export type ValidatedTransfer = {
   topics: TransferTopic[];
-  articles: (TransferArticle & { bodyText: string; keywords: string[] })[];
+  articles: (TransferArticle & { bodyText: string; keywords: string[]; relatedSlugs: string[] })[];
   images: { id: string; contentType: string; content: Buffer }[];
   redirects: TransferRedirect[];
 };
@@ -68,7 +68,7 @@ export function paragraphsFromText(value: string): JSONContent {
 
 function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | string {
   if (!isRecord(value)) return "Expected an article object.";
-  const { slug, title, summary = "", topicSlug, additionalTopicSlugs = [], published = false, body, bodyText, keywords = [] } = value;
+  const { slug, title, summary = "", topicSlug, additionalTopicSlugs = [], published = false, body, bodyText, keywords = [], relatedSlugs = [] } = value;
   if (!validTransferSlug(slug)) return slugError;
   if (typeof title !== "string") return "Enter a title.";
   if (typeof summary !== "string") return "Enter a text summary.";
@@ -79,6 +79,10 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
   if (typeof published !== "boolean") return "Use true or false for published.";
   if (!Array.isArray(keywords) || keywords.length > articleKeywordsMax || !keywords.every((keyword) => typeof keyword === "string")) {
     return `Use an array of up to ${articleKeywordsMax} keyword strings for keywords.`;
+  }
+  const related = validateRelatedSlugs(relatedSlugs, slug);
+  if ("error" in related || !related.relatedSlugs.every((relatedSlug) => validTransferSlug(relatedSlug))) {
+    return `Use an array of up to ${relatedGuidesMax} different article slugs, other than the article’s own, for relatedSlugs.`;
   }
   if (body === undefined ? !textField(bodyText, 200_000) : !isRecord(body)) {
     return "Provide a rich-text body or plain bodyText.";
@@ -114,6 +118,7 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
     published,
     ...checked.data.content,
     keywords: checked.data.keywords ?? [],
+    relatedSlugs: related.relatedSlugs,
   };
 }
 

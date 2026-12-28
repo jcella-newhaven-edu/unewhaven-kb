@@ -160,11 +160,17 @@ CREATE TABLE IF NOT EXISTS article_working_drafts (
     -- Student workers may discard only working drafts that are theirs alone, and a save by
     -- somebody else can't make a draft theirs.
     sole_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
-    keywords text[] NOT NULL DEFAULT '{}'
+    keywords text[] NOT NULL DEFAULT '{}',
+    -- The related guides' current slugs, in order. The trigger below follows renames and deletions.
+    related_slugs text[] NOT NULL DEFAULT '{}' CHECK (cardinality(related_slugs) <= 5)
 );
 
 CREATE INDEX IF NOT EXISTS article_working_drafts_image_sources
     ON article_working_drafts USING gin ((jsonb_path_query_array(body, '$.** ? (@.type == "image").attrs.src')) jsonb_path_ops);
+
+-- The trigger that follows a renamed or deleted related guide finds the drafts that pick it here.
+CREATE INDEX IF NOT EXISTS article_working_drafts_related
+    ON article_working_drafts USING gin (related_slugs);
 
 -- A student worker's request to publish an article's draft or working draft, at most one per
 -- article. The reviewer sees the latest saved version. An editor or administrator publishes it,
@@ -201,7 +207,8 @@ CREATE TABLE IF NOT EXISTS article_revisions (
     mergeable boolean NOT NULL DEFAULT false,
     -- When a merged revision got its first save, so merging stops after a bounded span.
     merged_since timestamptz,
-    keywords text[] NOT NULL DEFAULT '{}'
+    keywords text[] NOT NULL DEFAULT '{}',
+    related_slugs text[] NOT NULL DEFAULT '{}' CHECK (cardinality(related_slugs) <= 5)
 );
 
 CREATE INDEX IF NOT EXISTS article_revisions_history
@@ -209,6 +216,25 @@ CREATE INDEX IF NOT EXISTS article_revisions_history
 
 CREATE INDEX IF NOT EXISTS article_revisions_image_sources
     ON article_revisions USING gin ((jsonb_path_query_array(body, '$.** ? (@.type == "image").attrs.src')) jsonb_path_ops);
+
+CREATE INDEX IF NOT EXISTS article_revisions_related
+    ON article_revisions USING gin (related_slugs);
+
+-- The related guides an article lists after its body, up to five, in order. These are the live
+-- article's picks: a working draft and each revision keep theirs in related_slugs, and publishing
+-- copies the draft's here. Only published targets are shown to readers, so a pick of a draft or a
+-- trashed article stays until it is removed but isn't listed.
+CREATE TABLE IF NOT EXISTS article_related_guides (
+    article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    related_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
+    position smallint NOT NULL CHECK (position BETWEEN 1 AND 5),
+    PRIMARY KEY (article_slug, related_slug),
+    UNIQUE (article_slug, position),
+    CONSTRAINT article_related_guides_not_self CHECK (article_slug <> related_slug)
+);
+
+CREATE INDEX IF NOT EXISTS article_related_guides_by_related
+    ON article_related_guides (related_slug);
 
 -- Uploaded images, served from /api/article-images/<id>. Cleanup removes old ones no body uses.
 -- The bytes are files in the image store (lib/article-image-store.ts), named by id; this row holds
@@ -477,6 +503,41 @@ CREATE OR REPLACE TRIGGER advance_article_review_version
         (NEW.owner_id, NEW.review_due_on, NEW.last_reviewed_at, NEW.last_reviewer_id)
     )
     EXECUTE FUNCTION advance_article_review_version();
+
+-- Related guides ---------------------------------------------------------------------------------
+
+-- Working drafts and revisions name their related guides by slug. When a picked article is renamed
+-- they follow it, and when it is deleted for good it is taken out, so a slug left behind can never
+-- come to mean a different article. article_related_guides follows through its foreign keys.
+CREATE OR REPLACE FUNCTION follow_related_guide_slug()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $related$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        UPDATE article_working_drafts SET related_slugs = array_remove(related_slugs, OLD.slug)
+        WHERE related_slugs @> ARRAY[OLD.slug];
+        UPDATE article_revisions SET related_slugs = array_remove(related_slugs, OLD.slug)
+        WHERE related_slugs @> ARRAY[OLD.slug];
+        RETURN OLD;
+    END IF;
+
+    UPDATE article_working_drafts SET related_slugs = array_replace(related_slugs, OLD.slug, NEW.slug)
+    WHERE related_slugs @> ARRAY[OLD.slug];
+    UPDATE article_revisions SET related_slugs = array_replace(related_slugs, OLD.slug, NEW.slug)
+    WHERE related_slugs @> ARRAY[OLD.slug];
+    RETURN NEW;
+END;
+$related$;
+
+CREATE OR REPLACE TRIGGER follow_renamed_related_guide
+    AFTER UPDATE OF slug ON articles
+    FOR EACH ROW WHEN (OLD.slug IS DISTINCT FROM NEW.slug)
+    EXECUTE FUNCTION follow_related_guide_slug();
+
+CREATE OR REPLACE TRIGGER follow_deleted_related_guide
+    AFTER DELETE ON articles
+    FOR EACH ROW EXECUTE FUNCTION follow_related_guide_slug();
 
 -- Topic memberships ------------------------------------------------------------------------------
 

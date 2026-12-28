@@ -37,11 +37,14 @@ export type AdminArticle = Article & {
   reviewRequest: ReviewRequest | null;
   /** Search keywords, which readers never see. */
   keywords: string[];
+  /** The live article's related guides, in order. */
+  relatedSlugs: string[];
 };
 
 type WorkingDraft = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "body" | "bodyText" | "updated"> & {
   updatedToken: string;
   keywords: string[];
+  relatedSlugs: string[];
 };
 export type AdminArticleSummary = Omit<AdminArticle, "body" | "bodyText" | "workingDraft">;
 
@@ -63,6 +66,7 @@ export type ArticleOwner = { id: string; name: string };
 export type ArticleRevision = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "published"> & {
   id: string;
   keywords: string[];
+  relatedSlugs: string[];
   kind: "baseline" | "draft" | "published" | "restored";
   createdAt: Date;
   editorName: string | null;
@@ -78,6 +82,7 @@ const fields = `
   assigned.slugs AS "topicSlugs", assigned.topics, creator.display_name AS "authorName",
   creator.id AS "authorId", editor.display_name AS "lastEditorName", editor.id AS "lastEditorId", a.published_at AS "publishedAt", a.published, a.updated,
   a.keywords,
+  ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position) AS "relatedSlugs",
   to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
   owner.id AS "ownerId", owner.display_name AS "ownerName", a.owner_id IS NOT NULL AS "ownerAssigned",
   to_char(a.review_due_on, 'YYYY-MM-DD') AS "reviewDueOn",
@@ -184,7 +189,8 @@ export async function getAdminArticle(slug: string): Promise<AdminArticle | Tras
             CASE WHEN draft.article_slug IS NOT NULL THEN jsonb_build_object(
               'slug', draft.slug, 'title', draft.title, 'summary', draft.summary,
               'topicSlug', draft.topic_slug, 'topicSlugs', draft.topic_slugs,
-              'body', draft.body, 'bodyText', draft.body_text, 'keywords', draft.keywords, 'updatedToken', ${draftToken}
+              'body', draft.body, 'bodyText', draft.body_text, 'keywords', draft.keywords,
+              'relatedSlugs', draft.related_slugs, 'updatedToken', ${draftToken}
             ) END AS "workingDraft"
      ${from} WHERE a.slug = $2 AND a.deleted_at IS NULL`,
     [session.id, slug],
@@ -224,7 +230,7 @@ export async function listArticleRevisions(slug: string): Promise<{ revisions: A
   // Read one extra row to tell whether older revisions exist.
   const rows = await queryRows<ArticleRevision>(
     `SELECT r.id::text, r.slug, r.title, r.summary, r.topic_slug AS "topicSlug", r.topic_slugs AS "topicSlugs",
-            r.keywords, r.published, r.kind, r.created_at AS "createdAt",
+            r.keywords, r.related_slugs AS "relatedSlugs", r.published, r.kind, r.created_at AS "createdAt",
             editor.display_name AS "editorName",
             r.body IS DISTINCT FROM COALESCE(draft.body, a.body) AS "bodyChanged",
             r.body_text IS DISTINCT FROM COALESCE(draft.body_text, a.body_text) AS "bodyTextChanged"
@@ -243,5 +249,24 @@ export async function listAdminTopics(): Promise<AdminTopic[]> {
   await requireEditorialAccess();
   return queryRows<AdminTopic>(
     `SELECT slug, title, parent_slug AS "parentSlug" FROM topics ORDER BY sort_order, title, slug`,
+  );
+}
+
+/** An article an editor can pick as a related guide, or one already picked. */
+export type RelatedGuideOption = { slug: string; title: string; published: boolean; trashed: boolean };
+
+/**
+ * The articles the editor's related guides picker offers, A to Z: every article not in the trash,
+ * published or not, since a draft may be published soon. `picked` adds the articles already picked
+ * by the live article, its working draft or its revisions, trashed ones included, so the editor and
+ * history can name them. The article itself is left for the picker to drop.
+ */
+export async function listRelatedGuideOptions(picked: string[] = []): Promise<RelatedGuideOption[]> {
+  await requireEditorialAccess();
+  return queryRows<RelatedGuideOption>(
+    `SELECT a.slug, a.title, a.published, a.deleted_at IS NOT NULL AS trashed FROM articles a
+     WHERE a.deleted_at IS NULL OR a.slug = ANY($1::text[])
+     ORDER BY lower(a.title), a.slug`,
+    [picked],
   );
 }

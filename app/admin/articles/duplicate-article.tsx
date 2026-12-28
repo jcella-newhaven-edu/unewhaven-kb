@@ -78,7 +78,7 @@ export default function DuplicateArticle({
                     <p>
                       This copies {source} of <strong className="wrap-anywhere">{title}</strong> into a new private
                       draft called <strong className="wrap-anywhere">{duplicateTitle(sourceTitle)}</strong>, with the same
-                      summary, topics, body and search keywords, and opens it in the editor.
+                      summary, topics, body, search keywords and related guides, and opens it in the editor.
                     </p>
                     <p>The copy gets its own URL and history. Its review owner and due date start empty.</p>
                     {hasUnsavedChanges && <p>Your unsaved edits aren’t copied, and they’ll be lost when the copy opens. Save first to include them.</p>}

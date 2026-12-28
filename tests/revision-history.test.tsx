@@ -24,6 +24,7 @@ const current = {
   published: true,
   bodyText: "Open GlobalProtect and sign in.",
   keywords: [] as string[],
+  relatedSlugs: [] as string[],
 };
 
 function revision(overrides: Partial<ArticleRevision> = {}): ArticleRevision {
@@ -39,6 +40,7 @@ function revision(overrides: Partial<ArticleRevision> = {}): ArticleRevision {
     topicSlugs: current.topicSlugs,
     published: current.published,
     keywords: current.keywords,
+    relatedSlugs: current.relatedSlugs,
     bodyChanged: true,
     bodyTextChanged: true,
     ...overrides,
@@ -221,6 +223,22 @@ describe("ArticleRevisions", () => {
     expect([...within(additional).getAllByRole("definition")].map((dd) => dd.textContent)).toEqual(["Remote Work", "Network"]);
     expect(screen.getByText("Formatting, links, or media differ from the current saved version.")).toBeTruthy();
     expect(screen.getByText("Editor not recorded")).toBeTruthy();
+  });
+
+  it("compares related guides by title, in order", async () => {
+    const user = userEvent.setup();
+    render(<ArticleRevisions {...props({
+      current: { ...current, relatedSlugs: ["duo", "wifi"] },
+      revisions: [revision({ bodyTextChanged: false, relatedSlugs: ["wifi", "duo", "gone"] })],
+      guideTitles: new Map([["duo", "Set up Duo"], ["wifi", "Connect to campus Wi-Fi"]]),
+    })} />);
+    await openHistory(user);
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+
+    const related = screen.getByRole("heading", { name: "Related guides", level: 5 }).parentElement!;
+    // A guide since deleted is named by its slug.
+    expect([...within(related).getAllByRole("definition")].map((dd) => dd.textContent))
+      .toEqual(["Set up Duo · Connect to campus Wi-Fi", "Connect to campus Wi-Fi · Set up Duo · gone"]);
   });
 
   it("refetches the text when a merged save moves the revision's time", async () => {
