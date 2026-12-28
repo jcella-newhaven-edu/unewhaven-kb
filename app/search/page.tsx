@@ -7,9 +7,9 @@ import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery } from "@/lib/data/searc
 import { searchWithFilters } from "@/lib/data/search-page";
 import { allAudiencesSearchHref, audienceSearchNotice } from "@/lib/search-audience";
 import { activeFilterCount, audienceChoiceHref, parseTopicParam, topicChoiceHref } from "@/lib/search-facets";
-import { browseFocus, browseStyles as styles } from "../browse-styles";
+import { browseFocus, browseStyles as styles, clearButtonTouch } from "../browse-styles";
 import GuideResults from "../guide-results";
-import NoResults from "./no-results";
+import NoResults, { NoResultsInTopic } from "./no-results";
 import { FiltersDisclosure, RefineColumn, type RefineProps } from "./refine-results";
 import { ResultsHeading, SearchFormElement, SearchResultsLink } from "./search-focus";
 
@@ -127,8 +127,16 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
         {shown.length > 0 ? (
           // h3: the titles sit under the result count's h2.
           <GuideResults guides={shown} query={query} className="mt-6" />
+        ) : topic && allTopicsHref ? (
+          // The same search in every topic found guides, so only the topic emptied the list.
+          <NoResultsInTopic
+            topicTitle={topic.title}
+            otherTopicsCount={found.allTopicsCount}
+            allTopicsHref={allTopicsHref}
+            allAudiencesHref={narrowed ? everyAudienceHref : undefined}
+          />
         ) : (
-          <NoResults allTopicsHref={allTopicsHref} allAudiencesHref={narrowed ? everyAudienceHref : undefined} />
+          <NoResults allAudiencesHref={narrowed ? everyAudienceHref : undefined} />
         )}
       </div>
     </div>
@@ -154,7 +162,8 @@ function SearchForm({ defaultValue, audience }: { defaultValue: string; audience
         <SearchField.Group className="h-auto min-h-11 rounded-[0.625rem] border border-kb-line bg-background shadow-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
           <SearchField.SearchIcon className="text-kb-muted" />
           <SearchField.Input maxLength={100} placeholder="Search articles…" autoComplete="off" className="py-2.5 text-base text-foreground placeholder:text-kb-muted" />
-          <SearchField.ClearButton aria-label="Clear search" />
+          {/* 44px to tap on phones and touch screens; the negative margin keeps the field 44px tall. */}
+          <SearchField.ClearButton aria-label="Clear search" className={clearButtonTouch} />
         </SearchField.Group>
       </SearchField>
       {/* "all" from the form is no choice (app/search/actions.ts), so only a narrowing filter goes with it. */}

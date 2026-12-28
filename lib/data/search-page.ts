@@ -79,7 +79,8 @@ export async function searchWithFilters(query: string, chosen: AudienceFilter | 
     topic,
     audience,
     audienceFacets: audienceFacets(audience, shown.length, everyAudience.results.slice(0, LIMIT)),
-    topicFacets: topicFacets(counted, memberships, topics, topic?.slug ?? null),
+    // The chosen topic's count is what's listed, as the chosen audience's is.
+    topicFacets: topicFacets(counted, memberships, topics, topic?.slug ?? null, topic ? shown.length : undefined),
     allTopicsCount: counted.length,
     countsCapped: [found, anyTopic, everyAudience].some((search) => search.results.length > LIMIT),
   };

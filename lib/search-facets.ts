@@ -39,12 +39,17 @@ export type TopicFacet = { slug: string; title: string; icon: string; count: num
  * its topic and each guide once per topic, in the topics' display order. Only topics with results
  * are listed, and the chosen one, which shows 0 when nothing in it matches. A guide can be under
  * more than one topic, so the counts can add up to more than the results.
+ *
+ * The chosen topic shows `chosenCount` when given: how many results the page lists for it, from its
+ * own search. Counted from `results` (the first results of the search in every topic), it would
+ * show fewer whenever that search found more than it counts and the topic's matches rank low.
  */
 export function topicFacets(
   results: readonly { slug: string }[],
   memberships: readonly { articleSlug: string; topicSlug: string }[],
   topics: readonly FacetTopic[],
   chosen: string | null = null,
+  chosenCount?: number,
 ): TopicFacet[] {
   const bySlug = new Map(topics.map((topic) => [topic.slug, topic]));
   const listed = new Set(results.map((result) => result.slug));
@@ -60,7 +65,12 @@ export function topicFacets(
   }
   return topics
     .filter((topic) => topic.parentSlug === null && (guidesByTopic.has(topic.slug) || topic.slug === chosen))
-    .map(({ slug, title, icon }) => ({ slug, title, icon, count: guidesByTopic.get(slug)?.size ?? 0 }));
+    .map(({ slug, title, icon }) => ({
+      slug,
+      title,
+      icon,
+      count: slug === chosen && chosenCount !== undefined ? chosenCount : guidesByTopic.get(slug)?.size ?? 0,
+    }));
 }
 
 export type AudienceFacet = { value: AudienceFilter; label: string; count: number };

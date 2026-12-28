@@ -80,6 +80,18 @@ describe("topicFacets", () => {
   it("lists nothing for no results", () => {
     expect(topicFacets([], memberships, topics)).toEqual([]);
   });
+
+  it("shows the chosen topic's count as the number listed for it, when given", () => {
+    // The counted results are only the first of a capped search: Accounts has 1 of them, but its own search lists 30.
+    expect(topicFacets(results, memberships, topics, "accounts", 30).map(({ slug, count }) => [slug, count])).toEqual([
+      ["network", 2], ["accounts", 30],
+    ]);
+    expect(topicFacets(results, memberships, topics, "email", 4).map(({ slug, count }) => [slug, count])).toEqual([
+      ["network", 2], ["accounts", 1], ["email", 4],
+    ]);
+    // No chosen topic: nothing is replaced.
+    expect(topicFacets(results, memberships, topics, null, 30).map(({ count }) => count)).toEqual([2, 1]);
+  });
 });
 
 describe("audienceFacets", () => {

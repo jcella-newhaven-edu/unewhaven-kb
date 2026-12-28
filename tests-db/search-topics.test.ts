@@ -162,6 +162,20 @@ describe("searchWithFilters", () => {
     expect((await searchWithFilters(term, null, "no-such-topic")).shown).toHaveLength(4);
   });
 
+  it("gives the chosen topic the count it lists, even when the search in every topic is capped before its guides", async () => {
+    const term = word();
+    // 52 guides in Accounts come first (same rank, title order), so the first 50 counted hold none of Network's.
+    for (let i = 0; i < 52; i++) await guide(accounts, `${term} alpha ${String(i).padStart(2, "0")}`);
+    for (let i = 0; i < 5; i++) await guide(network, `${term} zulu ${String(i).padStart(2, "0")}`);
+
+    const inNetwork = await searchWithFilters(term, null, network);
+    expect(inNetwork.shown).toHaveLength(5);
+    expect(inNetwork.countsCapped).toBe(true);
+    expect(inNetwork.allTopicsCount).toBe(50);
+    const counts = Object.fromEntries(inNetwork.topicFacets.map(({ slug, count }) => [slug, count]));
+    expect(counts).toEqual({ [network]: 5, [accounts]: 50 });
+  });
+
   it("shows the audience the words picked as chosen", async () => {
     const term = word();
     await guide(network, `${term} labs`, "students");

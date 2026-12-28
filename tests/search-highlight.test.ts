@@ -26,10 +26,11 @@ describe("highlightTerms", () => {
     expect(highlightTerms("“reset password”")).toEqual(["password", "reset"]);
   });
 
-  it("also marks the plain word for a plural or -ing word, as full-text search finds it", () => {
-    expect(highlightTerms("passwords")).toEqual(["passwords", "password"]);
-    expect(highlightTerms("printing")).toEqual(["printing", "print"]);
-    expect(highlightTerms("bus")).toEqual(["bus"]);
+  it("keeps the words as typed, and leaves out all of PostgreSQL's English stop words", () => {
+    expect(highlightTerms("passwords")).toEqual(["passwords"]);
+    expect(highlightTerms("printing")).toEqual(["printing"]);
+    expect(highlightTerms("this files")).toEqual(["files"]);
+    expect(highlightTerms("which of these should I do")).toEqual([]);
   });
 });
 
@@ -51,6 +52,37 @@ describe("highlightParts", () => {
     expect(marked("Reset your password", "reset pass")).toEqual(["Reset", "pass"]);
     expect(marked("Two passwords", "passwords")).toEqual(["passwords"]);
     expect(marked("One password", "passwords")).toEqual(["password"]);
+  });
+
+  it("marks whole words that are forms of a searched word, as full-text search finds them", () => {
+    expect(marked("One password, two passwords", "passwords")).toEqual(["password", "passwords"]);
+    expect(marked("Print on campus, printer, printers, printed", "printing")).toEqual(["Print", "printer", "printers", "printed"]);
+    expect(marked("Update now. Updated today, updating", "updates")).toEqual(["Update", "Updated", "updating"]);
+    expect(marked("Policy and policies", "policies")).toEqual(["Policy", "policies"]);
+    expect(marked("Bus and buses", "bus")).toEqual(["Bus", "buses"]);
+    expect(marked("Classes and class", "classes")).toEqual(["Classes", "class"]);
+    expect(marked("Set the settings, setting up", "setting")).toEqual(["Set", "settings", "setting"]);
+    expect(marked("Mapped drive, map a drive", "mapping")).toEqual(["Mapped", "map"]);
+  });
+
+  it("never marks half a word for a plural, or a different word that starts the same way", () => {
+    // "files" is "file", not "fil": nothing in "filter", "filled" or "Filmmaking".
+    expect(marked("Upload a file or change filter settings, filled, Filmmaking, files", "files")).toEqual(["file", "files"]);
+    expect(marked("Register a device. Devices", "devices")).toEqual(["device", "Devices"]);
+    expect(marked("Your phone, phones, phonetic", "phones")).toEqual(["phone", "phones"]);
+    expect(marked("Services and service, servicing", "services")).toEqual(["Services", "service", "servicing"]);
+    expect(marked("Policy, police", "policies")).toEqual(["Policy"]);
+    expect(marked("Class, classic", "classes")).toEqual(["Class"]);
+    expect(marked("Maple and map", "mapping")).toEqual(["map"]);
+    // A stop word isn't searched, so nothing is marked for it, and "this" doesn't lose its "s".
+    expect(marked("Think about this thing", "this")).toEqual([]);
+    expect(marked("Status and statue", "status")).toEqual(["Status"]);
+    // Every match is a whole word, or the typed word at the start of one.
+    for (const [text, query] of [["filter file filed", "files"], ["Updater updated", "updates"], ["thing think", "this"]]) {
+      for (const part of highlightParts(text, query).filter((p) => p.match)) {
+        expect(text.split(/\s+/).some((word) => word === part.text || word.toLowerCase().startsWith(query))).toBe(true);
+      }
+    }
   });
 
   it("treats regular expression characters in the search as plain text", () => {

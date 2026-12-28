@@ -131,6 +131,13 @@ describe("SearchDialog", () => {
     expect(option.querySelector("[data-slot='chip']")?.textContent?.trim()).toBe("For students");
   });
 
+  it("makes the clear button a 44px target on phones and touch screens", async () => {
+    const { dialog } = await openWithSuggestions();
+    const clear = dialog.querySelector("[data-slot='search-field-clear-button'], [slot='clear']")!;
+    expect(clear.className).toContain("max-sm:size-11");
+    expect(clear.className).toContain("pointer-coarse:size-11");
+  });
+
   it("keeps the previous results on screen while a new query is pending", async () => {
     const { user, input } = await openWithSuggestions();
     await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);

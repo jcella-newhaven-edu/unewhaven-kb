@@ -6,9 +6,13 @@ import { audienceBadgeText, type ArticleAudience } from "@/lib/article-audience"
 // site's colours: heading-coloured text on the highlight fill, well above 4.5:1 in both themes
 // (tests/control-contrast.test.ts), with a line-coloured outline all the way round. Printing turns
 // the fill white and keeps the outline in the print theme's darker line colour.
+//
+// Each size sets its line height with its font size (text-xs/[1.35]): Chip merges its classes with
+// tailwind-merge, which drops a separate leading-* class before a text-* size as a conflict, and
+// the chip would then take HeroUI's 20px line height, taller than the rows it sits in.
 const sizes = {
-  sm: { chip: "gap-1 px-2 py-0.5 text-xs", icon: "size-3" },
-  md: { chip: "gap-1.5 px-2.5 py-1 text-[0.8125rem]", icon: "size-3.5" },
+  sm: { chip: "gap-1 px-2 py-0.5 text-xs/[1.35]", icon: "size-3" },
+  md: { chip: "gap-1.5 px-2.5 py-1 text-[0.8125rem]/[1.35]", icon: "size-3.5" },
 };
 
 /**
@@ -39,7 +43,7 @@ export default function AudienceChip({
     <Chip
       data-audience={audience}
       variant="secondary"
-      className={`max-w-full rounded-full border border-kb-line bg-kb-highlight leading-[1.35] font-[650] tracking-normal whitespace-nowrap text-kb-heading no-underline ${sizes[size].chip} ${className}`}
+      className={`max-w-full rounded-full border border-kb-line bg-kb-highlight font-[650] tracking-normal whitespace-nowrap text-kb-heading no-underline ${sizes[size].chip} ${className}`}
     >
       <Icon aria-hidden="true" className={`${sizes[size].icon} flex-none`} />
       {/* The space keeps the words apart from the comma in the accessible name; the flex layout drops it on screen. */}

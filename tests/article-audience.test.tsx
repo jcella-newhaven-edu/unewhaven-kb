@@ -116,6 +116,18 @@ describe("AudienceChip", () => {
     expect(container.querySelector("[data-slot='chip']")?.className).toContain("text-[0.8125rem]");
     expect(container.querySelector("[data-slot='chip'] svg")?.getAttribute("class")).toContain("size-3.5");
   });
+
+  it("keeps its 1.35 line height through Chip's class merging, at both sizes", () => {
+    // tailwind-merge drops a separate leading-* before a text-* size, which left HeroUI's 20px line
+    // height and made rows with a label 2px taller than rows without one.
+    for (const [size, font] of [["sm", "text-xs/[1.35]"], ["md", "text-[0.8125rem]/[1.35]"]] as const) {
+      const { container, unmount } = render(<AudienceChip audience="students" size={size} />);
+      const classes = container.querySelector("[data-slot='chip']")!.className.split(/\s+/);
+      expect(classes).toContain(font);
+      expect(classes.filter((c) => /^leading-/.test(c))).toEqual([]);
+      unmount();
+    }
+  });
 });
 
 describe("audience labels in lists", () => {

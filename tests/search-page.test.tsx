@@ -1,8 +1,10 @@
 import type { ReactElement } from "react";
+import { renderToString } from "react-dom/server";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SearchPage from "@/app/search/page";
+import { RefineColumn, type RefineProps } from "@/app/search/refine-results";
 import { getTopicMemberships, searchGuides, type SearchResult } from "@/lib/data/search";
 import { getAllTopics, type Topic } from "@/lib/data/topics";
 import { axeViolations } from "./axe";
@@ -143,6 +145,12 @@ describe("the search page", () => {
     expect(box.closest("[data-slot='search-field'], .search-field")).toBeTruthy();
   });
 
+  it("makes the search box's clear button a 44px target on phones and touch screens", async () => {
+    await renderSearchPage("vpn");
+    const clear = screen.getByRole("button", { name: "Clear search", hidden: true });
+    for (const c of ["max-sm:size-11", "pointer-coarse:size-11", "pointer-coarse:-my-3"]) expect(clear.className).toContain(c);
+  });
+
   it("lays the results out like the Topics page: a Refine column from 64rem, no box, thin lines, readable lines", async () => {
     const { container } = await renderSearchPage("vpn");
     const grid = refine().parentElement!;
@@ -219,6 +227,37 @@ describe("the search page's Audience choices", () => {
     expect(router.push).not.toHaveBeenCalled();
     await user.keyboard("{Enter}");
     expect(router.push).toHaveBeenCalledExactlyOnceWith("/search?q=vpn&audience=students");
+  });
+
+  it("renders the choices as links on the server, which work without scripts and before the page hydrates", async () => {
+    const props: RefineProps = {
+      audiences: [
+        { value: "all", label: "All", count: 2, href: "/search?q=vpn&topic=network" },
+        { value: "students", label: "Students", count: 2, href: "/search?q=vpn&audience=students&topic=network" },
+        { value: "faculty-staff", label: "Faculty and staff", count: 2, href: "/search?q=vpn&audience=faculty-staff&topic=network" },
+      ],
+      selectedAudience: "all",
+      topics: [{ slug: null, title: "All topics", icon: null, count: 2, href: "/search?q=vpn" }],
+      selectedTopic: null,
+      countsCapped: false,
+      cappedNote: "",
+    };
+    const html = renderToString(<RefineColumn {...props} />);
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const nav = doc.querySelector("nav[aria-labelledby='refine-audience-heading']")!;
+    expect(doc.getElementById("refine-audience-heading")?.textContent).toBe("Audience");
+    expect(nav.querySelector("[role='grid']")).toBeNull();
+    const links = [...nav.querySelectorAll("a")];
+    expect(links.map(named)).toEqual(["All, 2 guides", "Students, 2 guides", "Faculty and staff, 2 guides"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/search?q=vpn&topic=network",
+      "/search?q=vpn&audience=students&topic=network",
+      "/search?q=vpn&audience=faculty-staff&topic=network",
+    ]);
+    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual(["page", null, null]);
+    // Styled as the TagGroup's rows are: the chosen one shaded and bold.
+    expect(links[0].className).toContain("aria-[current=page]:bg-kb-highlight");
+    expect(links[0].className).toContain("aria-[current=page]:font-[700]");
   });
 
   it("narrows the search from ?audience= and says so in the result count", async () => {
@@ -318,11 +357,36 @@ describe("the search page's Topic choices", () => {
     vi.mocked(searchGuides).mockImplementation(async (_query, _limit, _audience, topicSlugs) => ({
       results: topicSlugs ? [] : results, inferredAudience: null, taggedLeftOut: false, otherLeftOut: false,
     }));
-    await renderSearchPage("vpn", { topic: "email" });
+    const { container } = await renderSearchPage("vpn", { topic: "email" });
     expect(count().textContent).toBe("No articles in Email and calendar match “vpn”");
     expect(named(within(topicNav()).getByRole("link", { current: "page" }))).toBe("Email and calendar, 0 guides");
     expect(screen.getByRole("link", { name: "Search all topics" }).getAttribute("href")).toBe("/search?q=vpn");
     expect(screen.queryByRole("link", { name: "Search all audiences" })).toBeNull();
+    // The words were fine: it says the other topics match, with no spelling advice, and no
+    // unrelated suggestions or Help Desk panel whose headings would outweigh the result count.
+    expect(screen.getByText("Nothing in Email and calendar matches your search, but 2 articles in other topics do.")).toBeTruthy();
+    expect(screen.queryByText(/Check the spelling/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Contact the Help Desk" })).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 }).map(spoken).filter((h) => !h?.startsWith("Filters"))).toEqual([
+      "Refine results",
+      "No articles in Email and calendar match “vpn”",
+    ]);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("gives the chosen topic the count it lists, even when the counts are capped before its guides", async () => {
+    // The search in every topic finds more than 50, none of the first 50 in Accounts; Accounts' own search lists 3.
+    const many = Array.from({ length: LIMIT }, (_, i) => ({ ...results[1], slug: `campus-wifi-${i}`, title: `Guide ${i}` }));
+    const inAccounts = Array.from({ length: 3 }, (_, i) => ({ ...results[0], slug: `borrow-a-laptop-${i}`, title: `Laptop ${i}` }));
+    vi.mocked(getTopicMemberships).mockImplementation(async (slugs) =>
+      slugs.map((slug) => ({ articleSlug: slug, topicSlug: slug.startsWith("borrow") ? "accounts" : "network" })));
+    vi.mocked(searchGuides).mockImplementation(async (_query, _limit, _audience, topicSlugs) => ({
+      results: topicSlugs ? inAccounts : many, inferredAudience: null, taggedLeftOut: false, otherLeftOut: false,
+    }));
+    await renderSearchPage("guide", { topic: "accounts" });
+    expect(count().textContent).toBe("3 articles in Accounts and passwords match “guide”");
+    expect(named(within(topicNav()).getByRole("link", { current: "page" }))).toBe("Accounts and passwords, 3 guides");
+    expect(within(refine()).getByText("Counts are of the first 50 matches.")).toBeTruthy();
   });
 
   it("says when the counts are of only the first matches", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Chip, Disclosure, Tag, TagGroup } from "@heroui/react";
 import { AcademicCapIcon, AdjustmentsHorizontalIcon, BriefcaseIcon, Squares2X2Icon, UserGroupIcon } from "@heroicons/react/24/outline";
@@ -49,15 +50,62 @@ function Count({ n }: { n: number }) {
   );
 }
 
+const noSubscribe = () => () => {};
+
+/**
+ * Whether the page has hydrated: false while server-rendered and while hydrating, true after.
+ * The TagGroup below works only with scripts, so until then the same choices are links.
+ */
+function useHydrated() {
+  return useSyncExternalStore(noSubscribe, () => true, () => false);
+}
+
 /**
  * The Audience filter as HeroUI's TagGroup with single selection: a short, fixed set of choices
  * that arrow keys move through and Enter or Space chooses, with the chosen one announced as
  * selected. Choosing one is a new search at its address (the page re-renders with it), and the new
  * result count takes focus, as after the search form.
+ *
+ * A TagGroup does nothing without scripts, so the server renders the choices as links to the same
+ * addresses, looking the same, with the chosen one marked aria-current: they work without
+ * JavaScript and on a slow phone before the page hydrates, when the TagGroup takes their place.
  */
 function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; audiences: AudienceChoice[]; selected: AudienceFilter }) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const headingId = `${idPrefix}-audience-heading`;
+  const content = (value: AudienceFilter, label: string, count: number) => {
+    const Icon = audienceIcons[value];
+    return (
+      <>
+        <Icon aria-hidden="true" className="size-4 flex-none text-link" />
+        <span className="min-w-0 wrap-anywhere">{label}</span>
+        <Count n={count} />
+      </>
+    );
+  };
+
+  if (!hydrated) {
+    return (
+      <nav aria-labelledby={headingId}>
+        <h3 id={headingId} className={groupHeading}>Audience</h3>
+        <ul role="list" className="grid gap-0.5">
+          {audiences.map(({ value, label, count, href }) => (
+            <li key={value}>
+              <SearchResultsLink
+                href={href}
+                aria-current={value === selected ? "page" : undefined}
+                className={`${row} aria-[current=page]:bg-kb-highlight aria-[current=page]:font-[700]`}
+              >
+                {content(value, label, count)}
+              </SearchResultsLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    );
+  }
+
   return (
     <div>
       <h3 id={headingId} className={groupHeading}>Audience</h3>
@@ -75,22 +123,17 @@ function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; 
         }}
       >
         <TagGroup.List className="flex-col flex-nowrap gap-0.5">
-          {audiences.map(({ value, label, count }) => {
-            const Icon = audienceIcons[value];
-            return (
-              <Tag
-                key={value}
-                id={value}
-                // The row's name, said in full: "Students, 12 guides". Typing its first letters still finds it.
-                textValue={`${label}, ${guideCount(count)}`}
-                className={`${row} bg-transparent data-[selected=true]:bg-kb-highlight data-[selected=true]:font-[700] data-[selected=true]:text-kb-heading`}
-              >
-                <Icon aria-hidden="true" className="size-4 flex-none text-link" />
-                <span className="min-w-0 wrap-anywhere">{label}</span>
-                <Count n={count} />
-              </Tag>
-            );
-          })}
+          {audiences.map(({ value, label, count }) => (
+            <Tag
+              key={value}
+              id={value}
+              // The row's name, said in full: "Students, 12 guides". Typing its first letters still finds it.
+              textValue={`${label}, ${guideCount(count)}`}
+              className={`${row} bg-transparent data-[selected=true]:bg-kb-highlight data-[selected=true]:font-[700] data-[selected=true]:text-kb-heading`}
+            >
+              {content(value, label, count)}
+            </Tag>
+          ))}
         </TagGroup.List>
       </TagGroup>
     </div>

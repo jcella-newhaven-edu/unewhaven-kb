@@ -5,6 +5,7 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
+import { clearButtonTouch } from "@/app/browse-styles";
 import { submitSearch } from "@/app/search/actions";
 import { markSearchSubmitted } from "@/app/search/search-focus";
 import { isArticleAudience } from "@/lib/article-audience";
@@ -296,7 +297,7 @@ function SearchDialog() {
                 <SearchField.Group>
                   <SearchField.SearchIcon />
                   <SearchField.Input ref={searchInput} placeholder="Search articles…" maxLength={100} />
-                  <SearchField.ClearButton />
+                  <SearchField.ClearButton className={clearButtonTouch} />
                 </SearchField.Group>
               </SearchField>
             </div>
