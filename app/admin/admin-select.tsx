@@ -51,7 +51,7 @@ export default function AdminSelect({
       {/* Keep the original form value, including an empty string for the top-level topic. */}
       {name && <input type="hidden" name={name} value={selected?.value ?? ""} disabled={isDisabled} />}
       <Label>{label}</Label>
-      <Select.Trigger className="min-h-10 min-w-0 gap-2 border border-kb-line bg-kb-panel [&>*]:pointer-events-none">
+      <Select.Trigger className="min-w-0 gap-2 [&>*]:pointer-events-none">
         <Select.Value className="min-w-0 whitespace-normal wrap-anywhere">{selected?.label}</Select.Value>
         <Select.Indicator className="shrink-0" />
       </Select.Trigger>

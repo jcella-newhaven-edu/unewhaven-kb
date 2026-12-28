@@ -29,7 +29,7 @@ import { adminStyles } from "../admin-styles";
 import { articlePanel, type ArticlePanelGroup } from "./editor-nodes";
 import type { ImageRequest, UploadNotice } from "./image-files";
 import ImagePanel from "./image-panel";
-import { useScrollEdges } from "../use-scroll-edges";
+import ScrollShade, { useScrollEdges } from "@/components/ScrollShade";
 
 const textStyles = [
   { id: "paragraph", label: "Paragraph" },
@@ -272,7 +272,7 @@ export default function FormattingToolbar({
     <div className={adminStyles.toolbarArea}>
       {/* On phones the row scrolls sideways; a shade at each end shows while buttons are hidden
           past it. The shades sit outside the toolbar, so they don't scroll with it. */}
-      <div className="relative" data-before={toolbarEdges.before || undefined} data-more={toolbarEdges.more || undefined}>
+      <div className="group/scroll relative" data-before={toolbarEdges.before || undefined} data-more={toolbarEdges.more || undefined}>
         <Toolbar ref={toolbarRef} className={`${adminStyles.toolbar} ${groupSeparators}`} aria-label="Article formatting">
           <div className={toolbarGroup}>
             <Dropdown>
@@ -462,8 +462,9 @@ export default function FormattingToolbar({
             </Tooltip>
           </div>
         </Toolbar>
-        <span aria-hidden="true" className={`${adminStyles.toolbarEdge} start-0 bg-linear-to-r in-data-[before]:opacity-100 rtl:bg-linear-to-l`} />
-        <span aria-hidden="true" className={`${adminStyles.toolbarEdge} end-0 bg-linear-to-l in-data-[more]:opacity-100 rtl:bg-linear-to-r`} />
+        {/* Stopping above the toolbar's bottom border. */}
+        <ScrollShade side="start" className="bottom-px" />
+        <ScrollShade side="end" className="bottom-px" />
       </div>
 
       {(imagePanelOpen || link !== null) && (

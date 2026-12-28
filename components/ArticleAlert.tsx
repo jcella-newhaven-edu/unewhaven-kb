@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 import { Alert } from "@heroui/react";
 import { articleAlertStatuses, type ArticleAlertStatus } from "@/lib/article-alert";
 
+// The callout's edge, tint and icon come from currentColor: the theme's status colours (globals.css),
+// which switch with it.
 const statusColors: Record<ArticleAlertStatus, string> = {
   accent: "text-unh-tertiary dark:text-unh-tertiary-light",
-  success: "text-emerald-700 dark:text-emerald-400",
-  warning: "text-amber-500 dark:text-unh-secondary",
-  danger: "text-rose-700 dark:text-rose-400",
+  success: "text-kb-success",
+  warning: "text-kb-warning-edge",
+  danger: "text-kb-danger",
 };
 
 export default function ArticleAlert({
@@ -36,7 +38,7 @@ export default function ArticleAlert({
     >
       <Alert.Indicator
         aria-hidden="true"
-        className={`shrink-0 p-1 ${status === "warning" ? "text-amber-700 dark:text-inherit" : "text-inherit"}`}
+        className={`shrink-0 p-1 ${status === "warning" ? "text-kb-warning-icon" : "text-inherit"}`}
       />
       <Alert.Content className="min-w-0 flex-1 gap-1.5">
         {title !== null && (

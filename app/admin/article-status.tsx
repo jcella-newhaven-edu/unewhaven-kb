@@ -31,9 +31,9 @@ export default function ArticleStatusChips({ published, reviewState, submission 
         </Chip>
       )}
       {isReviewDue(reviewState) && (
-        // HeroUI's soft warning text is 4.2:1 on its tint in light mode; amber-700 (as in
-        // ArticleAlert) brings it to 4.5:1. Dark mode keeps HeroUI's colour (8.9:1).
-        <Chip color="warning" variant="soft" size="sm" className="text-amber-700 dark:text-warning-soft-foreground">
+        // The soft warning text is the theme's (--warning-soft-foreground in globals.css), 5.3:1 on
+        // its tint in light mode and 8.9:1 in dark, as on the alerts and trash pages.
+        <Chip color="warning" variant="soft" size="sm">
           <ExclamationTriangleIcon aria-hidden="true" className="size-3" />
           <Chip.Label>{reviewState === "today" ? "Review due today" : "Review overdue"}</Chip.Label>
         </Chip>

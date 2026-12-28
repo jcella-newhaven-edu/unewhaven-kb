@@ -47,7 +47,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       />
       <span
         aria-hidden="true"
-        className="relative ms-1 grid size-6 place-items-center rounded-full bg-unh-secondary text-unh-primary shadow-sm shadow-black/25 dark:translate-x-4 dark:bg-[#e9e8ec] dark:text-unh-deep motion-safe:transition-[translate,scale,background-color,color] motion-safe:duration-300 motion-safe:ease-(--ease-out-fluid) motion-safe:group-active:scale-90 sm:dark:translate-x-6"
+        className="relative ms-1 grid size-6 place-items-center rounded-full bg-unh-secondary text-unh-primary shadow-sm shadow-black/25 dark:translate-x-4 dark:bg-foreground dark:text-unh-deep motion-safe:transition-[translate,scale,background-color,color] motion-safe:duration-300 motion-safe:ease-(--ease-out-fluid) motion-safe:group-active:scale-90 sm:dark:translate-x-6"
       >
         <SunIcon className="size-3.5 dark:scale-0 dark:rotate-90 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--ease-out-fluid)" />
         <MoonIcon className="absolute size-3.5 scale-0 -rotate-90 dark:scale-100 dark:rotate-0 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-(--ease-out-fluid)" />

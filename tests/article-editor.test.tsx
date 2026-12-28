@@ -859,14 +859,17 @@ describe("AdminArticleForm", () => {
     const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
     const frame = toolbar.parentElement!;
     const [start, end] = Array.from(frame.querySelectorAll<HTMLElement>(":scope > span[aria-hidden=true]"));
-    expect(start.className).toContain("start-0");
-    expect(start.className).toContain("in-data-[before]:opacity-100");
-    expect(end.className).toContain("end-0");
-    expect(end.className).toContain("in-data-[more]:opacity-100");
+    // The shared ScrollShade, shown by the frame's data-before and data-more.
+    expect(frame.className).toContain("group/scroll");
+    expect(start.dataset.scrollShade).toBe("start");
+    expect(start.className).toContain("group-data-[before]/scroll:opacity-100");
+    expect(end.dataset.scrollShade).toBe("end");
+    expect(end.className).toContain("group-data-[more]/scroll:opacity-100");
     // A see-through tint, not a fade from the toolbar's own colour, so it shows over a gap between
-    // groups and a half-hidden button shows through it.
+    // groups and a half-hidden button shows through it. It stops above the toolbar's border.
     for (const shade of [start, end]) {
-      expect(shade.className).toContain("from-[color-mix(in_srgb,var(--kb-heading)_18%,transparent)]");
+      expect(shade.className).toContain("from-(--kb-scroll-shade)");
+      expect(shade.className).toContain("bottom-px");
       expect(shade.className).not.toContain("from-kb-panel");
     }
     expect(toolbar.className).toContain("max-[42rem]:scroll-px-8");

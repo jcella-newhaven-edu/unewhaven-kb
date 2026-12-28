@@ -351,17 +351,17 @@ function SearchDialog() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-muted">
             <span className="flex items-center gap-3">
               <span className="flex items-center gap-1">
-                <Kbd><Kbd.Abbr keyValue="up" /></Kbd>
-                <Kbd><Kbd.Abbr keyValue="down" /></Kbd>
+                <Kbd><Kbd.Abbr keyValue="up" className="text-kb-heading" /></Kbd>
+                <Kbd><Kbd.Abbr keyValue="down" className="text-kb-heading" /></Kbd>
                 to move
               </span>
               <span className="flex items-center gap-1">
-                <Kbd><Kbd.Abbr keyValue="enter" /></Kbd>
+                <Kbd><Kbd.Abbr keyValue="enter" className="text-kb-heading" /></Kbd>
                 to open
               </span>
               <span className="hidden items-center gap-1 sm:flex">
-                {/* Text, not HeroUI's escape glyph, which reads like a "refresh" arrow. Heading-coloured:
-                    HeroUI's muted key text is 4.05:1 on the key's fill in the light theme. */}
+                {/* Text, not HeroUI's escape glyph, which reads like a "refresh" arrow. Every key is
+                    heading-coloured, 11.8:1 on the key's fill, like the rest of the site's labels. */}
                 <Kbd><Kbd.Content className="text-kb-heading">Esc</Kbd.Content></Kbd>
                 to close
               </span>

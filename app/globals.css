@@ -22,6 +22,15 @@
   --color-unh-deep: #171719;            /* dark-mode page background (newhaven.edu has no dark mode) */
 }
 
+/* Phones and touch screens: a control's 44px target size (the site's rule) goes behind touch:,
+   as in touch:min-h-11. Phones are narrower than Tailwind's sm (40rem); a coarse pointer is a
+   finger on any screen, a touch laptop or tablet included. */
+@custom-variant touch {
+  @media (width < 40rem), (pointer: coarse) {
+    @slot;
+  }
+}
+
 /* HeroUI and the documentation layout share the UNH palette. */
 :root {
   --background: #ffffff;
@@ -31,9 +40,48 @@
   --focus: var(--color-unh-tertiary);
   --link: var(--color-unh-tertiary);
   --border: var(--color-unh-border);
-  /* Soft success text, such as the Published chip: HeroUI's is 4.04:1 on its own tint. This is 5.6:1
-     on the tint and 6:1 on white. */
-  --success-soft-foreground: #2f6d41;
+
+  /* HeroUI's fields (Input, TextArea, SearchField, Select): a 1px edge in --kb-control-line, at
+     least 3:1 on white and on the panels, in both themes, where HeroUI draws none. Placeholders
+     in --kb-muted: 6.36:1 on white and 5.82:1 on --kb-panel (HeroUI's grey is 3.40:1). HeroUI's
+     muted grey, used by the slug prefix, a Select's placeholder and Tab labels, is the same. */
+  --field-border: var(--kb-control-line);
+  --field-border-width: 1px;
+  --field-placeholder: var(--kb-muted);
+  --muted: var(--kb-muted);
+  /* HeroUI's grey fills (the secondary button, a key in Kbd, default chips) and second surface
+     in the site's blue-grey, so they don't sit beside it as a second family of greys. */
+  --default: var(--kb-hover);
+  --surface-secondary: var(--kb-panel);
+
+  /* Status colours, HeroUI's and the site's: text, a background tint and an edge for each, used by
+     the service alert banner, article callouts and status chips. The text colours are at least
+     4.5:1 on white, --kb-panel and --kb-hover; edges and icons at least 3:1.
+       danger text   #c62828  5.62:1 on white, 5.14:1 on --kb-panel, 4.83:1 on --kb-hover
+       warning text  #8a5a12  5.91:1 on white, 5.41:1 on --kb-panel, 5.07:1 on --kb-hover
+       success text  #2f6d41  6.20:1 on white, 5.68:1 on --kb-panel, 5.33:1 on --kb-hover
+     --danger is the text red, so HeroUI's error messages under fields, invalid labels and danger
+     icons pass (its own red is 3.46:1 as text). Solid danger buttons (.button--danger, below) use
+     --kb-danger-solid instead: white on it is 5.48:1, 6.40:1 hovered. */
+  --kb-danger-text: #c62828;
+  --kb-danger-bg: var(--color-red-50);
+  --kb-danger-edge: var(--color-red-700);
+  --kb-danger-solid: #c62828;
+  --kb-danger-solid-hover: #b71c1c;
+  --kb-warning-text: #8a5a12;
+  --kb-warning-bg: var(--color-amber-50);
+  --kb-warning-edge: var(--color-amber-600);
+  --kb-warning-icon: var(--color-amber-700);
+  --kb-success-text: #2f6d41;
+  --danger: var(--kb-danger-text);
+  /* An invalid field's edge, which HeroUI leaves unset (its fields have none by default). */
+  --color-field-border-invalid: var(--danger);
+  /* Soft (tinted) buttons and chips, such as Unpublish, Discard working draft, the Warning,
+     Review overdue and trash countdown chips, and Published. HeroUI's soft red is 4.24:1 on its
+     tint, its soft amber 4.15:1 and its soft green 4.04:1; these are 5.67:1, 5.34:1 and 5.6:1. */
+  --danger-soft-foreground: #9f2f2b;
+  --warning-soft-foreground: var(--kb-warning-text);
+  --success-soft-foreground: var(--kb-success-text);
 
   --kb-heading: var(--color-unh-primary);
   --kb-muted: #526078;
@@ -46,6 +94,8 @@
   --kb-control-line: #7b889e;
   --kb-hero-start: var(--color-unh-primary);
   --kb-hero-end: #233b60;
+  /* The see-through shade at the edge of a row that scrolls sideways (ScrollShade). */
+  --kb-scroll-shade: color-mix(in srgb, var(--kb-heading) 18%, transparent);
   --kb-theme-transition:
     --background, --foreground, --surface, --border, --kb-heading, --kb-muted,
     --kb-line, --kb-panel, --kb-hover, --kb-highlight, --kb-control-line, --kb-hero-start, --kb-hero-end;
@@ -60,7 +110,19 @@
   --focus: var(--color-unh-secondary);
   --link: var(--color-unh-tertiary-light);
   --border: #414145;
-  /* HeroUI's own dark value, restated because the light one above is unlayered. */
+  /* Status colours in dark mode. Text at least 4.5:1 on --background, --kb-panel and --kb-hover:
+     danger #f87171 is 6.47:1, 5.74:1 and 5.03:1. The soft colours are HeroUI's own dark values,
+     restated because the light ones above are unlayered. */
+  --kb-danger-text: #f87171;
+  --kb-danger-bg: color-mix(in oklab, var(--color-red-950) 60%, transparent);
+  --kb-danger-edge: var(--color-red-400);
+  --kb-warning-text: var(--color-amber-300);
+  --kb-warning-bg: color-mix(in oklab, var(--color-amber-950) 50%, transparent);
+  --kb-warning-edge: var(--color-amber-400);
+  --kb-warning-icon: var(--color-amber-300);
+  --kb-success-text: #34d399;
+  --danger-soft-foreground: color-mix(in oklab, var(--danger) 80%, var(--foreground) 30%);
+  --warning-soft-foreground: color-mix(in oklab, var(--warning) 80%, var(--foreground) 30%);
   --success-soft-foreground: color-mix(in oklab, var(--success) 80%, var(--foreground) 30%);
 
   --kb-heading: #f4f3f5;
@@ -164,6 +226,14 @@
   --color-kb-hover: var(--kb-hover);
   --color-kb-highlight: var(--kb-highlight);
   --color-kb-control-line: var(--kb-control-line);
+  --color-kb-danger: var(--kb-danger-text);
+  --color-kb-danger-bg: var(--kb-danger-bg);
+  --color-kb-danger-edge: var(--kb-danger-edge);
+  --color-kb-warning: var(--kb-warning-text);
+  --color-kb-warning-bg: var(--kb-warning-bg);
+  --color-kb-warning-edge: var(--kb-warning-edge);
+  --color-kb-warning-icon: var(--kb-warning-icon);
+  --color-kb-success: var(--kb-success-text);
 }
 
 @utility kb-shell {
@@ -183,13 +253,27 @@
 }
 
 /* HeroUI's solid danger buttons (the confirm button in Move to trash, Delete permanently and the
-   other destructive dialogs) put a white label on --danger, only 3.48:1 in light and 4.35:1 in
-   dark. A deeper red, in both themes: 5.48:1 at rest and 6.40:1 hovered or pressed. Unlayered, so
-   it wins over HeroUI's rule. --danger itself is left alone, since error text uses it too. */
+   other destructive dialogs) put a white label on --danger, which in dark mode is the light text
+   red. A deeper red in both themes instead: 5.48:1 at rest and 6.40:1 hovered or pressed.
+   Unlayered, so it wins over HeroUI's rule. */
 .button--danger {
-  --button-bg: #c62828;
-  --button-bg-hover: #b71c1c;
-  --button-bg-pressed: #b71c1c;
+  --button-bg: var(--kb-danger-solid);
+  --button-bg-hover: var(--kb-danger-solid-hover);
+  --button-bg-pressed: var(--kb-danger-solid-hover);
+}
+
+/* Every field one height: 40px, 44px on phones and touch screens (the site's touch rule). HeroUI's
+   are 36px, its Select 36px at least. Same layer as HeroUI's rules, so these win by coming later. */
+@layer components {
+  .input,
+  .select__trigger,
+  .search-field__group {
+    min-height: 2.5rem;
+
+    @variant touch {
+      min-height: 2.75rem;
+    }
+  }
 }
 
 /* HeroUI colours the current breadcrumb, which isn't a link, like a link and the real links grey.

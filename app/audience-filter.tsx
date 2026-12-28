@@ -20,7 +20,7 @@ export default function AudienceSelect({ id, value, className = "" }: { id: stri
         id={id}
         name="audience"
         defaultValue={value}
-        className={`min-h-11 min-w-0 rounded-[0.625rem] border border-kb-control-line bg-background px-3 text-[0.9375rem] text-foreground ${browseFocus}`}
+        className={`min-h-11 min-w-0 rounded-field border border-field-border bg-field px-3 text-[0.9375rem] text-foreground ${browseFocus}`}
       >
         {audienceFilters.map(({ value: option, label }) => (
           <option key={option} value={option}>{label}</option>

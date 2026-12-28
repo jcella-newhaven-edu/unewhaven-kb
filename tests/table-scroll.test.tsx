@@ -44,14 +44,17 @@ describe("TableScroll", () => {
     layOut(region, { scrollWidth: 600, clientWidth: 300 });
     scrollTo(region, 0);
     expect(frame.dataset).toMatchObject({ more: "true" });
-    expect(frame.dataset).not.toHaveProperty("scrolled");
+    expect(frame.dataset).not.toHaveProperty("before");
 
     scrollTo(region, 150);
-    expect(frame.dataset).toMatchObject({ more: "true", scrolled: "true" });
+    expect(frame.dataset).toMatchObject({ more: "true", before: "true" });
 
     scrollTo(region, 300);
-    expect(frame.dataset).toMatchObject({ scrolled: "true" });
+    expect(frame.dataset).toMatchObject({ before: "true" });
     expect(frame.dataset).not.toHaveProperty("more");
+    // The end shade is the shared ScrollShade, shown by the frame's data-more.
+    expect(frame.className).toContain("group/scroll");
+    expect(frame.querySelector("[data-scroll-shade=end]")?.className).toContain("group-data-[more]/scroll:opacity-100");
   });
 
   it("shades nothing when the table fits", () => {

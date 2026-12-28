@@ -57,7 +57,7 @@ export default function CopyPageLink() {
             readOnly
             value={state.url}
             onFocus={(event) => event.currentTarget.select()}
-            className="mt-1.5 w-full min-w-0 rounded-lg border border-kb-line bg-background px-2.5 py-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="mt-1.5 min-h-10 w-full min-w-0 rounded-field border border-field-border bg-field px-2.5 py-2 text-sm text-foreground touch:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           />
         </>
       )}

@@ -36,7 +36,7 @@ import {
   type TableViewConfig,
   type TableViewState,
 } from "./table-view-state";
-import { useScrollEdges } from "./use-scroll-edges";
+import ScrollShade, { useScrollEdges } from "@/components/ScrollShade";
 
 // Buttons that have nothing to do (a reset with nothing to reset, Wider at the widest) are
 // aria-disabled rather than disabled, so pressing one doesn't drop keyboard focus out of the panel.
@@ -150,9 +150,8 @@ export function TableView({
 export function TableViewScroll({ className = "", children }: { className?: string; children: ReactNode }) {
   const region = useRef<HTMLDivElement>(null);
   const edges = useScrollEdges(region);
-  const shade = "pointer-events-none absolute inset-y-0 w-5 from-[color-mix(in_srgb,var(--kb-heading)_18%,transparent)] to-transparent motion-safe:transition-opacity max-[52rem]:hidden";
   return (
-    <div className="relative">
+    <div className="group/scroll relative" data-before={edges.before || undefined} data-more={edges.more || undefined}>
       {/* A pinned Actions column (--kb-pinned-end, from the view's CSS) covers the end of the
           scrolling area, so the end shade and the scroll padding start where it does. */}
       <div
@@ -162,8 +161,8 @@ export function TableViewScroll({ className = "", children }: { className?: stri
       >
         {children}
       </div>
-      <span aria-hidden="true" className={`${shade} start-0 bg-linear-to-r rtl:bg-linear-to-l ${edges.before ? "opacity-100" : "opacity-0"}`} />
-      <span aria-hidden="true" className={`${shade} end-[var(--kb-pinned-end,0px)] bg-linear-to-l rtl:bg-linear-to-r ${edges.more ? "opacity-100" : "opacity-0"}`} />
+      <ScrollShade side="start" className="max-[52rem]:hidden" />
+      <ScrollShade side="end" offset="var(--kb-pinned-end, 0px)" className="max-[52rem]:hidden" />
     </div>
   );
 }

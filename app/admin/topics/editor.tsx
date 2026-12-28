@@ -125,7 +125,7 @@ export default function TopicForm({
           fullWidth
         >
           <Label>Icon</Label>
-          <Select.Trigger className="min-h-10 border border-kb-line bg-kb-panel">
+          <Select.Trigger>
             <Select.Value>
               <span className="flex items-center gap-2">
                 <TopicIcon icon={icon} className="size-5 shrink-0 text-link" />

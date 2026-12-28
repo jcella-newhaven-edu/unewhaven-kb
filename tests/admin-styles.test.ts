@@ -82,21 +82,32 @@ describe("colours HeroUI gets wrong for this site", () => {
     return (high + 0.05) / (low + 0.05);
   };
 
+  const root = /:root \{([^}]*)\}/.exec(css)?.[1] ?? "";
+  const rootHex = (name: string): string => {
+    const value = new RegExp(`${name}: ([^;]+);`).exec(root)?.[1];
+    expect(value, name).toBeDefined();
+    const reference = /^var\((--[\w-]+)\)$/.exec(value!);
+    return reference ? rootHex(reference[1]) : value!;
+  };
+
   it("gives solid danger buttons a red their white label reads on at 4.5:1, at rest, hovered and pressed", () => {
     const rule = /\.button--danger \{([^}]*)\}/.exec(css)?.[1] ?? "";
     for (const name of ["--button-bg", "--button-bg-hover", "--button-bg-pressed"]) {
-      const value = new RegExp(`${name}: (#[0-9a-f]{6});`).exec(rule)?.[1];
-      expect(value, name).toBeDefined();
-      // HeroUI's --danger-foreground, "snow".
-      expect(contrast(value!, "#fcfcfc")).toBeGreaterThanOrEqual(4.5);
+      const reference = new RegExp(`${name}: var\\((--[\\w-]+)\\);`).exec(rule)?.[1];
+      expect(reference, name).toBeDefined();
+      // HeroUI's --danger-foreground, "snow". The solid reds are the same in both themes.
+      expect(contrast(rootHex(reference!), "#fcfcfc")).toBeGreaterThanOrEqual(4.5);
+      expect(/\.dark \{[^}]*--kb-danger-solid/.test(css)).toBe(false);
     }
   });
 
-  it("darkens soft success text in light mode only, where HeroUI's is 4.04:1 on its tint", () => {
-    const light = /:root \{[^}]*--success-soft-foreground: (#[0-9a-f]{6});/.exec(css)?.[1];
-    expect(light).toBeDefined();
-    expect(contrast(light!, "#ffffff")).toBeGreaterThanOrEqual(5.5);
-    // The light value is unlayered, so dark mode restates HeroUI's own.
-    expect(css).toMatch(/\.dark \{[^}]*--success-soft-foreground: color-mix\(in oklab, var\(--success\) 80%, var\(--foreground\) 30%\);/);
+  it("darkens soft success, danger and warning text in light mode only, where HeroUI's are 4.04, 4.24 and 4.15:1 on their tints", () => {
+    for (const name of ["--success-soft-foreground", "--danger-soft-foreground", "--warning-soft-foreground"]) {
+      // On white; the tints are lighter than --kb-hover, where these are at least 5:1 (control-contrast).
+      expect(contrast(rootHex(name), "#ffffff"), name).toBeGreaterThanOrEqual(5.5);
+      // The light values are unlayered, so dark mode restates HeroUI's own.
+      const hue = name.split("-")[2];
+      expect(css).toMatch(new RegExp(`\\.dark \\{[^}]*${name}: color-mix\\(in oklab, var\\(--${hue}\\) 80%, var\\(--foreground\\) 30%\\);`));
+    }
   });
 });

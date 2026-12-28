@@ -11,7 +11,8 @@ function block(selector: string) {
 }
 
 function declarations(text: string) {
-  return new Map([...text.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+  const code = text.replace(/\/\*[\s\S]*?\*\//g, "");
+  return new Map([...code.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
 }
 
 const palette = declarations(block("@theme static"));
@@ -122,5 +123,34 @@ describe.each([["light", 0], ["dark", 1]] as const)("the current admin tab in th
   it("has heading-coloured text and muted counts at 4.5:1", () => {
     expect(ratio(hex(theme, "--kb-heading"), fill)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(hex(theme, "--kb-muted"), fill)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+// HeroUI's fields, error text, placeholders and muted labels in the site's colours (app/globals.css):
+// HeroUI's fields have no edge, and its red, placeholder grey and muted grey are under 4.5:1 here.
+describe.each(["light", "dark"] as const)("form fields and messages in the %s theme", (theme) => {
+  const surfaces = ["--background", "--kb-panel", "--kb-hover"];
+
+  it("give every HeroUI field a 1px edge at 3:1 (WCAG 1.4.11)", () => {
+    expect(themes[theme].get("--field-border-width")).toBe("1px");
+    for (const surface of surfaces) {
+      expect(ratio(hex(theme, "--field-border"), hex(theme, surface)), surface).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("have error text, placeholders and HeroUI's muted text at 4.5:1", () => {
+    for (const name of ["--danger", "--kb-danger-text", "--field-placeholder", "--muted"]) {
+      for (const surface of surfaces) {
+        expect(ratio(hex(theme, name), hex(theme, surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("have warning and success text at 4.5:1", () => {
+    for (const name of theme === "light" ? ["--kb-warning-text", "--kb-success-text", "--warning-soft-foreground", "--success-soft-foreground", "--danger-soft-foreground"] : ["--kb-success-text"]) {
+      for (const surface of surfaces) {
+        expect(ratio(hex(theme, name), hex(theme, surface)), `${name} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

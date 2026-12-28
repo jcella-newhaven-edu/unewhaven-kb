@@ -1,15 +1,17 @@
 import { ExclamationCircleIcon, ExclamationTriangleIcon, InformationCircleIcon } from "@heroicons/react/20/solid";
 import { ALERT_DEFAULT_LINK_TEXT, ALERT_MAX_SHOWN, severityLabel, type AlertSeverity, type BannerAlert } from "@/lib/site-alerts";
 
+// The status colours are the theme's (--kb-danger-*, --kb-warning-* in globals.css), which
+// switch with it; a notice uses the link blue.
 const styles: Record<AlertSeverity, { box: string; icon: string; Icon: typeof InformationCircleIcon }> = {
   outage: {
-    box: "border-red-700 bg-red-50 dark:border-red-400 dark:bg-red-950/60",
-    icon: "text-red-700 dark:text-red-300",
+    box: "border-kb-danger-edge bg-kb-danger-bg",
+    icon: "text-kb-danger",
     Icon: ExclamationCircleIcon,
   },
   warning: {
-    box: "border-amber-600 bg-amber-50 dark:border-amber-400 dark:bg-amber-950/50",
-    icon: "text-amber-700 dark:text-amber-300",
+    box: "border-kb-warning-edge bg-kb-warning-bg",
+    icon: "text-kb-warning-icon",
     Icon: ExclamationTriangleIcon,
   },
   info: {

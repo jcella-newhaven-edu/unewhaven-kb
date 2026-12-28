@@ -159,9 +159,9 @@ function SearchForm({ defaultValue, audience }: { defaultValue: string; audience
   return (
     <SearchFormElement className="mt-5.5 flex max-w-[40rem] items-stretch gap-2.5">
       <SearchField name="q" defaultValue={defaultValue} aria-label="Search articles" variant="secondary" className="min-w-0 flex-1">
-        <SearchField.Group className="h-auto min-h-11 rounded-[0.625rem] border border-kb-line bg-background shadow-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
+        <SearchField.Group className="h-auto min-h-11 rounded-field bg-background shadow-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
           <SearchField.SearchIcon className="text-kb-muted" />
-          <SearchField.Input maxLength={100} placeholder="Search articles…" autoComplete="off" className="py-2.5 text-base text-foreground placeholder:text-kb-muted" />
+          <SearchField.Input maxLength={100} placeholder="Search articles…" autoComplete="off" className="py-2.5 text-base text-foreground" />
           {/* 44px to tap on phones and touch screens; the negative margin keeps the field 44px tall. */}
           <SearchField.ClearButton aria-label="Clear search" className={clearButtonTouch} />
         </SearchField.Group>
