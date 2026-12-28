@@ -157,6 +157,22 @@
   --kb-hero-end: #233b60;
   /* The see-through shade at the edge of a row that scrolls sideways (ScrollShade). */
   --kb-scroll-shade: color-mix(in srgb, var(--kb-heading) 18%, transparent);
+
+  /* The page frame's side gutter (kb-shell) and the site header's height, its bottom border
+     included, so sticky toolbars line up under it. Both are smaller below 48rem (below). */
+  --kb-gutter: 2rem;
+  --kb-header-height: calc(4.625rem + 1px);
+
+  /* Stacking order, lowest first. An article table's first column and an admin table's resize
+     handles sit over the cells they scroll above; a pinned Actions column over those handles; the
+     editor's toolbar over the body; its Save bar over the toolbar; the site header over all of
+     them; and "Skip to content" over the header. HeroUI's dialogs and popovers sit above these. */
+  --kb-z-raised: 1;
+  --kb-z-pinned: 2;
+  --kb-z-toolbar: 10;
+  --kb-z-savebar: 20;
+  --kb-z-header: 40;
+  --kb-z-skip: 60;
   --kb-theme-transition:
     --background, --foreground, --surface, --border, --kb-heading, --kb-muted,
     --kb-line, --kb-panel, --kb-hover, --kb-highlight, --kb-control-line, --kb-hero-start, --kb-hero-end;
@@ -297,8 +313,16 @@
   --color-kb-success: var(--kb-success-text);
 }
 
+@media (width < 48rem) {
+  :root {
+    --kb-gutter: 0.9375rem;
+    --kb-header-height: calc(4rem + 1px);
+  }
+}
+
 @utility kb-shell {
-  @apply mx-auto w-[min(76rem,calc(100%_-_4rem))] max-md:w-[calc(100%_-_1.875rem)];
+  margin-inline: auto;
+  width: min(76rem, calc(100% - 2 * var(--kb-gutter)));
 }
 
 /* A signed-in admin page (AdminFrame) puts its menu in a column to the left from 64rem, so the
@@ -307,9 +331,9 @@
    page's static shell, not on the menu, which streams in later and would move the header and footer
    sideways when it arrived. So every admin page has the wider frame, the sign-in card's included;
    the admin error page has its own <main> and keeps 76rem. Unlayered, so it wins over the utility. */
-@media (min-width: 64rem) {
+@media (width >= 64rem) {
   body:has(main[data-admin-page]) .kb-shell {
-    width: min(88rem, calc(100% - 4rem));
+    width: min(88rem, calc(100% - 2 * var(--kb-gutter)));
   }
 }
 

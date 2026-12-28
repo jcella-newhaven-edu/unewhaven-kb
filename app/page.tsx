@@ -175,7 +175,7 @@ export default function Home() {
           className="relative isolate overflow-hidden rounded-3xl bg-[linear-gradient(115deg,var(--kb-hero-start)_15%,var(--kb-hero-end))] px-13.5 py-13 text-white max-tablet:px-7 max-tablet:py-9.5 max-phone:rounded-[1.125rem] max-phone:px-4.75 max-phone:py-6.75"
           aria-labelledby="home-heading"
         >
-          <div className="relative z-1 max-w-[38.75rem]">
+          <div className="relative z-(--kb-z-raised) max-w-[38.75rem]">
             <h1
               id="home-heading"
               className="text-[clamp(2.25rem,4.35vw,3.875rem)] leading-[1.06] font-extrabold tracking-[-0.05em] max-phone:max-w-[19.0625rem] max-phone:text-[clamp(2rem,10vw,2.5rem)]"

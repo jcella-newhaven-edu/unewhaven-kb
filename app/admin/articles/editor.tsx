@@ -757,7 +757,7 @@ export default function AdminArticleForm({
         aria-label={publisher ? "Save and publish" : "Save and submit for review"}
         data-kb-sticky-actions=""
         data-card-save-in-view={(cardSaveInView && !reviewOpen) || undefined}
-        className="sticky bottom-0 z-20 -mx-8 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-8 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur max-md:-mx-[.9375rem] max-md:px-[.9375rem] @min-[58rem]/editor:data-card-save-in-view:not-focus-within:hidden lg:mx-0 lg:px-0"
+        className="sticky bottom-0 z-(--kb-z-savebar) -mx-(--kb-gutter) flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-(--kb-gutter) pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur @min-[58rem]/editor:data-card-save-in-view:not-focus-within:hidden lg:mx-0 lg:px-0"
       >
         {barStatus && <p className={`basis-full text-sm ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}
         {saveButton}

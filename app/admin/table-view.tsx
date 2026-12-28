@@ -258,7 +258,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
       onLostPointerCapture={endDrag}
       onDoubleClick={() => update(setColumnWidth(config, state, id, null))}
       onKeyDown={onKeyDown}
-      className="group/resize absolute inset-y-0 -start-1.5 z-[1] flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none kb-focus max-table:hidden"
+      className="group/resize absolute inset-y-0 -start-1.5 z-(--kb-z-raised) flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none kb-focus max-table:hidden"
     >
       {/* A short divider at rest; the full height in the link colour while hovered, focused or dragged. */}
       <span

@@ -36,7 +36,7 @@ export const adminStyles = {
   // The toolbar and the link or image panel under it stick under the site header together while
   // the body scrolls, so a panel opens next to the button that opened it. The panels scroll on
   // their own if they're taller than the room left on the screen.
-  toolbarArea: "sticky top-(--kb-header-height) z-10",
+  toolbarArea: "sticky top-(--kb-header-height) z-(--kb-z-toolbar)",
   toolbarPanels: "max-h-[calc(100dvh-var(--kb-header-height)-8rem)] overflow-y-auto overscroll-contain scrollbar-thin",
   // On phones the toolbar is one row that scrolls sideways, shaded at each end while buttons are
   // hidden past it (ScrollShade); arrow keys and Tab still move along it, and keyboard focus

@@ -19,6 +19,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - The Topics page and an article page switch to their side columns at the same width. At exactly 790 pixels, one used its wide layout and the other its narrow one.
 - **One keyboard focus outline everywhere.** Links and controls the site styles itself show the same 2-pixel outline in UNH blue (gold in dark mode) as HeroUI's controls, drawn just inside where an outline outside would be cut off, as in the admin menu and the article **Topics** list. Links in an article's text, **On this page** and an article's **Topics** list showed the browser's own ring instead, and HeroUI's accordion and toolbar menus showed two rings at once. The panel under an article's tabs, which Tab reaches when it holds no links, had no outline at all.
 - The home page's search box shows its gold focus outline. It was set up but never drawn, because HeroUI's styles turned the outline off.
+- **The editor's toolbar no longer slides 1 pixel under the site header** when the page scrolls, and the side columns on **Topics**, **Search**, an article and the admin menu stop just below the header's line. The header's height now counts its bottom border, and the page frame, the header and the editor's **Save** bar share one side gutter and one stacking order.
 - **Placeholders** such as "Search articles…" and the search dialog's ↑, ↓ and ↵ key hints reach 4.5:1 in light mode.
 
 ## [0.10.0] - 2026-12-28

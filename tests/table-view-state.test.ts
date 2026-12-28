@@ -194,7 +194,7 @@ describe("the view's CSS", () => {
   it("keeps the Actions column in view at the end, and tells the scrolling area its width", () => {
     const css = tableViewCss(config, { hidden: [], widths: {} }, all);
     expect(css).toContain('[data-table-view="articles"]{--kb-pinned-end:152px}');
-    expect(css).toContain('[data-table-view="articles"] [data-col="actions"]{position:sticky;inset-inline-end:0;z-index:2}');
+    expect(css).toContain('[data-table-view="articles"] [data-col="actions"]{position:sticky;inset-inline-end:0;z-index:var(--kb-z-pinned)}');
     expect(css).toContain('[data-table-view="articles"] td[data-col="actions"]{background-color:var(--background)}');
     expect(tableViewCss(trashView as TableViewConfig, { hidden: [], widths: {} }, trashView.columns.map(({ id }) => id))).toContain("{--kb-pinned-end:288px}");
     // Only Actions.

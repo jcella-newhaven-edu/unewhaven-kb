@@ -161,7 +161,7 @@ describe("the menu's layout", () => {
 
   it("widens the site's frame to 88rem on admin pages from 64rem, header and footer included", () => {
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
-    expect(css).toMatch(/@media \(min-width: 64rem\) \{\s*body:has\(main\[data-admin-page\]\) \.kb-shell \{\s*width: min\(88rem, calc\(100% - 4rem\)\);/);
+    expect(css).toMatch(/@media \(width >= 64rem\) \{\s*body:has\(main\[data-admin-page\]\) \.kb-shell \{\s*width: min\(88rem, calc\(100% - 2 \* var\(--kb-gutter\)\)\);/);
   });
 
   it("marks the admin page's frame outside its Suspense boundary, so the width doesn't wait for the page", () => {

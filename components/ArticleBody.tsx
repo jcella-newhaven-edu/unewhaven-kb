@@ -48,7 +48,7 @@ function markContinuedLinks(content: JSONContent[]) {
 const tableCell = [
   // On phones the sticky column is narrower and the others wider, so rows need fewer lines.
   "min-w-40 px-3 py-2 first:min-w-24 sm:min-w-32 sm:first:min-w-32",
-  "first:sticky first:start-0 first:z-1",
+  "first:sticky first:start-0 first:z-(--kb-z-raised)",
   // Once scrolled, a line and a shadow on its end edge, as the next column's border scrolls away.
   "group-data-[before]/table:first:shadow-[inset_-1px_0_var(--kb-line),0.375rem_0_0.5rem_-0.25rem_color-mix(in_srgb,var(--kb-heading)_22%,transparent)]",
   "rtl:group-data-[before]/table:first:shadow-[inset_1px_0_var(--kb-line),-0.375rem_0_0.5rem_-0.25rem_color-mix(in_srgb,var(--kb-heading)_22%,transparent)]",

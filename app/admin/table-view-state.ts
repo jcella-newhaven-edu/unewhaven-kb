@@ -233,7 +233,7 @@ export function tableViewCss(config: TableViewConfig, state: TableViewState, ava
       // Over the cells that scroll under it, above their resize handles. The header cell already
       // has its own background.
       rules.push(`${scope}{--kb-pinned-end:${columnWidth(column, state)}px}`);
-      rules.push(`${scope} [data-col="${column.id}"]{position:sticky;inset-inline-end:0;z-index:2}`);
+      rules.push(`${scope} [data-col="${column.id}"]{position:sticky;inset-inline-end:0;z-index:var(--kb-z-pinned)}`);
       rules.push(`${scope} td[data-col="${column.id}"]{background-color:var(--background)}`);
     }
   }
