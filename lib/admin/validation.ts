@@ -28,6 +28,8 @@ export type ArticleInput = {
   ownerId: string | null | undefined;
   reviewDueOn: string | null | undefined;
   reviewToken: string | null;
+  /** Search keywords, or undefined when the form didn't send them, which keeps the saved ones. */
+  keywords: string[] | undefined;
 };
 
 const NEW_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -118,6 +120,42 @@ export function validateArticleEditVersion(
   return { data: { ...version.data, draftToken: draftToken || null } };
 }
 
+export const articleKeywordsMax = 20;
+export const articleKeywordMaxLength = 40;
+
+/**
+ * Search keywords from the editor's text: separated by commas or new lines, each NFKC-normalized
+ * with its spaces collapsed, empty ones dropped and repeats, ignoring case, kept once. Readers
+ * never see them, so their case is kept only for editors.
+ */
+export function splitArticleKeywords(raw: string): string[] {
+  const seen = new Set<string>();
+  return raw.split(/[,\n]/)
+    .map((keyword) => keyword.normalize("NFKC").replace(/\s+/g, " ").trim())
+    .filter((keyword) => {
+      const key = keyword.toLowerCase();
+      if (!keyword || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
+/** Checks the editor's keywords text: up to articleKeywordsMax keywords of up to articleKeywordMaxLength characters. */
+export function validateArticleKeywords(raw: string): { keywords: string[] } | { error: string } {
+  if (raw.length > 2000 || !raw.isWellFormed() || hasControlCharacter(raw.replace(/[\n\r\t]/g, " "))) {
+    return { error: `Use up to ${articleKeywordsMax} keywords of plain text, separated by commas.` };
+  }
+  const keywords = splitArticleKeywords(raw);
+  if (keywords.length > articleKeywordsMax) {
+    return { error: `Use up to ${articleKeywordsMax} keywords. There are ${keywords.length}.` };
+  }
+  const tooLong = keywords.find((keyword) => keyword.length > articleKeywordMaxLength);
+  if (tooLong) {
+    return { error: `Keep each keyword to ${articleKeywordMaxLength} characters or fewer. Shorten ${quoted(tooLong)}.` };
+  }
+  return { keywords };
+}
+
 export const reviewNoteMaxLength = 500;
 
 /**
@@ -184,6 +222,9 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   const review = formString(form, "reviewDueOn");
   const changesReview = originalSlug !== undefined && (form.has("ownerId") || form.has("reviewDueOn"));
   const reviewToken = changesReview ? validateArticleReviewToken(form) : null;
+  const rawKeywords = form.has("keywords") ? formString(form, "keywords") : undefined;
+  const keywords = rawKeywords === undefined ? undefined
+    : rawKeywords === null ? { error: "Enter the keywords in one field." } : validateArticleKeywords(rawKeywords);
   const fieldErrors: Record<string, string> = {};
 
   if (rawSlug !== originalSlug) {
@@ -222,6 +263,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   if (changesReview && reviewToken === null) {
     fieldErrors.reviewToken = "Undo your review changes, then save again.";
   }
+  if (keywords && "error" in keywords) fieldErrors.keywords = keywords.error;
 
   let content: ArticleBody | null = null;
   if (originalSlug === undefined || form.has("body")) {
@@ -243,6 +285,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
       ownerId: form.has("ownerId") ? owner || null : undefined,
       reviewDueOn: form.has("reviewDueOn") ? review || null : undefined,
       reviewToken,
+      keywords: keywords && "keywords" in keywords ? keywords.keywords : undefined,
     },
   };
 }

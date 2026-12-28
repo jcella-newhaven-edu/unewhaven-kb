@@ -256,11 +256,11 @@ async function applySnapshot(
   ownerId?: string | null,
   reviewDueOn?: string | null,
 ) {
-  const { slug, title, summary, topicSlug, topicSlugs, body, bodyText } = snapshot;
+  const { slug, title, summary, topicSlug, topicSlugs, body, bodyText, keywords } = snapshot;
   await client.query(
     `UPDATE articles
      SET slug = $2, title = $3, summary = $4, topic_slug = $5, published = $6,
-         body = $7::jsonb, body_text = $8,
+         body = $7::jsonb, body_text = $8, keywords = $14,
          updated = GREATEST(statement_timestamp(), updated + interval '1 microsecond'),
          last_editor_id = $9,
          published_at = CASE WHEN $6 THEN COALESCE(published_at, statement_timestamp()) ELSE published_at END,
@@ -268,7 +268,7 @@ async function applySnapshot(
          review_due_on = CASE WHEN $12 THEN $13::date ELSE review_due_on END
      WHERE slug = $1`,
     [previousSlug, slug, title, summary, topicSlug, published, JSON.stringify(body), bodyText, editorId,
-      ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null],
+      ownerId !== undefined, ownerId ?? null, reviewDueOn !== undefined, reviewDueOn ?? null, keywords],
   );
   await saveTopicMemberships(client, slug, topicSlugs);
 }
@@ -358,7 +358,8 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
   const forbidden = roleFailure(session, parsed.data);
   if (forbidden) return forbidden;
   if (!content) return saveFailed;
-  const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content };
+  const keywords = parsed.data.keywords ?? [];
+  const snapshot = { slug, title, summary, topicSlug, topicSlugs, ...content, keywords };
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
@@ -373,12 +374,12 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
 
       const result = await client.query(
         `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, updated,
-                               author_id, last_editor_id, published_at, owner_id, review_due_on)
+                               author_id, last_editor_id, published_at, owner_id, review_due_on, keywords)
          VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, statement_timestamp(), $8, $8,
-                 CASE WHEN $5 THEN statement_timestamp() END, $9, $10)
+                 CASE WHEN $5 THEN statement_timestamp() END, $9, $10, $11)
          ON CONFLICT (slug) DO NOTHING`,
         [slug, title, summary, topicSlug, published, JSON.stringify(content.body), content.bodyText,
-          session.id, ownerId ?? null, reviewDueOn ?? null],
+          session.id, ownerId ?? null, reviewDueOn ?? null, keywords],
       );
       if (result.rowCount !== 1) return { failure: slugConflict };
       await saveTopicMemberships(client, slug, topicSlugs);
@@ -447,7 +448,9 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
       if (ownershipFailure) return { failure: ownershipFailure };
 
       const source = content ?? draft ?? prior;
-      const snapshot = { slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText };
+      // A form without the keywords field keeps the ones being edited, like a form without the body.
+      const keywords = parsed.data.keywords ?? (draft ?? prior).keywords;
+      const snapshot = { slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText, keywords };
       const savesWorkingDraft = prior.published && intent !== "apply";
       const actor = auditActor(session);
       const review = await reviewChanges(client, originalSlug, ownerId, reviewDueOn);
@@ -689,12 +692,12 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
 /**
  * Copies an article into a new private draft called "<title> (copy)", at the first free URL of
  * `<slug>-copy`, `<slug>-copy-2` and so on, and opens it in the editor. The copy takes the title,
- * summary, topics and body of the working draft if there is one, else of the article itself, which
- * the form's tokens pin to what the dialog described. It starts its own history: the review owner,
- * due date and last review, any review request, the revisions, old URLs, feedback and audit events
- * stay with the source. Uploaded images are shared by ID, as they are between revisions. Anyone who
- * can create articles may duplicate one, student workers included, since the copy is never
- * published.
+ * summary, topics, body and search keywords of the working draft if there is one, else of the
+ * article itself, which the form's tokens pin to what the dialog described. It starts its own
+ * history: the review owner, due date and last review, any review request, the revisions, old URLs,
+ * feedback and audit events stay with the source. Uploaded images are shared by ID, as they are
+ * between revisions. Anyone who can create articles may duplicate one, student workers included,
+ * since the copy is never published.
  */
 export async function duplicateArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
   const session = await readAdminSession();
@@ -751,12 +754,13 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
         topicSlugs: source.topicSlugs,
         body: source.body,
         bodyText: source.bodyText,
+        keywords: source.keywords,
       };
       const result = await client.query(
-        `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, updated, author_id, last_editor_id)
-         VALUES ($1, $2, $3, $4, false, $5::jsonb, $6, statement_timestamp(), $7, $7)
+        `INSERT INTO articles (slug, title, summary, topic_slug, published, body, body_text, keywords, updated, author_id, last_editor_id)
+         VALUES ($1, $2, $3, $4, false, $5::jsonb, $6, $7, statement_timestamp(), $8, $8)
          ON CONFLICT (slug) DO NOTHING`,
-        [copy.slug, copy.title, copy.summary, copy.topicSlug, JSON.stringify(copy.body), copy.bodyText, session.id],
+        [copy.slug, copy.title, copy.summary, copy.topicSlug, JSON.stringify(copy.body), copy.bodyText, copy.keywords, session.id],
       );
       if (result.rowCount !== 1) return { failure: saveFailed };
       await saveTopicMemberships(client, copy.slug, copy.topicSlugs);

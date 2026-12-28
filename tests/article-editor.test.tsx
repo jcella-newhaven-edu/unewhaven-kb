@@ -50,6 +50,7 @@ const vpnArticle: Article = {
       { type: "paragraph", content: [{ type: "text", text: "Install GlobalProtect." }] },
     ],
   },
+  keywords: [],
   published: false,
   workingDraft: null,
   ownerId: null,
@@ -370,6 +371,42 @@ describe("AdminArticleForm", () => {
     expect(submitted.has("ownerId")).toBe(false);
     expect(submitted.has("reviewDueOn")).toBe(false);
     expect(submitted.has("reviewToken")).toBe(false);
+  });
+
+  it("edits search keywords in Article settings, as a change that is saved with the article", async () => {
+    actions.updateArticle.mockResolvedValue({ error: "Stop here." });
+    const user = userEvent.setup();
+    const { container } = renderForm({ ...vpnArticle, keywords: ["GlobalProtect"] });
+    await bodyEditor();
+
+    const field = screen.getByRole("textbox", { name: "Search keywords" });
+    expect((field as HTMLTextAreaElement).value).toBe("GlobalProtect");
+    // Readers never see them, and the hint counts them against the limit.
+    expect(field.getAttribute("aria-describedby")).toBeTruthy();
+    expect(document.getElementById(field.getAttribute("aria-describedby")!.split(" ")[0])?.textContent)
+      .toMatch(/Not shown to readers\. Up to 20, each up to 40 characters \(1 of 20\)\./);
+    await user.type(field, ", remote access{Enter}VPN client");
+    expect(document.getElementById(field.getAttribute("aria-describedby")!.split(" ")[0])?.textContent).toMatch(/\(3 of 20\)/);
+    // Enter adds a line, which separates keywords too, instead of saving the draft.
+    expect(actions.updateArticle).not.toHaveBeenCalled();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(saveButton());
+    await screen.findByText("Stop here.");
+    expect(submittedForm().get("keywords")).toBe("GlobalProtect, remote access\nVPN client");
+  });
+
+  it("shows changed search keywords in the publication review of a live article", async () => {
+    const user = userEvent.setup();
+    renderForm({ ...vpnArticle, published: true, keywords: ["GlobalProtect"] });
+    await bodyEditor();
+
+    await user.type(screen.getByRole("textbox", { name: "Search keywords" }), ", Duo");
+    await user.click(within(actionBar()).getByRole("button", { name: "Review and publish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    const row = within(dialog).getByText("Search keywords (not shown to readers)").closest("div")!;
+    expect(row.textContent).toContain("GlobalProtect");
+    expect(row.textContent).toContain("GlobalProtect, Duo");
   });
 
   it("sends a changed review date with its token, and can undo it after someone else changes the review", async () => {

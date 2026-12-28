@@ -2,8 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isArticleSlug,
   parseArticleBody,
+  splitArticleKeywords,
   validateArticle,
   validateArticleEditVersion,
+  validateArticleKeywords,
   validateArticleReviewToken,
   validateArticleRevisionId,
   validateArticleVersion,
@@ -178,10 +180,46 @@ describe("validateArticle", () => {
     expect(fieldErrors(validateArticle(form({ ...newArticle, body: "{" }))).body).toBe("The article body could not be read.");
   });
 
+  it("reads search keywords, leaving them out when the form doesn't send the field", () => {
+    expect(validateArticle(form(newArticle))).toMatchObject({ data: { keywords: undefined } });
+    expect(validateArticle(form({ ...newArticle, keywords: "" }))).toMatchObject({ data: { keywords: [] } });
+    expect(validateArticle(form({ ...newArticle, keywords: " Duo Mobile, 2FA\nduo  mobile,, " })))
+      .toMatchObject({ data: { keywords: ["Duo Mobile", "2FA"] } });
+    expect(fieldErrors(validateArticle(form({ ...newArticle, keywords: ["a", "b"] }))))
+      .toEqual({ keywords: "Enter the keywords in one field." });
+    expect(fieldErrors(validateArticle(form({ ...newArticle, keywords: "a".repeat(41) }))))
+      .toEqual({ keywords: `Keep each keyword to 40 characters or fewer. Shorten “${"a".repeat(41)}”.` });
+  });
+
   it("reports every invalid field at once", () => {
     expect(Object.keys(fieldErrors(validateArticle(form({ slug: "new", title: "", topicSlug: "" }))))).toEqual(
       ["slug", "title", "summary", "topicSlug", "body"],
     );
+  });
+});
+
+describe("article search keywords", () => {
+  it("splits on commas and new lines, collapses spaces and keeps the first of repeats, ignoring case", () => {
+    expect(splitArticleKeywords("VPN,  remote   access ,\nvpn, ,ＶＰＮ client")).toEqual(["VPN", "remote access", "VPN client"]);
+    expect(splitArticleKeywords("")).toEqual([]);
+  });
+
+  it("allows up to 20 keywords of up to 40 characters", () => {
+    const twenty = Array.from({ length: 20 }, (_, index) => `keyword ${index}`);
+    expect(validateArticleKeywords(twenty.join(", "))).toEqual({ keywords: twenty });
+    expect(validateArticleKeywords([...twenty, "one more"].join(", "))).toEqual({ error: "Use up to 20 keywords. There are 21." });
+    expect(validateArticleKeywords(`vpn, ${"a".repeat(40)}`)).toEqual({ keywords: ["vpn", "a".repeat(40)] });
+    expect(validateArticleKeywords(`vpn, ${"b".repeat(41)}`)).toEqual({
+      error: `Keep each keyword to 40 characters or fewer. Shorten “${"b".repeat(41)}”.`,
+    });
+  });
+
+  it("refuses control characters, text that isn't well-formed and very long input", () => {
+    const plain = { error: "Use up to 20 keywords of plain text, separated by commas." };
+    expect(validateArticleKeywords("vpn\u0000client")).toEqual(plain);
+    expect(validateArticleKeywords("vpn\uD800")).toEqual(plain);
+    expect(validateArticleKeywords(",".repeat(2001))).toEqual(plain);
+    expect(validateArticleKeywords("vpn,\r\n\tclient")).toEqual({ keywords: ["vpn", "client"] });
   });
 });
 

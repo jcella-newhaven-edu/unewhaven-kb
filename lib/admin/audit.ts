@@ -171,6 +171,7 @@ type ArticleFields = {
   topicSlugs: string[];
   body: JSONContent | null;
   bodyText: string;
+  keywords: string[];
 };
 
 /** The primary topic, then the additional topics in name order. */
@@ -180,8 +181,9 @@ export function articleTopicList({ topicSlug, topicSlugs }: Pick<ArticleFields, 
 
 /**
  * What changed between two versions of an article, as audit details: the names of the changed
- * fields, the old and new title, and with the options the old and new URL slug and topics. The
- * summary and body are named but never copied: a body change is recorded as "content".
+ * fields, the old and new title and search keywords, and with the options the old and new URL slug
+ * and topics. The summary and body are named but never copied: a body change is recorded as
+ * "content".
  */
 export function articleChanges(
   before: ArticleFields,
@@ -206,6 +208,10 @@ export function articleChanges(
     details.topics = { from: beforeTopics, to: afterTopics };
   }
   if (before.bodyText !== after.bodyText || !isDeepStrictEqual(before.body, after.body)) changed.push("content");
+  if (!isDeepStrictEqual(before.keywords, after.keywords)) {
+    changed.push("keywords");
+    details.keywords = { from: before.keywords, to: after.keywords };
+  }
   return { changed, ...details };
 }
 

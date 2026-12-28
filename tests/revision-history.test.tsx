@@ -23,6 +23,7 @@ const current = {
   topicSlugs: ["it", "remote"],
   published: true,
   bodyText: "Open GlobalProtect and sign in.",
+  keywords: [] as string[],
 };
 
 function revision(overrides: Partial<ArticleRevision> = {}): ArticleRevision {
@@ -37,6 +38,7 @@ function revision(overrides: Partial<ArticleRevision> = {}): ArticleRevision {
     topicSlug: current.topicSlug,
     topicSlugs: current.topicSlugs,
     published: current.published,
+    keywords: current.keywords,
     bodyChanged: true,
     bodyTextChanged: true,
     ...overrides,

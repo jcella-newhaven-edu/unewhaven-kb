@@ -27,7 +27,7 @@ function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAtt
   hasOlderRevisions: boolean;
   showAttribution: boolean;
 }) {
-  const { slug, title, summary, topicSlug, topicSlugs, bodyText } = article.workingDraft ?? article;
+  const { slug, title, summary, topicSlug, topicSlugs, bodyText, keywords } = article.workingDraft ?? article;
   const { edited, editorName } = latestArticleEdit(article);
 
   return (
@@ -72,7 +72,7 @@ function ArticleHistory({ article, topics, revisions, hasOlderRevisions, showAtt
         </p>
       )}
       <ArticleRevisions
-        current={{ slug, title, summary, topicSlug, topicSlugs, bodyText, published: article.published && !article.workingDraft }}
+        current={{ slug, title, summary, topicSlug, topicSlugs, bodyText, keywords, published: article.published && !article.workingDraft }}
         revisions={revisions}
         hasOlder={hasOlderRevisions}
         limit={articleRevisionListLimit}
@@ -144,6 +144,7 @@ export default function EditAdminArticle({
                 published: article.published,
                 updatedToken: article.updatedToken,
                 body: article.body,
+                keywords: article.keywords,
                 workingDraft: article.workingDraft,
                 ownerId: article.ownerId,
                 reviewDueOn: article.reviewDueOn,

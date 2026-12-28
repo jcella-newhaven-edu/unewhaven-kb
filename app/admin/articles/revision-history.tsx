@@ -8,7 +8,7 @@ import { readArticleRevisionText } from "@/lib/admin/revision-actions";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import RestoreArticleRevision from "./restore-revision";
 
-type ComparisonVersion = Pick<ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "published"> & {
+type ComparisonVersion = Pick<ArticleRevision, "title" | "summary" | "slug" | "topicSlug" | "topicSlugs" | "published" | "keywords"> & {
   bodyText: string;
 };
 type RevisionText =
@@ -53,6 +53,7 @@ function RevisionComparison({ current, revision, topicsBySlug }: {
       after: revisionTopics.map(topicName).join(" · "),
       changed: currentTopics.join("\0") !== revisionTopics.join("\0"),
     },
+    { label: "Search keywords", before: current.keywords.join(", "), after: revision.keywords.join(", ") },
     { label: "Publication status", before: current.published ? "Published" : "Draft", after: revision.published ? "Published" : "Draft" },
     { label: "Body text", before: current.bodyText, after: revision.bodyText, scrollable: true },
   ].filter(({ before, after, changed }) => changed ?? (before !== after));

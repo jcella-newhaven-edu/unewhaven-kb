@@ -49,6 +49,7 @@ const liveArticle: Article = {
   topicSlugs: ["it"],
   updatedToken: "2026-12-01T15:30:00.000000Z",
   body,
+  keywords: [],
   published: true,
   workingDraft: null,
   ownerId: "1",

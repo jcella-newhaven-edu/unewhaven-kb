@@ -10,6 +10,7 @@ const stored: ArticleSnapshot = {
   // jsonb returns object keys sorted by length, then bytes.
   body: { type: "doc", content: [{ type: "paragraph", content: [{ text: "Install", type: "text" }] }] },
   bodyText: "Install",
+  keywords: ["GlobalProtect"],
 };
 
 describe("sameSnapshot", () => {

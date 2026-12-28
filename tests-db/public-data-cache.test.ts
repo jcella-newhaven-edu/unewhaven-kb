@@ -72,9 +72,10 @@ describe("searchArticles", () => {
     expect((await searchArticles(`  ${word}  `)).map((result) => result.slug)).toEqual([slug]);
     // Half-typed words match by prefix.
     expect((await searchArticles(word.slice(0, -2))).map((result) => result.slug)).toEqual([slug]);
-    // Only the topic list it reads is cached; the query itself never gets an entry.
-    expect(cacheLife.mock.calls.every(([profile]) => profile === "days")).toBe(true);
-    expect(cacheTag.mock.calls.every((tags) => tags.length === 1 && tags[0] === "topics")).toBe(true);
+    // Only the topic list and the synonym groups it reads are cached; the query itself never gets
+    // an entry.
+    expect(cacheLife.mock.calls.every(([profile]) => profile === "days" || profile === "hours")).toBe(true);
+    expect(cacheTag.mock.calls.every((tags) => tags.length === 1 && (tags[0] === "topics" || tags[0] === "search-synonyms"))).toBe(true);
 
     // A change shows up in the next search, with no cache entry to refresh.
     await queryRows("UPDATE articles SET published = false WHERE slug = $1", [slug]);

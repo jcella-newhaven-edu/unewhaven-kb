@@ -27,6 +27,8 @@ export type TransferArticle = {
   published: boolean;
   body: JSONContent;
   bodyText?: string;
+  // Added after version 1 shipped. An article without it imports with no search keywords.
+  keywords?: string[];
 };
 
 /** An old article URL that redirects to an article in the same file. */

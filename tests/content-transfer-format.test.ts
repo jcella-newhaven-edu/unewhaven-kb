@@ -45,6 +45,8 @@ describe("parseContentTransfer", () => {
             ],
           },
           bodyText: "First line\nSecond line",
+          // Files from before keywords were exported have none.
+          keywords: [],
         }],
         images: [],
         // Files from before redirects were exported have none.
@@ -83,12 +85,15 @@ describe("parseContentTransfer", () => {
         },
         // Ignored when a body is supplied: the text is rebuilt from the body.
         bodyText: "stale",
+        // Cleaned up as the editor does: spaces collapsed, repeats dropped ignoring case.
+        keywords: [" Duo  Mobile ", "duo mobile", "2FA"],
       }],
       images: [{ id: imageId, contentType: "image/png", data: png.toString("base64") }],
       redirects: [{ oldSlug: "mfa-setup", articleSlug: "Legacy_Slug" }],
     }));
     if (!("data" in first)) throw new Error(first.issues.join("\n"));
     expect(first.data.articles[0]).toMatchObject({ title: "Set up MFA", published: true, bodyText: "Steps\nHelp\nQR code\nMethod\nWhere\nAuthenticator app\nPhone" });
+    expect(first.data.articles[0].keywords).toEqual(["Duo Mobile", "2FA"]);
     // The table is kept, without the editor's span and width attributes.
     expect(first.data.articles[0].body.content?.[3].content?.[0].content?.[0]).toEqual({
       type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Method" }] }],
@@ -187,6 +192,13 @@ describe("parseContentTransfer", () => {
     expect(articleIssue({ bodyText: undefined })).toEqual(["Article 1. Provide a rich-text body or plain bodyText."]);
     expect(articleIssue({ bodyText: "a".repeat(200_001) })).toEqual(["Article 1. Provide a rich-text body or plain bodyText."]);
     expect(articleIssue({ body: [] })).toEqual(["Article 1. Provide a rich-text body or plain bodyText."]);
+    const keywordsArray = ["Article 1. Use an array of up to 20 keyword strings for keywords."];
+    expect(articleIssue({ keywords: "vpn" })).toEqual(keywordsArray);
+    expect(articleIssue({ keywords: [5] })).toEqual(keywordsArray);
+    expect(articleIssue({ keywords: Array.from({ length: 21 }, (_, index) => `k${index}`) })).toEqual(keywordsArray);
+    expect(articleIssue({ keywords: ["a".repeat(41)] }))
+      .toEqual([`Article 1. Keep each keyword to 40 characters or fewer. Shorten “${"a".repeat(41)}”.`]);
+    expect(issues(transfer({ articles: [{ ...article, keywords: ["vpn", "remote access"] }] }))).toEqual([]);
   });
 
   it("reports the article validation messages", () => {

@@ -84,11 +84,12 @@ async function unchangedArticles(client: PoolClient, articles: Article[]) {
     `SELECT a.slug
      FROM jsonb_to_recordset($1::jsonb) AS incoming(
        slug text, title text, summary text, "topicSlug" text, "additionalTopicSlugs" text[],
-       body jsonb, "bodyText" text, published boolean
+       body jsonb, "bodyText" text, published boolean, keywords text[]
      )
      JOIN articles a ON a.slug = incoming.slug
      WHERE a.title = incoming.title AND a.summary = incoming.summary AND a.topic_slug = incoming."topicSlug"
        AND a.body = incoming.body AND a.body_text = incoming."bodyText" AND a.published = incoming.published
+       AND a.keywords = incoming.keywords
        AND ARRAY(SELECT topic_slug FROM article_topic_memberships WHERE article_slug = a.slug ORDER BY topic_slug)
          = ARRAY(SELECT DISTINCT topic_slug
                  FROM unnest(array_prepend(incoming."topicSlug", incoming."additionalTopicSlugs")) AS chosen(topic_slug)
@@ -389,12 +390,12 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
   await recordBaselines(client, articles.map(({ slug }) => slug));
   await client.query(
     `INSERT INTO articles AS current_article (
-       slug, title, summary, topic_slug, body, body_text, published, updated, author_id, last_editor_id, published_at
+       slug, title, summary, topic_slug, body, body_text, keywords, published, updated, author_id, last_editor_id, published_at
      )
-     SELECT slug, title, summary, "topicSlug", body, "bodyText", published,
+     SELECT slug, title, summary, "topicSlug", body, "bodyText", keywords, published,
             statement_timestamp(), $2::uuid, $2::uuid, CASE WHEN published THEN statement_timestamp() END
      FROM jsonb_to_recordset($1::jsonb) AS incoming(
-       slug text, title text, summary text, "topicSlug" text, body jsonb, "bodyText" text, published boolean
+       slug text, title text, summary text, "topicSlug" text, body jsonb, "bodyText" text, keywords text[], published boolean
      )
      ON CONFLICT (slug) DO UPDATE SET
        title = excluded.title,
@@ -402,6 +403,7 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
        topic_slug = excluded.topic_slug,
        body = excluded.body,
        body_text = excluded.body_text,
+       keywords = excluded.keywords,
        published = excluded.published,
        updated = GREATEST(excluded.updated, current_article.updated + interval '1 microsecond'),
        last_editor_id = excluded.last_editor_id,
@@ -432,9 +434,9 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
   // Record the imported canonical snapshot and keep any separate working draft.
   await client.query(
     `INSERT INTO article_revisions (
-       article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, published, kind, editor_id
+       article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, published, kind, editor_id
      )
-     SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug, incoming."topicSlugs", a.body, a.body_text, a.published,
+     SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug, incoming."topicSlugs", a.body, a.body_text, a.keywords, a.published,
             CASE WHEN a.published THEN 'published' ELSE 'draft' END, $2::uuid
      FROM articles a
      JOIN jsonb_to_recordset($1::jsonb) AS incoming(slug text, "topicSlugs" text[]) ON incoming.slug = a.slug`,

@@ -57,9 +57,17 @@ CREATE INDEX IF NOT EXISTS topics_parent_order
 
 -- Articles -----------------------------------------------------------------------------------------
 
+-- An article's search keywords as one text for its search vector. array_to_string is only STABLE,
+-- because some element types print differently with different settings, and a generated column
+-- needs an IMMUTABLE expression. Text elements always print the same, so this wrapper is immutable.
+CREATE OR REPLACE FUNCTION article_keywords_text(keywords text[]) RETURNS text
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    RETURN array_to_string(keywords, ' ');
+
 -- topic_slug is the primary topic; article_topics holds every topic an article is listed under.
 -- body is the Tiptap document that pages and the editor show, and body_text its plain-text copy
--- for search.
+-- for search. keywords are extra search terms editors add, which readers never see; search weighs
+-- them like the title, since an editor adds one to say "this is the guide for that word".
 CREATE TABLE IF NOT EXISTS articles (
     slug text PRIMARY KEY,
     title text NOT NULL,
@@ -71,6 +79,7 @@ CREATE TABLE IF NOT EXISTS articles (
     updated timestamptz NOT NULL,
     search_document tsvector GENERATED ALWAYS AS (
         setweight(to_tsvector('english', title), 'A') ||
+        setweight(to_tsvector('english', article_keywords_text(keywords)), 'A') ||
         setweight(to_tsvector('english', summary), 'B') ||
         setweight(to_tsvector('english', body_text), 'C')
     ) STORED,
@@ -94,7 +103,8 @@ CREATE TABLE IF NOT EXISTS articles (
         (deleted_at IS NULL AND deleted_by IS NULL AND was_published IS NULL)
         OR (deleted_at IS NOT NULL AND was_published IS NOT NULL)
     ),
-    CONSTRAINT articles_trash_not_published CHECK (deleted_at IS NULL OR NOT published)
+    CONSTRAINT articles_trash_not_published CHECK (deleted_at IS NULL OR NOT published),
+    keywords text[] NOT NULL DEFAULT '{}'
 );
 
 CREATE INDEX IF NOT EXISTS article_search
@@ -149,7 +159,8 @@ CREATE TABLE IF NOT EXISTS article_working_drafts (
     -- Who started the working draft, while nobody else has saved it; NULL once someone else does.
     -- Student workers may discard only working drafts that are theirs alone, and a save by
     -- somebody else can't make a draft theirs.
-    sole_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL
+    sole_editor_id uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+    keywords text[] NOT NULL DEFAULT '{}'
 );
 
 CREATE INDEX IF NOT EXISTS article_working_drafts_image_sources
@@ -189,7 +200,8 @@ CREATE TABLE IF NOT EXISTS article_revisions (
     -- Only draft saves set it, so publishes, restores and imported history are never merged into.
     mergeable boolean NOT NULL DEFAULT false,
     -- When a merged revision got its first save, so merging stops after a bounded span.
-    merged_since timestamptz
+    merged_since timestamptz,
+    keywords text[] NOT NULL DEFAULT '{}'
 );
 
 CREATE INDEX IF NOT EXISTS article_revisions_history
@@ -237,6 +249,30 @@ CREATE TABLE IF NOT EXISTS search_no_result_clients (
     query text NOT NULL CHECK (char_length(query) BETWEEN 2 AND 64),
     PRIMARY KEY (query_date, client_hash, query)
 );
+
+-- Groups of words search treats as the same, such as "wifi" and "wireless". A search with few
+-- results that contains a term of a group also searches for the group's other terms. Terms are
+-- stored as the app normalizes them (lib/search-synonyms.ts). Administrators manage them on the
+-- Search synonyms page. The groups the app used to have built in are added only when the table is
+-- created, so a group an administrator deletes doesn't come back when this file runs again.
+DO $synonyms$
+BEGIN
+    IF to_regclass('search_synonym_groups') IS NULL THEN
+        CREATE TABLE search_synonym_groups (
+            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            terms text[] NOT NULL CHECK (cardinality(terms) BETWEEN 2 AND 10),
+            created_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+            updated_by uuid REFERENCES admin_accounts(id) ON DELETE SET NULL,
+            created_at timestamptz NOT NULL DEFAULT statement_timestamp(),
+            updated_at timestamptz NOT NULL DEFAULT statement_timestamp()
+        );
+        INSERT INTO search_synonym_groups (terms) VALUES
+            (ARRAY['mfa', '2fa', 'authenticator', 'multifactor', 'twofactor',
+                   'multi factor authentication', 'two factor authentication']),
+            (ARRAY['wifi', 'wi-fi', 'wireless', 'wi fi']);
+    END IF;
+END;
+$synonyms$;
 
 -- Article feedback ---------------------------------------------------------------------------------
 
@@ -306,7 +342,7 @@ CREATE TABLE IF NOT EXISTS audit_events (
     actor_role text CHECK (actor_role IN ('admin', 'editor', 'student_worker')),
     action text NOT NULL CHECK (action ~ '^[a-z_]+\.[a-z_]+$' AND char_length(action) <= 64),
     entity_type text NOT NULL
-        CHECK (entity_type IN ('article', 'topic', 'alert', 'account', 'content', 'image', 'system')),
+        CHECK (entity_type IN ('article', 'topic', 'alert', 'account', 'content', 'image', 'system', 'synonym')),
     entity_id text,
     entity_label text,
     details jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(details) = 'object'),

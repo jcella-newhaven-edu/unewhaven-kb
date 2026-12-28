@@ -15,7 +15,7 @@ import { isAwaitingReview } from "@/lib/admin/review-request";
 import { canPublish, type AdminRole } from "@/lib/admin/roles";
 import { articleTableExtensions } from "./editor-extensions";
 import { slugFromTitle } from "@/lib/admin/slug";
-import { validHref } from "@/lib/admin/validation";
+import { articleKeywordMaxLength, articleKeywordsMax, splitArticleKeywords, validHref } from "@/lib/admin/validation";
 import { shortDate } from "@/lib/date-format";
 import SiteTime from "../site-time";
 import { LastReviewedDetail } from "../last-reviewed";
@@ -48,7 +48,7 @@ import { ReviewRequestBanner } from "./review-request";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "../unsaved-changes";
 
-type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body">;
+type EditableArticle = Pick<AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "keywords">;
 type ExistingArticle = EditableArticle & Pick<AdminArticle, "published" | "workingDraft" | "ownerId" | "reviewDueOn" | "reviewToken"> &
   Partial<Pick<AdminArticle, "reviewRequest" | "workingDraftMine" | "lastReviewedAt" | "lastReviewerName">>;
 
@@ -168,6 +168,9 @@ export default function AdminArticleForm({
   const [topic, setTopic] = useState(editable?.topicSlug ?? "");
   const [initialExtraTopics] = useState(() => editable?.topicSlugs?.filter((slug) => slug !== editable.topicSlug) ?? []);
   const [extraTopics, setExtraTopics] = useState(initialExtraTopics);
+  const savedKeywords = editable?.keywords ?? [];
+  const [keywordsText, setKeywordsText] = useState(() => savedKeywords.join(", "));
+  const keywords = splitArticleKeywords(keywordsText);
   const savedOwnerId = article?.ownerId ?? "";
   const savedReviewDueOn = article?.reviewDueOn ?? "";
   // A new article has no review history to show.
@@ -312,6 +315,7 @@ export default function AdminArticleForm({
     || topic !== (editable?.topicSlug ?? "")
     || slug !== (editable?.slug ?? "")
     || reviewChanged
+    || keywords.join("\0") !== savedKeywords.join("\0")
     || extraTopics.length !== initialExtraTopics.length
     || extraTopics.some((candidate) => !initialExtraTopics.includes(candidate));
 
@@ -340,6 +344,7 @@ export default function AdminArticleForm({
     slug: slug === article?.slug ? slug : slug.trim(),
     topicSlug: topic,
     topicSlugs: [topic, ...extraTopics],
+    keywords,
   };
 
   return (
@@ -587,6 +592,25 @@ export default function AdminArticleForm({
                 {live && " Publishing a new slug redirects the current public URL."}
               </Description>
               {errors.slug && <FieldError>{errors.slug}</FieldError>}
+            </TextField>
+
+            {/* A text area, so Enter adds a line, which also separates keywords, instead of
+                saving the draft. */}
+            <TextField
+              className={styles.field}
+              name="keywords"
+              value={keywordsText}
+              onChange={setKeywordsText}
+              isInvalid={!!errors.keywords}
+            >
+              <Label>Search keywords</Label>
+              <AutoGrowTextArea fullWidth maxLength={2000} autoCapitalize="none" className="min-h-12" />
+              <Description className={fieldHint}>
+                Other words people search for that the title doesn’t use, such as a product name, separated by commas.
+                Search finds the article by them. Not shown to readers. Up to {articleKeywordsMax}, each up
+                to {articleKeywordMaxLength} characters ({keywords.length} of {articleKeywordsMax}).
+              </Description>
+              {errors.keywords && <FieldError>{errors.keywords}</FieldError>}
             </TextField>
           </div>
           <section className="grid min-w-0 gap-3 rounded-[.875rem] border border-kb-line bg-kb-panel p-4.5" aria-labelledby={reviewId}>

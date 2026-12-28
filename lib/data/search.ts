@@ -1,7 +1,11 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { queryRows } from "@/lib/postgres";
 import { getRecentArticles, type Article } from "@/lib/data/articles";
+import { getSearchSynonymGroups } from "@/lib/data/search-synonyms";
 import { getAllTopics } from "@/lib/data/topics";
+import { synonymQuery, synonymSearchTerms } from "@/lib/search-synonyms";
+import { throttledLog } from "@/lib/throttled-log";
 
 export type SearchResult = {
   slug: string;
@@ -18,16 +22,20 @@ const fields = 'slug, title, summary, topic_slug AS "topicSlug"';
 type Hit = Pick<Article, "slug" | "title" | "summary" | "topicSlug">;
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const synonymGroups = [
-  { keywords: ["mfa", "2fa", "authenticator", "multifactor", "twofactor"], terms: 'mfa OR 2fa OR authenticator OR multifactor OR "multi factor authentication" OR "two factor authentication"' },
-  { keywords: ["wifi", "wireless"], terms: 'wifi OR wi-fi OR wireless OR "wi fi"' },
-];
 
-function synonymTerms(words: string[]) {
-  const keys = new Set(words.map((word) => word.normalize("NFKC").toLowerCase()
-    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/\p{Dash_Punctuation}/gu, "")));
-  return synonymGroups.filter(({ keywords }) => keywords.some((keyword) => keys.has(keyword)))
-    .map(({ terms }) => terms).join(" OR ");
+/**
+ * The query for the synonym groups the search's words are in, or "" if there are none. Groups are
+ * managed on the admin Search synonyms page. If they can't be read, the search goes on without
+ * them: the results it already has are still worth showing.
+ */
+async function synonymTerms(words: string[]) {
+  try {
+    return synonymQuery(synonymSearchTerms(words, await getSearchSynonymGroups()));
+  } catch (error) {
+    unstable_rethrow(error);
+    throttledLog("error", "Search synonyms could not be loaded.", { error });
+    return "";
+  }
 }
 
 function textSearch(query: string, limit: number, excludeSlugs: string[] = []) {
@@ -48,13 +56,17 @@ export function normalizeSearchQuery(rawQuery: string): string {
 
 /**
  * Published articles matching a search, best first. Two searches are combined:
- *  1. Full-text search across the title, summary and body, with title matches weighted highest.
+ *  1. Full-text search across the title, search keywords, summary and body, with title and keyword
+ *     matches weighted highest.
  *  2. Word prefixes in the title or summary, so half-typed words match while typing:
  *     "reset pass" finds "Reset your password".
  *
+ * When those find fewer than `limit`, the words' synonym groups are searched for the rest.
+ *
  * Not cached: each query anyone types would get its own entry in the in-memory cache and push
- * out article and topic data. The search dialog's requests (/api/search) and the results page
- * (/search) are rate-limited at the reverse proxy.
+ * out article and topic data. The topic list and the synonym groups it reads are cached. The
+ * search dialog's requests (/api/search) and the results page (/search) are rate-limited at the
+ * reverse proxy.
  */
 export async function searchArticles(rawQuery: string, limit = 8): Promise<SearchResult[]> {
   const query = normalizeSearchQuery(rawQuery).replace(/[“”＂]/g, '"');
@@ -80,7 +92,7 @@ export async function searchArticles(rawQuery: string, limit = 8): Promise<Searc
   // Whole-word matches first (they're ranked), then prefix matches not already included.
   const seen = new Set<string>();
   const merged = [...textHits, ...prefixHits].filter((a) => !seen.has(a.slug) && seen.add(a.slug)).slice(0, limit);
-  const synonyms = !advanced && merged.length < limit ? synonymTerms(words) : "";
+  const synonyms = !advanced && merged.length < limit ? await synonymTerms(words) : "";
   if (synonyms) merged.push(...await textSearch(synonyms, limit - merged.length, [...seen]));
 
   const topicTitle = new Map(topics.map((t) => [t.slug, t.title]));

@@ -71,21 +71,29 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
 
 // Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
 // a database as it was before those migrations, which the migrations must bring back exactly.
-const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit_events", "article_review_requests"];
+const tablesAddedByMigrations = ["article_feedback_daily", "site_alerts", "audit_events", "article_review_requests", "search_synonym_groups"];
 // Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
 // drops its constraints and indexes too.
 const columnsAddedByMigrations = {
-  articles: ["deleted_at", "deleted_by", "was_published"],
+  articles: ["deleted_at", "deleted_by", "was_published", "keywords"],
   article_images: ["byte_size", "sha256", "width", "height"],
-  article_working_drafts: ["sole_editor_id"],
+  article_working_drafts: ["sole_editor_id", "keywords"],
+  article_revisions: ["keywords"],
 };
+
+// The search vector before 020, without the keywords.
+const searchDocumentBefore020 = `setweight(to_tsvector('english', title), 'A') ||
+  setweight(to_tsvector('english', summary), 'B') || setweight(to_tsvector('english', body_text), 'C')`;
 
 /** Takes a fresh schema back to before the migrations, so they can be applied to it. */
 async function dropMigratedObjects(client: Client) {
   await client.query(`DROP TABLE ${tablesAddedByMigrations.join(", ")}`);
+  // Before 020, the search vector had no keywords, so they and their function can go.
+  await client.query(`ALTER TABLE articles ALTER COLUMN search_document SET EXPRESSION AS (${searchDocumentBefore020})`);
   for (const [table, columns] of Object.entries(columnsAddedByMigrations)) {
     await client.query(`ALTER TABLE ${table} ${columns.map((column) => `DROP COLUMN ${column}`).join(", ")}`);
   }
+  await client.query("DROP FUNCTION article_keywords_text(text[])");
   // Before 018, every image's bytes were in the row.
   await client.query("ALTER TABLE article_images ALTER COLUMN content SET NOT NULL");
   // Before 019, there were two roles.
@@ -123,7 +131,9 @@ describe("db/schema.sql and migrations", () => {
                 to_regclass('public.audit_events_actor')::text AS "auditActor",
                 to_regclass('public.audit_events_slug_changes')::text AS "auditSlugChanges",
                 to_regclass('public.articles_trash')::text AS "articlesTrash",
-                to_regclass('public.article_review_requests')::text AS "reviewRequests"`,
+                to_regclass('public.article_review_requests')::text AS "reviewRequests",
+                to_regclass('public.search_synonym_groups')::text AS synonyms,
+                to_regclass('public.article_search')::text AS "searchIndex"`,
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
@@ -139,7 +149,15 @@ describe("db/schema.sql and migrations", () => {
         auditSlugChanges: "audit_events_slug_changes",
         articlesTrash: "articles_trash",
         reviewRequests: "article_review_requests",
+        synonyms: "search_synonym_groups",
+        searchIndex: "article_search",
       });
+      // The built-in synonym groups are added once, by whichever of db/schema.sql and 020 runs first.
+      const { rows: synonymGroups } = await client.query("SELECT terms FROM search_synonym_groups ORDER BY id");
+      expect(synonymGroups).toEqual([
+        { terms: ["mfa", "2fa", "authenticator", "multifactor", "twofactor", "multi factor authentication", "two factor authentication"] },
+        { terms: ["wifi", "wi-fi", "wireless", "wi fi"] },
+      ]);
 
       // Student workers are a role, and a returned request has both its time and its note.
       const account = (role: string) => client.query(
@@ -196,6 +214,7 @@ describe("db/schema.sql and migrations", () => {
         "INSERT INTO audit_events (action, entity_type, details) VALUES ($1, $2, $3::jsonb)", [action, entityType, details],
       );
       await audit("article.published");
+      await audit("synonym.created", "synonym");
       await expect(audit("Article.Published")).rejects.toThrow(/audit_events_action_check/);
       await expect(audit("published")).rejects.toThrow(/audit_events_action_check/);
       await expect(audit("article.published", "page")).rejects.toThrow(/audit_events_entity_type_check/);
@@ -291,6 +310,51 @@ describe("db/schema.sql and migrations", () => {
     expect(actual).toEqual(expected);
   });
 
+  it("add keywords to a database with articles, rebuilding its search vector and index, and add the synonym groups once", async () => {
+    const upgraded = await freshDatabase([schemaFile]);
+    await withClient(upgraded, async (client) => {
+      await dropMigratedObjects(client);
+      for (const file of migrationFiles.filter((name) => !name.endsWith("020-article-keywords.sql"))) await applySqlFile(client, file);
+      await applySqlFile(client, seedFile);
+      await client.query("UPDATE articles SET published = true WHERE slug = $1", [sampleSlug]);
+      const migration = migrationFiles.find((file) => file.endsWith("020-article-keywords.sql"))!;
+      await applySqlFile(client, migration);
+
+      // Existing rows get no keywords and are still found as before.
+      const { rows: [article] } = await client.query(
+        "SELECT keywords, search_document @@ websearch_to_tsquery('english', 'password') AS found FROM articles WHERE slug = $1",
+        [sampleSlug],
+      );
+      expect(article).toEqual({ keywords: [], found: true });
+      const { rows: indexes } = await client.query(
+        "SELECT indexdef FROM pg_indexes WHERE indexname = 'article_search'",
+      );
+      expect(indexes).toEqual([{ indexdef: expect.stringMatching(/USING gin \(search_document\) WHERE published/) }]);
+
+      // A keyword makes the article findable by it, at the title's weight.
+      const term = "zqkeywordonly";
+      await client.query("UPDATE articles SET keywords = ARRAY[$2] WHERE slug = $1", [sampleSlug, term]);
+      const { rows: [match] } = await client.query(
+        `SELECT search_document @@ websearch_to_tsquery('english', $2) AS found,
+                ts_filter(search_document, '{a}') @@ websearch_to_tsquery('english', $2) AS weighted
+         FROM articles WHERE slug = $1`,
+        [sampleSlug, term],
+      );
+      expect(match).toEqual({ found: true, weighted: true });
+
+      // Running it again leaves the rewritten rows and an administrator's synonym changes alone.
+      await client.query("DELETE FROM search_synonym_groups WHERE 'wifi' = ANY(terms)");
+      const { rows: [before] } = await client.query("SELECT xmin::text FROM articles WHERE slug = $1", [sampleSlug]);
+      await applySqlFile(client, migration);
+      const { rows: [after] } = await client.query("SELECT xmin::text FROM articles WHERE slug = $1", [sampleSlug]);
+      expect(after).toEqual(before);
+      const { rows: groups } = await client.query("SELECT terms FROM search_synonym_groups ORDER BY id");
+      expect(groups).toEqual([
+        { terms: ["mfa", "2fa", "authenticator", "multifactor", "twofactor", "multi factor authentication", "two factor authentication"] },
+      ]);
+    });
+  });
+
   it("can run again without changing the schema or existing content", async () => {
     const url = await freshDatabase([schemaFile, ...migrationFiles, seedFile]);
     await withClient(url, async (client) => {
@@ -340,6 +404,13 @@ describe("db/schema.sql and migrations", () => {
          VALUES ('Pat Editor', 'editor', 'article.draft_saved', 'article', $1, 'A retitled draft', '{"changed": ["title"]}')`,
         [sampleSlug],
       );
+      // Keywords, and synonym groups as an administrator left them: one built-in group deleted, the
+      // other changed, and one added. Running the files again mustn't bring the deleted one back.
+      await client.query("UPDATE articles SET keywords = ARRAY['GlobalProtect', 'remote access'] WHERE slug = $1", [sampleSlug]);
+      await client.query("UPDATE article_working_drafts SET keywords = ARRAY['GlobalProtect'] WHERE article_slug = $1", [sampleSlug]);
+      await client.query("DELETE FROM search_synonym_groups WHERE 'mfa' = ANY(terms)");
+      await client.query("UPDATE search_synonym_groups SET terms = terms || 'wlan'::text WHERE 'wifi' = ANY(terms)");
+      await client.query("INSERT INTO search_synonym_groups (terms) VALUES (ARRAY['printer', 'printing'])");
 
       const content = async () => {
         const rows = async (table: string, order: string) =>
@@ -354,6 +425,7 @@ describe("db/schema.sql and migrations", () => {
           topics: await rows("topics", "slug"),
           audit: await rows("audit_events", "id"),
           reviewRequests: await rows("article_review_requests", "article_slug"),
+          synonyms: await rows("search_synonym_groups", "id"),
         };
       };
       const before = { schema: await schemaSnapshot(client), content: await content() };
@@ -365,6 +437,7 @@ describe("db/schema.sql and migrations", () => {
       expect(before.content.topics).toHaveLength(2);
       expect(before.content.audit).toHaveLength(1);
       expect(before.content.reviewRequests).toHaveLength(1);
+      expect(before.content.synonyms).toHaveLength(2);
 
       for (const file of [schemaFile, ...migrationFiles]) await applySqlFile(client, file);
       expect({ schema: await schemaSnapshot(client), content: await content() }).toEqual(before);

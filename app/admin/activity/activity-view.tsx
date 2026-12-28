@@ -17,6 +17,7 @@ const entityNames: Record<string, string> = {
   topic: "topic",
   alert: "alert",
   account: "user",
+  synonym: "synonym group",
 };
 
 const input = "min-h-10 min-w-0 w-full rounded-lg border border-kb-line bg-kb-panel px-3 py-2 text-sm text-kb-heading focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";

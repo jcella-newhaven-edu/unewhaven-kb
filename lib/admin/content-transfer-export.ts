@@ -37,7 +37,7 @@ const topicFields = `t.slug, t.title, t.description, t.sort_order AS "sortOrder"
 const articleFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug",
   ARRAY(SELECT m.topic_slug FROM article_topics m
     WHERE m.article_slug = a.slug AND m.topic_slug <> a.topic_slug ORDER BY m.topic_slug) AS "additionalTopicSlugs",
-  a.published, a.body`;
+  a.published, a.body, a.keywords`;
 
 async function readBoundedRows<Row extends QueryResultRow>(
   client: PoolClient,

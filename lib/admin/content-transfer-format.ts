@@ -13,11 +13,11 @@ import {
   type TransferRedirect,
   type TransferTopic,
 } from "./content-transfer-types";
-import { isArticleSlug, isRecord, validateArticle } from "./validation";
+import { articleKeywordsMax, isArticleSlug, isRecord, validateArticle } from "./validation";
 
 export type ValidatedTransfer = {
   topics: TransferTopic[];
-  articles: (TransferArticle & { bodyText: string })[];
+  articles: (TransferArticle & { bodyText: string; keywords: string[] })[];
   images: { id: string; contentType: string; content: Buffer }[];
   redirects: TransferRedirect[];
 };
@@ -68,7 +68,7 @@ export function paragraphsFromText(value: string): JSONContent {
 
 function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | string {
   if (!isRecord(value)) return "Expected an article object.";
-  const { slug, title, summary = "", topicSlug, additionalTopicSlugs = [], published = false, body, bodyText } = value;
+  const { slug, title, summary = "", topicSlug, additionalTopicSlugs = [], published = false, body, bodyText, keywords = [] } = value;
   if (!validTransferSlug(slug)) return slugError;
   if (typeof title !== "string") return "Enter a title.";
   if (typeof summary !== "string") return "Enter a text summary.";
@@ -77,6 +77,9 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
     return "Use an array of up to 99 valid additional topic slugs.";
   }
   if (typeof published !== "boolean") return "Use true or false for published.";
+  if (!Array.isArray(keywords) || keywords.length > articleKeywordsMax || !keywords.every((keyword) => typeof keyword === "string")) {
+    return `Use an array of up to ${articleKeywordsMax} keyword strings for keywords.`;
+  }
   if (body === undefined ? !textField(bodyText, 200_000) : !isRecord(body)) {
     return "Provide a rich-text body or plain bodyText.";
   }
@@ -88,6 +91,8 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
   article.set("topicSlug", topicSlug);
   for (const additionalSlug of additionalTopicSlugs) article.append("additionalTopicSlug", additionalSlug);
   article.set("published", String(published));
+  // Checked as the editor checks them, so an import can't store keywords a save would refuse.
+  article.set("keywords", keywords.join(", "));
 
   try {
     const document = body === undefined && typeof bodyText === "string" ? paragraphsFromText(bodyText) : body;
@@ -108,6 +113,7 @@ function parseArticle(value: unknown): ValidatedTransfer["articles"][number] | s
     additionalTopicSlugs: checked.data.topicSlugs.slice(1),
     published,
     ...checked.data.content,
+    keywords: checked.data.keywords ?? [],
   };
 }
 

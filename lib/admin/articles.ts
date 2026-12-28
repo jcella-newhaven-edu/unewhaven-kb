@@ -35,10 +35,13 @@ export type AdminArticle = Article & {
   workingDraftMine: boolean;
   workingDraft: WorkingDraft | null;
   reviewRequest: ReviewRequest | null;
+  /** Search keywords, which readers never see. */
+  keywords: string[];
 };
 
 type WorkingDraft = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "body" | "bodyText" | "updated"> & {
   updatedToken: string;
+  keywords: string[];
 };
 export type AdminArticleSummary = Omit<AdminArticle, "body" | "bodyText" | "workingDraft">;
 
@@ -59,6 +62,7 @@ export type ArticleOwner = { id: string; name: string };
 // Body text is left out of the list; the history panel fetches it when a revision is opened.
 export type ArticleRevision = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "published"> & {
   id: string;
+  keywords: string[];
   kind: "baseline" | "draft" | "published" | "restored";
   createdAt: Date;
   editorName: string | null;
@@ -73,6 +77,7 @@ const fields = `
   a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", COALESCE(t.title, a.topic_slug) AS "topicTitle",
   assigned.slugs AS "topicSlugs", assigned.topics, creator.display_name AS "authorName",
   creator.id AS "authorId", editor.display_name AS "lastEditorName", editor.id AS "lastEditorId", a.published_at AS "publishedAt", a.published, a.updated,
+  a.keywords,
   to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
   owner.id AS "ownerId", owner.display_name AS "ownerName", a.owner_id IS NOT NULL AS "ownerAssigned",
   to_char(a.review_due_on, 'YYYY-MM-DD') AS "reviewDueOn",
@@ -179,7 +184,7 @@ export async function getAdminArticle(slug: string): Promise<AdminArticle | Tras
             CASE WHEN draft.article_slug IS NOT NULL THEN jsonb_build_object(
               'slug', draft.slug, 'title', draft.title, 'summary', draft.summary,
               'topicSlug', draft.topic_slug, 'topicSlugs', draft.topic_slugs,
-              'body', draft.body, 'bodyText', draft.body_text, 'updatedToken', ${draftToken}
+              'body', draft.body, 'bodyText', draft.body_text, 'keywords', draft.keywords, 'updatedToken', ${draftToken}
             ) END AS "workingDraft"
      ${from} WHERE a.slug = $2 AND a.deleted_at IS NULL`,
     [session.id, slug],
@@ -219,7 +224,7 @@ export async function listArticleRevisions(slug: string): Promise<{ revisions: A
   // Read one extra row to tell whether older revisions exist.
   const rows = await queryRows<ArticleRevision>(
     `SELECT r.id::text, r.slug, r.title, r.summary, r.topic_slug AS "topicSlug", r.topic_slugs AS "topicSlugs",
-            r.published, r.kind, r.created_at AS "createdAt",
+            r.keywords, r.published, r.kind, r.created_at AS "createdAt",
             editor.display_name AS "editorName",
             r.body IS DISTINCT FROM COALESCE(draft.body, a.body) AS "bodyChanged",
             r.body_text IS DISTINCT FROM COALESCE(draft.body_text, a.body_text) AS "bodyTextChanged"

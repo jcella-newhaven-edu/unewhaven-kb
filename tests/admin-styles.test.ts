@@ -37,12 +37,15 @@ describe("admin form and table styles", () => {
   });
 
   it("puts every table's row buttons in the shared actions row", () => {
-    // Each admin table's actions cell, such as the Dashboard's, Topics', Service alerts' and Trash's.
+    // Each admin table's actions cell, such as the Dashboard's, Topics', Service alerts' and Trash's,
+    // and the links in Search insights' rows.
     const files = readdirSync(new URL("../app/admin/", import.meta.url), { recursive: true, encoding: "utf8" })
       .filter((file) => file.endsWith(".tsx"))
       .map((file) => [file, readFileSync(new URL(`../app/admin/${file}`, import.meta.url), "utf8")] as const)
       .filter(([, source]) => source.includes("className={adminTable.actions}"));
-    expect(files.map(([file]) => file).sort()).toEqual(["alerts/page.tsx", "page.tsx", "topics/page.tsx", "trash/trash-view.tsx"]);
+    expect(files.map(([file]) => file).sort()).toEqual([
+      "alerts/page.tsx", "page.tsx", "search-insights/page.tsx", "search-synonyms/page.tsx", "topics/page.tsx", "trash/trash-view.tsx",
+    ]);
     for (const [file, source] of files) {
       const cells = [...source.matchAll(/className=\{adminTable\.actions\}>\s*\n\s*(<[^\n]*)/g)];
       expect(cells.length, file).toBeGreaterThan(0);

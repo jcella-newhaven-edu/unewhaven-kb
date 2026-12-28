@@ -14,6 +14,7 @@ type ArticleDetails = {
   slug: string;
   topicSlug: string;
   topicSlugs: string[];
+  keywords: string[];
 };
 
 function PublicationComparison({ current, live, topicOptions }: {
@@ -37,6 +38,12 @@ function PublicationComparison({ current, live, topicOptions }: {
       before: liveAdditional.map(labelForTopic).join(" · "),
       after: currentAdditional.map(labelForTopic).join(" · "),
       changed: liveAdditional.join("\0") !== currentAdditional.join("\0"),
+    },
+    // Readers never see the keywords, but publishing changes what search finds the article by.
+    {
+      label: "Search keywords (not shown to readers)",
+      before: live?.keywords.join(", "),
+      after: current.keywords.join(", "),
     },
   ].filter(({ before, after, changed }) => !live || (changed ?? (before !== after)));
 
@@ -63,7 +70,7 @@ function PublicationComparison({ current, live, topicOptions }: {
             </div>
           ))}
         </dl>
-      ) : <p className="text-sm text-kb-muted">The title, summary, URL, and topics match the live version.</p>}
+      ) : <p className="text-sm text-kb-muted">The title, summary, URL, topics, and search keywords match the live version.</p>}
     </section>
   );
 }

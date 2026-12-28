@@ -215,6 +215,21 @@ describe("describeAuditEvent", () => {
       .toBe("Role of “Sam Student” changed from Student worker to Editor");
   });
 
+  it("describes search synonym changes and keyword changes", () => {
+    const label = "wifi, wireless";
+    expect(describe_("synonym.created", { terms: ["wifi", "wireless"] }, label)).toEqual({
+      summary: "Added search synonyms “wifi, wireless”",
+      detail: "Searches with few results for one of these terms also find the others.",
+    });
+    expect(describe_("synonym.updated", { changed: ["terms"], terms: { from: ["wifi", "wireless"], to: ["wifi", "wireless", "wlan"] } }, label))
+      .toEqual({ summary: "Changed search synonyms “wifi, wireless”", detail: "Changed terms from wifi, wireless to wifi, wireless, wlan." });
+    expect(describe_("synonym.updated", { changed: [] }, label).detail).toBe("Saved with no changes.");
+    expect(describe_("synonym.deleted", { terms: ["wifi", "wireless"] }, label))
+      .toEqual({ summary: "Deleted search synonyms “wifi, wireless”", detail: null });
+    expect(describe_("article.draft_saved", { changed: ["keywords"], keywords: { from: [], to: ["Duo", "2FA"] } }).detail)
+      .toBe("Changed search keywords from none to Duo, 2FA.");
+  });
+
   it("describes article changes in plain English", () => {
     expect(describe_("article.published", { changed: [] })).toEqual({ summary: "Published “VPN setup”", detail: null });
     expect(describe_("article.published", { firstPublish: true, changed: ["content"] }))
@@ -359,7 +374,7 @@ describe("articleChanges", () => {
   const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
   const article = {
     slug: "vpn", title: "VPN", summary: "Off campus", topicSlug: "it", topicSlugs: ["it", "remote", "network"],
-    body: paragraph("Steps"), bodyText: "Steps",
+    body: paragraph("Steps"), bodyText: "Steps", keywords: [] as string[],
   };
 
   it("lists the primary topic first and the others in order", () => {
@@ -382,5 +397,9 @@ describe("articleChanges", () => {
     expect(articleChanges(article, { ...article, slug: "other", topicSlug: "remote" })).toEqual({ changed: [] });
     // A body change that leaves the text alone, such as new alt text, still counts.
     expect(articleChanges(article, { ...article, body: { ...paragraph("Steps"), attrs: { x: 1 } } }).changed).toEqual(["content"]);
+    // Keywords are short and never shown to readers, so they are copied like the title.
+    expect(articleChanges(article, { ...article, keywords: ["GlobalProtect"] })).toEqual({
+      changed: ["keywords"], keywords: { from: [], to: ["GlobalProtect"] },
+    });
   });
 });

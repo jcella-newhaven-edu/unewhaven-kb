@@ -12,6 +12,8 @@ import { listTrashedArticles } from "@/lib/admin/trash";
 import { listManagedUsers } from "@/lib/admin/users";
 import { listActivity } from "@/lib/data/audit-log";
 import { listSearchMisses } from "@/lib/data/search-insights";
+import { getSynonymGroup, listSynonymGroups } from "@/lib/data/search-synonyms";
+import { createSynonymGroup, deleteSynonymGroup, updateSynonymGroup } from "@/lib/admin/synonym-actions";
 import { listManagedSiteAlerts } from "@/lib/data/site-alerts";
 import { parseActivityFilters } from "@/lib/audit-events";
 import { queryRows, withTransaction } from "@/lib/postgres";
@@ -60,9 +62,44 @@ describe("a student worker", () => {
     ["activity", () => listActivity(parseActivityFilters({}))],
     ["search insights", () => listSearchMisses()],
     ["service alerts", () => listManagedSiteAlerts()],
+    ["search synonyms", () => listSynonymGroups()],
+    ["a search synonym group", () => getSynonymGroup("1")],
   ])("is sent back to the dashboard from %s", async (_name, load) => {
     await expect(load()).rejects.toThrow("redirected");
     expect(redirect).toHaveBeenCalledWith("/admin");
+    expect(queryRows).not.toHaveBeenCalled();
+  });
+});
+
+describe("search synonyms", () => {
+  const editor = { ...studentWorker, id: "e", displayName: "Pat Editor", role: "editor" } as const;
+  const terms = (fields: Record<string, string>) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    return form;
+  };
+
+  it.each([
+    ["createSynonymGroup", createSynonymGroup, terms({ terms: "wifi, wireless" })],
+    ["updateSynonymGroup", updateSynonymGroup, terms({ id: "1", updatedToken: "5", terms: "wifi, wireless" })],
+    ["deleteSynonymGroup", deleteSynonymGroup, terms({ id: "1" })],
+  ] as const)("can't be changed by editors or student workers: %s", async (_name, action, form) => {
+    for (const session of [editor, studentWorker]) {
+      vi.mocked(readAdminSession).mockResolvedValue(session);
+      expect(await action({}, form)).toEqual({ error: "Only administrators can manage search synonyms." });
+    }
+    vi.mocked(readAdminSession).mockResolvedValue(null);
+    expect(await action({}, form)).toEqual({
+      error: "Sign in with an administrator account to manage search synonyms.", signInRequired: true,
+    });
+    vi.mocked(readAdminSession).mockResolvedValue(undefined);
+    expect(await action({}, form)).toEqual({ error: "Your sign-in could not be checked. Try again." });
+    expect(withTransaction).not.toHaveBeenCalled();
+  });
+
+  it("aren't listed for editors either", async () => {
+    vi.mocked(getAdminSession).mockResolvedValue(editor);
+    await expect(listSynonymGroups()).rejects.toThrow("redirected");
     expect(queryRows).not.toHaveBeenCalled();
   });
 });

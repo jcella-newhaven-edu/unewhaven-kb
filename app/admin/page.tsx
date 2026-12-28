@@ -185,7 +185,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
           const reviewCount = owned.filter((article) => article.reviewDue).length;
           const entries = owned.filter((article) => (
             matchesStatus(article, current) && (!reviewDue || article.reviewDue)
-            && (!term || [article.title, article.summary, ...article.topics.map((topic) => topic.title)]
+            && (!term || [article.title, article.summary, ...article.topics.map((topic) => topic.title), ...article.keywords]
               .some((value) => value.toLowerCase().includes(term)))
           ));
           if (!isDefaultSort(sort)) {
@@ -267,7 +267,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                     <SearchField key={search} aria-label="Search articles" name="q" defaultValue={search} fullWidth>
                       <SearchField.Group>
                         <SearchField.SearchIcon />
-                        <SearchField.Input placeholder="Search title or topic" maxLength={120} />
+                        <SearchField.Input placeholder="Search title, topic or keyword" maxLength={120} />
                         <SearchField.ClearButton />
                       </SearchField.Group>
                     </SearchField>

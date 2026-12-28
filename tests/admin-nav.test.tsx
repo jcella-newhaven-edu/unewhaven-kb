@@ -62,7 +62,7 @@ describe("admin menu bar", () => {
   });
 
   it("shows the administrator-only sections, including Import / Export, to administrators only", () => {
-    const adminOnly = ["Import / Export", "Users", "Search insights", "Service alerts", "Activity", "Trash"];
+    const adminOnly = ["Import / Export", "Users", "Search insights", "Search synonyms", "Service alerts", "Activity", "Trash"];
     const { unmount } = render(<AdminHeader title="Articles" session={admin} />);
     for (const name of adminOnly) expect(within(bar()).getByRole("link", { name })).toBeTruthy();
     unmount();
