@@ -133,9 +133,11 @@ export function AdminHeader({
       {/* Below 42rem the links are one row that scrolls sideways instead of wrapping onto several
           rows. Each end fades out while links are hidden past it, and scroll padding keeps a link
           that gets keyboard focus clear of the fade. The name and Sign out get their own row
-          under it, so they never scroll out of sight. */}
-      <div className="mb-[clamp(1.25rem,3vw,2rem)] flex flex-wrap items-center justify-between gap-3 rounded-xl border border-kb-line bg-kb-panel px-3 py-[0.55rem] max-[42rem]:grid max-[42rem]:grid-cols-1 max-[42rem]:gap-0 max-[42rem]:p-0">
-        <AdminBar className="flex flex-wrap items-center gap-1.5 max-[42rem]:min-w-0 max-[42rem]:flex-nowrap max-[42rem]:gap-0.5 max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:px-2 max-[42rem]:py-1.5 max-[42rem]:scrollbar-thin max-[42rem]:scroll-px-12 max-[42rem]:[mask-image:linear-gradient(to_right,transparent,#000_var(--kb-fade-start,0px),#000_calc(100%-var(--kb-fade-end,0px)),transparent)] data-[before]:[--kb-fade-start:3rem] data-[more]:[--kb-fade-end:3rem]">
+          under it, so they never scroll out of sight. Wider than that, the links take the space the
+          name and Sign out leave and wrap within it, so an administrator's ten sections fill two
+          rows beside the account instead of pushing it onto a row of its own. */}
+      <div className="mb-[clamp(1.25rem,3vw,2rem)] flex items-center gap-3 rounded-xl border border-kb-line bg-kb-panel px-3 py-[0.55rem] max-[42rem]:grid max-[42rem]:grid-cols-1 max-[42rem]:gap-0 max-[42rem]:p-0">
+        <AdminBar className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 max-[42rem]:flex-nowrap max-[42rem]:gap-0.5 max-[42rem]:overflow-x-auto max-[42rem]:overscroll-x-contain max-[42rem]:px-2 max-[42rem]:py-1.5 max-[42rem]:scrollbar-thin max-[42rem]:scroll-px-12 max-[42rem]:[mask-image:linear-gradient(to_right,transparent,#000_var(--kb-fade-start,0px),#000_calc(100%-var(--kb-fade-end,0px)),transparent)] data-[before]:[--kb-fade-start:3rem] data-[more]:[--kb-fade-end:3rem]">
           {sections.filter(({ id }) => showsSection(id, session)).map(({ id, label, href, icon: Icon }) => (
             <Link
               key={id}
@@ -149,7 +151,7 @@ export function AdminHeader({
             </Link>
           ))}
         </AdminBar>
-        <div className="flex min-w-0 flex-wrap items-center gap-3 max-[42rem]:flex-nowrap max-[42rem]:justify-between max-[42rem]:border-t max-[42rem]:border-kb-line max-[42rem]:px-3 max-[42rem]:py-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-3 max-[42rem]:flex-nowrap max-[42rem]:justify-between max-[42rem]:border-t max-[42rem]:border-kb-line max-[42rem]:px-3 max-[42rem]:py-1">
           <div className="grid min-w-0 wrap-anywhere text-sm leading-[1.3] font-[650] text-kb-heading">
             <span>{session.displayName}</span>
             <span className="text-xs leading-[1.3] font-medium text-kb-muted">{roleLabel(session.role)}</span>

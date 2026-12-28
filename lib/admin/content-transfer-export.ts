@@ -34,12 +34,15 @@ const bundleOverhead = 256;
 
 const topicFields = `t.slug, t.title, t.description, t.sort_order AS "sortOrder",
   t.parent_slug AS "parentSlug", t.icon`;
+// Related guides include picks in the trash, which the editor and imports keep too, so importing
+// an export into the site it came from finds every article unchanged and keeps those picks. On
+// another site a pick that names no article there is left out on import.
 const articleFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug",
   ARRAY(SELECT m.topic_slug FROM article_topics m
     WHERE m.article_slug = a.slug AND m.topic_slug <> a.topic_slug ORDER BY m.topic_slug) AS "additionalTopicSlugs",
   a.published, a.body, a.keywords,
-  ARRAY(SELECT g.related_slug FROM article_related_guides g JOIN articles target ON target.slug = g.related_slug
-    WHERE g.article_slug = a.slug AND target.deleted_at IS NULL ORDER BY g.position) AS "relatedSlugs"`;
+  ARRAY(SELECT g.related_slug FROM article_related_guides g
+    WHERE g.article_slug = a.slug ORDER BY g.position) AS "relatedSlugs"`;
 
 async function readBoundedRows<Row extends QueryResultRow>(
   client: PoolClient,

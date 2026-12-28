@@ -384,8 +384,8 @@ describe("content transfer", () => {
     const exported = await exportContentTransfer("topic", topicSlug, admin);
     if (!("json" in exported)) throw new Error(exported.error);
     const file = JSON.parse(exported.json) as { articles: { slug: string; relatedSlugs: string[] }[] };
-    // Guides outside the topic are named; trashed ones are left out, as trashed articles are.
-    expect(file.articles.find((article) => article.slug === slug)?.relatedSlugs).toEqual([second, outside, first]);
+    // Guides outside the topic are named, and so are ones in the trash, which imports keep.
+    expect(file.articles.find((article) => article.slug === slug)?.relatedSlugs).toEqual([second, outside, trashed, first]);
 
     const importFile = async (relatedSlugs: string[]) => {
       const articles = file.articles.map((article) => article.slug === slug ? { ...article, relatedSlugs } : article);
@@ -396,9 +396,10 @@ describe("content transfer", () => {
       return planContentTransfer(parsed.data, "update", admin, "0".repeat(64), preview.token);
     };
 
-    // Importing the export as it is changes nothing, though the trashed pick wasn't in it.
-    await queryRows("DELETE FROM article_related_guides WHERE article_slug = $1 AND related_slug = $2", [slug, trashed]);
-    expect(await importFile([second, outside, first])).toMatchObject({ summary: { articles: { updated: 0, skipped: 3 } } });
+    // Importing the export into the same site changes nothing and keeps the trashed pick, so
+    // restoring that guide brings it back.
+    expect(await importFile([second, outside, trashed, first])).toMatchObject({ summary: { articles: { updated: 0, skipped: 3 } } });
+    expect(await livePicks(slug)).toEqual([second, outside, trashed, first]);
 
     // A missing guide is left out instead of refusing the file, an old URL leads to its article,
     // and the order is the file's.
