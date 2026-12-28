@@ -1,13 +1,22 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { forgetAdminMenuChoice } from "@/app/admin/admin-menu";
 import { navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin/admin-nav";
 import { AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { axeViolations } from "./axe";
 
+// The browser's cookies, as the server reads them.
+const requestCookies = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (name: string) => requestCookies.has(name) ? { name, value: requestCookies.get(name)! } : undefined }),
+}));
 vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn(), isAdminAuthConfigured: vi.fn() }));
 vi.mock("@/app/admin/version", () => ({ AdminVersion: () => <p>Version 0.8.0</p> }));
 
@@ -15,8 +24,16 @@ const admin = { id: "a", displayName: "Jordan Rivera", email: null, role: "admin
 const editor = { ...admin, role: "editor" } as const;
 const studentWorker = { ...admin, role: "student_worker" } as const;
 
+beforeEach(() => {
+  // The menu's cookie is limited to /admin, so the page needs to be there for the browser to show it.
+  window.history.replaceState(null, "", "/admin");
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  requestCookies.clear();
+  forgetAdminMenuChoice();
+  document.cookie = "kb-admin-menu=; Path=/admin; Max-Age=0";
 });
 
 const menu = () => screen.getByRole("navigation", { name: "Administration" });
@@ -26,9 +43,9 @@ const groupNames = () => within(menu()).getAllByRole("list").map((list) => list.
 const linkNames = (list: HTMLElement) => within(list).getAllByRole("link").map((link) => link.textContent);
 const classes = (element: Element) => element.className.split(/\s+/);
 
-function renderFrame(session: Parameters<typeof AdminFrame>[0]["session"] = admin, section: Parameters<typeof AdminFrame>[0]["section"] = "articles") {
+function renderFrame(session: Parameters<typeof AdminFrame>[0]["session"] = admin, section: Parameters<typeof AdminFrame>[0]["section"] = "articles", menuCollapsed = false) {
   return render(
-    <AdminFrame session={session} section={section}>
+    <AdminFrame session={session} section={section} menuCollapsed={menuCollapsed}>
       <AdminHeader title="Page title" />
       <p>Page content</p>
     </AdminFrame>,
@@ -232,6 +249,275 @@ describe("the phone and tablet Menu button", () => {
     link.addEventListener("click", (event) => event.preventDefault());
     fireEvent.click(link);
     expect(menuButton().getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("collapsing the menu", () => {
+  const toggle = () => document.querySelector<HTMLButtonElement>("[data-menu-toggle]")!;
+  const frame = () => document.querySelector("[data-admin-frame]")!;
+  const separators = () => document.querySelectorAll("[data-menu-separator]");
+  const menuCookie = () => document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("kb-admin-menu="));
+  // A window 64rem or wider, where the menu is the column beside the page, or a narrower one.
+  const windowWidth = (wide: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+    matches: wide && query === "(min-width: 64rem)", media: query, onchange: null, addListener() {}, removeListener() {},
+    addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
+  }));
+  const wideWindow = () => windowWidth(true);
+  // jsdom has no styles, so the phone Menu button (hidden from 64rem) is still the first stop.
+  const tabTo = async (user: ReturnType<typeof userEvent.setup>, element: Element) => {
+    for (let step = 0; step < 5 && document.activeElement !== element; step++) await user.tab();
+    expect(document.activeElement).toBe(element);
+  };
+  const noTooltip = async () => {
+    // Longer than the hover delay, so a tooltip that was going to open has.
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  };
+
+  it("starts expanded, with a Collapse menu button at the top of the column that controls the menu's list", async () => {
+    const { container } = renderFrame();
+
+    expect(toggle()).toBe(screen.getByRole("button", { name: "Collapse menu" }));
+    expect(toggle().textContent).toBe("Collapse menu");
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(toggle().getAttribute("aria-controls")).toBe(menu().id);
+    expect(menu().id).not.toBe("");
+    // First in the column, before the links, and only from 64rem (the Menu button's panel has none).
+    expect(toggle().compareDocumentPosition(menu()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(classes(toggle())).toContain("max-[64rem]:hidden");
+    expect(frame().getAttribute("data-menu")).toBe("expanded");
+    expect(separators()).toHaveLength(0);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("collapses to the icon rail and back, keeping focus on the button and the choice in a cookie", async () => {
+    const user = userEvent.setup();
+    renderFrame();
+
+    await user.click(toggle());
+    expect(toggle()).toBe(screen.getByRole("button", { name: "Expand menu" }));
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle());
+    expect(frame().getAttribute("data-menu")).toBe("collapsed");
+    expect(classes(frame())).toEqual(expect.arrayContaining(["min-[64rem]:grid-cols-[4.5rem_minmax(0,1fr)]"]));
+    expect(classes(frame())).not.toContain("min-[64rem]:grid-cols-[14rem_minmax(0,1fr)]");
+    expect(menuCookie()).toBe("kb-admin-menu=collapsed");
+
+    // The keyboard works the same, and expanding removes the cookie: expanded is the default.
+    await user.keyboard("{Enter}");
+    expect(toggle()).toBe(screen.getByRole("button", { name: "Collapse menu" }));
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(toggle());
+    expect(frame().getAttribute("data-menu")).toBe("expanded");
+    expect(menuCookie()).toBeUndefined();
+  });
+
+  it("starts collapsed when the server read the cookie, with the button saying Expand menu", async () => {
+    document.cookie = "kb-admin-menu=collapsed; Path=/admin";
+    const { container } = renderFrame(admin, "articles", true);
+
+    expect(toggle().textContent).toBe("Expand menu");
+    expect(screen.getByRole("button", { name: "Expand menu" }).getAttribute("aria-expanded")).toBe("false");
+    expect(frame().getAttribute("data-menu")).toBe("collapsed");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("keeps each link's label as its name in the rail, and turns group headings into thin lines that still name the lists", async () => {
+    const { container } = renderFrame(admin, "articles", true);
+
+    expect(linkNames(menu())).toEqual(["Articles", "Topics", "Getting started", "Trash", "Search insights", "Search synonyms", "Service alerts", "Users", "Activity", "Import / Export"]);
+    for (const link of within(menu()).getAllByRole("link")) {
+      const label = link.querySelector("span")!;
+      // Read by screen readers only, from 64rem; the phone panel still shows it.
+      expect(classes(label)).toContain("min-[64rem]:sr-only");
+      expect(classes(label)).not.toContain("sr-only");
+      expect(link.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(groupNames()).toEqual(["Content", "Search", "Site", "Administration"]);
+    for (const list of within(menu()).getAllByRole("list")) {
+      expect(classes(document.getElementById(list.getAttribute("aria-labelledby")!)!)).toContain("min-[64rem]:sr-only");
+    }
+    expect(separators()).toHaveLength(4);
+    for (const line of separators()) {
+      expect(line.getAttribute("aria-hidden")).toBe("true");
+      expect(classes(line)).toEqual(expect.arrayContaining(["hidden", "min-[64rem]:block", "h-px", "bg-kb-line"]));
+    }
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("marks the current page in the rail with aria-current and only the shaded background", () => {
+    renderFrame(admin, "trash", true);
+
+    const links = within(menu()).getAllByRole("link");
+    const current = within(menu()).getByRole("link", { name: "Trash" });
+    expect(links.filter((link) => link.hasAttribute("aria-current"))).toEqual([current]);
+    expect(current.getAttribute("aria-current")).toBe("page");
+    expect(classes(current)).toEqual(expect.arrayContaining(["aria-[current=page]:bg-kb-highlight", "aria-[current=page]:font-bold"]));
+    for (const link of links) {
+      expect(link.className).not.toMatch(/(^|\s)(\S+:)?(border|shadow|ring|underline|decoration|before:|after:)/);
+      expect(link.className).not.toMatch(/inset/);
+    }
+  });
+
+  it("names each rail item in a tooltip on keyboard focus and hover, and Escape hides it", async () => {
+    wideWindow();
+    const user = userEvent.setup();
+    renderFrame(admin, "articles", true);
+
+    await tabTo(user, toggle());
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Expand menu"));
+    await user.tab();
+    expect(document.activeElement).toBe(within(menu()).getByRole("link", { name: "Articles" }));
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Articles"));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  });
+
+  it("names a rail item in a tooltip on hover", async () => {
+    wideWindow();
+    const user = userEvent.setup();
+    renderFrame(admin, "articles", true);
+
+    await user.click(document.body);
+    await user.hover(within(menu()).getByRole("link", { name: "Search synonyms" }));
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Search synonyms"));
+  });
+
+  it("shows no tooltips while the menu is expanded, since the labels show", async () => {
+    wideWindow();
+    const user = userEvent.setup();
+    renderFrame();
+
+    await tabTo(user, toggle());
+    await user.tab();
+    await user.hover(within(menu()).getByRole("link", { name: "Topics" }));
+    await noTooltip();
+  });
+
+  it("shows no tooltips below 64rem, where the Menu button's panel shows the labels", async () => {
+    windowWidth(false);
+    const user = userEvent.setup();
+    renderFrame(admin, "articles", true);
+
+    await user.click(menuButton());
+    await user.hover(within(menu()).getByRole("link", { name: "Topics" }));
+    await noTooltip();
+  });
+
+  it("makes the account compact: initials named in a tooltip, and Sign out as an icon button named Sign out", async () => {
+    wideWindow();
+    const user = userEvent.setup();
+    const { container } = renderFrame(admin, "articles", true);
+
+    const badge = screen.getByRole("img", { name: "Signed in as Jordan Rivera, Administrator" });
+    expect(badge.textContent).toBe("JR");
+    expect(badge.tabIndex).toBe(0);
+    expect(classes(badge)).toEqual(expect.arrayContaining(["hidden", "min-[64rem]:inline-flex", "pointer-coarse:size-11"]));
+    // The name and role in words are hidden from 64rem, where the badge names them instead.
+    expect(classes(screen.getByText("Jordan Rivera").parentElement!)).toContain("min-[64rem]:hidden");
+
+    const signOut = screen.getByRole("button", { name: "Sign out" });
+    expect(classes(signOut.querySelector("span")!)).toContain("min-[64rem]:sr-only");
+    expect(signOut.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+    expect(classes(signOut)).toEqual(expect.arrayContaining(["pointer-coarse:min-h-11", "pointer-coarse:min-w-11"]));
+    expect(signOut.closest("form")!.getAttribute("action")).toBe("/api/admin/auth/logout");
+
+    for (let step = 0; step < 20 && document.activeElement !== badge; step++) await user.tab();
+    expect(document.activeElement).toBe(badge);
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Jordan Rivera, Administrator"));
+    await user.tab();
+    expect(document.activeElement).toBe(signOut);
+    await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Sign out"));
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("gives editors and student workers the same rail with only their pages", async () => {
+    const editorView = renderFrame(editor, "topics", true);
+    expect(linkNames(menu())).toEqual(["Articles", "Topics", "Getting started"]);
+    expect(within(menu()).getByRole("link", { name: "Topics" }).getAttribute("aria-current")).toBe("page");
+    expect(separators()).toHaveLength(1);
+    expect(screen.getByRole("img", { name: "Signed in as Jordan Rivera, Editor" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Expand menu" })).toBeTruthy();
+    expect(await axeViolations(editorView.container)).toEqual([]);
+    editorView.unmount();
+
+    const studentView = renderFrame(studentWorker, "articles", true);
+    expect(linkNames(menu())).toEqual(["Articles"]);
+    expect(groupNames()).toEqual(["Content"]);
+    expect(separators()).toHaveLength(1);
+    expect(screen.getByRole("img", { name: "Signed in as Jordan Rivera, Student worker" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    expect(await axeViolations(studentView.container)).toEqual([]);
+  });
+
+  it("keeps rail items at least 44 pixels on touch screens", () => {
+    renderFrame(admin, "articles", true);
+
+    for (const item of [toggle(), ...within(menu()).getAllByRole("link")]) {
+      expect(classes(item)).toEqual(expect.arrayContaining(["pointer-coarse:min-h-11", "min-[64rem]:w-12"]));
+    }
+  });
+
+  it("changes nothing below 64rem: every rail style applies from 64rem only", () => {
+    renderFrame(admin, "articles", true);
+
+    for (const item of [toggle(), ...within(menu()).getAllByRole("link")]) {
+      for (const name of ["mx-auto", "w-12", "justify-center", "gap-0", "px-0"]) {
+        expect(classes(item)).toContain(`min-[64rem]:${name}`);
+        expect(classes(item)).not.toContain(name);
+      }
+    }
+    // The phone and tablet Menu button still opens the full list with its labels.
+    fireEvent.click(menuButton());
+    expect(menuButton().getAttribute("aria-expanded")).toBe("true");
+    expect(menuButton().textContent).toBe("Menu, current page: Articles");
+  });
+
+  it("eases the column's width only when motion is allowed", () => {
+    renderFrame();
+
+    expect(classes(frame())).toEqual(expect.arrayContaining([
+      "motion-safe:min-[64rem]:transition-[grid-template-columns,column-gap]",
+      "motion-safe:min-[64rem]:duration-200",
+    ]));
+    expect(frame().className).not.toMatch(/(^|\s)(min-\[64rem\]:)?transition/);
+  });
+});
+
+describe("the server's render of the menu", () => {
+  const gate = () => AdminGate({ section: "users", render: () => <AdminHeader title="Users" /> });
+
+  beforeEach(() => {
+    vi.mocked(isAdminAuthConfigured).mockReturnValue(true);
+    vi.mocked(getAdminSession).mockResolvedValue(admin);
+  });
+
+  it("is collapsed when the browser's cookie says so, and hydrates without changing", async () => {
+    requestCookies.set("kb-admin-menu", "collapsed");
+    document.cookie = "kb-admin-menu=collapsed; Path=/admin";
+    const page = await gate();
+    const html = renderToString(page);
+    expect(html).toContain('data-menu="collapsed"');
+    expect(html).toContain("Expand menu");
+
+    const container = document.createElement("div");
+    container.innerHTML = html;
+    document.body.append(container);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const root = await act(async () => hydrateRoot(container, page));
+    expect(errors).not.toHaveBeenCalled();
+    expect(container.querySelector("[data-admin-frame]")!.getAttribute("data-menu")).toBe("collapsed");
+    expect(within(container).getByRole("button", { name: "Expand menu" })).toBeTruthy();
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("is expanded with no cookie or a value it doesn't know", async () => {
+    expect(renderToString(await gate())).toContain('data-menu="expanded"');
+    requestCookies.set("kb-admin-menu", "wide");
+    const html = renderToString(await gate());
+    expect(html).toContain('data-menu="expanded"');
+    expect(html).toContain("Collapse menu");
   });
 });
 
