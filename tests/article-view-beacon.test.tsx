@@ -1,7 +1,11 @@
 import { act, render } from "@testing-library/react";
-import { StrictMode } from "react";
+import { Activity, StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ArticleViewBeacon, { ARTICLE_VIEWS_ENDPOINT } from "@/components/ArticleViewBeacon";
+
+// The router's bfcacheId: new for each link or page load, the same for Back and Forward.
+const router = vi.hoisted(() => ({ bfcacheId: "_b_1_" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const sendBeacon = vi.fn<(url: string, body?: BodyInit | null) => boolean>(() => true);
 const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
@@ -13,6 +17,7 @@ function setVisibility(state: DocumentVisibilityState) {
 }
 
 beforeEach(() => {
+  router.bfcacheId = "_b_1_";
   visibility = "visible";
   sendBeacon.mockReset().mockReturnValue(true);
   fetchMock.mockClear();
@@ -90,5 +95,50 @@ describe("ArticleViewBeacon", () => {
       JSON.stringify({ slug: "vpn" }),
       JSON.stringify({ slug: "wifi" }),
     ]);
+  });
+
+  // Next.js keeps recent pages alive in React's <Activity> and restores them, this component
+  // included, on links as well as on Back and Forward.
+  function Route({ shown, bfcacheId }: { shown: boolean; bfcacheId: string }) {
+    router.bfcacheId = bfcacheId;
+    return (
+      <Activity mode={shown ? "visible" : "hidden"}>
+        <ArticleViewBeacon key="vpn" slug="vpn" />
+      </Activity>
+    );
+  }
+
+  it("counts again when a link returns to an article Next.js kept alive", () => {
+    const { rerender } = render(<Route shown bfcacheId="_b_1_" />);
+    // The reader follows a link to another page, then a link back: the page is restored with a
+    // new bfcacheId, so it's a new visit.
+    rerender(<Route shown={false} bfcacheId="_b_1_" />);
+    rerender(<Route shown bfcacheId="_b_2_" />);
+    expect(sendBeacon).toHaveBeenCalledTimes(2);
+    expect(sendBeacon).toHaveBeenLastCalledWith(ARTICLE_VIEWS_ENDPOINT, JSON.stringify({ slug: "vpn" }));
+  });
+
+  it("doesn't count again when Back or Forward restores the article", () => {
+    const { rerender } = render(<Route shown bfcacheId="_b_1_" />);
+    rerender(<Route shown={false} bfcacheId="_b_1_" />);
+    rerender(<Route shown bfcacheId="_b_1_" />);
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+  });
+
+  it("counts an article first shown when Back restores it, if it wasn't shown before", () => {
+    visibility = "hidden";
+    const { rerender } = render(<Route shown bfcacheId="_b_1_" />);
+    rerender(<Route shown={false} bfcacheId="_b_1_" />);
+    visibility = "visible";
+    rerender(<Route shown bfcacheId="_b_1_" />);
+    expect(sendBeacon).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends once per visit under React's development double effects after a restore", () => {
+    const route = (shown: boolean, bfcacheId: string) => <StrictMode><Route shown={shown} bfcacheId={bfcacheId} /></StrictMode>;
+    const { rerender } = render(route(true, "_b_1_"));
+    rerender(route(false, "_b_1_"));
+    rerender(route(true, "_b_2_"));
+    expect(sendBeacon).toHaveBeenCalledTimes(2);
   });
 });
