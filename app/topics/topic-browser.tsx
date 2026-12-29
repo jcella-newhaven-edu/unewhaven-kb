@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ChevronDownIcon, ChevronRightIcon, Squares2X2Icon } from "@heroicons/react/24/outline";
+import { ChevronRightIcon, Squares2X2Icon } from "@heroicons/react/20/solid";
 import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords, withLastWord } from "@/components/text-wrap";
 import { topicHref } from "@/lib/browse-links";
-import { browseStyles } from "../browse-styles";
+import BrowseSidebarLayout, { SidebarPicker } from "../browse-sidebar";
+import { browseStyles, sidebarLink } from "../browse-styles";
 import GuideColumns from "../guide-columns";
 import {
   guideCount,
@@ -48,38 +49,40 @@ export default function TopicBrowser({ groups, selectedSlug }: { groups: GuideGr
     <>
       <TopicFocus headingId={TOPICS_HEADING_ID} />
       {chosen && <ChosenTopicHeader topic={chosen} subtopic={subtopic} />}
-      <div className="mt-7 grid items-start gap-x-10 max-tablet:mt-5 tablet:grid-cols-[15.5rem_minmax(0,1fr)] max-wide:gap-x-7 max-wide:tablet:grid-cols-[13rem_minmax(0,1fr)]">
-        {/* Wide screens. Only the chosen topic shows its subtopics, so the list stays short enough to fit beside the guides. */}
-        {/* ps-1 (offset by -ms-1) leaves room inside the scroll box for the links' focus outline. */}
-        <div className="sticky top-[calc(var(--kb-header-height)+1.5rem)] -ms-1 max-h-[calc(100dvh-var(--kb-header-height)-3rem)] overflow-y-auto border-e border-kb-line ps-1 pe-3 pb-4 scrollbar-thin max-tablet:hidden">
-          {/* data-link-group: TopicFocus gives focus back to this list's chosen link after a choice made in it.
-              Named "Choose a topic", like the phone menu (only one of the two is shown at a time), not
-              "Topics", which would repeat the H1 on /topics. */}
+      <BrowseSidebarLayout
+        className="mt-7 max-tablet:mt-5"
+        rail={
+          // data-link-group: TopicFocus gives focus back to this list's chosen link after a choice made in it.
+          // Named "Choose a topic", like the phone picker (only one of the two is shown at a time), not
+          // "Topics", which would repeat the H1 on /topics. Only the chosen topic shows its subtopics,
+          // so the list stays short enough to fit beside the guides.
           <nav aria-labelledby="topic-list-heading" data-link-group="topic-nav">
-            <h2 id="topic-list-heading" className="mb-2 ps-2.5 text-sm leading-snug font-extrabold text-kb-heading">Choose a topic</h2>
+            <h2 id="topic-list-heading" className={browseStyles.sidebarHeading}>Choose a topic</h2>
             <TopicNavList {...nav} openTopic={chosen?.slug ?? null} />
           </nav>
-        </div>
-
-        {/* Phones: the same list, opened on purpose, so it shows every subtopic. Each choice is a new
-            page, so the menu is closed again after one. */}
-        <details className="group/picker mb-6 rounded-xl border border-kb-line bg-background open:bg-kb-panel/40 tablet:hidden">
-          <summary className={`flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-xl px-3.75 py-2 group-open/picker:rounded-b-none hover:bg-kb-hover [&::-webkit-details-marker]:hidden kb-focus`}>
-            <span className="grid min-w-0 flex-1">
-              <span className="text-xs leading-snug font-bold text-kb-muted">Showing</span>
-              <span className="text-md leading-snug font-bold text-kb-heading wrap-anywhere">
-                {withLastWord(current?.title ?? "All topics", <span className="font-normal text-kb-muted"> ({currentCount})</span>)}
-              </span>
-            </span>
-            <span className="text-sm font-bold text-link group-open/picker:hidden">Change</span>
-            <span className="hidden text-sm font-bold text-link group-open/picker:inline">Close</span>
-            <ChevronDownIcon aria-hidden="true" className="size-4 flex-none text-kb-muted group-open/picker:rotate-180" />
-          </summary>
-          <nav aria-label="Choose a topic" className="border-t border-kb-line p-2">
-            <TopicNavList {...nav} />
-          </nav>
-        </details>
-
+        }
+        picker={
+          // Phones: the same list, opened on purpose, so it shows every subtopic.
+          <SidebarPicker
+            trigger={
+              <>
+                <span className="grid min-w-0 flex-1">
+                  <span className="text-xs leading-snug font-bold text-kb-muted">Showing</span>
+                  <span className="text-md leading-snug font-bold text-kb-heading wrap-anywhere">
+                    {withLastWord(current?.title ?? "All topics", <span className="font-normal text-kb-muted"> ({currentCount})</span>)}
+                  </span>
+                </span>
+                <span className="text-sm font-bold text-link group-data-[expanded=true]/picker:hidden">Change</span>
+                <span className="hidden text-sm font-bold text-link group-data-[expanded=true]/picker:inline">Close</span>
+              </>
+            }
+          >
+            <nav aria-label="Choose a topic">
+              <TopicNavList {...nav} />
+            </nav>
+          </SidebarPicker>
+        }
+      >
         <div className="@container/guides min-w-0">
           {chosen ? (
             subtopic ? <GuideColumns guides={subtopic.guides} /> : <ChosenTopicGuides topic={chosen} />
@@ -90,20 +93,10 @@ export default function TopicBrowser({ groups, selectedSlug }: { groups: GuideGr
             </div>
           )}
         </div>
-      </div>
+      </BrowseSidebarLayout>
     </>
   );
 }
-
-// The selected item is marked by its shaded background and bold text only, never by a coloured bar on its edge.
-// The others are medium (500), so bold (700) stands out, in Avenir Next's real faces on Macs too.
-const navLink = [
-  "flex min-h-9 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm leading-snug text-kb-heading no-underline hover:bg-kb-hover",
-  "max-tablet:min-h-11 max-tablet:text-md pointer-coarse:min-h-11",
-  "aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold",
-  "kb-focus",
-].join(" ");
-const navCount = "ms-auto ps-2 text-xs tabular-nums text-kb-muted max-tablet:text-sm";
 
 /**
  * openTopic: the one topic whose subtopics are listed (null for none); left out, every topic's are.
@@ -121,18 +114,18 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
   return (
     <ul role="list" className="grid gap-0.5">
       <li className="mb-1.5 border-b border-kb-line pb-1.5">
-        <Link href={topicHref()} aria-current={ariaCurrent(undefined)} className={`${navLink} font-medium`}>
+        <Link href={topicHref()} aria-current={ariaCurrent(undefined)} className={sidebarLink()}>
           <Squares2X2Icon aria-hidden="true" className="size-4 flex-none text-link" />
           <span className="min-w-0 wrap-anywhere">All topics</span>
-          <Count n={total} className={navCount} />
+          <Count n={total} className={browseStyles.sidebarCount} />
         </Link>
       </li>
       {topics.map((topic) => (
         <li key={topic.slug}>
-          <Link href={topicHref(topic.slug)} aria-current={ariaCurrent(topic.slug)} className={`${navLink} font-medium`}>
-            <TopicIcon icon={topic.icon} className="size-4 flex-none text-link" />
+          <Link href={topicHref(topic.slug)} aria-current={ariaCurrent(topic.slug)} className={sidebarLink()}>
+            <TopicIcon icon={topic.icon} drawing="micro" className="size-4 flex-none text-link" />
             <span className="min-w-0 wrap-anywhere">{keepHyphenatedWords(topic.title)}</span>
-            <Count n={topic.allGuides.length} className={navCount} />
+            <Count n={topic.allGuides.length} className={browseStyles.sidebarCount} />
           </Link>
           {topic.subtopics.length > 0 && (openTopic === undefined || openTopic === topic.slug) && (
             <ul role="list" aria-label={`${topic.title} subtopics`} className="ms-[1.15rem] mt-0.5 mb-1 grid gap-0.5 border-s border-kb-line ps-1.5">
@@ -141,10 +134,10 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
                   <Link
                     href={topicHref(s.slug)}
                     aria-current={ariaCurrent(s.slug)}
-                    className={`${navLink} text-kb-muted aria-[current=page]:text-kb-heading`}
+                    className={sidebarLink({ muted: true })}
                   >
                     <span className="min-w-0 wrap-anywhere">{keepHyphenatedWords(s.title)}</span>
-                    <Count n={s.guides.length} className={navCount} />
+                    <Count n={s.guides.length} className={browseStyles.sidebarCount} />
                   </Link>
                 </li>
               ))}
@@ -169,7 +162,7 @@ function Count({ n, className }: { n: number; className: string }) {
 function GroupIcon({ icon }: { icon: string }) {
   return (
     <span aria-hidden="true" className="grid size-8 flex-none place-items-center rounded-lg bg-kb-highlight text-link">
-      <TopicIcon icon={icon} className="size-4.5" />
+      <TopicIcon icon={icon} drawing="mini" className="size-4.5" />
     </span>
   );
 }

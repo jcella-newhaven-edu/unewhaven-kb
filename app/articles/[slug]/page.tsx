@@ -65,7 +65,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
   return (
     <>
       <JsonLd data={articleStructuredData(article, trail)} />
-      <ArticleBreadcrumb trail={trail} />
+      <ArticleBreadcrumb trail={trail} title={article.title} />
 
       <div
         className="grid grid-cols-[var(--article-sidebar-width,0px)_minmax(0,1fr)_var(--article-outline-width,0px)] items-start print:block [grid-template-areas:'topics_article_outline'] tablet:has-[[data-article-sidebar]]:[--article-sidebar-width:13.1875rem] wide:has-[[data-article-sidebar]]:[--article-sidebar-width:15.4375rem] wide:has-[[data-article-outline]]:[--article-outline-width:12.625rem]"
@@ -99,17 +99,19 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
         </article>
 
         <TopicSidebar rootSlug={trail[0]?.slug} currentSlug={slug} />
+        {/* A plain box around the named "On this page" navigation, as TopicSidebar's is around
+            "Topics": an <aside> would add an unnamed landmark around it. */}
         {hasOutline && (
-          <aside
+          <div
             data-article-outline=""
-            className="sticky top-[calc(var(--kb-header-height)+1.625rem)] ms-9 hidden max-h-[calc(100dvh-var(--kb-header-height)-3.25rem)] overflow-y-auto border-s border-kb-line pt-[0.3125rem] pb-[0.8125rem] ps-3.5 scrollbar-thin [grid-area:outline] wide:block print:hidden"
+            className="kb-rail ms-9 hidden border-s border-kb-line pt-1 pb-3 ps-3.5 [grid-area:outline] wide:block print:hidden"
           >
             <nav aria-labelledby="article-outline">
               <h2 id="article-outline" className="mb-2 text-sm leading-snug font-extrabold text-kb-heading">On this page</h2>
               <OutlineLinks headings={headings} />
-              <OutlineHelpLink targetId={HELP_HEADING_ID} className="mt-2 block border-t border-kb-line pt-2.5" />
+              <OutlineHelpLink targetId={HELP_HEADING_ID} className="mt-2 flex border-t border-kb-line pt-2.5" />
             </nav>
-          </aside>
+          </div>
         )}
       </div>
     </>
@@ -118,7 +120,8 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
 
 export default function ArticlePage({ params }: PageProps<"/articles/[slug]">) {
   return (
-    <main className="kb-shell flex-1 pt-[1.625rem] pb-[4.25rem] max-tablet:pt-[1.125rem]">
+    // The top padding is kb-rail's 1.5rem, so the side columns don't jump when they start to stick.
+    <main className="kb-shell flex-1 pt-6 pb-17 max-tablet:pt-4.5">
       <Suspense fallback={<p className="text-kb-muted">Loading article…</p>}>
         <ArticleContent params={params} />
       </Suspense>

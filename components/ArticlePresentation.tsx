@@ -57,6 +57,7 @@ export function OutlineLinks({
 }) {
   return (
     <ul className="m-0 list-none p-0">
+      {/* Each link is 44px tall on phones and touch screens. */}
       {headings.map(({ id, title }) => (
         <li key={id}>
           <a
@@ -65,7 +66,7 @@ export function OutlineLinks({
               event.preventDefault();
               onJump(id);
             } : undefined}
-            className="block rounded-sm py-[0.3125rem] text-sm leading-normal wrap-anywhere text-kb-muted hover:text-link hover:underline kb-focus-inset"
+            className="flex items-center rounded-sm py-1.5 text-sm leading-normal wrap-anywhere text-kb-muted hover:text-link hover:underline touch:min-h-11 kb-focus-inset"
           >
             {title}
           </a>
@@ -75,7 +76,8 @@ export function OutlineLinks({
   );
 }
 
-const outlineHelpLink = "rounded-sm text-sm leading-normal font-bold text-link wrap-anywhere hover:underline kb-focus";
+// 44px tall on phones and touch screens, like the outline's links.
+const outlineHelpLink = "items-center rounded-sm text-sm leading-normal font-bold text-link wrap-anywhere hover:underline touch:min-h-11 kb-focus";
 
 /**
  * The link under an article's outline to its Help Desk panel. Only for pages that have the panel,
@@ -114,7 +116,7 @@ export function MobileOutline({
       </summary>
       <div className="px-[0.8125rem] pb-2.5">
         <OutlineLinks headings={headings} onJump={onJump} />
-        {helpTargetId && <OutlineHelpLink targetId={helpTargetId} className="mt-1.5 block border-t border-kb-line pt-2.5 pb-1" />}
+        {helpTargetId && <OutlineHelpLink targetId={helpTargetId} className="mt-1.5 flex border-t border-kb-line pt-2.5 pb-1" />}
       </div>
     </details>
   );

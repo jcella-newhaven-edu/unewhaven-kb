@@ -4,9 +4,10 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button, Popover } from "@heroui/react";
-import { ArrowUpRightIcon, Bars3Icon, BookOpenIcon } from "@heroicons/react/24/outline";
+import { Bars3Icon, BookOpenIcon } from "@heroicons/react/24/outline";
 import { IT_SUPPORT_URL } from "@/lib/site-links";
 import { NavbarSearchTrigger } from "./SearchDialog";
+import ExternalLinkIcon from "./ExternalLinkIcon";
 import ThemeToggle from "./ThemeToggle";
 
 /**
@@ -34,10 +35,14 @@ export function navCurrent(item: NavItem, pathname: string | null): NavCurrent {
   return "within" in item && item.within.some((prefix) => pathname.startsWith(prefix)) ? "true" : undefined;
 }
 
+// The current section is marked by a shaded background and bold text only, like the site's other
+// selected items, never by an underline; hovering underlines only the other links. Desktop links
+// are 44px tall on touch screens (a tablet, or a phone held sideways).
+const currentSection = "aria-[current]:bg-kb-highlight aria-[current]:font-bold not-aria-[current]:hover:underline";
 const desktopLink =
-  `inline-flex items-center gap-1 rounded-sm text-sm font-semibold text-kb-heading underline-offset-4 hover:underline kb-focus`;
+  `inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-semibold text-kb-heading underline-offset-4 touch:min-h-11 ${currentSection} kb-focus`;
 const menuLink =
-  `flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-md font-semibold text-kb-heading underline-offset-4 hover:bg-kb-hover hover:underline kb-focus-inset`;
+  `flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-md font-semibold text-kb-heading underline-offset-4 not-aria-[current]:hover:bg-kb-hover ${currentSection} kb-focus-inset`;
 
 function NavLink({ item, pathname, className, onNavigate }: {
   item: NavItem;
@@ -48,13 +53,13 @@ function NavLink({ item, pathname, className, onNavigate }: {
   if ("external" in item) {
     return (
       <a href={item.href} className={className} onClick={onNavigate}>
-        {item.label} <ArrowUpRightIcon aria-hidden="true" className="size-3.5 flex-none" />
+        {item.label} <ExternalLinkIcon />
       </a>
     );
   }
   const current = navCurrent(item, pathname);
   return (
-    <Link href={item.href} aria-current={current} className={`${className} ${current ? "underline" : ""}`} onClick={onNavigate}>
+    <Link href={item.href} aria-current={current} className={className} onClick={onNavigate}>
       {item.label}
     </Link>
   );
@@ -79,7 +84,7 @@ export function NavbarView({ pathname }: { pathname: string | null }) {
         {/* Named by its visible text, plus "home" for screen readers (WCAG 2.5.3). */}
         <Link
           href="/"
-          className="flex shrink-0 items-center gap-2 rounded-lg text-kb-heading kb-focus sm:gap-3"
+          className="flex shrink-0 items-center gap-2 rounded-lg text-kb-heading touch:min-h-11 kb-focus sm:gap-3"
         >
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-unh-primary text-unh-secondary sm:size-10 sm:rounded-xl">
             <BookOpenIcon aria-hidden="true" className="size-4.5 sm:size-5.5" />
@@ -97,7 +102,7 @@ export function NavbarView({ pathname }: { pathname: string | null }) {
 
         {/* Phones get 44px buttons; the theme switch moves into the menu there so they fit at 320px. */}
         <div className="flex shrink-0 items-center gap-2">
-          <nav aria-label="Main navigation" className="mr-4 hidden items-center gap-6 md:flex">
+          <nav aria-label="Main navigation" className="mr-1.5 hidden items-center gap-1 md:flex">
             {NAV_ITEMS.map((item) => (
               <NavLink key={item.href} item={item} pathname={pathname} className={desktopLink} />
             ))}

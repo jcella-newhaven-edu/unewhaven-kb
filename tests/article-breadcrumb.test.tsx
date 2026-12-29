@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
+import PageBreadcrumbs from "@/components/PageBreadcrumbs";
+import TopicsBreadcrumbs from "@/app/topics/topics-breadcrumbs";
 import { axeViolations } from "./axe";
 
 const trail = [
@@ -8,42 +10,65 @@ const trail = [
   { slug: "multi-factor", title: "Multi-factor authentication" },
 ];
 
+function crumbs() {
+  const nav = screen.getByRole("navigation", { name: "Breadcrumbs" });
+  return within(within(nav).getByRole("list")).getAllByRole("listitem");
+}
+
 describe("ArticleBreadcrumb", () => {
-  it("lists Home and the topics, but not the article the h1 already names", () => {
-    render(<ArticleBreadcrumb trail={trail} />);
-    const nav = screen.getByRole("navigation", { name: "Breadcrumbs" });
-    const items = within(within(nav).getByRole("list")).getAllByRole("listitem");
-    expect(items.map((item) => [item.textContent, within(item).getByRole("link").getAttribute("href")])).toEqual([
-      ["Home", "/"],
-      ["Accounts & Passwords", "/topics/accounts-passwords"],
-      ["Multi-factor authentication", "/topics/multi-factor"],
+  it("lists Home, the topics and then the article as the current page, at every width", () => {
+    render(<ArticleBreadcrumb trail={trail} title="Set up multi-factor sign-in" />);
+    const items = crumbs();
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Home",
+      "Accounts & Passwords",
+      "Multi-factor authentication",
+      "Set up multi-factor sign-in",
     ]);
-    // Nothing is marked as the current page: every crumb is a real link.
-    expect(nav.querySelector("[aria-current]")).toBeNull();
+    expect(items.slice(0, -1).map((item) => within(item).getByRole("link").getAttribute("href"))).toEqual([
+      "/",
+      "/topics/accounts-passwords",
+      "/topics/multi-factor",
+    ]);
+    const current = items.at(-1)!.querySelector("[aria-current=page]");
+    expect(current?.textContent).toBe("Set up multi-factor sign-in");
+    expect(current?.hasAttribute("href")).toBe(false);
+    // One trail for every width: no phone-only back link, and the list isn't hidden on phones.
+    expect(screen.queryByRole("link", { name: /Back to/ })).toBeNull();
+    expect(screen.getByRole("list").className).not.toMatch(/hidden/);
   });
 
-  it("keeps each separator with the crumb after it, so a wrapped crumb doesn't strand one", () => {
-    render(<ArticleBreadcrumb trail={trail} />);
-    const items = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(items.map((item) => item.querySelector("svg") !== null)).toEqual([false, true, true]);
+  it("is HeroUI's Breadcrumbs, the same as a topic page's", () => {
+    render(<ArticleBreadcrumb trail={trail} title="Set up multi-factor sign-in" />);
+    expect(screen.getByRole("list").className).toContain("breadcrumbs");
+    expect(crumbs().every((item) => item.className.includes("breadcrumbs__item"))).toBe(true);
   });
 
-  it("gives phones one link back to the article's own topic", () => {
-    render(<ArticleBreadcrumb trail={trail} />);
-    const back = screen.getByRole("link", { name: "Back to Multi-factor authentication" });
-    expect(back.getAttribute("href")).toBe("/topics/multi-factor");
-    expect(back.className).toContain("tablet:hidden");
-    expect(back.className).toContain("min-h-11");
-    expect(screen.getByRole("list").className).toContain("max-tablet:hidden");
-  });
-
-  it("goes back to Home when the article has no topic", () => {
-    render(<ArticleBreadcrumb trail={[]} />);
-    expect(screen.getByRole("link", { name: "Back to Home" }).getAttribute("href")).toBe("/");
+  it("goes from Home straight to the article when it has no topic", () => {
+    render(<ArticleBreadcrumb trail={[]} title="Orphan guide" />);
+    expect(crumbs().map((item) => item.textContent)).toEqual(["Home", "Orphan guide"]);
   });
 
   it("has no axe violations", async () => {
-    const { container } = render(<main><ArticleBreadcrumb trail={trail} /></main>);
+    const { container } = render(<main><ArticleBreadcrumb trail={trail} title="Set up multi-factor sign-in" /></main>);
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("PageBreadcrumbs", () => {
+  it("puts each separator before its crumb, so a wrapped crumb takes it along and no line ends with one", () => {
+    render(<TopicsBreadcrumbs trail={[{ slug: "network", title: "Network" }, { slug: "wifi", title: "Wi-Fi" }]} />);
+    const items = crumbs();
+    expect(items.map((item) => item.textContent)).toEqual(["Home", "Topics", "Network", "Wi-Fi"]);
+    expect(items.map((item) => item.querySelector("svg") !== null)).toEqual([false, true, true, true]);
+    for (const item of items.slice(1)) expect(item.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(screen.getByRole("list").className).toContain("flex-wrap");
+  });
+
+  it("makes the links 44px tall on phones and touch screens, keeping a single row where it was", () => {
+    render(<PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "Search" }]} />);
+    const list = screen.getByRole("list").className;
+    expect(list).toContain("touch:[&_a]:min-h-11");
+    expect(list).toContain("touch:-my-3");
   });
 });

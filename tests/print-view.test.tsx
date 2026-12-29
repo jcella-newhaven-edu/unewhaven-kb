@@ -188,7 +188,7 @@ describe("what a printed page leaves out", () => {
       <SearchProvider>
         <NavbarView pathname="/articles/vpn" />
         <SiteAlertBanner alerts={[{ id: "1", severity: "info", message: "Planned work tonight.", linkUrl: null, linkText: null }]} />
-        <ArticleBreadcrumb trail={[{ slug: "network", title: "Network" }]} />
+        <ArticleBreadcrumb trail={[{ slug: "network", title: "Network" }]} title="Connect to the VPN" />
         <MobileOutline headings={[{ id: "a", title: "A", level: 2 }]} />
         <Footer />
       </SearchProvider>,

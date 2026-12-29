@@ -2,7 +2,7 @@
 
 import { useCallback, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { Button, Tooltip } from "@heroui/react";
-import { ChevronDownIcon } from "@heroicons/react/16/solid";
+import { ChevronDownIcon } from "@heroicons/react/20/solid";
 import { ArrowRightStartOnRectangleIcon, Bars3Icon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, UserIcon } from "@heroicons/react/24/outline";
 import { Button as AriaButton } from "react-aria-components/Button";
 import { Focusable } from "react-aria-components/Focusable";
@@ -160,8 +160,9 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
         onKeyDown={onKeyDown}
         className="mb-5 rounded-xl border border-kb-line bg-kb-panel lg:mb-0 lg:rounded-none lg:border-0 lg:bg-transparent"
       >
-        {/* Sticky under the site header, scrolling on its own if the window is too short for it. */}
-        <div className="lg:sticky lg:top-[calc(var(--kb-header-height)+1.75rem)] lg:-m-1 lg:max-h-[calc(100dvh-var(--kb-header-height)-3rem)] lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain lg:p-1 lg:scrollbar-thin">
+        {/* Sticky under the site header, scrolling on its own if the window is too short for it
+            (kb-rail), 1.75rem down, the admin pages' top padding. */}
+        <div className="[--kb-rail-gap:1.75rem] lg:kb-rail lg:-m-1 lg:overflow-x-hidden lg:overscroll-contain lg:p-1">
           <button
             ref={button}
             type="button"
@@ -174,7 +175,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
             <span className="text-sm font-semibold text-kb-muted">Menu</span>
             <span aria-hidden="true" className="h-5 w-px shrink-0 bg-kb-line" />
             <span className="flex min-w-0 items-center gap-2 text-sm font-bold text-kb-heading">
-              {CurrentIcon && <CurrentIcon aria-hidden="true" className="size-[1.125rem] shrink-0" />}
+              {CurrentIcon && <CurrentIcon aria-hidden="true" className="size-5 shrink-0" />}
               <span className="truncate"><span className="sr-only">, current page: </span>{sectionLabel(section)}</span>
             </span>
             <ChevronDownIcon aria-hidden="true" className="ms-auto size-5 shrink-0 text-kb-muted group-aria-expanded:rotate-180 motion-safe:transition-transform" />
@@ -254,7 +255,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
                     size="sm"
                     className={`max-lg:min-h-11 pointer-coarse:min-h-11 ${collapsed ? "lg:size-9 lg:min-w-9 lg:px-0 pointer-coarse:min-w-11" : ""}`}
                   >
-                    {collapsed && <ArrowRightStartOnRectangleIcon aria-hidden="true" className="hidden size-[1.125rem] shrink-0 lg:block rtl:-scale-x-100" />}
+                    {collapsed && <ArrowRightStartOnRectangleIcon aria-hidden="true" className="hidden size-5 shrink-0 lg:block rtl:-scale-x-100" />}
                     <span className={collapsed ? "lg:sr-only" : ""}>Sign out</span>
                   </Button>
                 </RailTooltip>

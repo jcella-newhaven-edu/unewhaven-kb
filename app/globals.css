@@ -325,6 +325,19 @@
   width: min(76rem, calc(100% - 2 * var(--kb-gutter)));
 }
 
+/* A side column that sticks under the site header and scrolls on its own when it is taller than
+   the window: the Topics page's "Choose a topic", Search's "Refine results", an article's Topics
+   and "On this page", and the admin menu. --kb-rail-gap is the space above it, the same as the
+   page's top padding, so the column doesn't jump when it starts to stick; 1.5rem unless the page
+   says otherwise (the admin pages' is 1.75rem). The same space is left below it. */
+@utility kb-rail {
+  position: sticky;
+  top: calc(var(--kb-header-height) + var(--kb-rail-gap, 1.5rem));
+  max-height: calc(100dvh - var(--kb-header-height) - 2 * var(--kb-rail-gap, 1.5rem));
+  overflow-y: auto;
+  @apply scrollbar-thin;
+}
+
 /* A signed-in admin page (AdminFrame) puts its menu in a column to the left from 64rem, so the
    whole frame widens there to give the page back its room: the site header, alerts, the page and
    the footer together, so their edges still line up. It keys on AdminPage's <main>, which is in the

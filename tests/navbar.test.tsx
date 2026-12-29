@@ -72,15 +72,18 @@ describe("Navbar", () => {
     ["/articles/connect-to-campus-wifi", "true", null],
     ["/getting-started", null, null],
     ["/getting-started/faculty-and-staff", null, null],
-  ])("on %s marks Topics %s and All guides %s, underlining the marked link", (pathname, topics, aToZ) => {
+  ])("on %s marks Topics %s and All guides %s, shading the marked link and underlining none", (pathname, topics, aToZ) => {
     renderNavbar(pathname);
     expect(linkSummary(desktopNav())).toEqual([
       ["Topics", "/topics", topics],
       ["All guides", "/articles", aToZ],
       ["Help Desk", IT_SUPPORT_URL, null],
     ]);
+    // House rule: a selected item is shaded and bold, never underlined; only the other links underline on hover.
     for (const link of within(desktopNav()).getAllByRole("link")) {
-      expect(link.className.split(" ").includes("underline")).toBe(link.hasAttribute("aria-current"));
+      const classes = link.className.split(" ");
+      expect(classes).not.toContain("underline");
+      expect(classes).toEqual(expect.arrayContaining(["aria-[current]:bg-kb-highlight", "aria-[current]:font-bold", "not-aria-[current]:hover:underline"]));
     }
     expect(desktopNav().querySelectorAll("[aria-current=page]").length).toBeLessThanOrEqual(1);
   });

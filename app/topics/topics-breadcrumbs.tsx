@@ -1,4 +1,3 @@
-import { Breadcrumbs } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { topicHref } from "@/lib/browse-links";
 
@@ -8,13 +7,13 @@ type Crumb = { slug: string; title: string };
 export default function TopicsBreadcrumbs({ trail = [] }: { trail?: Crumb[] }) {
   const current = trail.at(-1);
   return (
-    <PageBreadcrumbs className="flex-wrap">
-      <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-      {current ? <Breadcrumbs.Item href={topicHref()}>Topics</Breadcrumbs.Item> : <Breadcrumbs.Item>Topics</Breadcrumbs.Item>}
-      {trail.slice(0, -1).map((t) => (
-        <Breadcrumbs.Item key={t.slug} href={topicHref(t.slug)}>{t.title}</Breadcrumbs.Item>
-      ))}
-      {current && <Breadcrumbs.Item>{current.title}</Breadcrumbs.Item>}
-    </PageBreadcrumbs>
+    <PageBreadcrumbs
+      items={[
+        { label: "Home", href: "/" },
+        current ? { label: "Topics", href: topicHref() } : { label: "Topics" },
+        ...trail.slice(0, -1).map((t) => ({ label: t.title, href: topicHref(t.slug) })),
+        ...(current ? [{ label: current.title }] : []),
+      ]}
+    />
   );
 }

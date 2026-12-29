@@ -151,11 +151,14 @@ describe("the search page", () => {
     for (const c of ["max-sm:size-11", "pointer-coarse:size-11", "pointer-coarse:-my-3"]) expect(clear.className).toContain(c);
   });
 
-  it("lays the results out like the Topics page: a Refine column from 64rem, no box, thin lines, readable lines", async () => {
+  it("lays the results out in the Topics page's layout: a Refine column from the tablet width, no box, thin lines, readable lines", async () => {
     const { container } = await renderSearchPage("vpn");
-    const grid = refine().parentElement!;
-    expect(grid.className).toContain("lg:grid-cols-[15.5rem_minmax(0,1fr)]");
-    expect(refine().className).toContain("max-lg:hidden");
+    // BrowseSidebarLayout, shared with the Topics page: the column, sticky (kb-rail), then the results.
+    const rail = refine().parentElement!;
+    expect(rail.className).toEqual(expect.stringContaining("kb-rail"));
+    expect(rail.className).toContain("max-tablet:hidden");
+    expect(rail.parentElement!.className).toContain("tablet:grid-cols-[13rem_minmax(0,1fr)]");
+    expect(rail.parentElement!.className).toContain("wide:grid-cols-[15.5rem_minmax(0,1fr)]");
     const list = container.querySelector("ul.divide-y")!;
     expect(list.className).not.toMatch(/\brounded|\bborder\b/);
     expect(list.className).toContain("divide-kb-line");
@@ -407,11 +410,11 @@ describe("the search page's Filters on phones", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(trigger.closest("h2")).toBeTruthy();
     const disclosure = trigger.closest(".disclosure, [data-slot='disclosure']") ?? trigger.parentElement!.parentElement!;
-    expect(disclosure.className).toContain("lg:hidden");
+    expect(disclosure.className).toContain("tablet:hidden");
     await userEvent.setup().click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getAllByRole("grid", { name: "Audience" })).toHaveLength(2);
-    // On a phone the wide-screen column is hidden (max-lg:hidden), so only one set of choices is there.
+    // On a phone the wide-screen column is hidden (max-tablet:hidden), so only one set of choices is there.
     refine().style.display = "none";
     expect(screen.getAllByRole("grid", { name: "Audience" })).toHaveLength(1);
     expect(screen.getByRole("navigation", { name: "Topic" })).toBeTruthy();

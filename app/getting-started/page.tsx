@@ -2,7 +2,6 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Breadcrumbs } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { getGettingStartedGroups } from "@/lib/data/getting-started";
 import { gettingStartedHref } from "@/lib/getting-started";
@@ -22,10 +21,7 @@ export async function generateMetadata(_props: PageProps<"/getting-started">, pa
 export default function GettingStartedIndex() {
   return (
     <main className={styles.shell}>
-      <PageBreadcrumbs>
-        <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-        <Breadcrumbs.Item>Getting started</Breadcrumbs.Item>
-      </PageBreadcrumbs>
+      <PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "Getting started" }]} />
 
       <h1 className={styles.heading}>Getting started</h1>
       <p className={styles.intro}>{GETTING_STARTED_INTRO}</p>

@@ -5,6 +5,7 @@ import { Accordion, Tabs } from "@heroui/react";
 import { defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
 import { validArticleImageSrc } from "@/lib/article-media";
 import ArticleAlert from "./ArticleAlert";
+import CodeScroll from "./CodeScroll";
 import TableScroll from "./TableScroll";
 
 type ArticleMark = NonNullable<JSONContent["marks"]>[number];
@@ -54,10 +55,36 @@ const tableCell = [
   "rtl:group-data-[before]/table:first:shadow-[inset_1px_0_var(--kb-line),-0.375rem_0_0.5rem_-0.25rem_color-mix(in_srgb,var(--kb-heading)_22%,transparent)]",
 ].join(" ");
 
+// An article tab: HeroUI's muted label (--muted is the site's grey, 5.82:1 on the panel), shaded
+// and bold when selected, 44px tall on phones and touch screens. The focus outline sits inside
+// the tab, in place of HeroUI's ring, which the strip's scrolling box would cut off.
+const articleTab = [
+  "h-10 w-auto flex-none rounded-lg px-3.5 whitespace-nowrap [overflow-wrap:normal] touch:h-11",
+  "hover:bg-kb-hover hover:text-kb-heading hover:opacity-100",
+  "data-[selected=true]:bg-kb-highlight data-[selected=true]:font-bold data-[selected=true]:text-kb-heading",
+  "kb-focus-inset data-[focus-visible=true]:ring-0",
+].join(" ");
+
+/**
+ * A label that keeps its width when it turns bold: an invisible bold copy under it sets the width,
+ * so selecting a tab doesn't nudge the tabs after it. The copy is hidden from screen readers too.
+ */
+function BoldSafeLabel({ children }: { children: string }) {
+  return (
+    <span className="grid">
+      <span className="col-start-1 row-start-1">{children}</span>
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-bold">{children}</span>
+    </span>
+  );
+}
+
 const nodeMapping = {
   doc: ({ children }) => <>{children}</>,
   text: ({ node }) => node.text ?? null,
-  paragraph: ({ children }) => <p className="mt-2 mb-3 max-w-[72ch]">{children}</p>,
+  // Running text (paragraphs, lists and quotes) is capped at 36rem, about 75 to 80 characters a
+  // line, so steps stay easy to follow; tables, code, images, tabs, sections and callouts keep the
+  // column's full width.
+  paragraph: ({ children }) => <p className="mt-2 mb-3 max-w-xl">{children}</p>,
   heading: ({ node, children }) => {
     const Heading = node.attrs?.level === 2 ? "h2" : "h3";
     const spacing = Heading === "h2"
@@ -69,11 +96,11 @@ const nodeMapping = {
       </Heading>
     );
   },
-  bulletList: ({ children }) => <ul className="my-3 list-disc ps-6 [&>li+li]:mt-1.5">{children}</ul>,
+  bulletList: ({ children }) => <ul className="my-3 max-w-xl list-disc ps-6 [&>li+li]:mt-1.5">{children}</ul>,
   orderedList: ({ node, children }) => {
     const value = node.attrs?.start;
     const start = typeof value === "number" && Number.isInteger(value) ? value : 1;
-    return <ol start={start} role="list" className="my-3 list-none ps-0">{children}</ol>;
+    return <ol start={start} role="list" className="my-3 max-w-xl list-none ps-0">{children}</ol>;
   },
   listItem: ({ parent, children }) => (
     <li
@@ -84,23 +111,14 @@ const nodeMapping = {
       {children}
     </li>
   ),
-  // Long lines scroll sideways, so the block takes keyboard focus to scroll with the arrow keys.
+  // Long lines scroll sideways, in a region that takes keyboard focus and shades a cut-off end (CodeScroll).
   codeBlock: ({ node, children }) => {
     const language = typeof node.attrs?.language === "string" && /^[\w+-]{1,40}$/.test(node.attrs.language)
       ? node.attrs.language
       : undefined;
-    return (
-      <pre
-        tabIndex={0}
-        role="region"
-        aria-label={language ? `Code example (${language})` : "Code example"}
-        className="my-4 overflow-x-auto rounded-lg bg-kb-panel px-4 py-3.5 text-sm text-kb-heading kb-focus"
-      >
-        <code>{children}</code>
-      </pre>
-    );
+    return <CodeScroll label={language ? `Code example (${language})` : "Code example"}>{children}</CodeScroll>;
   },
-  blockquote: ({ children }) => <blockquote className="my-4 border-s-3 border-kb-line ps-4">{children}</blockquote>,
+  blockquote: ({ children }) => <blockquote className="my-4 max-w-xl border-s-3 border-kb-line ps-4">{children}</blockquote>,
   hardBreak: () => <br />,
   horizontalRule: () => <hr className="my-[1.5625rem] border-kb-line" />,
   image: ({ node }) => {
@@ -124,14 +142,18 @@ const nodeMapping = {
     const label = typeof node.attrs?.accessibleLabel === "string" && node.attrs.accessibleLabel.trim()
       ? node.attrs.accessibleLabel
       : "Article tabs";
+    // HeroUI's flat (secondary) tabs, with a line under the strip, but without its sliding
+    // indicator: the selected tab is marked by a shaded background and bold text only, like the
+    // site's other selected items, never by a bar under it.
     return (
       <Tabs className="my-6 min-w-0 rounded-xl border border-kb-line bg-kb-panel" variant="secondary" defaultSelectedKey={tabs[0].id}>
-        <Tabs.ListContainer className="overflow-x-auto px-3 print:hidden">
-          {/* Labels keep to one line; a strip wider than the column scrolls sideways. */}
-          <Tabs.List aria-label={label} className="w-max min-w-full">
+        <Tabs.ListContainer className="border-kb-line px-1.5 print:hidden">
+          {/* Labels keep to one line; a strip wider than the column scrolls sideways (HeroUI's
+              ScrollShadow, with its arrows). */}
+          <Tabs.List aria-label={label} className="gap-1 py-1.5">
             {tabs.map(({ id, label }) => (
-              <Tabs.Tab id={id} key={id} className="h-10 w-auto flex-none whitespace-nowrap [overflow-wrap:normal]">
-                {label}<Tabs.Indicator />
+              <Tabs.Tab id={id} key={id} className={articleTab}>
+                <BoldSafeLabel>{label}</BoldSafeLabel>
               </Tabs.Tab>
             ))}
           </Tabs.List>
@@ -140,7 +162,7 @@ const nodeMapping = {
             under their labels (globals.css). On screen the unselected ones are inert and hidden,
             so they're out of view, out of the tab order and hidden from screen readers. */}
         {tabs.map(({ id, label }, index) => (
-          <Tabs.Panel id={id} key={id} shouldForceMount className="px-4 py-[0.8rem] kb-focus-inset data-[inert]:hidden">
+          <Tabs.Panel id={id} key={id} shouldForceMount className="px-4 py-3 kb-focus-inset data-[inert]:hidden">
             {/* Only on paper, where the tab list isn't, to say which panel is which. */}
             <p className="mb-2 hidden text-lg leading-snug font-bold text-kb-heading print:block">{label}</p>
             {panels[index]}

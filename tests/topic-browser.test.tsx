@@ -44,13 +44,16 @@ const pageAt = (slug?: string, data = groups) => slug ? (
   <main><TopicsBreadcrumbs /><h1 id={TOPICS_HEADING_ID} tabIndex={-1}>Topics</h1><TopicBrowser groups={data} /></main>
 );
 const page = (slug?: string) => render(pageAt(slug));
-// The wide-screen sidebar and the phone menu share the name "Choose a topic"; CSS shows one at a time.
-const topicNavs = () => screen.getAllByRole("navigation", { name: "Choose a topic" });
-const sidebar = () => topicNavs().find((nav) => !nav.closest("details"))!;
-const picker = () => topicNavs().find((nav) => nav.closest("details"))!;
+// The wide-screen sidebar and the phone picker share the name "Choose a topic"; CSS shows one at a
+// time. The picker is HeroUI's Disclosure, closed at first, so its list is hidden until it opens.
+const topicNavs = () => screen.getAllByRole("navigation", { name: "Choose a topic", hidden: true });
+const inPicker = (el: Element) => el.closest("[data-slot='disclosure']") !== null;
+const sidebar = () => topicNavs().find((nav) => !inPicker(nav))!;
+const picker = () => topicNavs().find(inPicker)!;
+const pickerButton = () => screen.getByText("Showing").closest("button")!;
 const hrefs = (links: HTMLElement[]) => links.map((link) => link.getAttribute("href"));
 /** [href, aria-current] for every link in a navigation region that has aria-current. */
-const marked = (nav: HTMLElement) => within(nav).getAllByRole("link")
+const marked = (nav: HTMLElement) => within(nav).getAllByRole("link", { hidden: true })
   .filter((link) => link.hasAttribute("aria-current"))
   .map((link) => [link.getAttribute("href"), link.getAttribute("aria-current")]);
 const classesOf = (el: Element) => el.className.split(/\s+/);
@@ -89,9 +92,11 @@ describe("the Topics page", () => {
       ["Printing22 guides", "/topics/printing"],
     ]);
     expect(marked(sidebar())).toEqual([["/topics", "page"]]);
-    // The phone picker names the current choice and lists every subtopic.
-    expect(screen.getByText("Showing").closest("summary")?.textContent).toBe("ShowingAll topics (6)ChangeClose");
-    expect(hrefs(within(picker()).getAllByRole("link"))).toEqual([
+    // The phone picker, HeroUI's Disclosure as on Search, names the current choice and lists every subtopic.
+    expect(pickerButton().textContent).toBe("ShowingAll topics (6)ChangeClose");
+    expect(pickerButton().getAttribute("aria-expanded")).toBe("false");
+    expect(pickerButton().closest("[data-slot='disclosure']")?.className).toContain("tablet:hidden");
+    expect(hrefs(within(picker()).getAllByRole("link", { hidden: true }))).toEqual([
       "/topics", "/topics/accounts", "/topics/mfa", "/topics/resets", "/topics/printing",
     ]);
   });
@@ -142,11 +147,11 @@ describe("the Topics page", () => {
     const accounts = screen.getByRole("region", { name: "Accounts & Passwords" });
     const touchSized = [
       ...within(sidebar()).getAllByRole("link"),
-      ...within(picker()).getAllByRole("link"),
+      ...within(picker()).getAllByRole("link", { hidden: true }),
       within(accounts).getByRole("link", { name: "Only this topic: Accounts & Passwords" }),
       within(accounts).getByRole("link", { name: "Choose a strong password" }),
     ];
-    for (const link of touchSized) expect(classesOf(link)).toContain("pointer-coarse:min-h-11");
+    for (const link of touchSized) expect(classesOf(link)).toEqual(expect.arrayContaining([expect.stringMatching(/^(touch|pointer-coarse):min-h-11$/)]));
     // Subtopic heading links are inline, so padding makes their target 44px tall.
     expect(classesOf(within(accounts).getByRole("link", { name: "Password resets" }))).toContain("pointer-coarse:py-3");
   });
@@ -170,7 +175,7 @@ describe("a topic's page", () => {
     expect(marked(picker())).toEqual([["/topics/accounts", "page"]]);
     // The chosen topic's subtopics open in the sidebar.
     expect(within(sidebar()).getByRole("list", { name: "Accounts & Passwords subtopics" })).toBeTruthy();
-    expect(screen.getByText("Showing").closest("summary")?.textContent).toContain("Accounts & Passwords (4)");
+    expect(pickerButton().textContent).toContain("Accounts & Passwords (4)");
   });
 
   it("puts the breadcrumb, then the H1, then the topic list in reading order", () => {
@@ -324,9 +329,7 @@ describe("TopicsBreadcrumbs", () => {
   it("gives its links a 44px target on phones and touch screens without moving the row", () => {
     render(<TopicsBreadcrumbs trail={trails.accounts} />);
     const list = screen.getByRole("navigation", { name: "Breadcrumbs" }).querySelector("ol")!;
-    expect(classesOf(list)).toEqual(expect.arrayContaining([
-      "pointer-coarse:[&_a]:min-h-11", "max-tablet:[&_a]:min-h-11", "pointer-coarse:-my-3", "max-tablet:-my-3", "flex-wrap",
-    ]));
+    expect(classesOf(list)).toEqual(expect.arrayContaining(["touch:[&_a]:min-h-11", "touch:-my-3", "flex-wrap"]));
   });
 
   it("puts a subtopic after its topic, which links to the topic's page", async () => {

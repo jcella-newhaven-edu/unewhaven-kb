@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Breadcrumbs, Button, SearchField } from "@heroui/react";
+import { Button, SearchField } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { audienceFilterPhrase, parseChosenAudienceFilter, type AudienceFilter } from "@/lib/article-audience";
 import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery } from "@/lib/data/search";
@@ -8,6 +8,7 @@ import { searchWithFilters } from "@/lib/data/search-page";
 import { allAudiencesSearchHref, audienceSearchNotice } from "@/lib/search-audience";
 import { activeFilterCount, audienceChoiceHref, parseTopicParam, topicChoiceHref } from "@/lib/search-facets";
 import { browseStyles as styles, clearButtonTouch } from "../browse-styles";
+import BrowseSidebarLayout from "../browse-sidebar";
 import GuideResults from "../guide-results";
 import NoResults, { NoResultsInTopic } from "./no-results";
 import { FiltersDisclosure, RefineColumn, type RefineProps } from "./refine-results";
@@ -106,40 +107,40 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   const filterSummary = `${found.audience === "all" ? "All audiences" : audienceLabel}, ${topic ? topic.title : "all topics"}`;
 
   return (
-    <div className="mt-8 grid items-start gap-x-10 max-lg:mt-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] max-wide:gap-x-7 max-wide:lg:grid-cols-[13rem_minmax(0,1fr)]">
-      <RefineColumn {...refine} />
-      <div className="min-w-0">
-        <FiltersDisclosure {...refine} activeCount={activeFilterCount(found.audience, topic?.slug ?? null)} summary={filterSummary} />
-        <ResultsHeading key={key} describedBy={describedBy} className={`max-w-[75ch] rounded-sm text-base leading-snug font-bold text-kb-heading wrap-anywhere kb-focus`}>
-          {shown.length === 0
-            ? `No articles${forWhom} match “${query}”`
-            : hasMore
-              ? `Showing the first ${FULL_SEARCH_RESULT_LIMIT} matches${forWhom} for “${query}”.`
-              : `${shown.length} ${shown.length === 1 ? "article" : "articles"}${forWhom} ${shown.length === 1 ? "matches" : "match"} “${query}”`}
-        </ResultsHeading>
-        {chosen !== null && chosen !== "all" && (
-          <p className={note}>
-            Guides for everyone are included.{" "}
-            <SearchResultsLink href={everyAudienceHref} className={audienceLink}>Show all audiences</SearchResultsLink>
-          </p>
-        )}
-        {notice}
-        {shown.length > 0 ? (
-          // h3: the titles sit under the result count's h2.
-          <GuideResults guides={shown} query={query} className="mt-6" />
-        ) : topic && allTopicsHref ? (
-          // The same search in every topic found guides, so only the topic emptied the list.
-          <NoResultsInTopic
-            topicTitle={topic.title}
-            otherTopicsCount={found.allTopicsCount}
-            allTopicsHref={allTopicsHref}
-            allAudiencesHref={narrowed ? everyAudienceHref : undefined}
-          />
-        ) : (
-          <NoResults allAudiencesHref={narrowed ? everyAudienceHref : undefined} />
-        )}
-      </div>
-    </div>
+    <BrowseSidebarLayout
+      className="mt-8 max-tablet:mt-6"
+      rail={<RefineColumn {...refine} />}
+      picker={<FiltersDisclosure {...refine} activeCount={activeFilterCount(found.audience, topic?.slug ?? null)} summary={filterSummary} />}
+    >
+      <ResultsHeading key={key} describedBy={describedBy} className={`max-w-[75ch] rounded-sm text-base leading-snug font-bold text-kb-heading wrap-anywhere kb-focus`}>
+        {shown.length === 0
+          ? `No articles${forWhom} match “${query}”`
+          : hasMore
+            ? `Showing the first ${FULL_SEARCH_RESULT_LIMIT} matches${forWhom} for “${query}”.`
+            : `${shown.length} ${shown.length === 1 ? "article" : "articles"}${forWhom} ${shown.length === 1 ? "matches" : "match"} “${query}”`}
+      </ResultsHeading>
+      {chosen !== null && chosen !== "all" && (
+        <p className={note}>
+          Guides for everyone are included.{" "}
+          <SearchResultsLink href={everyAudienceHref} className={audienceLink}>Show all audiences</SearchResultsLink>
+        </p>
+      )}
+      {notice}
+      {shown.length > 0 ? (
+        // h3: the titles sit under the result count's h2.
+        <GuideResults guides={shown} query={query} className="mt-6" />
+      ) : topic && allTopicsHref ? (
+        // The same search in every topic found guides, so only the topic emptied the list.
+        <NoResultsInTopic
+          topicTitle={topic.title}
+          otherTopicsCount={found.allTopicsCount}
+          allTopicsHref={allTopicsHref}
+          allAudiencesHref={narrowed ? everyAudienceHref : undefined}
+        />
+      ) : (
+        <NoResults allAudiencesHref={narrowed ? everyAudienceHref : undefined} />
+      )}
+    </BrowseSidebarLayout>
   );
 }
 
@@ -181,10 +182,7 @@ function SearchForm({ defaultValue, audience }: { defaultValue: string; audience
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
     <main className={styles.shell}>
-      <PageBreadcrumbs>
-        <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-        <Breadcrumbs.Item>Search</Breadcrumbs.Item>
-      </PageBreadcrumbs>
+      <PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "Search" }]} />
 
       <h1 className={styles.heading}>Search</h1>
       <Suspense fallback={<SearchForm defaultValue="" audience={null} />}>

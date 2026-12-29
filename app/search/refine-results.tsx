@@ -2,11 +2,13 @@
 
 import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { Chip, Disclosure, Tag, TagGroup } from "@heroui/react";
-import { AcademicCapIcon, AdjustmentsHorizontalIcon, BriefcaseIcon, Squares2X2Icon, UserGroupIcon } from "@heroicons/react/24/outline";
+import { Chip, Tag, TagGroup } from "@heroui/react";
+import { AcademicCapIcon, AdjustmentsHorizontalIcon, BriefcaseIcon, Squares2X2Icon, UserGroupIcon } from "@heroicons/react/20/solid";
 import TopicIcon from "@/components/TopicIcon";
 import type { AudienceFilter } from "@/lib/article-audience";
 import { guideCount } from "@/lib/browse-links";
+import { SidebarPicker } from "../browse-sidebar";
+import { browseStyles, sidebarLink } from "../browse-styles";
 import { markSearchSubmitted, SearchResultsLink } from "./search-focus";
 
 /** An Audience choice as the page offers it: its count and the address that chooses it. */
@@ -26,15 +28,8 @@ export type RefineProps = {
   cappedNote: string;
 };
 
-// The Topics page's "Choose a topic" rows: 36px tall, 44px on phones and touch screens. The chosen
-// row is marked by its shaded background and bold text only, never by a coloured bar on its edge;
-// the others are medium (500), so bold (700) stands out, in Avenir Next's real faces on Macs too.
-const row = [
-  "flex min-h-9 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-sm leading-snug font-medium text-kb-heading no-underline hover:bg-kb-hover",
-  "max-lg:min-h-11 max-lg:text-md pointer-coarse:min-h-11",
-  focus,
-].join(" ");
-const countClass = "ms-auto ps-2 text-xs font-normal tabular-nums text-kb-muted max-lg:text-sm";
+// The rows are the Topics page's "Choose a topic" rows (sidebarLink).
+const row = sidebarLink();
 const groupHeading = "mb-1 ps-2.5 text-xs leading-snug font-bold tracking-wide text-kb-muted uppercase";
 
 const audienceIcons = { all: UserGroupIcon, students: AcademicCapIcon, "faculty-staff": BriefcaseIcon } as const;
@@ -42,7 +37,7 @@ const audienceIcons = { all: UserGroupIcon, students: AcademicCapIcon, "faculty-
 /** A bare number on screen; screen readers hear ", 17 guides" after the choice's name. */
 function Count({ n }: { n: number }) {
   return (
-    <span className={countClass}>
+    <span className={browseStyles.sidebarCount}>
       <span aria-hidden="true">{n}</span>
       <span className="sr-only">, {guideCount(n)}</span>
     </span>
@@ -94,7 +89,7 @@ function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; 
               <SearchResultsLink
                 href={href}
                 aria-current={value === selected ? "page" : undefined}
-                className={`${row} aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold`}
+                className={row}
               >
                 {content(value, label, count)}
               </SearchResultsLink>
@@ -128,7 +123,7 @@ function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; 
               id={value}
               // The row's name, said in full: "Students, 12 guides". Typing its first letters still finds it.
               textValue={`${label}, ${guideCount(count)}`}
-              className={`${row} bg-transparent data-[selected=true]:bg-kb-highlight data-[selected=true]:font-bold data-[selected=true]:text-kb-heading`}
+              className={`${row} bg-transparent`}
             >
               {content(value, label, count)}
             </Tag>
@@ -155,11 +150,11 @@ function TopicChoices({ idPrefix, topics, selected }: { idPrefix: string; topics
             <SearchResultsLink
               href={href}
               aria-current={slug === selected ? "page" : undefined}
-              className={`${row} aria-[current=page]:bg-kb-highlight aria-[current=page]:font-bold`}
+              className={row}
             >
               {slug === null
                 ? <Squares2X2Icon aria-hidden="true" className="size-4 flex-none text-link" />
-                : <TopicIcon icon={icon} className="size-4 flex-none text-link" />}
+                : <TopicIcon icon={icon} drawing="micro" className="size-4 flex-none text-link" />}
               <span className="min-w-0 wrap-anywhere">{title}</span>
               <Count n={count} />
             </SearchResultsLink>
@@ -180,33 +175,26 @@ function RefineChoices({ idPrefix, ...props }: RefineProps & { idPrefix: string 
   );
 }
 
-/**
- * The "Refine results" column beside the results, from 64rem: sticky under the header, scrolling
- * on its own when it is taller than the window, like the Topics page's "Choose a topic".
- */
+/** The "Refine results" column beside the results, from the tablet width (BrowseSidebarLayout's rail). */
 export function RefineColumn(props: RefineProps) {
   return (
-    // ps-1 (offset by -ms-1) leaves room inside the scroll box for the choices' focus outline.
-    <section
-      aria-labelledby="refine-heading"
-      className="sticky top-[calc(var(--kb-header-height)+1.5rem)] -ms-1 max-h-[calc(100dvh-var(--kb-header-height)-3rem)] overflow-y-auto border-e border-kb-line ps-1 pe-3 pb-4 scrollbar-thin max-lg:hidden"
-    >
-      <h2 id="refine-heading" className="mb-3 ps-2.5 text-sm leading-snug font-extrabold text-kb-heading">Refine results</h2>
+    <section aria-labelledby="refine-heading">
+      <h2 id="refine-heading" className={browseStyles.sidebarHeading}>Refine results</h2>
       <RefineChoices idPrefix="refine" {...props} />
     </section>
   );
 }
 
 /**
- * Below 64rem the same choices sit in a HeroUI Disclosure above the results, closed until opened,
- * so the results start near the top of a phone's screen. Its button says how many filters are on
- * and which. Each choice is a new page, so the Disclosure is closed again after one.
+ * Narrower, the same choices in the layout's picker above the results, closed until opened, so the
+ * results start near the top of a phone's screen. Its button says how many filters are on and which.
  */
 export function FiltersDisclosure({ activeCount, summary, ...props }: RefineProps & { activeCount: number; summary: string }) {
   return (
-    <Disclosure className="mb-5 rounded-xl border border-kb-line bg-background data-[expanded=true]:bg-kb-panel/40 lg:hidden">
-      <Disclosure.Heading level={2}>
-        <Disclosure.Trigger className={`flex min-h-13 w-full items-center gap-3 rounded-xl px-3.75 py-2 text-start hover:bg-kb-hover`}>
+    <SidebarPicker
+      headingLevel={2}
+      trigger={
+        <>
           <AdjustmentsHorizontalIcon aria-hidden="true" className="size-5 flex-none text-link" />
           <span className="grid min-w-0 flex-1">
             <span className="flex items-center gap-2 text-md leading-snug font-bold text-kb-heading">
@@ -222,14 +210,12 @@ export function FiltersDisclosure({ activeCount, summary, ...props }: RefineProp
             <span className="sr-only">.</span>{" "}
             <span className="text-sm leading-snug text-kb-muted wrap-anywhere">{summary}</span>
           </span>
-          <Disclosure.Indicator aria-hidden="true" className="text-kb-muted" />
-        </Disclosure.Trigger>
-      </Disclosure.Heading>
-      <Disclosure.Content>
-        <Disclosure.Body className="border-t border-kb-line p-2 pt-3">
-          <RefineChoices idPrefix="filters" {...props} />
-        </Disclosure.Body>
-      </Disclosure.Content>
-    </Disclosure>
+        </>
+      }
+    >
+      <div className="pt-1">
+        <RefineChoices idPrefix="filters" {...props} />
+      </div>
+    </SidebarPicker>
   );
 }

@@ -1,6 +1,6 @@
+import { ChevronRightIcon } from "@heroicons/react/16/solid";
+import { ArrowRightIcon } from "@heroicons/react/20/solid";
 import {
-  ArrowRightIcon,
-  ChevronRightIcon,
   LockClosedIcon,
   MagnifyingGlassIcon,
   PrinterIcon,
@@ -212,7 +212,7 @@ export default function Home() {
               <h2 id="topics-heading" className={sectionHeading}>Browse by topic</h2>
               <Link
                 href="/topics"
-                className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline ${linkFocus}`}
+                className={`inline-flex items-center gap-1.5 text-sm font-bold whitespace-nowrap text-link underline-offset-4 hover:underline touch:-my-3 touch:min-h-11 ${linkFocus}`}
               >
                 All topics <ArrowRightIcon aria-hidden="true" className="size-4 flex-none" />
               </Link>

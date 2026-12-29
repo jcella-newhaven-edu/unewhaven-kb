@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Breadcrumbs } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import SupportContacts from "@/components/SupportContacts";
 import { browseStyles as styles } from "../browse-styles";
@@ -33,10 +32,7 @@ const link = "rounded-sm font-bold text-link underline underline-offset-4 kb-foc
 export default function AccessibilityPage() {
   return (
     <main className={styles.shell}>
-      <PageBreadcrumbs>
-        <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-        <Breadcrumbs.Item>Accessibility</Breadcrumbs.Item>
-      </PageBreadcrumbs>
+      <PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "Accessibility" }]} />
 
       <h1 className={styles.heading}>Accessibility</h1>
       <p className={styles.intro}>

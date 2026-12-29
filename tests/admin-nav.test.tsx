@@ -154,9 +154,10 @@ describe("the menu's layout", () => {
     expect(column.contains(menu())).toBe(true);
     expect(page.textContent).toContain("Page content");
     expect(classes(page)).toContain("min-w-0");
-    const sticky = menu().closest("[class*='lg:sticky']")!;
+    // kb-rail (globals.css): sticky under the header, scrolling on its own, 1.75rem down like the page.
+    const sticky = menu().closest("[class*='lg:kb-rail']")!;
     expect(sticky).toBeTruthy();
-    expect(classes(sticky)).toEqual(expect.arrayContaining(["lg:overflow-y-auto", "lg:max-h-[calc(100dvh-var(--kb-header-height)-3rem)]"]));
+    expect(classes(sticky)).toEqual(expect.arrayContaining(["lg:kb-rail", "[--kb-rail-gap:1.75rem]"]));
   });
 
   it("widens the site's frame to 88rem on admin pages from 64rem, header and footer included", () => {

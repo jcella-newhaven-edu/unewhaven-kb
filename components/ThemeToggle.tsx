@@ -28,6 +28,8 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
     }
   }
 
+  // The after: box stretches the switch's target 4px above and below it: 44px tall beside the
+  // header's 36px buttons, for touch screens, without making the switch itself any bigger.
   return (
     <button
       type="button"
@@ -35,7 +37,7 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
       aria-label="Dark mode"
       aria-checked={isDark}
       onClick={toggle}
-      className={`group relative flex h-8 w-12 shrink-0 cursor-pointer items-center rounded-full bg-kb-panel ring-1 ring-kb-muted/40 ring-inset hover:bg-kb-hover kb-focus sm:h-9 sm:w-14 ${className}`}
+      className={`group relative flex h-8 w-12 shrink-0 cursor-pointer items-center rounded-full bg-kb-panel ring-1 ring-kb-muted/40 ring-inset after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-kb-hover kb-focus sm:h-9 sm:w-14 ${className}`}
     >
       <MoonIcon
         aria-hidden="true"

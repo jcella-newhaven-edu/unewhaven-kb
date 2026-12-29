@@ -37,7 +37,8 @@ describe("the focus outline", () => {
       const text = readFileSync(join(process.cwd(), file), "utf8");
       expect(text, file).not.toMatch(/focus-visible:outline-2/);
     }
-    expect(readFileSync(join(process.cwd(), "components/TopicSidebar.tsx"), "utf8")).toMatch(/const topicLink = "kb-focus-inset /);
+    // The article's Topics links draw it inside, so the sidebar's scrolling column can't clip it.
+    expect(readFileSync(join(process.cwd(), "components/TopicSidebar.tsx"), "utf8")).toMatch(/const topicLink = `\$\{sidebarLink\(\{ inset: true/);
   });
 
   it("is drawn inside an article's tab panel, which takes focus but has no HeroUI ring", () => {

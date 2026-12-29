@@ -1,34 +1,15 @@
-import Link from "next/link";
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
-import { BREADCRUMBS_LABEL } from "./PageBreadcrumbs";
-
-const crumbLink = "rounded-sm text-link underline-offset-4 hover:underline kb-focus";
+import PageBreadcrumbs from "./PageBreadcrumbs";
 
 /**
- * The article's place in the topics, without the article itself: the h1 right below already
- * names it. Each separator sits with the crumb after it, so a wrapped crumb takes its separator
- * along. Phones show only a link back to the article's topic.
+ * The article's place in the topics: Home, its topic (and that topic's parent first, for a
+ * subtopic), then the article itself as the current page, the same HeroUI trail as a topic page's,
+ * on phones too. Left out of a printed guide.
  */
-export default function ArticleBreadcrumb({ trail }: { trail: { slug: string; title: string }[] }) {
-  const crumbs = [{ href: "/", title: "Home" }, ...trail.map((topic) => ({
-    href: `/topics/${encodeURIComponent(topic.slug)}`,
-    title: topic.title,
-  }))];
-  const parent = crumbs[crumbs.length - 1];
-  return (
-    <nav aria-label={BREADCRUMBS_LABEL} className="mb-[1.8rem] text-sm leading-5 max-tablet:-mt-2.5 max-tablet:mb-3.5 print:hidden">
-      <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1 max-tablet:hidden">
-        {crumbs.map(({ href, title }, index) => (
-          <li key={href} className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere">
-            {index > 0 && <ChevronRightIcon aria-hidden="true" className="size-3.5 flex-none text-kb-muted rtl:rotate-180" />}
-            <Link href={href} className={crumbLink}>{title}</Link>
-          </li>
-        ))}
-      </ol>
-      <Link href={parent.href} className={`inline-flex min-h-11 max-w-full items-center gap-1 font-bold tablet:hidden ${crumbLink}`}>
-        <ChevronLeftIcon aria-hidden="true" className="size-4 flex-none rtl:rotate-180" />
-        <span className="min-w-0 wrap-anywhere"><span className="sr-only">Back to</span> {parent.title}</span>
-      </Link>
-    </nav>
-  );
+export default function ArticleBreadcrumb({ trail, title }: { trail: { slug: string; title: string }[]; title: string }) {
+  const items = [
+    { label: "Home", href: "/" },
+    ...trail.map((topic) => ({ label: topic.title, href: `/topics/${encodeURIComponent(topic.slug)}` })),
+    { label: title },
+  ];
+  return <PageBreadcrumbs items={items} className="mb-7 max-tablet:mb-4 print:hidden" />;
 }

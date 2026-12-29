@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Breadcrumbs } from "@heroui/react";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { getGettingStartedPage } from "@/lib/data/getting-started";
@@ -59,11 +58,9 @@ async function Group({ params }: Pick<PageProps<"/getting-started/[slug]">, "par
 
   return (
     <>
-      <PageBreadcrumbs className="flex-wrap">
-        <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-        <Breadcrumbs.Item href={gettingStartedHref()}>Getting started</Breadcrumbs.Item>
-        <Breadcrumbs.Item>{page.title}</Breadcrumbs.Item>
-      </PageBreadcrumbs>
+      <PageBreadcrumbs
+        items={[{ label: "Home", href: "/" }, { label: "Getting started", href: gettingStartedHref() }, { label: page.title }]}
+      />
 
       <h1 className={styles.heading}>{page.title}</h1>
       {paragraphs.map((paragraph, index) => (

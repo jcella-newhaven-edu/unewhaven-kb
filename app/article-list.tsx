@@ -49,26 +49,29 @@ export default function ArticleList({
         <li key={slug} className={columns ? cardItem : undefined}>
           <Link
             href={`/articles/${encodeURIComponent(slug)}`}
-            className="group flex h-full items-baseline justify-between gap-x-6 gap-y-1 px-4.75 py-3.5 text-kb-heading no-underline hover:bg-kb-hover kb-focus-inset max-phone:flex-col max-phone:px-3.75"
+            className="group flex h-full gap-x-3.5 px-4.75 py-3.5 text-kb-heading no-underline hover:bg-kb-hover kb-focus-inset max-phone:px-3.75"
           >
-            {/* The list itself tells screen readers each guide's place, so the number is for the eye only. */}
+            {/* The list itself tells screen readers each guide's place, so the number is for the eye
+                only. It stays beside the row on phones too, where the rest stacks. */}
             {ordered && (
-              <span aria-hidden="true" className="-me-2.5 grid size-7 flex-none place-items-center self-start rounded-full bg-kb-highlight text-sm font-bold tabular-nums text-kb-heading max-phone:hidden">
+              <span aria-hidden="true" className="grid size-7 flex-none place-items-center self-start rounded-full bg-kb-highlight text-sm font-bold tabular-nums text-kb-heading">
                 {index + 1}
               </span>
             )}
-            <div className="min-w-0 flex-1">
-              <Heading className="text-md leading-snug font-bold wrap-anywhere underline-offset-4 group-hover:underline">
-                {title}
-                <AudienceChip audience={audience} separated className="ms-1 align-[0.0625rem]" />
-              </Heading>
-              {summary && <p className="mt-0.5 text-sm leading-normal text-kb-muted wrap-anywhere">{summary}</p>}
+            <div className="flex min-w-0 flex-1 items-baseline justify-between gap-x-6 gap-y-1 max-phone:flex-col">
+              <div className="min-w-0 flex-1">
+                <Heading className="text-md leading-snug font-bold wrap-anywhere underline-offset-4 group-hover:underline">
+                  {title}
+                  <AudienceChip audience={audience} separated className="ms-1 align-[0.0625rem]" />
+                </Heading>
+                {summary && <p className="mt-0.5 text-sm leading-normal text-kb-muted wrap-anywhere">{summary}</p>}
+              </div>
+              {topicTitle && (
+                <p className="text-sm leading-normal text-kb-muted wrap-anywhere phone:max-w-[18rem] phone:flex-none phone:text-end">
+                  {topicTitle}
+                </p>
+              )}
             </div>
-            {topicTitle && (
-              <p className="text-sm leading-normal text-kb-muted wrap-anywhere phone:max-w-[18rem] phone:flex-none phone:text-end">
-                {topicTitle}
-              </p>
-            )}
           </Link>
         </li>
       ))}

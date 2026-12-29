@@ -98,7 +98,7 @@ export function NavbarSearchTrigger() {
       aria-label="Search articles"
       aria-keyshortcuts="Control+K Meta+K"
       size="sm"
-      className="size-11 min-w-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-0 font-semibold text-kb-heading data-[hovered=true]:bg-kb-hover sm:h-9 sm:w-auto sm:min-w-9 sm:px-2.5"
+      className="size-11 min-w-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-0 font-semibold text-kb-heading data-[hovered=true]:bg-kb-hover sm:h-9 sm:w-auto sm:min-w-9 sm:px-2.5 pointer-coarse:h-11"
     >
       <MagnifyingGlassIcon aria-hidden="true" className="size-5 shrink-0 sm:size-4" />
       <span className="hidden sm:inline">Search</span>
@@ -274,7 +274,7 @@ function SearchDialog() {
       <button
         type="button"
         onClick={() => searchAllAudiences(shownQuery)}
-        className="inline-flex min-h-11 items-center rounded-sm font-medium text-link underline underline-offset-2 kb-focus sm:min-h-6"
+        className="inline-flex min-h-6 items-center rounded-sm font-medium text-link underline underline-offset-2 touch:min-h-11 kb-focus"
       >
         Search all audiences
       </button>
@@ -289,7 +289,8 @@ function SearchDialog() {
             <Modal.Heading className="text-lg font-semibold tracking-tight text-kb-heading">
               Search the knowledge base
             </Modal.Heading>
-            <Modal.CloseTrigger aria-label="Close search" />
+            {/* 44px to tap on phones and touch screens, centred where the 24px button was. */}
+            <Modal.CloseTrigger aria-label="Close search" className="touch:end-1.5 touch:top-1.5 touch:size-11" />
           </Modal.Header>
           <Autocomplete inputValue={request.query} onInputChange={changeQuery}>
             <div className="border-b border-border p-3">
@@ -319,7 +320,7 @@ function SearchDialog() {
                       </span>
                       {" "}
                       <span className="order-first flex min-w-0 items-center gap-1.5 text-xs text-kb-muted">
-                        <TopicIcon icon={r.topicIcon} className="size-3.5 flex-none text-link" />
+                        <TopicIcon icon={r.topicIcon} drawing="micro" className="size-3.5 flex-none text-link" />
                         <span className="min-w-0 wrap-anywhere">{r.topicTitle}</span>
                       </span>
                       {r.summary && " "}
@@ -349,7 +350,8 @@ function SearchDialog() {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-muted">
-            <span className="flex items-center gap-3">
+            {/* Keyboard hints, so not on phones and touch screens, which have no arrow keys to press. */}
+            <span className="flex items-center gap-3 touch:hidden">
               <span className="flex items-center gap-1">
                 <Kbd><Kbd.Abbr keyValue="up" className="text-kb-heading" /></Kbd>
                 <Kbd><Kbd.Abbr keyValue="down" className="text-kb-heading" /></Kbd>
@@ -370,7 +372,7 @@ function SearchDialog() {
               <button
                 type="button"
                 onClick={() => seeAll(trimmed)}
-                className="rounded-sm font-medium text-link hover:underline kb-focus"
+                className="ms-auto inline-flex items-center rounded-sm font-medium text-link hover:underline touch:min-h-11 kb-focus"
               >
                 See all results
               </button>

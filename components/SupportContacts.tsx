@@ -54,7 +54,9 @@ export default function SupportContacts({
                 <span className="sr-only">: </span>
                 <span className="block text-[1.0714em] font-bold tracking-[-0.01em]">{contact.team}</span>
               </Heading>
-              <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 max-tablet:gap-y-0 pointer-coarse:gap-y-0">
+              {/* One label column width for every team, the width of its longest label, "Location",
+                  in ems so it follows the text size, so the details of stacked teams line up. */}
+              <dl className="mt-1.5 grid grid-cols-[4.5em_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 max-tablet:gap-y-0 pointer-coarse:gap-y-0">
                 <dt>Phone</dt>
                 <dd className="min-w-0">
                   {tel

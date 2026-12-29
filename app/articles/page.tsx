@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Breadcrumbs, Button } from "@heroui/react";
+import { Button } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { audienceFilterPhrase, matchesAudienceFilter, parseAudienceFilter, type AudienceFilter } from "@/lib/article-audience";
 import { guideCount } from "@/lib/browse-links";
@@ -22,10 +22,7 @@ const filterLink = `rounded-sm font-bold text-link underline underline-offset-4 
 export default function AllGuidesPage({ searchParams }: PageProps<"/articles">) {
   return (
     <main className={styles.shell}>
-      <PageBreadcrumbs>
-        <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-        <Breadcrumbs.Item>All guides</Breadcrumbs.Item>
-      </PageBreadcrumbs>
+      <PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "All guides" }]} />
 
       <h1 className={styles.heading}>All guides</h1>
       <p className={styles.intro}>Every published guide, A to Z.</p>

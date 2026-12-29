@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { Breadcrumbs } from "@heroui/react";
 import ArticleBreadcrumb from "@/components/ArticleBreadcrumb";
 import ArticleFeedback from "@/components/ArticleFeedback";
 import { ArticleHeader, MobileOutline, OutlineHelpLink } from "@/components/ArticlePresentation";
@@ -103,11 +102,8 @@ describe("breadcrumb landmarks", () => {
   it("share one name on article pages and on the other pages", () => {
     render(
       <>
-        <PageBreadcrumbs>
-          <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-          <Breadcrumbs.Item>All guides</Breadcrumbs.Item>
-        </PageBreadcrumbs>
-        <ArticleBreadcrumb trail={[{ slug: "wifi", title: "Wi-Fi & Network" }]} />
+        <PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "All guides" }]} />
+        <ArticleBreadcrumb trail={[{ slug: "wifi", title: "Wi-Fi & Network" }]} title="Connect to Wi-Fi" />
       </>,
     );
     const navs = screen.getAllByRole("navigation", { name: BREADCRUMBS_LABEL });
@@ -118,10 +114,7 @@ describe("breadcrumb landmarks", () => {
   it("have no axe violations", async () => {
     const { container } = render(
       <main>
-        <PageBreadcrumbs>
-          <Breadcrumbs.Item href="/">Home</Breadcrumbs.Item>
-          <Breadcrumbs.Item>Search</Breadcrumbs.Item>
-        </PageBreadcrumbs>
+        <PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "Search" }]} />
       </main>,
     );
     expect(await axeViolations(container)).toEqual([]);
