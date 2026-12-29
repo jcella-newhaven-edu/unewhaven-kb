@@ -66,7 +66,7 @@ function ArticleHistory({ article, topics, guideTitles, revisions, hasOlderRevis
         <p className="mt-3">
           <Link
             href={`/admin/activity?${new URLSearchParams({ article: article.slug })}`}
-            className={styles.backLink}
+            className={styles.textAction}
             prefetch={false}
           >
             Activity for this article

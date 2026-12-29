@@ -70,7 +70,7 @@ export default function PublicationCard({
         <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
           <span className="font-semibold text-kb-heading">Live version</span>
           <span className="text-kb-muted">{live.title}</span>
-          <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
+          <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={`${styles.textAction} wrap-anywhere`}>/articles/{live.slug}</Link>
         </div>
       )}
       {workingDraftSaved ? (

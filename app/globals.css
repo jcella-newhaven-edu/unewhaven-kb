@@ -414,15 +414,51 @@
 }
 
 /* Every field one height: 40px, 44px on phones and touch screens (the site's touch rule). HeroUI's
-   are 36px, its Select 36px at least. Same layer as HeroUI's rules, so these win by coming later. */
+   are 36px, its Select 36px at least; an InputGroup (a field with a prefix, such as a URL slug's
+   /articles/) is the field there. Same layer as HeroUI's rules, so these win by coming later. */
 @layer components {
   .input,
+  .input-group,
   .select__trigger,
   .search-field__group {
     min-height: 2.5rem;
 
     @variant touch {
       min-height: 2.75rem;
+    }
+  }
+}
+
+/* A SearchField's placeholder in the theme's placeholder colour (--field-placeholder, the site's
+   muted text: 6.4:1 on white, 9.6:1 on the dark field), as HeroUI gives its Input's. HeroUI's
+   SearchField sets none, which leaves the browser's half-transparent text, 3.4:1 or less. */
+@layer components {
+  .search-field__input::placeholder {
+    color: var(--field-placeholder);
+    opacity: 1;
+  }
+}
+
+/* Dialogs on phones and touch screens: the X in the corner and the buttons along the bottom (Cancel,
+   Publish, Move to trash, Close) are 44px, like the site's other controls there. HeroUI's X is 24px
+   with 12px corners; at 44px it stays a circle, centred where the 24px one was, and its icon stays
+   16px. Same layer as HeroUI's rules, so these win by coming later. */
+@layer components {
+  .modal__close-trigger,
+  .alert-dialog__close-trigger {
+    @variant touch {
+      inset-inline-end: 0.375rem;
+      top: 0.375rem;
+      width: 2.75rem;
+      height: 2.75rem;
+      border-radius: 9999px;
+    }
+  }
+
+  .modal__footer .button,
+  .alert-dialog__footer .button {
+    @variant touch {
+      height: 2.75rem;
     }
   }
 }

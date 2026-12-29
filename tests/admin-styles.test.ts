@@ -95,6 +95,25 @@ describe("admin form and table styles", () => {
     expect(classes(adminStyles.rowActionIcon)).toContain("touch:w-11");
     // A link inside a sentence keeps its line's height.
     expect(adminStyles.backLink).not.toContain("min-h");
+    // A page's address under its label (a topic's or a group's URL) stands on its own, with the
+    // site's focus outline instead of a hand-written one.
+    expect(classes(adminStyles.slug)).toEqual(expect.arrayContaining(["touch:[&_a]:min-h-11", "touch:[&_a]:inline-flex", "[&_a]:kb-focus"]));
+    expect(adminStyles.slug).not.toContain("outline-2");
+  });
+
+  it("uses the standalone link style, not the in-sentence one, for the editor's live address and Activity link", () => {
+    const card = readFileSync(new URL("../app/admin/articles/publication-card.tsx", import.meta.url), "utf8");
+    expect(card).toContain("className={`${styles.textAction} wrap-anywhere`}>/articles/{live.slug}");
+    const page = readFileSync(new URL("../app/admin/articles/[slug]/page.tsx", import.meta.url), "utf8");
+    expect(page).toMatch(/className=\{styles\.textAction\}\s+prefetch=\{false\}\s*>\s*Activity for this article/);
+  });
+
+  it("lifts a row's title link over the details under it, so its whole 44px target takes taps", () => {
+    expect(classes(adminStyles.rowLink)).toEqual(expect.arrayContaining(["relative", "touch:py-3", "touch:-my-3"]));
+  });
+
+  it("fits all five status tabs beside the expanded admin menu at 1024px: 10px each side", () => {
+    expect(classes(adminStyles.tab)).toContain("px-2.5");
   });
 });
 

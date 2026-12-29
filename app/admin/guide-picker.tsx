@@ -239,17 +239,17 @@ export default function GuidePicker({
         >
           <Label>{text.addLabel}</Label>
           <ComboBox.InputGroup>
-            {/* On phones the box is 44px tall and its list button 44px wide, the editor's touch
-                target size; HeroUI's button is only as wide as its icon. The end padding keeps
-                typed text clear of the wider button. */}
+            {/* On phones and touch screens the box is 44px tall and its list button 44px wide, the
+                editor's touch target size; HeroUI's button is only as wide as its icon. The end
+                padding keeps typed text clear of the wider button. */}
             <Input
               ref={search}
               placeholder="Search by title"
               autoComplete="off"
               onKeyDown={keepFormFromSubmitting}
-              className="max-table:min-h-11 max-table:pe-11"
+              className="max-table:min-h-11 max-table:pe-11 touch:min-h-11 touch:pe-11"
             />
-            <ComboBox.Trigger aria-label="Show guides" className="max-table:w-11 max-table:pe-0" />
+            <ComboBox.Trigger aria-label="Show guides" className="max-table:w-11 max-table:pe-0 touch:w-11 touch:pe-0" />
           </ComboBox.InputGroup>
           <Description>Published guides and drafts. Drafts are listed once they’re published.</Description>
           {/* As wide as the field, like the editor's other lists, so it stays inside the window. */}

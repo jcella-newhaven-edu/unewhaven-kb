@@ -289,8 +289,8 @@ function SearchDialog() {
             <Modal.Heading className="text-lg font-semibold tracking-tight text-kb-heading">
               Search the knowledge base
             </Modal.Heading>
-            {/* 44px to tap on phones and touch screens, centred where the 24px button was. */}
-            <Modal.CloseTrigger aria-label="Close search" className="touch:end-1.5 touch:top-1.5 touch:size-11" />
+            {/* 44px and round on phones and touch screens, like every dialog's X (globals.css). */}
+            <Modal.CloseTrigger aria-label="Close search" />
           </Modal.Header>
           <Autocomplete inputValue={request.query} onInputChange={changeQuery}>
             <div className="border-b border-border p-3">

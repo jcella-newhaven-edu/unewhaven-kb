@@ -17,6 +17,10 @@ import {
 } from "@/lib/build-label";
 import { adminStyles } from "./admin-styles";
 
+// The dialog's links that stand on their own (the commit, the release notes, Earlier versions) are
+// 44px tall on phones and touch screens. HeroUI's Link is already inline-flex and centred.
+const touchLink = "touch:min-h-11";
+
 // Plain values that can be passed from the server; the time is an ISO string.
 export type VersionDetails = {
   version: string;
@@ -115,11 +119,11 @@ export function VersionControl({
                     <dt>Commit</dt>
                     <dd>
                       {commit
-                        ? <Link href={commitUrl(commit)} className={`${linkClass} font-mono`}>{commit}</Link>
+                        ? <Link href={commitUrl(commit)} className={`${linkClass} ${touchLink} font-mono`}>{commit}</Link>
                         : "Not known"}
                     </dd>
                     <dt>Release</dt>
-                    <dd><Link href={changelogUrl(commit)} className={linkClass}>v{version} notes on GitHub</Link></dd>
+                    <dd><Link href={changelogUrl(commit)} className={`${linkClass} ${touchLink}`}>v{version} notes on GitHub</Link></dd>
                   </dl>
                 ) : (
                   <p className="text-sm text-kb-muted">Development server (next dev). Builds show their build number, time and commit here.</p>
@@ -129,7 +133,7 @@ export function VersionControl({
             <Modal.Footer className="flex-wrap justify-between border-t border-kb-line">
               <Link
                 href={`${VERSION_HISTORY_PATH}#${versionAnchor(version)}`}
-                className={`${linkClass} text-sm`}
+                className={`${linkClass} ${touchLink} text-sm`}
                 onPress={() => setOpen(false)}
               >
                 Earlier versions

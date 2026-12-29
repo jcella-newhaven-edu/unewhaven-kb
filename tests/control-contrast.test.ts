@@ -154,3 +154,26 @@ describe.each(["light", "dark"] as const)("form fields and messages in the %s th
     }
   });
 });
+
+// HeroUI's Input colours its placeholder with --field-placeholder, but its SearchField sets no
+// placeholder colour, which left the browser's half-transparent text (3.4:1 on white).
+describe("SearchField placeholders", () => {
+  it("use the theme's placeholder colour, fully opaque, like HeroUI's Input", () => {
+    const rule = css.match(/\.search-field__input::placeholder\s*\{([^}]*)\}/);
+    expect(rule, "a .search-field__input::placeholder rule in app/globals.css").not.toBeNull();
+    expect(rule![1]).toMatch(/color:\s*var\(--field-placeholder\);/);
+    expect(rule![1]).toMatch(/opacity:\s*1;/);
+  });
+});
+
+// The editor's alert blocks sit on a tinted callout, where --kb-control-line is only 2.7–3:1. Their
+// fields use a stronger edge, mixed toward the heading colour, measured at 3.7:1 or more on every
+// callout tint in both themes.
+describe("fields on an editor callout", () => {
+  it("use the stronger control edge, mixed from the theme's own colours so it follows dark mode", () => {
+    const root = declarations(block(":root"));
+    expect(root.get("--kb-control-line-strong")).toBe("color-mix(in oklab, var(--kb-control-line) 80%, var(--kb-heading))");
+    const nodes = readFileSync(new URL("../app/admin/articles/editor-nodes.tsx", import.meta.url), "utf8");
+    expect(nodes).toContain("[--field-border:var(--kb-control-line-strong)]");
+  });
+});

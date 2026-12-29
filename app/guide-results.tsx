@@ -28,7 +28,8 @@ export type GuideResult = {
  * search (components/Highlighted.tsx). Summaries stop at about 75 characters a line.
  *
  * Titles are 44px tall to tap on phones and touch screens: an inline link's padding widens what
- * can be tapped without moving the lines.
+ * can be tapped without moving the lines, and relative lifts the link over the topic line above it
+ * and the summary under it, so they don't take taps on its padding.
  */
 export default function GuideResults({
   guides,
@@ -48,7 +49,7 @@ export default function GuideResults({
           <Heading className={`max-w-[75ch] text-lg ${browseStyles.guideTitle}`}>
             <Link
               href={guideHref(slug)}
-              className={`rounded-sm text-link underline-offset-4 hover:underline max-lg:py-3 pointer-coarse:py-3 kb-focus`}
+              className="relative rounded-sm text-link underline-offset-4 hover:underline max-lg:py-3 pointer-coarse:py-3 kb-focus"
             >
               {title}
               <AudienceChip audience={audience} separated className="ms-1 align-[0.0625rem]" />

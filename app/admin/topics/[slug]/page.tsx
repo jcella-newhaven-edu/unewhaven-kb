@@ -65,7 +65,7 @@ export default function EditAdminTopic({
                 {session.role === "admin" && (
                   deleteBlocker || topic.trashedCount > 0 ? (
                     <div className="mt-3.5 grid justify-items-start gap-2.5 border-t border-kb-line pt-3.5">
-                      <Button type="button" variant="danger-soft" isDisabled>Delete topic</Button>
+                      <Button type="button" variant="danger-soft" className="touch:h-11" isDisabled>Delete topic</Button>
                       {deleteBlocker && (
                         <p className="text-sm text-kb-muted">
                           Move or remove {deleteBlocker} before deleting this topic.{hasArticles && " Drafts count as articles."}

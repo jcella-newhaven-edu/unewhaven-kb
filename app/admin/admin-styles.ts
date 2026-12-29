@@ -35,8 +35,9 @@ export const adminStyles = {
   directory: "rounded-xl border border-kb-line bg-background",
   rowDetail: "mt-0.5 block text-sm font-normal text-kb-muted",
   // A row's title link. On phones and touch screens its padding makes it 44px tall to tap, and the
-  // negative margin keeps the lines where they were.
-  rowLink: `justify-self-start wrap-anywhere text-md font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 touch:-my-3 touch:py-3 kb-focus`,
+  // negative margin keeps the lines where they were. relative lifts it over the plain-text details
+  // under it (rowDetail), which would otherwise take taps on its bottom padding.
+  rowLink: `relative justify-self-start wrap-anywhere text-md font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 touch:-my-3 touch:py-3 kb-focus`,
   detailsPanel: "min-w-0 rounded-xl border border-kb-line bg-kb-panel p-4 [&_h2]:mb-3 [&_h2]:text-md [&_h2]:font-semibold [&_h2]:text-kb-heading [&_dl]:grid [&_dl]:gap-2.5 [&_dt]:text-xs [&_dt]:text-kb-muted [&_dd]:wrap-anywhere [&_dd]:text-sm [&_dd]:text-kb-heading",
   // A tab in a row of tabs on a --kb-panel track: the Articles page's status tabs. The current one
   // (aria-current="true": the tabs filter one page, and the admin menu's Articles link is the
@@ -58,7 +59,9 @@ export const adminStyles = {
   // <span data-slot="label"> inside a Select. Hints (HeroUI's Description) and errors are normal
   // weight, at the size and colour of the editor's other hints.
   field: "grid min-w-0 content-start gap-1.5 text-kb-heading [&>label]:text-sm [&>label]:font-semibold [&>span:not([data-slot])]:text-sm [&>span:not([data-slot])]:font-semibold [&>[data-slot=label]]:text-sm [&>[data-slot=label]]:font-semibold [&>[data-slot=description]]:text-sm [&>[data-slot=description]]:leading-normal [&>[data-slot=description]]:text-kb-muted [&>[data-slot=field-error]]:text-sm [&>select]:min-h-10 [&>select]:min-w-0 [&>select]:w-full [&>select]:rounded-field [&>select]:border [&>select]:border-field-border [&>select]:bg-field [&>select]:px-3 [&>select]:py-2 [&>select]:text-sm touch:[&>select]:min-h-11 [&>select:focus-visible]:outline-2 [&>select:focus-visible]:outline-offset-2 [&>select:focus-visible]:outline-focus",
-  slug: "grid min-w-0 gap-1.5 text-kb-heading [&_span]:text-sm [&_span]:font-semibold [&_a]:wrap-anywhere [&_a]:text-sm [&_a]:font-semibold [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-focus",
+  // A page's address shown as a link (a topic's or a getting started group's URL) under its label.
+  // The link is 44px tall on phones and touch screens, like textAction.
+  slug: "grid min-w-0 gap-1.5 text-kb-heading [&_span]:text-sm [&_span]:font-semibold [&_a]:justify-self-start [&_a]:wrap-anywhere [&_a]:text-sm [&_a]:font-semibold [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 touch:[&_a]:inline-flex touch:[&_a]:min-h-11 touch:[&_a]:items-center [&_a]:kb-focus",
   fieldPair: "grid grid-cols-1 gap-4 sm:grid-cols-2",
   // A native file picker (Import file, an image upload) in a field's box, its Choose file button
   // drawn like HeroUI's small outline pill. The whole box opens the picker; it's 40px tall like

@@ -70,7 +70,7 @@ export function DeleteTopic({
     </Button>
   ) : (
     // The edit page says why above the button, so here it's simply disabled.
-    <Button type="button" variant="danger-soft" isDisabled={!!blockedReason}>Delete topic</Button>
+    <Button type="button" variant="danger-soft" className="touch:h-11" isDisabled={!!blockedReason}>Delete topic</Button>
   );
 
   if (blockedReason) return trigger;
