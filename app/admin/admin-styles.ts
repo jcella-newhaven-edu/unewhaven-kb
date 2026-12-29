@@ -1,6 +1,9 @@
 export const adminStyles = {
-  primaryLink: `inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-center text-sm font-semibold text-accent-foreground hover:bg-accent/90 [&_svg]:size-4 [&_svg]:shrink-0 kb-focus`,
+  primaryLink: `inline-flex min-h-10 touch:min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-center text-sm font-semibold text-accent-foreground hover:bg-accent/90 [&_svg]:size-4 [&_svg]:shrink-0 kb-focus`,
+  // A text link in a sentence or a notice. textAction is the same link standing on its own (Cancel,
+  // Clear search, Clear filters, Newer activity), 44px tall on phones and touch screens.
   backLink: `justify-self-start text-sm font-semibold text-link underline underline-offset-4 kb-focus`,
+  textAction: `inline-flex items-center justify-self-start text-sm font-semibold text-link underline underline-offset-4 touch:min-h-11 kb-focus`,
   // A heading over a card or panel on an admin page (the editor's Publication, Article settings and
   // Review schedule cards, review requests, existing synonym groups), and one over a table inside a
   // bordered list (Service alerts' groups, the feedback report's tables).
@@ -10,15 +13,22 @@ export const adminStyles = {
   notice: "mb-5 max-w-3xl rounded-lg border border-kb-line bg-kb-highlight px-3.5 py-3 text-sm font-semibold text-kb-heading",
   directory: "rounded-xl border border-kb-line bg-background",
   rowDetail: "mt-0.5 block text-sm font-normal text-kb-muted",
-  rowLink: `justify-self-start wrap-anywhere text-md font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 kb-focus`,
+  // A row's title link. On phones and touch screens its padding makes it 44px tall to tap, and the
+  // negative margin keeps the lines where they were.
+  rowLink: `justify-self-start wrap-anywhere text-md font-semibold text-kb-heading hover:text-link hover:underline hover:underline-offset-4 touch:-my-3 touch:py-3 kb-focus`,
   detailsPanel: "min-w-0 rounded-xl border border-kb-line bg-kb-panel p-4 [&_h2]:mb-3 [&_h2]:text-md [&_h2]:font-semibold [&_h2]:text-kb-heading [&_dl]:grid [&_dl]:gap-2.5 [&_dt]:text-xs [&_dt]:text-kb-muted [&_dd]:wrap-anywhere [&_dd]:text-sm [&_dd]:text-kb-heading",
-  // A tab in a row of tabs on a --kb-panel track: the Articles page's status
-  // tabs. The current one (aria-current="page") looks like HeroUI's selected tab: its indicator's
-  // fill (white in light, a lighter grey in dark) and shadow, with no outline and no line under it.
-  // Its label is also bold (TabLabel) and heading-coloured, so it isn't marked by the faint fill
-  // alone. Only the other tabs get the hover tint, so a hovered tab can't look current. Add layout
-  // and a focus outline where it's used.
-  tab: "rounded-md px-[0.7rem] py-[0.4rem] text-sm font-semibold text-kb-muted not-aria-[current=page]:hover:bg-kb-hover not-aria-[current=page]:hover:text-kb-heading aria-[current=page]:bg-segment aria-[current=page]:text-kb-heading aria-[current=page]:shadow-surface",
+  // A tab in a row of tabs on a --kb-panel track: the Articles page's status tabs. The current one
+  // (aria-current="true": the tabs filter one page, and the admin menu's Articles link is the
+  // current page) looks like HeroUI's selected tab: its indicator's fill (white in light, a lighter
+  // grey in dark) and shadow, with no outline and no line under it. Its label is also bold
+  // (TabLabel) and heading-coloured, so it isn't marked by the faint fill alone. Only the other tabs
+  // get the hover tint, so a hovered tab can't look current. 44px tall on phones and touch screens.
+  tab: "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-kb-muted touch:min-h-11 not-aria-[current=true]:hover:bg-kb-hover not-aria-[current=true]:hover:text-kb-heading aria-[current=true]:bg-segment aria-[current=true]:text-kb-heading aria-[current=true]:shadow-surface kb-focus-inset",
+  // The buttons that open a list's filter and sort menus (HeroUI's secondary Button, with an edge),
+  // and the items in those menus. 44px tall below the table layout, where they're in the phone
+  // filters, and on touch screens.
+  filterTrigger: "min-w-0 max-w-full border border-kb-line bg-kb-panel max-table:min-h-11 touch:min-h-11",
+  filterItem: "whitespace-normal wrap-anywhere aria-[current=true]:font-semibold max-table:min-h-11 touch:min-h-11",
   form: "grid max-w-3xl gap-4",
   fields: "grid min-w-0 gap-4 rounded-xl border border-kb-line p-4 sm:p-6",
   // content-start keeps the label and control together at the top when a field beside it is
@@ -44,22 +54,25 @@ export const adminStyles = {
   toolbar: "flex w-full flex-wrap gap-1 border-b border-kb-line bg-kb-panel p-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:scroll-px-8 max-sm:scrollbar-thin max-sm:[&>*]:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
   linkPanel: "grid gap-1.5 border-b border-kb-line bg-kb-panel p-2.5 text-sm",
   linkControls: "flex flex-wrap items-center gap-1.5 [&_input]:min-w-40 [&_input]:flex-1",
-  formActions: "flex flex-wrap items-center gap-4",
+  // A form's Save and Cancel: each 44px tall on phones and touch screens.
+  formActions: "flex flex-wrap items-center gap-4 touch:*:min-h-11",
   deleteArea: "border-t border-kb-line pt-3",
   deleteDialog: "[&_p_strong]:wrap-anywhere",
-  // Every button at the end of an admin table row shares one outlined style: a 1px edge in
-  // --kb-control-line (at least 3:1 on the row, the hover tint and the table header, in both themes),
-  // heading-coloured icon and text (at least 12:1), no fill and a tint on hover. 32px tall, 44px on
-  // phone cards. Add rowActionIcon for the frequent icon-only actions (Edit, Mark reviewed, Duplicate,
+  // Every button at the end of an admin table row shares one outlined style: HeroUI's pill shape (a
+  // circle for an icon alone), a 1px edge in --kb-control-line (at least 3:1 on the row, the hover
+  // tint and the table header, in both themes), heading-coloured icon and text (at least 12:1), no
+  // fill and a tint on hover. 32px tall; 44px on phone cards (below the table layout) and on touch
+  // screens. Add rowActionIcon for the frequent icon-only actions (Edit, Mark reviewed, Duplicate,
   // Move to trash, Delete topic), which also need a RowActionTooltip so the name shows on hover, or
   // rowActionText for the rarer ones with a label (End now, Delete alert, Restore, Delete
   // permanently). Pair with a HeroUI outline Button or with rowActionLinkFocus on a link. Danger
-  // actions turn red only on hover and focus (red text on the row would pass, but a table full of
-  // red buttons shouts), and their icon or label says what they do, so colour is never the only cue.
-  rowAction: "inline-flex h-8 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-kb-control-line text-kb-heading hover:bg-kb-hover max-table:h-11 [&_svg]:size-4",
-  rowActionIcon: "w-8 p-0 max-table:w-11",
+  // actions add rowActionDanger (globals.css), which turns them red only on hover and keyboard focus
+  // (red text on the row would pass, but a table full of red buttons shouts); their icon or label
+  // says what they do, so colour is never the only cue.
+  rowAction: "inline-flex h-8 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-full border border-kb-control-line text-kb-heading hover:bg-kb-hover max-table:h-11 touch:h-11 [&_svg]:size-4",
+  rowActionIcon: "w-8 p-0 max-table:w-11 touch:w-11",
   rowActionText: "px-3 text-sm font-semibold",
-  rowActionDanger: "hover:border-danger-soft-foreground! hover:bg-danger-soft! hover:text-danger-soft-foreground! focus-visible:border-danger-soft-foreground! focus-visible:bg-danger-soft! focus-visible:text-danger-soft-foreground!",
+  rowActionDanger: "row-action-danger",
   // The same ring HeroUI buttons draw on keyboard focus.
   rowActionLinkFocus: "outline-none data-[focus-visible]:ring-2 data-[focus-visible]:ring-focus",
 } as const;

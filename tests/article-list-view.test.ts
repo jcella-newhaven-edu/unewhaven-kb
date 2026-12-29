@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleSortValues, isPlainVisit, myReviewCount, opensOnMyReviews, type SortableArticle } from "@/app/admin/article-list-view";
+import { articleSortValues, emptyArticleList, isPlainVisit, myReviewCount, opensOnMyReviews, type SortableArticle } from "@/lib/admin/article-list";
 import { compareSortValues } from "@/app/admin/table-sort";
 import type { AdminArticleSummary } from "@/lib/admin/articles";
 
@@ -79,5 +79,28 @@ describe("the Views sort", () => {
   it("orders by views in the last 30 days, with counts that couldn't be loaded last either way", () => {
     expect(sorted("desc")).toEqual(["many", "some", "none", "unknown"]);
     expect(sorted("asc")).toEqual(["none", "some", "many", "unknown"]);
+  });
+});
+
+describe("emptyArticleList", () => {
+  const base = { status: "all", search: "", sort: { key: "updated", direction: "desc" }, reviewDue: false, owner: "all", audience: "all" } as const;
+  const href = (next: object) => `/admin?${new URLSearchParams(Object.entries(next).map(([key, value]) => [key, String(value)]))}`;
+  const empty = (filters: Partial<typeof base> | Record<string, unknown>, myReviews = false) =>
+    emptyArticleList({ filters: { ...base, ...filters } as Parameters<typeof emptyArticleList>[0]["filters"], myReviews, href });
+
+  it("names what each status tab would have shown", () => {
+    expect(["all", "draft", "published", "working", "review"].map((status) => empty({ status }).message)).toEqual([
+      "No articles yet.", "No drafts.", "No published articles.", "No working drafts.", "No changes are awaiting review.",
+    ]);
+    expect(empty({ status: "draft" }).actions).toEqual([]);
+  });
+
+  it("blames the search first, then My reviews, Due for review, the owner and the audience, with a way out of each", () => {
+    expect(empty({ search: "vpn", owner: "pat" })).toEqual({ message: "No articles match this search.", actions: [{ label: "Clear search", href: "/admin?search=" }] });
+    expect(empty({ owner: "pat", reviewDue: true }, true).message).toBe("None of your articles are due for review.");
+    expect(empty({ owner: "pat", reviewDue: true, status: "draft" }, true).actions.map(({ label }) => label)).toEqual(["Show all statuses", "Show all articles"]);
+    expect(empty({ reviewDue: true, audience: "students" }).message).toBe("No matching articles are due for review.");
+    expect(empty({ owner: "pat", audience: "students" })).toEqual({ message: "No articles match this owner filter.", actions: [{ label: "Clear owner filter", href: "/admin?owner=all" }] });
+    expect(empty({ audience: "students" })).toEqual({ message: "No articles have this audience.", actions: [{ label: "Clear audience filter", href: "/admin?audience=all" }] });
   });
 });

@@ -4,7 +4,8 @@
 //
 // Each table keeps its view in one small cookie per browser, such as
 // `kb-admin-articles-view=v1.h-author-views.w-status:160-updated:140`: the version, the hidden
-// columns and the widths someone chose, in pixels. It holds no personal data. A value that doesn't
+// columns and the widths someone chose, in pixels at the default text size (the page sets them in
+// rem, so they grow with a larger text size). It holds no personal data. A value that doesn't
 // parse, or names a column the table doesn't have, is ignored rather than trusted: hidden columns
 // that can't be hidden are dropped and widths are kept within each column's limits.
 //
@@ -22,7 +23,7 @@ export type ViewColumn = {
    * resized or hidden; `width` is its minimum. Each table has exactly one: its name column.
    */
   fill?: boolean;
-  /** Width in pixels when nobody has resized it; for the fill column, its minimum. */
+  /** Width in pixels at the default text size when nobody has resized it; for the fill column, its minimum. */
   width: number;
   /** Limits for resizing. Absent for columns that can't be resized (the fill and Actions columns). */
   min?: number;
@@ -31,7 +32,8 @@ export type ViewColumn = {
   hideable?: boolean;
   /**
    * Kept in view at the table's end edge while the rest scrolls sideways: the Actions column, so
-   * every row's actions stay in reach in a window too narrow for all the columns.
+   * every row's actions stay in reach in a window too narrow for all the columns. Its header and
+   * cells carry data-pinned, which globals.css makes sticky.
    */
   pinEnd?: boolean;
 };
@@ -202,14 +204,22 @@ export function resizeByKey(column: ViewColumn, current: number, key: string, rt
   return undefined;
 }
 
+/** A width in pixels at the default text size, as rem, so columns grow with a larger text size. */
+export function remWidth(pixels: number) {
+  return `${pixels / 16}rem`;
+}
+
 /**
  * The CSS that applies a view to a table marked data-table-view, at the table layout's widths.
  * Hidden columns' cells are not displayed. Every other column but the fill column gets its width,
  * and the table is at least as wide as those widths plus the fill column's minimum, so a narrow
- * window scrolls the table sideways inside its card instead of squeezing the columns. A pinEnd
- * column sticks to the end edge while the others scroll under it, and --kb-pinned-end gives its
- * width to the scrolling area, for its shade and scroll padding.
+ * window scrolls the table sideways inside its card instead of squeezing the columns. Widths are in
+ * rem (px / 16), so they grow with the browser's text size along with the headings in them.
  * `available` is the columns this person sees (Author is for administrators only).
+ *
+ * The rules that don't change with the view are in globals.css: the pinned column's cells
+ * (data-pinned) stick to the end edge while the others scroll under it. Its width is
+ * tableViewVars' --kb-pinned-end.
  */
 export function tableViewCss(config: TableViewConfig, state: TableViewState, available: readonly string[]): string {
   const scope = `[data-table-view="${config.id}"]`;
@@ -226,17 +236,19 @@ export function tableViewCss(config: TableViewConfig, state: TableViewState, ava
       minWidth += column.width;
     } else {
       const width = columnWidth(column, state);
-      rules.push(`${scope} th[data-col="${column.id}"]{width:${width}px}`);
+      rules.push(`${scope} th[data-col="${column.id}"]{width:${remWidth(width)}}`);
       minWidth += width;
     }
-    if (column.pinEnd) {
-      // Over the cells that scroll under it, above their resize handles. The header cell already
-      // has its own background.
-      rules.push(`${scope}{--kb-pinned-end:${columnWidth(column, state)}px}`);
-      rules.push(`${scope} [data-col="${column.id}"]{position:sticky;inset-inline-end:0;z-index:var(--kb-z-pinned)}`);
-      rules.push(`${scope} td[data-col="${column.id}"]{background-color:var(--background)}`);
-    }
   }
-  rules.push(`${scope} table{min-width:${minWidth}px}`);
+  rules.push(`${scope} table{min-width:${remWidth(minWidth)}}`);
   return `@media ${minWidthQuery("table")}{${rules.join("")}}`;
+}
+
+/**
+ * The pinned column's width as --kb-pinned-end, for the wrapper's style: the scrolling area starts
+ * its end shade and its scroll padding where the column does.
+ */
+export function tableViewVars(config: TableViewConfig, state: TableViewState): Record<string, string> {
+  const pinned = config.columns.find((column) => column.pinEnd);
+  return pinned ? { "--kb-pinned-end": remWidth(columnWidth(pinned, state)) } : {};
 }

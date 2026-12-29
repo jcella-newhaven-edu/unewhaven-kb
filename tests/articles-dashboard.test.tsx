@@ -339,7 +339,7 @@ describe("the Articles dashboard's column view", () => {
   it("shows every column at its default width without a cookie", async () => {
     const { container } = await renderDashboard({ owner: "all" }, alex);
     expect(viewStyle(container)).not.toContain("display:none");
-    expect(viewStyle(container)).toContain('th[data-col="status"]{width:132px}');
+    expect(viewStyle(container)).toContain('th[data-col="status"]{width:10.875rem}');
     // Every cell of a column carries its id, so hiding the column hides the cells too.
     expect(container.querySelectorAll('[data-col="views"]')).toHaveLength(3);
     expect(container.querySelectorAll('[data-col="title"]')).toHaveLength(3);
@@ -351,7 +351,7 @@ describe("the Articles dashboard's column view", () => {
     const css = viewStyle(container);
     expect(css).toContain('[data-col="author"]{display:none}');
     expect(css).toContain('[data-col="views"]{display:none}');
-    expect(css).toContain('th[data-col="status"]{width:200px}');
+    expect(css).toContain('th[data-col="status"]{width:12.5rem}');
   });
 
   it("ignores a cookie it can't read", async () => {
@@ -408,7 +408,9 @@ describe("the Articles dashboard's Views column", () => {
 
   it.each([["student workers", sam], ["editors", pat], ["administrators", alex]])("shows %s each article's views, labelled for phone cards", async (_name, session) => {
     const { container } = await renderDashboard({ owner: "all" }, session);
-    expect(screen.getByRole("columnheader", { name: /Views \(30 days\)/ })).toBeTruthy();
+    // "Views" in the table's header, with "30 days" on a line under it; named in full.
+    const header = screen.getByRole("columnheader", { name: "Views (30 days)" });
+    expect(header.textContent).toBe("Views (30 days)Views30 days");
     expect(viewCells(container)).toEqual([
       "2Last 7 days: 1", "1,234Last 7 days: 300", "0Last 7 days: 0", "40Last 7 days: 0",
     ]);
@@ -416,12 +418,12 @@ describe("the Articles dashboard's Views column", () => {
 
   it("sorts most viewed first, then least viewed first", async () => {
     await renderDashboard({ owner: "all" }, alex);
-    const header = screen.getByRole("columnheader", { name: /Views \(30 days\)/ });
+    const header = screen.getByRole("columnheader", { name: "Views (30 days)" });
     expect(within(header).getByRole("link").getAttribute("href")).toBe("/admin?sort=views&dir=desc");
     document.body.replaceChildren();
 
     await renderDashboard({ sort: "views", dir: "desc" }, alex);
-    expect(screen.getByRole("columnheader", { name: /Views \(30 days\)/ }).getAttribute("aria-sort")).toBe("descending");
+    expect(screen.getByRole("columnheader", { name: "Views (30 days)" }).getAttribute("aria-sort")).toBe("descending");
     expect(rowTitles()).toEqual(["Article busy", "Article some", "Article quiet", "Article never"]);
     document.body.replaceChildren();
 
@@ -432,6 +434,8 @@ describe("the Articles dashboard's Views column", () => {
   it("offers the sort on phones too", async () => {
     const user = userEvent.setup();
     await renderDashboard({ owner: "all" }, pat);
+    // In the Filters disclosure, with Owner and Audience, below the table layout.
+    await user.click(screen.getByRole("button", { name: /^Filters\./ }));
     await user.click(screen.getByRole("button", { name: /^Sort by Last edited/ }));
     const option = await waitFor(() => screen.getByRole("menuitem", { name: /Views \(30 days\)/ }));
     expect(option.getAttribute("href")).toBe("/admin?sort=views&dir=desc");
@@ -491,5 +495,49 @@ describe("the Articles dashboard's Audience filter", () => {
     await renderDashboard({ audience: "faculty_staff" }, pat);
     expect(screen.getByText("No articles have this audience.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Clear audience filter" }).getAttribute("href")).not.toContain("audience");
+  });
+});
+
+describe("the Articles dashboard's status tabs and phone filters", () => {
+  beforeEach(() => {
+    data.articles = [article("for-everyone"), article("for-students", { audience: "students", published: false })];
+  });
+
+  it("marks the current status tab with aria-current=true, leaving 'page' to the admin menu's Articles link", async () => {
+    await renderDashboard({ owner: "all", status: "draft" }, pat);
+    const tabs = within(screen.getByRole("navigation", { name: "Publication status" })).getAllByRole("link");
+    expect(tabs.map((tab) => tab.getAttribute("aria-current"))).toEqual([null, "true", null, null, null]);
+    expect(document.querySelector('[aria-current="page"]')).toBeNull();
+    expect(tabs[1].textContent).toBe("DraftsDrafts1");
+  });
+
+  it("puts Owner, Audience and the sort in a Filters disclosure that counts the filters that are on", async () => {
+    const user = userEvent.setup();
+    await renderDashboard({ owner: "unassigned", audience: "students", status: "draft" }, pat);
+    const trigger = screen.getByRole("button", { name: /^Filters/ });
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(trigger.textContent).toContain("2 active");
+    expect(trigger.textContent).toContain("Owner: Unassigned, Audience: Students only, Sorted by Last edited");
+    // Its heading, like the search page's Filters on phones.
+    expect(trigger.closest("h2")).toBeTruthy();
+
+    await user.click(trigger);
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(trigger.getAttribute("aria-controls")!)!;
+    expect(within(panel).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Owner: Unassigned", "Audience: Students only", "Sort by Last edited",
+    ]);
+    // A choice keeps the other filters, in the address.
+    await user.click(within(panel).getByRole("button", { name: "Audience: Students only" }));
+    const option = await waitFor(() => screen.getByRole("menuitem", { name: "All audiences" }));
+    expect(option.getAttribute("href")).toBe("/admin?status=draft&owner=unassigned");
+  });
+
+  it("doesn't count the sort or the status as a filter, and keeps the search box out of the disclosure", async () => {
+    await renderDashboard({ owner: "all", sort: "title", dir: "asc", status: "published" }, pat);
+    const trigger = screen.getByRole("button", { name: /^Filters/ });
+    expect(trigger.textContent).not.toContain("active");
+    expect(trigger.textContent).toContain("Sorted by Article");
+    expect(screen.getByRole("searchbox", { name: "Search articles" }).closest("[data-slot=disclosure-content], .disclosure__content")).toBeNull();
   });
 });

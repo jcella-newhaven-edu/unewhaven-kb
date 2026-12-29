@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   applyPreset,
@@ -11,6 +12,7 @@ import {
   serializeTableView,
   setColumnWidth,
   tableViewCss,
+  tableViewVars,
   toggleColumn,
   type TableViewConfig,
 } from "@/app/admin/table-view-state";
@@ -171,34 +173,44 @@ describe("column widths", () => {
   });
 
   it("fits the default Articles table beside the admin menu in a 1440px window", () => {
-    // 1440px: the frame is min(88rem, 100% - 4rem) = 1376px, less the 14rem menu and 2.5rem gap.
-    const content = 1376 - 224 - 40;
+    // 1440px: the frame is min(88rem, 100% - 4rem) = 1376px, less the 14rem menu, the 2.5rem gap
+    // and the list card's 1px edges.
+    const content = 1376 - 224 - 40 - 2;
     const total = config.columns.reduce((sum, { width }) => sum + width, 0);
     expect(total).toBeLessThanOrEqual(content);
   });
 });
 
 describe("the view's CSS", () => {
-  it("hides hidden columns, sizes the rest and sets the table's minimum width, from 52rem only", () => {
+  it("hides hidden columns, sizes the rest in rem and sets the table's minimum width, from 52rem only", () => {
     const css = tableViewCss(config, { hidden: ["views"], widths: { status: 200 } }, all);
     expect(css.startsWith("@media (width >= 52rem){")).toBe(true);
     expect(css).toContain('[data-table-view="articles"] [data-col="views"]{display:none}');
-    expect(css).toContain('[data-table-view="articles"] th[data-col="status"]{width:200px}');
-    expect(css).toContain('[data-table-view="articles"] th[data-col="author"]{width:116px}');
+    // Pixels at the default text size, as rem, so the columns grow with the browser's text size.
+    expect(css).toContain('[data-table-view="articles"] th[data-col="status"]{width:12.5rem}');
+    expect(css).toContain('[data-table-view="articles"] th[data-col="author"]{width:6rem}');
+    expect(css).not.toMatch(/\dpx/);
     // The Article column takes the space that's left.
     expect(css).toContain('[data-table-view="articles"] th[data-col="title"]{width:auto}');
     const expected = config.columns.filter(({ id }) => id !== "views").reduce((sum, item) => sum + (item.id === "status" ? 200 : item.width), 0);
-    expect(css).toContain(`[data-table-view="articles"] table{min-width:${expected}px}`);
+    expect(css).toContain(`[data-table-view="articles"] table{min-width:${expected / 16}rem}`);
   });
 
-  it("keeps the Actions column in view at the end, and tells the scrolling area its width", () => {
-    const css = tableViewCss(config, { hidden: [], widths: {} }, all);
-    expect(css).toContain('[data-table-view="articles"]{--kb-pinned-end:152px}');
-    expect(css).toContain('[data-table-view="articles"] [data-col="actions"]{position:sticky;inset-inline-end:0;z-index:var(--kb-z-pinned)}');
-    expect(css).toContain('[data-table-view="articles"] td[data-col="actions"]{background-color:var(--background)}');
-    expect(tableViewCss(trashView as TableViewConfig, { hidden: [], widths: {} }, trashView.columns.map(({ id }) => id))).toContain("{--kb-pinned-end:288px}");
-    // Only Actions.
-    expect(css.match(/position:sticky/g)).toHaveLength(1);
+  it("tells the scrolling area the pinned Actions column's width, and leaves its stickiness to globals.css", () => {
+    expect(tableViewVars(config, { hidden: [], widths: {} })).toEqual({ "--kb-pinned-end": "9rem" });
+    expect(tableViewVars(trashView as TableViewConfig, { hidden: [], widths: {} })).toEqual({ "--kb-pinned-end": "18rem" });
+    expect(tableViewCss(config, { hidden: [], widths: {} }, all)).not.toContain("sticky");
+    const globals = readFileSync("app/globals.css", "utf8");
+    expect(globals).toMatch(/\[data-table-view\] \[data-pinned\] \{\s*@variant table \{\s*position: sticky;\s*inset-inline-end: 0;\s*z-index: var\(--kb-z-pinned\);/);
+    expect(globals).toMatch(/\[data-table-view\] td\[data-pinned\] \{\s*@variant table \{\s*background-color: var\(--background\);/);
+  });
+
+  it("marks the pinned column's cells on each table with a view", () => {
+    for (const file of ["app/admin/page.tsx", "app/admin/trash/trash-view.tsx"]) {
+      const source = readFileSync(file, "utf8");
+      expect(source, file).toMatch(/<th scope="col" data-col="actions" data-pinned=""/);
+      expect(source, file).toMatch(/<td data-col="actions" data-pinned=""/);
+    }
   });
 
   it("leaves out columns this person doesn't have", () => {

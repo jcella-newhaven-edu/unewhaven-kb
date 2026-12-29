@@ -1,7 +1,8 @@
 import type { TableViewConfig } from "./table-view-state";
 
-// The admin tables with a custom column view. Widths are in pixels at the default text size.
-// Minimums keep each heading's longest word and its sort arrow side by side.
+// The admin tables with a custom column view. Widths are in pixels at the default text size; the
+// page sets them in rem, so they grow with the browser's text size. Minimums keep each heading's
+// longest word and its sort arrow side by side.
 // Defaults fit the Articles table, Author column included, beside the admin menu in a 1440px
 // window, with the Article column taking what's left; narrower windows scroll the table sideways,
 // with the Actions column kept in view at the end.
@@ -15,14 +16,16 @@ export const articlesView = {
   cookie: "kb-admin-articles-view",
   columns: [
     { id: "title", label: "Article", fill: true, width: 220 },
-    { id: "status", label: "Status", width: 132, min: 112, max: 320, hideable: true },
-    { id: "author", label: "Author", width: 116, min: 96, max: 320, hideable: true },
+    // Wide enough for the longest chip, Returned with a note, on one line.
+    { id: "status", label: "Status", width: 174, min: 112, max: 320, hideable: true },
+    { id: "author", label: "Author", width: 96, min: 96, max: 320, hideable: true },
     { id: "published", label: "First published", width: 124, min: 120, max: 280, hideable: true },
     { id: "updated", label: "Last edited", width: 124, min: 104, max: 320, hideable: true },
     { id: "reviewed", label: "Last reviewed", width: 124, min: 116, max: 320, hideable: true },
+    // Its heading is "Views" with "30 days" on a line under it (articleColumns' detail).
     { id: "views", label: "Views (30 days)", width: 104, min: 96, max: 240, hideable: true },
     // Edit and More actions on one line, kept in view when the table scrolls sideways.
-    { id: "actions", label: "Actions", width: 152, pinEnd: true },
+    { id: "actions", label: "Actions", width: 144, pinEnd: true },
   ],
   presets: [
     { id: "default", label: "Default", description: "Every column", hidden: [] },

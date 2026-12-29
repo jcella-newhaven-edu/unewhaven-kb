@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -31,12 +32,14 @@ import {
   serializeTableView,
   setColumnWidth,
   tableViewCss,
+  tableViewVars,
   toggleColumn,
   VIEW_COOKIE_MAX_AGE,
   type TableViewConfig,
   type TableViewState,
 } from "./table-view-state";
 import ScrollShade, { useScrollEdges } from "@/components/ScrollShade";
+import { adminStyles } from "./admin-styles";
 
 // Buttons that have nothing to do (a reset with nothing to reset, Wider at the widest) are
 // aria-disabled rather than disabled, so pressing one doesn't drop keyboard focus out of the panel.
@@ -133,7 +136,7 @@ export function TableView({
 
   return (
     <TableViewContext value={value}>
-      <div data-table-view={config.id} className={className}>
+      <div data-table-view={config.id} style={tableViewVars(config, state) as CSSProperties} className={className}>
         <style>{tableViewCss(config, state, available)}</style>
         {children}
       </div>
@@ -172,6 +175,14 @@ function isRtl(element: Element) {
 }
 
 /**
+ * Screen pixels to one pixel of a column's width. Widths are pixels at the default text size, set
+ * in rem, so with a 20px text size a column 100 wide is 125 screen pixels wide.
+ */
+function pixelScale() {
+  return (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+}
+
+/**
  * The handle on a column header's start edge, between it and the column before. The table's fill
  * column (the first, Article) takes up whatever the others don't, so that's the edge that moves when
  * the column's width changes: dragging it left widens the column, and the edge stays under the
@@ -187,7 +198,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
   const { config, state, update } = useTableView();
   const column = config.columns.find((candidate) => candidate.id === id);
   const handle = useRef<HTMLSpanElement>(null);
-  const drag = useRef<{ x: number; width: number; rtl: boolean; state: TableViewState; edge: number } | null>(null);
+  const drag = useRef<{ x: number; width: number; rtl: boolean; scale: number; state: TableViewState; edge: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const width = column ? columnWidth(column, state) : 0;
 
@@ -197,7 +208,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
     const start = drag.current;
     const element = handle.current;
     if (!start || !element) return;
-    const target = start.edge + (start.rtl ? 1 : -1) * (width - start.width);
+    const target = start.edge + (start.rtl ? 1 : -1) * (width - start.width) * start.scale;
     const rect = element.getBoundingClientRect();
     const strayed = rect.left + rect.width / 2 - target;
     const region = element.closest("[data-table-scroll]");
@@ -213,7 +224,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.focus({ preventScroll: true });
     const rect = event.currentTarget.getBoundingClientRect();
-    drag.current = { x: event.clientX, width, rtl: isRtl(event.currentTarget), state, edge: rect.left + rect.width / 2 };
+    drag.current = { x: event.clientX, width, rtl: isRtl(event.currentTarget), scale: pixelScale(), state, edge: rect.left + rect.width / 2 };
     setDragging(true);
   }
 
@@ -221,7 +232,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
     const start = drag.current;
     if (!start) return;
     // Towards the column's start widens it.
-    const moved = (event.clientX - start.x) * (start.rtl ? -1 : 1);
+    const moved = ((event.clientX - start.x) * (start.rtl ? -1 : 1)) / start.scale;
     update(setColumnWidth(config, start.state, id, start.width - moved));
   }
 
@@ -258,7 +269,7 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
       onLostPointerCapture={endDrag}
       onDoubleClick={() => update(setColumnWidth(config, state, id, null))}
       onKeyDown={onKeyDown}
-      className="group/resize absolute inset-y-0 -start-1.5 z-(--kb-z-raised) flex w-3 cursor-col-resize touch-none justify-center select-none rounded-sm outline-none kb-focus max-table:hidden"
+      className="group/resize absolute inset-y-0 -start-1.5 z-(--kb-z-raised) flex w-3 cursor-col-resize touch:-start-3 touch:w-6 touch-none justify-center select-none rounded-sm outline-none kb-focus max-table:hidden"
     >
       {/* A short divider at rest; the full height in the link colour while hovered, focused or dragged. */}
       <span
@@ -305,8 +316,8 @@ export function HiddenSortNote({ column, label, direction }: { column: string; l
   );
 }
 
-const menuButton = "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-kb-line bg-kb-panel px-2.5 text-sm font-semibold text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-kb-panel pointer-coarse:min-h-11 kb-focus";
-const sizeButton = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg border border-kb-control-line text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-transparent pointer-coarse:size-11 kb-focus [&_svg]:size-4";
+const menuButton = "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-kb-line bg-kb-panel px-2.5 text-sm font-semibold text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-kb-panel touch:min-h-11 kb-focus";
+const sizeButton = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-kb-control-line text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-transparent touch:size-11 kb-focus [&_svg]:size-4";
 const groupLabel = "text-xs font-semibold tracking-[0.06em] text-kb-muted uppercase";
 
 /**
@@ -326,7 +337,7 @@ export function TableViewMenu() {
 
   return (
     <Popover>
-      <Button type="button" variant="secondary" size="sm" className="border border-kb-line bg-kb-panel pointer-coarse:min-h-11">
+      <Button type="button" variant="secondary" size="sm" className={adminStyles.filterTrigger}>
         <ViewColumnsIcon aria-hidden="true" className="size-4 shrink-0" />
         {title}
       </Button>
@@ -361,7 +372,7 @@ export function TableViewMenu() {
             <fieldset className="grid gap-1">
               <legend className={`${groupLabel} mb-1.5`}>Show columns</legend>
               {columns.filter((column) => column.hideable || column.fill).map((column) => (
-                <label key={column.id} className={`flex min-h-8 items-center gap-2.5 rounded-md px-1 pointer-coarse:min-h-11 ${column.fill ? "text-kb-muted" : "cursor-pointer hover:bg-kb-hover"}`}>
+                <label key={column.id} className={`flex min-h-8 items-center gap-2.5 rounded-md px-1 touch:min-h-11 ${column.fill ? "text-kb-muted" : "cursor-pointer hover:bg-kb-hover"}`}>
                   <input
                     type="checkbox"
                     checked={!state.hidden.includes(column.id)}

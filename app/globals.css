@@ -360,6 +360,49 @@
   --button-bg-pressed: var(--kb-danger-solid-hover);
 }
 
+/* An admin table with a column view (app/admin/table-view.tsx) keeps its pinned column, Actions, in
+   view at the end edge while the other columns scroll under it, from the table layout's width
+   (52rem). Over the cells that scroll under it, above their resize handles; the header cell already
+   has its own background. The view's own widths and hidden columns are set by the page. */
+[data-table-view] [data-pinned] {
+  @variant table {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: var(--kb-z-pinned);
+  }
+}
+
+[data-table-view] td[data-pinned] {
+  @variant table {
+    background-color: var(--background);
+  }
+}
+
+/* A danger action in an admin table row (adminStyles.rowActionDanger on a HeroUI outline Button:
+   Delete, Delete permanently, a topic's trash can). It turns red only on hover and keyboard focus,
+   through the button's own colour variables; one whose action is blocked (aria-disabled) stays as
+   it is. Unlayered, so it wins over the row's utility classes (adminStyles.rowAction) without
+   !important. The soft red text is at least 4.5:1 on its tint in both themes. */
+.button.row-action-danger:not([aria-disabled="true"]):is(:hover, [data-hovered="true"], :focus-visible, [data-focus-visible="true"]) {
+  --button-bg: var(--danger-soft);
+  --button-fg: var(--danger-soft-foreground);
+  background-color: var(--button-bg);
+  border-color: var(--button-fg);
+  color: var(--button-fg);
+}
+
+/* Informational chips: Awaiting review, an administrator's role, This build and an info alert's
+   severity. HeroUI's soft accent chip is the accent colour, which in dark mode is UNH gold and reads
+   like the amber warning chips beside it (Review overdue). Blue in dark mode too: the link colour
+   lightened a little, on a tint of it, at least 5:1 on the page, a panel and a hovered row. Same
+   layer as HeroUI's rule; the .dark ancestor makes it win. */
+@layer components {
+  .dark .chip--accent.chip--soft {
+    --chip-bg: color-mix(in oklab, var(--link) 16%, transparent);
+    --chip-fg: color-mix(in oklab, var(--link) 75%, var(--foreground));
+  }
+}
+
 /* Every field one height: 40px, 44px on phones and touch screens (the site's touch rule). HeroUI's
    are 36px, its Select 36px at least. Same layer as HeroUI's rules, so these win by coming later. */
 @layer components {

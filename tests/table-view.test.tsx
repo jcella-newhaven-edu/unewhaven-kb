@@ -55,10 +55,10 @@ describe("column resize handles", () => {
     const status = handle("Status");
     expect(status.getAttribute("tabindex")).toBe("0");
     expect(status.getAttribute("aria-orientation")).toBe("vertical");
-    expect(status.getAttribute("aria-valuenow")).toBe("132");
+    expect(status.getAttribute("aria-valuenow")).toBe("174");
     expect(status.getAttribute("aria-valuemin")).toBe("112");
     expect(status.getAttribute("aria-valuemax")).toBe("320");
-    expect(status.getAttribute("aria-valuetext")).toBe("132 pixels");
+    expect(status.getAttribute("aria-valuetext")).toBe("174 pixels");
     // The Article column takes the space left, and Actions has a fixed width: neither has a handle.
     expect(screen.queryByRole("separator", { name: /Article|Actions/ })).toBeNull();
     expect(screen.getAllByRole("separator")).toHaveLength(6);
@@ -72,18 +72,19 @@ describe("column resize handles", () => {
 
     // The handle is on the column's start (left) edge: Left moves it out, widening the column.
     await user.keyboard("{ArrowLeft}{ArrowLeft}");
-    expect(handle("Status").getAttribute("aria-valuenow")).toBe("164");
-    expect(css(container)).toContain('th[data-col="status"]{width:164px}');
-    expect(cookie()).toBe("v1.w-status:164");
+    expect(handle("Status").getAttribute("aria-valuenow")).toBe("206");
+    // Set in rem: 206px at the default text size.
+    expect(css(container)).toContain('th[data-col="status"]{width:12.875rem}');
+    expect(cookie()).toBe("v1.w-status:206");
 
     await user.keyboard("{ArrowRight}");
-    expect(handle("Status").getAttribute("aria-valuenow")).toBe("148");
+    expect(handle("Status").getAttribute("aria-valuenow")).toBe("190");
     await user.keyboard("{End}");
     expect(handle("Status").getAttribute("aria-valuenow")).toBe("320");
     await user.keyboard("{Home}");
     expect(handle("Status").getAttribute("aria-valuenow")).toBe("112");
     await user.keyboard("{Enter}");
-    expect(handle("Status").getAttribute("aria-valuenow")).toBe("132");
+    expect(handle("Status").getAttribute("aria-valuenow")).toBe("174");
     // Back to the default view: the cookie goes.
     expect(cookie()).toBeUndefined();
   });
@@ -105,7 +106,7 @@ describe("column resize handles", () => {
     // Moving after release changes nothing.
     fireEvent.pointerMove(views, { clientX: 900, pointerId: 1 });
     expect(views.getAttribute("aria-valuenow")).toBe("240");
-    expect(css(container)).toContain('th[data-col="views"]{width:240px}');
+    expect(css(container)).toContain('th[data-col="views"]{width:15rem}');
 
     fireEvent.doubleClick(views);
     expect(views.getAttribute("aria-valuenow")).toBe("104");
@@ -200,7 +201,7 @@ describe("the Columns menu", () => {
     await user.click(within(panel).getByRole("button", { name: "Wider Status column" }));
     await user.click(within(panel).getByRole("button", { name: "Reset to default" }));
     expect(css(container)).not.toContain("display:none");
-    expect(css(container)).toContain('th[data-col="status"]{width:132px}');
+    expect(css(container)).toContain('th[data-col="status"]{width:10.875rem}');
     expect(cookie()).toBeUndefined();
     // Nothing left to reset: the button stays focusable, marked unavailable.
     expect(within(panel).getByRole("button", { name: "Reset to default" }).getAttribute("aria-disabled")).toBe("true");
@@ -213,9 +214,9 @@ describe("the Columns menu", () => {
     await user.click(within(panel).getByRole("checkbox", { name: "Views (30 days)" }));
     await user.click(within(panel).getByRole("button", { name: "Wider Status column" }));
     await user.click(within(panel).getByRole("button", { name: "Wider Status column" }));
-    expect(css(container)).toContain('th[data-col="status"]{width:196px}');
+    expect(css(container)).toContain('th[data-col="status"]{width:14.875rem}');
     await user.click(within(panel).getByRole("button", { name: "Narrower Last edited column" }));
-    expect(cookie()).toBe("v1.h-views.w-status:196-updated:104");
+    expect(cookie()).toBe("v1.h-views.w-status:238-updated:104");
     expect(within(panel).getByRole("button", { name: "Narrower Last edited column" }).getAttribute("aria-disabled")).toBe("true");
 
     await user.click(within(panel).getByRole("button", { name: "Reset column widths" }));

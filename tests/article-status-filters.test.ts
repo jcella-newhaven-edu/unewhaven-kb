@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { articleStatuses, matchesStatus, statusCounts } from "@/app/admin/article-status-filters";
+import { articleStatuses, matchesStatus, statusCounts } from "@/lib/admin/article-list";
 import type { ReviewRequest } from "@/lib/admin/review-request";
 
 const submitted: ReviewRequest = {

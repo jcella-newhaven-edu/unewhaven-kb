@@ -62,12 +62,24 @@ describe("admin form and table styles", () => {
 
   it("marks the current tab like HeroUI's selected tab, without an outline, on the Articles status tabs", () => {
     const tab = classes(adminStyles.tab);
-    expect(tab).toEqual(expect.arrayContaining(["aria-[current=page]:bg-segment", "aria-[current=page]:shadow-surface", "aria-[current=page]:text-kb-heading"]));
+    // aria-current="true": the admin menu's Articles link is the current page; the tabs filter it.
+    expect(tab).toEqual(expect.arrayContaining(["aria-[current=true]:bg-segment", "aria-[current=true]:shadow-surface", "aria-[current=true]:text-kb-heading"]));
+    expect(tab.some((name) => name.includes("current=page"))).toBe(false);
     expect(tab.some((name) => /(^|:)border(-|$)/.test(name))).toBe(false);
     // The tabs use the shared style and the label that turns bold on the current tab.
-    const source = readFileSync(new URL("../app/admin/page.tsx", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../app/admin/status-tabs.tsx", import.meta.url), "utf8");
     expect(source).toContain("${adminStyles.tab} ");
     expect(source).toMatch(/<TabLabel current=\{[^}]+\}>\{label\}<\/TabLabel>/);
+  });
+
+  it("gives standalone admin links and controls a 44px target on phones and touch screens", () => {
+    for (const style of [adminStyles.primaryLink, adminStyles.textAction, adminStyles.tab, adminStyles.filterTrigger, adminStyles.filterItem]) {
+      expect(classes(style)).toContain("touch:min-h-11");
+    }
+    expect(classes(adminStyles.rowAction)).toContain("touch:h-11");
+    expect(classes(adminStyles.rowActionIcon)).toContain("touch:w-11");
+    // A link inside a sentence keeps its line's height.
+    expect(adminStyles.backLink).not.toContain("min-h");
   });
 });
 
