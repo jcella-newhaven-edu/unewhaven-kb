@@ -3,7 +3,7 @@
 import { useId } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { Button, Modal } from "@heroui/react";
-import { EyeIcon } from "@heroicons/react/24/outline";
+import { EyeIcon } from "@heroicons/react/20/solid";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, MobileOutline } from "@/components/ArticlePresentation";
 import type { ArticleAudience } from "@/lib/article-audience";

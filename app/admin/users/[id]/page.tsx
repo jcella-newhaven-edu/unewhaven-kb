@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowLeftIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { Chip } from "@heroui/react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";

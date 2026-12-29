@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PlusIcon } from "@heroicons/react/24/outline";
+import { PlusIcon } from "@heroicons/react/20/solid";
 import { listManagedGettingStartedGroups } from "@/lib/admin/getting-started";
 import { canPublish } from "@/lib/admin/roles";
 import { GETTING_STARTED_GROUPS_MAX, gettingStartedHref } from "@/lib/getting-started";

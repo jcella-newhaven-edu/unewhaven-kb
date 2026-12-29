@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@heroui/react";
-import { ArrowDownIcon, ArrowUpIcon } from "@heroicons/react/24/outline";
+import { ArrowDownIcon, ArrowUpIcon } from "@heroicons/react/20/solid";
 import { moveGettingStartedGroup, type MoveGettingStartedResult } from "@/lib/admin/getting-started-actions";
 import { guideCount } from "@/lib/browse-links";
 import { externalSite, gettingStartedHref } from "@/lib/getting-started";

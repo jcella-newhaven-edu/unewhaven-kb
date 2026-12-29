@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { Alert, AlertDialog, Button } from "@heroui/react";
-import { TrashIcon } from "@heroicons/react/24/outline";
+import { TrashIcon } from "@heroicons/react/20/solid";
 import { deleteTopic } from "@/lib/admin/topic-actions";
 import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";

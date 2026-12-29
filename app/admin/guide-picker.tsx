@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button, ComboBox, Description, Input, Label, ListBox } from "@heroui/react";
-import { ArrowDownIcon, ArrowUpIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import { ArrowDownIcon, ArrowUpIcon, XMarkIcon } from "@heroicons/react/20/solid";
 import type { RelatedGuideOption } from "@/lib/admin/articles";
 import AdminFeedback from "./admin-feedback";
 import { adminStyles as styles } from "./admin-styles";

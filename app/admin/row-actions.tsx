@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Tooltip } from "@heroui/react";
-import { PencilSquareIcon } from "@heroicons/react/24/outline";
+import { PencilSquareIcon } from "@heroicons/react/20/solid";
 import { Link } from "react-aria-components/Link";
 import { adminStyles } from "./admin-styles";
 

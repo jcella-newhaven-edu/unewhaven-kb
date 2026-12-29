@@ -1,8 +1,7 @@
-import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
-import { ArrowUpRightIcon as ArrowUpRightOutlineIcon } from "@heroicons/react/24/outline";
 import type { ArticleAudience } from "@/lib/article-audience";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL, supportContactsFor } from "@/lib/site-links";
 import CopyPageLink from "./CopyPageLink";
+import ExternalLinkIcon from "./ExternalLinkIcon";
 import SupportContacts, { contactLink } from "./SupportContacts";
 import { endCard, endCardHeading } from "./end-card-styles";
 
@@ -58,7 +57,7 @@ export default function NeedMoreHelp({
       </p>
       <p className="mt-2.5">
         <a href={KACE_PORTAL_URL} className={`${contactLink} gap-1`}>
-          Submit a ticket <ArrowUpRightIcon aria-hidden="true" className="size-3.5 flex-none" />
+          Submit a ticket <ExternalLinkIcon />
         </a>
       </p>
       {showCopyLink && <CopyPageLink />}
@@ -69,7 +68,7 @@ export default function NeedMoreHelp({
       />
       <p className="mt-3.5 max-tablet:mt-5 pointer-coarse:mt-5">
         <a href={IT_SUPPORT_URL} className={`${contactLink} gap-1`}>
-          All IT support contacts <ArrowUpRightIcon aria-hidden="true" className="size-3.5 flex-none" />
+          All IT support contacts <ExternalLinkIcon />
         </a>
       </p>
     </section>
@@ -97,7 +96,7 @@ export function HelpDeskBand() {
         className={`inline-flex min-h-11 flex-none items-center justify-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-bold whitespace-nowrap text-kb-heading hover:border-link hover:bg-kb-hover ${bandFocus}`}
         href={KACE_PORTAL_URL}
       >
-        Submit a ticket <ArrowUpRightOutlineIcon aria-hidden="true" className="size-4 flex-none" />
+        Submit a ticket <ExternalLinkIcon />
       </a>
     </section>
   );

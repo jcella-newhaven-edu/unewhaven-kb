@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PlusIcon } from "@heroicons/react/24/outline";
+import { PlusIcon } from "@heroicons/react/20/solid";
 import { listSynonymGroups } from "@/lib/data/search-synonyms";
 import { SYNONYM_GROUPS_MAX } from "@/lib/search-synonyms";
 import { adminStyles, adminTable } from "../admin-styles";

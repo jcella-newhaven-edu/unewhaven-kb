@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowLeftIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { ArrowLeftIcon, PlusIcon } from "@heroicons/react/20/solid";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { AdminMenu } from "./admin-menu";
 import { readAdminMenuCollapsed } from "./admin-menu-server";

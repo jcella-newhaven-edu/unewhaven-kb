@@ -16,7 +16,7 @@ import {
 } from "react";
 import { Button, Popover } from "@heroui/react";
 import { CheckIcon } from "@heroicons/react/16/solid";
-import { MinusIcon, PlusIcon, ViewColumnsIcon } from "@heroicons/react/24/outline";
+import { MinusIcon, PlusIcon, ViewColumnsIcon } from "@heroicons/react/20/solid";
 import {
   applyPreset,
   BUTTON_RESIZE_STEP,

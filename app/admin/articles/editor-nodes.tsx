@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { PlusIcon, TrashIcon } from "@heroicons/react/20/solid";
 import { Button, Input } from "@heroui/react";
 import type { JSONContent } from "@tiptap/core";
 import {

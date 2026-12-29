@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowUpRightIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
+import { ChevronRightIcon } from "@heroicons/react/20/solid";
+import ExternalLinkIcon from "@/components/ExternalLinkIcon";
 import { guideCount } from "@/lib/browse-links";
 import type { GettingStartedCard } from "@/lib/data/getting-started";
 import { externalSite, gettingStartedHref, introParagraphs } from "@/lib/getting-started";
@@ -27,7 +28,7 @@ export default function GroupCards({ groups }: { groups: GettingStartedCard[] })
               {external ? (
                 <a href={group.externalUrl!} className="underline-offset-4 outline-none group-hover:underline after:absolute after:inset-0 after:rounded-2xl">
                   {group.title}
-                  <ArrowUpRightIcon aria-hidden="true" className="ms-1 inline size-4 align-[-0.125em]" />
+                  <ExternalLinkIcon className="ms-1 inline align-[-0.0625em]" />
                 </a>
               ) : (
                 <Link href={gettingStartedHref(group.slug)} className="underline-offset-4 outline-none group-hover:underline after:absolute after:inset-0 after:rounded-2xl">
@@ -40,7 +41,7 @@ export default function GroupCards({ groups }: { groups: GettingStartedCard[] })
               {external ? (
                 <>
                   {externalSite(group.externalUrl!)}
-                  <ArrowUpRightIcon aria-hidden="true" className="size-3.5 flex-none" />
+                  <ExternalLinkIcon />
                 </>
               ) : (
                 <>

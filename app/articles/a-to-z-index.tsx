@@ -1,4 +1,4 @@
-import { ArrowUpIcon } from "@heroicons/react/24/outline";
+import { ArrowUpIcon } from "@heroicons/react/16/solid";
 import { browseStyles } from "../browse-styles";
 import GuideColumns from "../guide-columns";
 import { guideCount } from "@/lib/browse-links";

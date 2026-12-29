@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type Key, type RefObject } from "react";
 import { Button, Dropdown, Separator } from "@heroui/react";
-import { CheckBadgeIcon, DocumentDuplicateIcon, EllipsisHorizontalIcon, GlobeAltIcon, PencilSquareIcon, TrashIcon } from "@heroicons/react/24/outline";
+import { CheckBadgeIcon, DocumentDuplicateIcon, EllipsisHorizontalIcon, GlobeAltIcon, PencilSquareIcon, TrashIcon } from "@heroicons/react/20/solid";
 import { Link } from "react-aria-components/Link";
 import { adminStyles, adminTable } from "./admin-styles";
 import DuplicateArticle from "./articles/duplicate-article";

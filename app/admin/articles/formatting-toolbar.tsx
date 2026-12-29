@@ -19,7 +19,7 @@ import {
   StrikethroughIcon,
   TableCellsIcon,
   UnderlineIcon,
-} from "@heroicons/react/24/outline";
+} from "@heroicons/react/20/solid";
 import { Button, Dropdown, Input, ToggleButton, Toolbar, Tooltip } from "@heroui/react";
 import type { JSONContent } from "@tiptap/core";
 import { useEditorState, type Editor } from "@tiptap/react";

@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button } from "@heroui/react";
-import { ArrowDownTrayIcon, ArrowUpTrayIcon } from "@heroicons/react/24/outline";
+import { ArrowDownTrayIcon, ArrowUpTrayIcon } from "@heroicons/react/20/solid";
 import type { AdminTopic } from "@/lib/admin/articles";
 import {
   transferMaxBytes,

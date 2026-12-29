@@ -1,5 +1,5 @@
 import { Chip } from "@heroui/react";
-import { ArrowUpRightIcon } from "@heroicons/react/20/solid";
+import ExternalLinkIcon from "@/components/ExternalLinkIcon";
 import { ChangelogGroups } from "@/components/ChangelogNotes";
 import { formatReleaseDate, RELEASES_URL, versionAnchor } from "@/lib/build-label";
 import { UNRELEASED, type ChangelogRelease } from "@/lib/changelog";
@@ -50,7 +50,7 @@ export function VersionHistory({ releases, currentVersion }: { releases: Changel
           href={RELEASES_URL}
           className="inline-flex items-center gap-1 rounded-sm font-semibold text-link hover:underline hover:underline-offset-[0.15em] kb-focus"
         >
-          All releases on GitHub <ArrowUpRightIcon aria-hidden="true" className="size-3.5" />
+          All releases on GitHub <ExternalLinkIcon />
         </a>
       </p>
       <ScrollToHash />

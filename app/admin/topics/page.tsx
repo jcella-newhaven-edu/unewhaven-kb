@@ -117,7 +117,7 @@ export default function AdminTopics({
                                 {/* The Parent topic column names the parent for screen readers. */}
                                 {depth > 0 && <ArrowTurnDownRightIcon aria-hidden="true" className="-ms-6.5 mt-2 size-4 shrink-0 text-kb-muted" />}
                                 <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-kb-highlight text-kb-heading">
-                                  <TopicIcon icon={topic.icon} className="size-4.5" />
+                                  <TopicIcon icon={topic.icon} drawing="mini" className="size-4.5" />
                                 </span>
                                 <div className="grid min-w-0 gap-[0.2rem]">
                                   <Link href={editHref} className={adminStyles.rowLink} prefetch={false}>{topic.title}</Link>

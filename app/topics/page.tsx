@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ChevronRightIcon, SparklesIcon } from "@heroicons/react/24/outline";
+import { ChevronRightIcon, SparklesIcon } from "@heroicons/react/16/solid";
 import { getAllArticles } from "@/lib/data/articles";
 import { getTopics } from "@/lib/data/topics";
 import { gettingStartedHref } from "@/lib/getting-started";

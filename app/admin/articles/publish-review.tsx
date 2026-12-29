@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Disclosure, Modal } from "@heroui/react";
-import { ArrowUturnLeftIcon } from "@heroicons/react/24/outline";
+import { ArrowUturnLeftIcon } from "@heroicons/react/20/solid";
 import type { JSONContent } from "@tiptap/core";
 import { useId, useState } from "react";
 import { audienceName, type ArticleAudience } from "@/lib/article-audience";

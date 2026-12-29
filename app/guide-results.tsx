@@ -55,7 +55,7 @@ export default function GuideResults({
           </Heading>
           {topicTitle && (
             <p className="order-first mb-1 flex min-w-0 items-center gap-1.5 text-sm leading-snug text-kb-muted">
-              <TopicIcon icon={topicIcon} className="size-4 flex-none text-link" />
+              <TopicIcon icon={topicIcon} drawing="micro" className="size-4 flex-none text-link" />
               <span className="min-w-0 wrap-anywhere">{topicTitle}</span>
             </p>
           )}

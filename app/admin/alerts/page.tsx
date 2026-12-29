@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Chip } from "@heroui/react";
-import { PlusIcon } from "@heroicons/react/24/outline";
+import { PlusIcon } from "@heroicons/react/20/solid";
 import SiteTime from "../site-time";
 import { listManagedSiteAlerts, type ManagedSiteAlert } from "@/lib/data/site-alerts";
 import {
