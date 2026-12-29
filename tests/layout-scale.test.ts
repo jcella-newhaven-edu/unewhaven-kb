@@ -38,13 +38,14 @@ describe("the stacking order", () => {
     expect(read("components/Navbar.tsx")).toContain("z-(--kb-z-header)");
     expect(read("app/admin/admin-styles.ts")).toContain("z-(--kb-z-toolbar)");
     expect(read("app/admin/articles/editor.tsx")).toContain("z-(--kb-z-savebar)");
-    expect(read("app/layout.tsx")).toContain("focus:z-(--kb-z-skip)");
+    expect(read("components/SkipLink.tsx")).toContain("focus:z-(--kb-z-skip)");
+    expect(read("app/globals.css")).toContain("z-index: var(--kb-z-pinned);");
     expect(read("app/admin/table-view.tsx")).toContain("z-(--kb-z-raised)");
     expect(read("components/ArticleBody.tsx")).toContain("first:z-(--kb-z-raised)");
   });
 
   it("leaves no written-out z-index in the site's own classes", () => {
-    for (const path of ["components/Navbar.tsx", "app/admin/admin-styles.ts", "app/admin/articles/editor.tsx", "app/layout.tsx", "app/admin/table-view.tsx", "components/ArticleBody.tsx", "app/page.tsx"]) {
+    for (const path of ["components/Navbar.tsx", "app/admin/admin-styles.ts", "app/admin/articles/editor.tsx", "app/layout.tsx", "components/SkipLink.tsx", "app/admin/table-view.tsx", "components/ArticleBody.tsx", "app/page.tsx"]) {
       expect(read(path), path).not.toMatch(/(^|[\s:"])z-(\d+|\[\d+\])(?=[\s"`])/);
     }
   });

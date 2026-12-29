@@ -11,6 +11,7 @@ import { SearchProvider } from "@/components/SearchDialog";
 import { SITE_OPEN_GRAPH, SITE_TWITTER } from "@/lib/link-previews";
 import { SITE_DESCRIPTION, SITE_ORIGIN } from "@/lib/site-links";
 import { themeScript } from "@/lib/theme";
+import SkipLink from "@/components/SkipLink";
 
 const geist = localFont({
   src: "./fonts/geist-latin.woff2",
@@ -47,12 +48,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
-        <a
-          href="#kb-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-(--kb-z-skip) focus:rounded-lg focus:bg-background focus:px-4 focus:py-2 focus:text-link focus:outline-2 focus:outline-focus"
-        >
-          Skip to content
-        </a>
+        {/* On admin pages it goes past the admin menu to the page (components/SkipLink.tsx). */}
+        <SkipLink />
         <AppRouterProvider>
           <SearchProvider>
             <Navbar />

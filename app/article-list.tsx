@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AudienceChip from "@/components/AudienceChip";
+import { browseStyles } from "./browse-styles";
 import type { ArticleAudience } from "@/lib/article-audience";
 
 // From 56rem, a columns list drops its shared border and dividers, and each row is a card of its own.
@@ -11,7 +12,6 @@ type ArticleRow = {
   slug: string;
   title: string;
   summary: string;
-  topicTitle?: string;
   /** Shows "For students" or "For faculty and staff" after the title; nothing for everyone. */
   audience?: ArticleAudience;
 };
@@ -19,8 +19,8 @@ type ArticleRow = {
 /**
  * Guides as one column of divided rows: read top to bottom in the order given (A to Z, or
  * search rank), with no uneven card heights. Each row
- * is one link holding the title, with its audience label when it isn't for everyone, the summary
- * and, when given, the topic. The label sits in the heading, so it's heard with the title when
+ * is one link holding the title, with its audience label when it isn't for everyone, and the
+ * summary. The label sits in the heading, so it's heard with the title when
  * moving by headings too. `ordered` makes it a numbered
  * list, for guides meant to be read in turn, such as a getting started page's.
  *
@@ -45,7 +45,7 @@ export default function ArticleList({
   const listClass = "divide-y divide-kb-line overflow-hidden rounded-2xl border border-kb-line";
   return (
     <List role="list" className={`${columns ? `${listClass} ${cardGrid}` : listClass} ${className}`}>
-      {articles.map(({ slug, title, summary, topicTitle, audience }, index) => (
+      {articles.map(({ slug, title, summary, audience }, index) => (
         <li key={slug} className={columns ? cardItem : undefined}>
           <Link
             href={`/articles/${encodeURIComponent(slug)}`}
@@ -58,19 +58,12 @@ export default function ArticleList({
                 {index + 1}
               </span>
             )}
-            <div className="flex min-w-0 flex-1 items-baseline justify-between gap-x-6 gap-y-1 max-phone:flex-col">
-              <div className="min-w-0 flex-1">
-                <Heading className="text-md leading-snug font-bold wrap-anywhere underline-offset-4 group-hover:underline">
-                  {title}
-                  <AudienceChip audience={audience} separated className="ms-1 align-[0.0625rem]" />
-                </Heading>
-                {summary && <p className="mt-0.5 text-sm leading-normal text-kb-muted wrap-anywhere">{summary}</p>}
-              </div>
-              {topicTitle && (
-                <p className="text-sm leading-normal text-kb-muted wrap-anywhere phone:max-w-[18rem] phone:flex-none phone:text-end">
-                  {topicTitle}
-                </p>
-              )}
+            <div className="min-w-0 flex-1">
+              <Heading className={`text-md ${browseStyles.guideTitle} underline-offset-4 group-hover:underline`}>
+                {title}
+                <AudienceChip audience={audience} separated className="ms-1 align-[0.0625rem]" />
+              </Heading>
+              {summary && <p className="mt-0.5 text-sm leading-normal text-kb-muted wrap-anywhere">{summary}</p>}
             </div>
           </Link>
         </li>

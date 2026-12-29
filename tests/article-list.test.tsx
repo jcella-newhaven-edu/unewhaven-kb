@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import ArticleList from "@/app/article-list";
+import { browseStyles } from "@/app/browse-styles";
 import { axeViolations } from "./axe";
 
 const articles = [
@@ -8,13 +9,11 @@ const articles = [
     slug: "connect-to-the-vpn",
     title: "Connect to the VPN from off campus",
     summary: "Reach campus-only resources when you're away.",
-    topicTitle: "Wi-Fi & Network",
   },
   {
     slug: "reset-a-forgotten-password",
     title: "Reset a forgotten password",
     summary: "",
-    topicTitle: "Password resets",
   },
   { slug: "my account", title: "My account is locked", summary: "What to do if you see a locked account message." },
 ];
@@ -35,16 +34,19 @@ describe("ArticleList", () => {
     ]);
   });
 
-  it("shows the summary and topic when there are any", () => {
+  it("shows the summary when there is one", () => {
     render(<ArticleList articles={articles} />);
     const [vpn, reset, locked] = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(vpn.textContent).toBe("Connect to the VPN from off campusReach campus-only resources when you're away.Wi-Fi & Network");
+    expect(vpn.textContent).toBe("Connect to the VPN from off campusReach campus-only resources when you're away.");
     // No summary paragraph for an empty summary.
-    expect(reset.querySelectorAll("p")).toHaveLength(1);
-    expect(reset.textContent).toBe("Reset a forgotten passwordPassword resets");
-    // No topic: no empty meta line.
+    expect(reset.querySelectorAll("p")).toHaveLength(0);
+    expect(reset.textContent).toBe("Reset a forgotten password");
     expect(locked.querySelectorAll("p")).toHaveLength(1);
-    expect(locked.textContent).toBe("My account is lockedWhat to do if you see a locked account message.");
+  });
+
+  it("styles its titles like the other guide lists", () => {
+    render(<ArticleList articles={articles} />);
+    expect(screen.getAllByRole("heading")[0].className).toContain(browseStyles.guideTitle);
   });
 
   it("can use level 3 headings under a section heading", () => {

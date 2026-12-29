@@ -19,6 +19,14 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **Was this article helpful?** and **Copy link to this page** use HeroUI's rounded buttons, and the reasons after **No** are HeroUI's radio group. After **No**, focus moves to the first reason, read with the question.
 - **One external-link arrow.** The Help Desk, ticket and GitHub links all show the same small solid arrow. Icons drawn at 14 to 16 pixels, such as the topic icons in side lists and search results and the editor's toolbar icons, use Heroicons' solid drawings made for that size, so their lines no longer thin out.
 
+- **The Articles list on phones starts near the top of the screen.** Below 832 pixels the status tabs stay on one row that scrolls sideways, and **Owner**, **Audience** and **Sort by** are in a **Filters** disclosure that says how many filters are on and what's chosen, as on **Search**. The search box stays in view, and every filter is still in the address.
+- **Admin buttons are HeroUI's pill shape.** The row buttons in the admin tables (**Edit**, **More actions**, **Delete**, **Restore** and the rest), **My reviews** and **Due for review**, the buttons in **Columns** and **Activity**'s **Filter** are rounded like the site's other buttons, instead of rounded rectangles.
+- **Admin table columns grow with the text size.** The **Articles** and **Trash** column widths are set in rem, so with a larger browser text size the headings no longer overlap their sort arrows. **Views (30 days)** is headed **Views** with "30 days" under it, instead of taking three lines, and the status chips such as **Awaiting review** and **Returned with a note** stay on one line in a slightly wider **Status** column.
+- **Trash**'s **Column widths** sits at the end of the intro instead of on a band of its own over the table.
+- **Search synonyms** shows each term as a HeroUI chip, and **Getting started** shows each group's status as a chip (green when readers see it, amber when it's published but hidden, grey when it isn't published), like the other admin lists. A link group's **Lists** column shows the site's name instead of its whole address, and the **Actions** column is wide enough for **Delete** to stay on the same line as the other buttons.
+- In dark mode, **Awaiting review**, an administrator's role, **This build** and an info alert's label are blue instead of gold, so they no longer look like the amber **Review overdue** warning.
+- **Guide titles in lists share one style**: related guides, a getting started page's guides, search results and the **Topics** and **All guides** columns. The titles in the **Topics** and **All guides** columns are now bold, like the others.
+
 ### Fixed
 
 - **Form errors are easier to read.** The message under a field, an invalid field's label, "Review the fields marked below" and the editor's save errors are a deeper red: 5.6:1 on white and 6.5:1 in dark mode, where HeroUI's red was 3.5:1 and 4.0:1.
@@ -34,6 +42,11 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **Getting started step numbers show on phones**, beside each guide's title and summary. They were hidden below 530 pixels.
 - **The support teams' details line up.** Both teams' phone, email, hours and location start at the same place, where the second team's started further right.
 - An article page no longer has two unnamed side regions in screen readers' landmark lists; its **Topics** and **On this page** navigation keep their names.
+- **Admin touch targets are 44 pixels on phones and touch screens**: the **New …** buttons, the status tabs, **My reviews** and **Due for review**, **Owner**, **Audience**, **Sort by**, **Search** and the search box's clear button, column headings' sort links, the row buttons on touch tablets, each row's title, **Back to …**, **Cancel** and the forms' save buttons, the empty list's links, **Activity**'s **Filter**, **Clear filters**, **Open article**, **Only this article** and page links, and the version line at the end of each admin page. The column resize handles are wider on touch screens.
+- **A topic that can't be deleted says why to everyone.** On **Topics**, the trash button of a topic still in use can now take keyboard focus: hovering or focusing it shows "Can’t delete yet", and pressing or tapping it opens a short note with the reason. Before, the reason showed only in a mouse-hover tip.
+- **Skip to content** on an admin page goes past the admin menu to the page itself, instead of leaving a dozen menu links before it.
+- The **Articles** status tab that's showing is no longer announced as a second "current page" beside the admin menu's **Articles** link.
+- **Search insights**' first paragraph keeps to the same width as the other admin intros, instead of running the width of the page.
 
 ## [0.10.0] - 2026-12-28
 

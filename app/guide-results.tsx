@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AudienceChip from "@/components/AudienceChip";
+import { browseStyles } from "./browse-styles";
 import Highlighted from "@/components/Highlighted";
 import TopicIcon from "@/components/TopicIcon";
 import { guideHref } from "@/lib/browse-links";
@@ -44,7 +45,7 @@ export default function GuideResults({
     <ul role="list" className={`divide-y divide-kb-line ${className}`}>
       {guides.map(({ slug, title, summary, topicTitle, topicIcon, audience }) => (
         <li key={slug} className="flex flex-col py-4.5 first:pt-0 last:pb-0">
-          <Heading className="max-w-[75ch] text-lg leading-snug font-bold text-pretty wrap-anywhere">
+          <Heading className={`max-w-[75ch] text-lg ${browseStyles.guideTitle}`}>
             <Link
               href={guideHref(slug)}
               className={`rounded-sm text-link underline-offset-4 hover:underline max-lg:py-3 pointer-coarse:py-3 kb-focus`}

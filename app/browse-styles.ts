@@ -58,6 +58,12 @@ export const browseStyles = {
   status: "mt-6 max-w-[50.625rem] text-sm leading-normal text-kb-muted wrap-anywhere",
   /** A choice's count at its end: "17", which screen readers hear as "17 guides". */
   sidebarCount: "ms-auto ps-2 text-xs font-normal tabular-nums text-kb-muted max-tablet:text-sm",
+  /**
+   * A guide's title in a list of guides, the same in all three: the rows and cards of ArticleList
+   * (related guides, a getting started page), search results (GuideResults) and the Topics and All
+   * guides columns (GuideColumns). Each list sets the size: 15px in rows and columns, 18px in results.
+   */
+  guideTitle: "leading-snug font-bold text-pretty wrap-anywhere",
   /** A side column's heading, such as "Choose a topic" or "Refine results". */
   sidebarHeading: "mb-2 ps-2.5 text-sm leading-snug font-extrabold text-kb-heading",
 };

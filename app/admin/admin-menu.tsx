@@ -12,6 +12,7 @@ import { roleLabel } from "@/lib/admin/roles";
 import { ADMIN_MENU_COOKIE, initialsOf, parseAdminMenuCookie, serializeAdminMenuCookie } from "./admin-menu-state";
 import { navItems, sectionLabel, visibleNavGroups, type AdminSection, type NavSection } from "./admin-nav";
 import { minWidthQuery } from "@/lib/breakpoints";
+import { ADMIN_PAGE_ID } from "@/components/SkipLink";
 
 // Everything that only applies to the collapsed menu is behind lg: narrower than that the
 // menu is the Menu button's panel, which always has its labels whatever the cookie says. Class names
@@ -264,7 +265,8 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
           </div>
         </div>
       </div>
-      <div className="min-w-0">{children}</div>
+      {/* Where "Skip to content" goes on an admin page, past the menu (components/SkipLink.tsx). */}
+      <div id={ADMIN_PAGE_ID} tabIndex={-1} className="min-w-0 focus:outline-none">{children}</div>
     </div>
   );
 }
