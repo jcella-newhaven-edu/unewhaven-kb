@@ -42,9 +42,10 @@ export const adminStyles = {
   // (aria-current="true": the tabs filter one page, and the admin menu's Articles link is the
   // current page) looks like HeroUI's selected tab: its indicator's fill (white in light, a lighter
   // grey in dark) and shadow, with no outline and no line under it. Its label is also bold
-  // (TabLabel) and heading-coloured, so it isn't marked by the faint fill alone. Only the other tabs
+  // (BoldSafeLabel) and heading-coloured, so it isn't marked by the faint fill alone. Only the other tabs
   // get the hover tint, so a hovered tab can't look current. 44px tall on phones and touch screens.
-  tab: "inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-kb-muted touch:min-h-11 not-aria-[current=true]:hover:bg-kb-hover not-aria-[current=true]:hover:text-kb-heading aria-[current=true]:bg-segment aria-[current=true]:text-kb-heading aria-[current=true]:shadow-surface kb-focus-inset",
+  // 10px each side, so all five fit beside the expanded admin menu at 1024px.
+  tab: "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-semibold whitespace-nowrap text-kb-muted touch:min-h-11 not-aria-[current=true]:hover:bg-kb-hover not-aria-[current=true]:hover:text-kb-heading aria-[current=true]:bg-segment aria-[current=true]:text-kb-heading aria-[current=true]:shadow-surface kb-focus-inset",
   // The buttons that open a list's filter and sort menus (HeroUI's secondary Button, with an edge),
   // and the items in those menus. 44px tall below the table layout, where they're in the phone
   // filters, and on touch screens.

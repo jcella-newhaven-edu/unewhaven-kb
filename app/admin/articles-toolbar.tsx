@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Button, Chip, Disclosure, SearchField } from "@heroui/react";
-import { AdjustmentsHorizontalIcon } from "@heroicons/react/20/solid";
+import { Button, SearchField } from "@heroui/react";
 import { CheckIcon } from "@heroicons/react/16/solid";
 import { articleStatuses, audienceOptions, isDefaultSort, type ArticleList } from "@/lib/admin/article-list";
+import { FiltersSummary, SidebarPicker } from "../browse-sidebar";
 import { clearButtonTouch } from "../browse-styles";
 import FilterDropdown from "./filter-dropdown";
 import StatusTabs from "./status-tabs";
@@ -30,7 +30,7 @@ function FilterToggle({ href, on, label, count }: { href: string; on: boolean; l
  * the Owner and Audience filters, the search and the Columns menu. Every filter is in the address.
  *
  * Narrower than the table layout (52rem), where the list is phone cards, Owner, Audience and the
- * sort go into a Filters disclosure (HeroUI's Disclosure, like the search page's on phones), which
+ * sort go into a Filters disclosure (the search page's SidebarPicker and FiltersSummary), which
  * counts how many filters are on and says what's chosen, so the first article starts near the top
  * of the screen. The tabs stay one row that scrolls sideways, and the search stays in view.
  */
@@ -102,35 +102,16 @@ export default function ArticlesToolbar({ list, sessionId, hasEntries }: {
         <Button type="submit" variant="secondary" size="sm" className="touch:min-h-11">Search</Button>
       </form>
       {hasEntries && <div className="max-table:hidden"><TableViewMenu /></div>}
-      <Disclosure className="group/filters w-full rounded-xl border border-kb-line bg-background data-[expanded=true]:bg-kb-panel/40 table:hidden">
-        <Disclosure.Heading level={2}>
-          <Disclosure.Trigger className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3.5 py-2 text-start group-data-[expanded=true]/filters:rounded-b-none hover:bg-kb-hover">
-            <AdjustmentsHorizontalIcon aria-hidden="true" className="size-5 flex-none text-link" />
-            <span className="grid min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-md leading-snug font-bold text-kb-heading">
-                Filters
-                {/* The spaces between the parts are for the button's name; the layout drops them on screen. */}
-                {list.activeFilters > 0 && (
-                  <>
-                    <span className="sr-only">,</span>{" "}
-                    <Chip size="sm" className="rounded-full bg-kb-highlight px-2 text-xs font-bold text-kb-heading">{`${list.activeFilters} active`}</Chip>
-                  </>
-                )}
-              </span>
-              <span className="sr-only">.</span>{" "}
-              <span className="text-sm leading-snug text-kb-muted wrap-anywhere">{summary}</span>
-            </span>
-            <Disclosure.Indicator aria-hidden="true" className="text-kb-muted" />
-          </Disclosure.Trigger>
-        </Disclosure.Heading>
-        <Disclosure.Content>
-          <Disclosure.Body className="flex flex-wrap gap-2 border-t border-kb-line p-3">
-            {ownerFilter}
-            {audienceFilter}
-            {hasEntries && <SortMenu columns={columns} active={sort} hrefFor={(next) => href({ sort: next })} />}
-          </Disclosure.Body>
-        </Disclosure.Content>
-      </Disclosure>
+      <SidebarPicker
+        headingLevel={2}
+        className="w-full table:hidden"
+        bodyClassName="flex flex-wrap gap-2 p-3"
+        trigger={<FiltersSummary activeCount={list.activeFilters} summary={summary} />}
+      >
+        {ownerFilter}
+        {audienceFilter}
+        {hasEntries && <SortMenu columns={columns} active={sort} hrefFor={(next) => href({ sort: next })} />}
+      </SidebarPicker>
     </div>
   );
 }

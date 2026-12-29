@@ -69,7 +69,7 @@ describe("admin form and table styles", () => {
     // The tabs use the shared style and the label that turns bold on the current tab.
     const source = readFileSync(new URL("../app/admin/status-tabs.tsx", import.meta.url), "utf8");
     expect(source).toContain("${adminStyles.tab} ");
-    expect(source).toMatch(/<TabLabel current=\{[^}]+\}>\{label\}<\/TabLabel>/);
+    expect(source).toMatch(/<BoldSafeLabel bold=\{current\}>\{label\}<\/BoldSafeLabel>/);
   });
 
   it("gives every admin dialog's title one style, as heavy as the card headings, never HeroUI's lighter default", () => {

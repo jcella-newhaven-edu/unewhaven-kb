@@ -2,9 +2,9 @@
 
 import { useRef } from "react";
 import Link from "next/link";
+import BoldSafeLabel from "@/components/BoldSafeLabel";
 import ScrollShade, { useScrollEdges } from "@/components/ScrollShade";
 import { adminStyles } from "./admin-styles";
-import { TabLabel } from "./tab-label";
 
 export type StatusTab = { value: string; label: string; count: number; href: string; current: boolean };
 
@@ -28,7 +28,7 @@ export default function StatusTabs({ tabs }: { tabs: readonly StatusTab[] }) {
       <div ref={row} className="flex gap-1 overflow-x-auto overscroll-x-contain scroll-px-6 p-1 scrollbar-thin">
         {tabs.map(({ value, label, count, href, current }) => (
           <Link key={value} href={href} aria-current={current ? "true" : undefined} prefetch={false} className={`${adminStyles.tab} max-sm:px-2`}>
-            <TabLabel current={current}>{label}</TabLabel>
+            <BoldSafeLabel bold={current}>{label}</BoldSafeLabel>
             <span className="min-w-5 text-end text-xs text-kb-muted max-sm:min-w-0">{count}</span>
           </Link>
         ))}

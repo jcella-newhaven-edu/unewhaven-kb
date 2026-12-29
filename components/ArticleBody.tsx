@@ -8,6 +8,7 @@ import ArticleAlert from "./ArticleAlert";
 import { articleProse } from "./article-prose";
 import CodeScroll from "./CodeScroll";
 import TableScroll from "./TableScroll";
+import BoldSafeLabel from "./BoldSafeLabel";
 
 type ArticleMark = NonNullable<JSONContent["marks"]>[number];
 type RendererOptions = Parameters<typeof renderJSONContentToReactElement<ArticleMark, JSONContent>>[0];
@@ -65,19 +66,6 @@ const articleTab = [
   "data-[selected=true]:bg-kb-highlight data-[selected=true]:font-bold data-[selected=true]:text-kb-heading",
   "kb-focus-inset data-[focus-visible=true]:ring-0",
 ].join(" ");
-
-/**
- * A label that keeps its width when it turns bold: an invisible bold copy under it sets the width,
- * so selecting a tab doesn't nudge the tabs after it. The copy is hidden from screen readers too.
- */
-function BoldSafeLabel({ children }: { children: string }) {
-  return (
-    <span className="grid">
-      <span className="col-start-1 row-start-1">{children}</span>
-      <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-bold">{children}</span>
-    </span>
-  );
-}
 
 const nodeMapping = {
   doc: ({ children }) => <>{children}</>,

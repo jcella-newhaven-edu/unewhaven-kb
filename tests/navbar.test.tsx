@@ -22,8 +22,15 @@ function renderNavbar(pathname: string | null) {
 }
 
 const desktopNav = () => within(screen.getByRole("banner")).getByRole("navigation", { name: "Main navigation" });
+// A link's text as shown and read, without the hidden bold copy that keeps its width (BoldSafeLabel).
+function shownText(element: Element) {
+  const copy = element.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+  return copy.textContent?.trim();
+}
+
 const linkSummary = (nav: HTMLElement) => within(nav).getAllByRole("link")
-  .map((link) => [link.textContent?.trim(), link.getAttribute("href"), link.getAttribute("aria-current")]);
+  .map((link) => [shownText(link), link.getAttribute("href"), link.getAttribute("aria-current")]);
 
 async function openMenu() {
   const user = userEvent.setup();
@@ -125,6 +132,22 @@ describe("Navbar", () => {
     expect(within(header).getByRole("button", { name: "Search articles" }).className).toMatch(/(^| )size-11( |$)/);
     expect(within(header).getByRole("button", { name: "Navigation menu" }).className).toMatch(/(^| )size-11( |$)/);
     expect(within(header).getByRole("switch", { name: "Dark mode" }).className).toContain("max-sm:hidden");
+  });
+
+  it("reserves each header link's bold width, so the links don't shift from one section to the next", () => {
+    for (const pathname of ["/topics", "/articles"]) {
+      const { unmount } = renderNavbar(pathname);
+      for (const link of within(desktopNav()).getAllByRole("link").filter((link) => link.getAttribute("href")?.startsWith("/"))) {
+        const label = link.firstElementChild!;
+        const [shown, spacer] = Array.from(label.children);
+        // The shown label takes the link's weight (bold when current); the hidden copy is always bold.
+        expect(shown.className).not.toContain("font-bold");
+        expect(spacer.getAttribute("aria-hidden")).toBe("true");
+        expect(spacer.className.split(" ")).toEqual(expect.arrayContaining(["invisible", "font-bold"]));
+        expect(spacer.textContent).toBe(shown.textContent);
+      }
+      unmount();
+    }
   });
 
   it("opens a phone menu with the same links, current section and Help Desk icon", async () => {

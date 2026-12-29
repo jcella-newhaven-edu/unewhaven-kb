@@ -2,12 +2,12 @@
 
 import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { Chip, Tag, TagGroup } from "@heroui/react";
-import { AcademicCapIcon, AdjustmentsHorizontalIcon, BriefcaseIcon, Squares2X2Icon, UserGroupIcon } from "@heroicons/react/20/solid";
+import { Tag, TagGroup } from "@heroui/react";
+import { AcademicCapIcon, BriefcaseIcon, Squares2X2Icon, UserGroupIcon } from "@heroicons/react/20/solid";
 import TopicIcon from "@/components/TopicIcon";
 import type { AudienceFilter } from "@/lib/article-audience";
 import { guideCount } from "@/lib/browse-links";
-import { SidebarPicker } from "../browse-sidebar";
+import { FiltersSummary, SidebarPicker } from "../browse-sidebar";
 import { browseStyles, sidebarLink } from "../browse-styles";
 import { markSearchSubmitted, SearchResultsLink } from "./search-focus";
 
@@ -193,25 +193,7 @@ export function FiltersDisclosure({ activeCount, summary, ...props }: RefineProp
   return (
     <SidebarPicker
       headingLevel={2}
-      trigger={
-        <>
-          <AdjustmentsHorizontalIcon aria-hidden="true" className="size-5 flex-none text-link" />
-          <span className="grid min-w-0 flex-1">
-            <span className="flex items-center gap-2 text-md leading-snug font-bold text-kb-heading">
-              Filters
-              {/* The spaces between the parts are for the button's name; the layout drops them on screen. */}
-              {activeCount > 0 && (
-                <>
-                  <span className="sr-only">,</span>{" "}
-                  <Chip size="sm" className="rounded-full bg-kb-highlight px-2 text-xs font-bold text-kb-heading">{`${activeCount} active`}</Chip>
-                </>
-              )}
-            </span>
-            <span className="sr-only">.</span>{" "}
-            <span className="text-sm leading-snug text-kb-muted wrap-anywhere">{summary}</span>
-          </span>
-        </>
-      }
+      trigger={<FiltersSummary activeCount={activeCount} summary={summary} />}
     >
       <div className="pt-1">
         <RefineChoices idPrefix="filters" {...props} />

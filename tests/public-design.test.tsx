@@ -148,6 +148,16 @@ describe("side-column choices", () => {
     for (const file of ["app/topics/topic-browser.tsx", "app/search/refine-results.tsx"]) expect(source(file), file).toContain("SidebarPicker");
     expect(source("app/topics/topic-browser.tsx")).not.toContain("<details");
   });
+
+  it("share one Filters picker between Search and the admin Articles page, not a copy of it", () => {
+    for (const file of ["app/search/refine-results.tsx", "app/admin/articles-toolbar.tsx"]) {
+      const code = source(file);
+      expect(code, file).toContain("<SidebarPicker");
+      expect(code, file).toContain("<FiltersSummary");
+      expect(code, file).not.toContain("<Disclosure");
+      expect(code, file).not.toContain("rounded-full bg-kb-highlight px-2 text-xs font-bold");
+    }
+  });
 });
 
 describe("the article page's side columns", () => {

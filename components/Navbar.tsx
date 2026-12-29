@@ -7,6 +7,7 @@ import { Button, Popover } from "@heroui/react";
 import { Bars3Icon, BookOpenIcon } from "@heroicons/react/24/outline";
 import { IT_SUPPORT_URL } from "@/lib/site-links";
 import { NavbarSearchTrigger } from "./SearchDialog";
+import BoldSafeLabel from "./BoldSafeLabel";
 import ExternalLinkIcon from "./ExternalLinkIcon";
 import ThemeToggle from "./ThemeToggle";
 
@@ -36,8 +37,9 @@ export function navCurrent(item: NavItem, pathname: string | null): NavCurrent {
 }
 
 // The current section is marked by a shaded background and bold text only, like the site's other
-// selected items, never by an underline; hovering underlines only the other links. Desktop links
-// are 44px tall on touch screens (a tablet, or a phone held sideways).
+// selected items, never by an underline; hovering underlines only the other links. Each label
+// keeps its bold width (BoldSafeLabel), so the links don't shift from one section to the next.
+// Desktop links are 44px tall on touch screens (a tablet, or a phone held sideways).
 const currentSection = "aria-[current]:bg-kb-highlight aria-[current]:font-bold not-aria-[current]:hover:underline";
 const desktopLink =
   `inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm font-semibold text-kb-heading underline-offset-4 touch:min-h-11 ${currentSection} kb-focus`;
@@ -60,7 +62,7 @@ function NavLink({ item, pathname, className, onNavigate }: {
   const current = navCurrent(item, pathname);
   return (
     <Link href={item.href} aria-current={current} className={className} onClick={onNavigate}>
-      {item.label}
+      <BoldSafeLabel>{item.label}</BoldSafeLabel>
     </Link>
   );
 }
