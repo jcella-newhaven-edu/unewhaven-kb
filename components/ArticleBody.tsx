@@ -5,6 +5,7 @@ import { Accordion, Tabs } from "@heroui/react";
 import { defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
 import { validArticleImageSrc } from "@/lib/article-media";
 import ArticleAlert from "./ArticleAlert";
+import { articleProse } from "./article-prose";
 import CodeScroll from "./CodeScroll";
 import TableScroll from "./TableScroll";
 
@@ -48,7 +49,7 @@ function markContinuedLinks(content: JSONContent[]) {
 
 const tableCell = [
   // On phones the sticky column is narrower and the others wider, so rows need fewer lines.
-  "min-w-40 px-3 py-2 first:min-w-24 sm:min-w-32 sm:first:min-w-32",
+  articleProse.tableCellSize,
   "first:sticky first:start-0 first:z-(--kb-z-raised)",
   // Once scrolled, a line and a shadow on its end edge, as the next column's border scrolls away.
   "group-data-[before]/table:first:shadow-[inset_-1px_0_var(--kb-line),0.375rem_0_0.5rem_-0.25rem_color-mix(in_srgb,var(--kb-heading)_22%,transparent)]",
@@ -81,36 +82,19 @@ function BoldSafeLabel({ children }: { children: string }) {
 const nodeMapping = {
   doc: ({ children }) => <>{children}</>,
   text: ({ node }) => node.text ?? null,
-  // Running text (paragraphs, lists and quotes) is capped at 36rem, about 75 to 80 characters a
-  // line, so steps stay easy to follow; tables, code, images, tabs, sections and callouts keep the
-  // column's full width.
-  paragraph: ({ children }) => <p className="mt-2 mb-3 max-w-xl">{children}</p>,
+  // The running text's styles are shared with the editor (article-prose.ts).
+  paragraph: ({ children }) => <p className={articleProse.paragraph}>{children}</p>,
   heading: ({ node, children }) => {
     const Heading = node.attrs?.level === 2 ? "h2" : "h3";
-    const spacing = Heading === "h2"
-      ? "mt-[1.5625rem] mb-2 border-t border-kb-line pt-[1.5625rem] text-2xl"
-      : "mt-6 mb-2.5 text-xl";
-    return (
-      <Heading id={node.attrs?.id} className={`${spacing} leading-tight font-bold tracking-[-0.035em] text-kb-heading`}>
-        {children}
-      </Heading>
-    );
+    return <Heading id={node.attrs?.id} className={articleProse.heading}>{children}</Heading>;
   },
-  bulletList: ({ children }) => <ul className="my-3 max-w-xl list-disc ps-6 [&>li+li]:mt-1.5">{children}</ul>,
+  bulletList: ({ children }) => <ul className={articleProse.bulletList}>{children}</ul>,
   orderedList: ({ node, children }) => {
     const value = node.attrs?.start;
     const start = typeof value === "number" && Number.isInteger(value) ? value : 1;
-    return <ol start={start} role="list" className="my-3 max-w-xl list-none ps-0">{children}</ol>;
+    return <ol start={start} role="list" className={articleProse.orderedList}>{children}</ol>;
   },
-  listItem: ({ parent, children }) => (
-    <li
-      className={parent?.type === "orderedList"
-        ? "relative mb-2.5 min-h-[1.5625rem] ps-[2.1875rem] text-foreground before:absolute before:start-0 before:top-0 before:grid before:h-[1.5625rem] before:min-w-[1.5625rem] before:place-items-center before:rounded-full before:bg-kb-highlight before:px-[0.2rem] before:text-xs before:font-bold before:text-kb-heading before:content-[counter(list-item)] [&>p:first-child]:mt-0"
-        : "[&>p:first-child]:mt-0"}
-    >
-      {children}
-    </li>
-  ),
+  listItem: ({ children }) => <li className={articleProse.listItem}>{children}</li>,
   // Long lines scroll sideways, in a region that takes keyboard focus and shades a cut-off end (CodeScroll).
   codeBlock: ({ node, children }) => {
     const language = typeof node.attrs?.language === "string" && /^[\w+-]{1,40}$/.test(node.attrs.language)
@@ -118,9 +102,9 @@ const nodeMapping = {
       : undefined;
     return <CodeScroll label={language ? `Code example (${language})` : "Code example"}>{children}</CodeScroll>;
   },
-  blockquote: ({ children }) => <blockquote className="my-4 max-w-xl border-s-3 border-kb-line ps-4">{children}</blockquote>,
+  blockquote: ({ children }) => <blockquote className={articleProse.blockquote}>{children}</blockquote>,
   hardBreak: () => <br />,
-  horizontalRule: () => <hr className="my-[1.5625rem] border-kb-line" />,
+  horizontalRule: () => <hr className={articleProse.rule} />,
   image: ({ node }) => {
     const { src, alt } = node.attrs ?? {};
     if (!validArticleImageSrc(src)) return null;
@@ -184,7 +168,7 @@ const nodeMapping = {
       : "Table";
     return (
       <TableScroll label={label}>
-        <table className="w-full border-collapse text-start wrap-break-word text-md leading-normal [&_p]:my-0 [&_p]:max-w-none [&_p+p]:mt-1.5">
+        <table className={articleProse.table}>
           {hasHeader && <thead className="bg-kb-panel text-kb-heading">{rows[0]}</thead>}
           <tbody>{hasHeader ? rows.slice(1) : rows}</tbody>
         </table>
@@ -195,10 +179,10 @@ const nodeMapping = {
   // The first cell of each row sticks to the start edge with an opaque background, so columns
   // scroll under it.
   tableHeader: ({ children }) => (
-    <th scope="col" className={`${tableCell} text-start align-bottom font-semibold first:bg-kb-panel [&+th]:border-s [&+th]:border-kb-line`}>{children}</th>
+    <th scope="col" className={`${tableCell} ${articleProse.tableHeader} first:bg-kb-panel [&+th]:border-s [&+th]:border-kb-line`}>{children}</th>
   ),
   tableCell: ({ children }) => (
-    <td className={`${tableCell} align-top text-foreground first:bg-background [&+td]:border-s [&+td]:border-kb-line`}>{children}</td>
+    <td className={`${tableCell} ${articleProse.tableCell} first:bg-background [&+td]:border-s [&+td]:border-kb-line`}>{children}</td>
   ),
   articleAccordion: ({ node, children }) => {
     if (!node.content?.length) return null;
@@ -249,7 +233,7 @@ const markMapping = {
   italic: ({ children }) => <em>{children}</em>,
   underline: ({ children }) => <u>{children}</u>,
   strike: ({ children }) => <s>{children}</s>,
-  code: ({ children }) => <code className="rounded bg-kb-panel px-[0.3em] py-[0.1em]">{children}</code>,
+  code: ({ children }) => <code className={articleProse.code}>{children}</code>,
   link: ({ mark, node, children }) => {
     const href = safeHref(mark.attrs?.href);
     if (!href) return <>{children}</>;
@@ -259,7 +243,7 @@ const markMapping = {
       <a
         href={href}
         data-no-print-address={!printsAddress || undefined}
-        className="rounded-sm font-semibold text-link underline underline-offset-[0.2em] kb-focus"
+        className={`${articleProse.link} kb-focus`}
       >
         {children}
       </a>

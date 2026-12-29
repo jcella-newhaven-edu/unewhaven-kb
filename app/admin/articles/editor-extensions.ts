@@ -1,5 +1,6 @@
 import { Node, mergeAttributes } from "@tiptap/core";
-import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/extension-table";
+import { articleProse } from "@/components/article-prose";
 import { defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
 import { siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
 
@@ -191,3 +192,47 @@ const ArticleTableCell = TableCell.extend({
 });
 
 export const articleTableExtensions = [ArticleTable, ArticleTableRow, ArticleTableHeader, ArticleTableCell];
+
+// How far an arrow key scrolls a focused table sideways.
+const tableScrollStep = 40;
+
+/**
+ * The editor's table: TipTap's own view, whose wrapper scrolls a wide table sideways, made a named
+ * group that takes keyboard focus, as the article's table region does, and shows the focus
+ * outline. While the wrapper itself has focus, Left and Right scroll it and Home and End go to
+ * either end; those keys and the others (except Tab, to move on) stay with it, so the editor
+ * doesn't act on them at a cursor somewhere else. Clicking into a cell edits it as before.
+ */
+export class EditorTableView extends TableView {
+  constructor(...args: ConstructorParameters<typeof TableView>) {
+    super(...args);
+    const wrapper = this.dom;
+    wrapper.tabIndex = 0;
+    wrapper.setAttribute("role", "group");
+    wrapper.setAttribute("aria-label", "Table");
+    wrapper.className = "tableWrapper my-5 overflow-x-auto kb-focus";
+    wrapper.addEventListener("keydown", (event) => {
+      if (event.target !== wrapper || event.key === "Tab") return;
+      event.stopPropagation();
+      // scrollLeft counts down from 0 in right-to-left text, so "forward" is negative there.
+      const forward = getComputedStyle(wrapper).direction === "rtl" ? -1 : 1;
+      const left = {
+        ArrowLeft: wrapper.scrollLeft - tableScrollStep,
+        ArrowRight: wrapper.scrollLeft + tableScrollStep,
+        Home: 0,
+        End: forward * wrapper.scrollWidth,
+      }[event.key];
+      if (left === undefined) return;
+      event.preventDefault();
+      wrapper.scrollLeft = left;
+    });
+  }
+}
+
+/** The table nodes for the editor, styled like the article's table (article-prose.ts). */
+export const editorTableExtensions = [
+  ArticleTable.configure({ View: EditorTableView, HTMLAttributes: { class: articleProse.table } }),
+  ArticleTableRow,
+  ArticleTableHeader.configure({ HTMLAttributes: { class: `${articleProse.tableCellSize} ${articleProse.tableHeader}` } }),
+  ArticleTableCell.configure({ HTMLAttributes: { class: `${articleProse.tableCellSize} ${articleProse.tableCell}` } }),
+];

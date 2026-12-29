@@ -4,6 +4,7 @@ import { IconChevronDown } from "@heroui/react";
 import type { ArticleAudience } from "@/lib/article-audience";
 import ArticleBody, { type ArticleHeading } from "./ArticleBody";
 import AudienceChip from "./AudienceChip";
+import { articleProse } from "./article-prose";
 
 /**
  * The article's title, its audience label when it isn't for everyone, its summary, then
@@ -42,7 +43,7 @@ export function ArticleHeader({
 export function ArticleText({ body }: { body: JSONContent }) {
   return (
     // data-article-body: globals.css lays the body out for paper by it.
-    <div data-article-body="" className="text-base leading-relaxed text-foreground [&>:first-child]:mt-[1.5625rem]">
+    <div data-article-body="" className={`${articleProse.body} [&>:first-child]:mt-6.25`}>
       <ArticleBody body={body} />
     </div>
   );

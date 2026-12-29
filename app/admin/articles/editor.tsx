@@ -13,7 +13,8 @@ import type { AdminArticle, AdminTopic, ArticleOwner, RelatedGuideOption } from 
 import { articleTemplate, articleTemplates, type ArticleTemplateId } from "@/lib/admin/article-templates";
 import { isAwaitingReview } from "@/lib/admin/review-request";
 import { canPublish, type AdminRole } from "@/lib/admin/roles";
-import { articleTableExtensions } from "./editor-extensions";
+import { articleProse } from "@/components/article-prose";
+import { editorTableExtensions } from "./editor-extensions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { splitArticleKeywords, validHref } from "@/lib/admin/validation";
 import { defaultArticleAudience, type ArticleAudience } from "@/lib/article-audience";
@@ -72,20 +73,18 @@ const saveMessages = new Map([
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
+// The body's own box and editing aids. Its text is styled like the article's (article-prose.ts),
+// through each node's HTMLAttributes below.
 const editorSurface = [
-  "[&_.tiptap]:min-h-60 lg:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-relaxed [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
+  articleProse.body,
+  "[&_.tiptap]:min-h-60 lg:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:[overflow-wrap:anywhere] [&_.tiptap>:first-child]:mt-0",
   "[&_.tiptap:focus-visible]:-outline-offset-2 [&_.tiptap:focus-visible]:outline-2 [&_.tiptap:focus-visible]:outline-focus",
   // A control in the body that gets focus, such as an image's alt text or a Remove button, scrolls
   // clear of the sticky formatting toolbar as well as the site header: the page's top scroll padding
   // covers the header, and this margin the toolbar area FormattingToolbar measures.
   "[&_.tiptap_*]:scroll-mt-(--kb-editor-toolbar-height)",
-  "[&_:is(h2,h3)]:mt-4 [&_:is(h2,h3)]:mb-1.5 [&_:is(h2,h3)]:font-bold [&_:is(h2,h3)]:leading-snug [&_h2]:text-2xl [&_h3]:text-lg",
-  "[&_p+p]:mt-2 [&_:is(ul,ol)]:my-1.5 [&_:is(ul,ol)]:ps-6 [&_ul]:list-disc [&_ol]:list-decimal",
-  "[&_blockquote]:border-s-[3px] [&_blockquote]:border-kb-line [&_blockquote]:ps-[.8rem]",
-  "[&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-kb-panel [&_pre]:p-3 [&_a]:text-link [&_a]:underline",
-  "[&_.tableWrapper]:my-3 [&_.tableWrapper]:overflow-x-auto [&_table]:w-full [&_table]:border-collapse",
-  "[&_:is(th,td)]:min-w-24 [&_:is(th,td)]:border [&_:is(th,td)]:border-kb-line [&_:is(th,td)]:px-2.5 [&_:is(th,td)]:py-1.5 [&_:is(th,td)]:align-top",
-  "[&_th]:bg-kb-panel [&_th]:text-left [&_th]:font-semibold [&_:is(th,td)_p+p]:mt-1 [&_.selectedCell]:bg-kb-highlight",
+  // Every cell edged, so empty cells can be seen and clicked into, and selected cells shaded.
+  "[&_:is(th,td)]:border [&_:is(th,td)]:border-kb-line [&_th]:bg-kb-panel [&_.selectedCell]:bg-kb-highlight",
 ].join(" ");
 
 // Typed and pasted text is checked by the link it becomes: help@newhaven.edu links to
@@ -108,8 +107,17 @@ function withoutRejectedLinks(html: string) {
 
 const extensions = [
   StarterKit.configure({
-    heading: { levels: [2, 3] },
+    paragraph: { HTMLAttributes: { class: articleProse.paragraph } },
+    heading: { levels: [2, 3], HTMLAttributes: { class: articleProse.heading } },
+    bulletList: { HTMLAttributes: { class: articleProse.bulletList } },
+    orderedList: { HTMLAttributes: { class: articleProse.orderedList } },
+    listItem: { HTMLAttributes: { class: articleProse.listItem } },
+    blockquote: { HTMLAttributes: { class: articleProse.blockquote } },
+    horizontalRule: { HTMLAttributes: { class: articleProse.rule } },
+    codeBlock: { HTMLAttributes: { class: `${articleProse.codeBlock} ${articleProse.codeBlockSpacing}` } },
+    code: { HTMLAttributes: { class: articleProse.code } },
     link: {
+      HTMLAttributes: { class: articleProse.link },
       openOnClick: false,
       // Keep links to the ones the server accepts, so a tel: or relative link can't
       // block the save. TipTap passes both hrefs and typed text here.
@@ -123,7 +131,7 @@ const extensions = [
   EditorArticleAccordion,
   EditorArticleAccordionItem,
   EditorArticleAlert,
-  ...articleTableExtensions,
+  ...editorTableExtensions,
 ];
 
 // TipTap adds an empty paragraph after a final list, heading, or other block on the first

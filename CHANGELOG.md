@@ -27,6 +27,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - In dark mode, **Awaiting review**, an administrator's role, **This build** and an info alert's label are blue instead of gold, so they no longer look like the amber **Review overdue** warning.
 - **Guide titles in lists share one style**: related guides, a getting started page's guides, search results and the **Topics** and **All guides** columns. The titles in the **Topics** and **All guides** columns are now bold, like the others.
 - **The editor's toolbar stays one row.** **Image**, **Alert**, **Tabs**, **Accordion** and **Table** are in one **Insert** menu, and **Undo** and **Redo** come first, so the toolbar fits on one row on a laptop instead of leaving **Undo** and **Redo** alone on a second row under the site header. In a narrower window the row scrolls sideways, as on phones, so the sticky toolbar never grows to cover more of the article. Its menu buttons are HeroUI's pill buttons.
+- **The editor's body looks like the published article.** Headings, paragraphs, numbered steps, lists, quotes, code and tables use the same styles as the article page, from one shared set, so what an editor sees is what readers get. Table cells keep an edge in the editor so empty ones can be clicked into.
 - **The Publication card's buttons line up.** **Save** fills its row, **Review and publish** and **Preview** follow (side by side where both fit), and **Cancel** is a link under them. **Duplicate**, **Unpublish** and **Discard working draft** share their rows evenly, instead of four rows of different-sized buttons with ragged ends.
 - **Additional topics** in the editor are HeroUI checkboxes.
 - **Every admin dialog's title is bold**, in the card headings' size, so titles such as **Review and publish** no longer look lighter than the subheadings inside them.
@@ -54,6 +55,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **The review dialog's preview fits on phones and tablets.** In **Review and publish** and **Submit for review**, the article preview was as wide as the article page and cut off at the right edge below about 870 pixels; it now fits the dialog, at 320 pixels too.
 - **Keyboard focus no longer hides under the editor's toolbar.** Moving back through an article with Shift+Tab, a block's controls (an image's alt text, a tab's title, an alert's type and title, **Remove** buttons) could end up wholly behind the sticky toolbar; they now scroll into view below it, and below a link or image panel open under it.
 - **Editor controls are 44 pixels on phones and touch screens**: the toolbar's buttons and menus, **Remove**, **Add tab** and **Add section** in the body's blocks, the **Additional topics** rows, the Publication card's and the bottom bar's buttons, **Duplicate**, **Unpublish**, **Discard working draft**, **Move to trash** and **Undo review changes**.
+- An editor's table can take keyboard focus and is named, so it can be scrolled with the arrow keys, as the article's tables can.
 
 ## [0.10.0] - 2026-12-28
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
+import { articleProse } from "./article-prose";
 import ScrollShade, { useScrollEdges } from "./ScrollShade";
 
 /**
@@ -14,13 +15,13 @@ export default function CodeScroll({ label, children }: { label: string; childre
   const edges = useScrollEdges(block);
 
   return (
-    <div data-before={edges.before || undefined} data-more={edges.more || undefined} className="group/scroll relative my-4">
+    <div data-before={edges.before || undefined} data-more={edges.more || undefined} className={`group/scroll relative ${articleProse.codeBlockSpacing}`}>
       <pre
         ref={block}
         tabIndex={0}
         role="region"
         aria-label={label}
-        className="overflow-x-auto rounded-lg bg-kb-panel px-4 py-3.5 text-sm text-kb-heading kb-focus"
+        className={`${articleProse.codeBlock} kb-focus`}
       >
         <code>{children}</code>
       </pre>

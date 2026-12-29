@@ -7,6 +7,8 @@ import { join } from "node:path";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminArticleForm from "@/app/admin/articles/editor";
+import { articleProse } from "@/components/article-prose";
+import ArticleBody from "@/components/ArticleBody";
 import type { ArticleActionState } from "@/lib/admin/article-actions";
 import type { AdminRole } from "@/lib/admin/roles";
 import { axeViolations } from "./axe";
@@ -1095,6 +1097,50 @@ describe("AdminArticleForm", () => {
     for (const button of buttons) {
       expect(button.className, button.getAttribute("aria-label") ?? button.textContent ?? "").toMatch(/\btouch:(size|h)-11\b/);
     }
+  });
+
+  it("styles the body like the published article, and names its tables", async () => {
+    const content: JSONContent[] = [
+      { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "Before you start" }] },
+      { type: "paragraph", content: [{ type: "text", text: "Install it." }] },
+      { type: "orderedList", content: [{ type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "Open it." }] }] }] },
+      { type: "blockquote", content: [{ type: "paragraph", content: [{ type: "text", text: "A note." }] }] },
+      {
+        type: "table",
+        content: [
+          { type: "tableRow", content: [{ type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "App" }] }] }] },
+          { type: "tableRow", content: [{ type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "VPN" }] }] }] },
+        ],
+      },
+    ];
+    renderForm(withBody(content));
+    const body = await bodyEditor();
+    const { container: article } = render(<ArticleBody body={{ type: "doc", content }} />);
+
+    for (const selector of ["h2", "p", "ol", "li", "blockquote", "table", "th", "td"]) {
+      // All but the public table's sticky first column and its edges.
+      const published = article.querySelector(selector)!.className.split(" ").filter((name) => !/sticky|start-0|z-|shadow|border|first:bg|bg-kb|group-data/.test(name));
+      expect(body.querySelector(selector)!.className.split(" "), selector).toEqual(expect.arrayContaining(published));
+    }
+    expect(body.querySelector("h2")!.className).toBe(articleProse.heading);
+    // TipTap's scrolling wrapper is a named group that takes keyboard focus, like the article's table region.
+    const wrapper = body.querySelector(".tableWrapper")!;
+    expect(wrapper.getAttribute("role")).toBe("group");
+    expect(wrapper.getAttribute("aria-label")).toBe("Table");
+    expect(wrapper.getAttribute("tabindex")).toBe("0");
+    expect(body.parentElement!.className).toContain(articleProse.body);
+    // Focused itself, it scrolls with the arrow keys, and the editor doesn't act on them.
+    const editorKeys = vi.fn();
+    body.addEventListener("keydown", editorKeys);
+    fireEvent.keyDown(wrapper, { key: "ArrowRight" });
+    expect(wrapper.scrollLeft).toBe(40);
+    fireEvent.keyDown(wrapper, { key: "Home" });
+    expect(wrapper.scrollLeft).toBe(0);
+    fireEvent.keyDown(wrapper, { key: "Enter" });
+    expect(editorKeys).not.toHaveBeenCalled();
+    // Tab still moves on.
+    fireEvent.keyDown(wrapper, { key: "Tab" });
+    expect(editorKeys).toHaveBeenCalledOnce();
   });
 
   it("flags an image whose alt text is empty", async () => {
