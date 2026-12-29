@@ -17,10 +17,10 @@ describe("the page frame's gutter and header height", () => {
 
   it("gives the frame and the editor's Save bar the same gutter", () => {
     expect(css).toMatch(/@utility kb-shell \{\s*margin-inline: auto;\s*width: min\(76rem, calc\(100% - 2 \* var\(--kb-gutter\)\)\);/);
-    const editor = read("app/admin/articles/editor.tsx");
-    expect(editor).toContain("-mx-(--kb-gutter)");
-    expect(editor).toContain("px-(--kb-gutter)");
-    expect(editor).not.toMatch(/-mx-8|9375rem/);
+    const saveBar = read("app/admin/articles/save-bar.tsx");
+    expect(saveBar).toContain("-mx-(--kb-gutter)");
+    expect(saveBar).toContain("px-(--kb-gutter)");
+    expect(saveBar).not.toMatch(/-mx-8|9375rem/);
   });
 });
 
@@ -37,7 +37,7 @@ describe("the stacking order", () => {
   it("is what the header, toolbar, Save bar, skip link and tables use", () => {
     expect(read("components/Navbar.tsx")).toContain("z-(--kb-z-header)");
     expect(read("app/admin/admin-styles.ts")).toContain("z-(--kb-z-toolbar)");
-    expect(read("app/admin/articles/editor.tsx")).toContain("z-(--kb-z-savebar)");
+    expect(read("app/admin/articles/save-bar.tsx")).toContain("z-(--kb-z-savebar)");
     expect(read("components/SkipLink.tsx")).toContain("focus:z-(--kb-z-skip)");
     expect(read("app/globals.css")).toContain("z-index: var(--kb-z-pinned);");
     expect(read("app/admin/table-view.tsx")).toContain("z-(--kb-z-raised)");
@@ -45,7 +45,7 @@ describe("the stacking order", () => {
   });
 
   it("leaves no written-out z-index in the site's own classes", () => {
-    for (const path of ["components/Navbar.tsx", "app/admin/admin-styles.ts", "app/admin/articles/editor.tsx", "app/layout.tsx", "components/SkipLink.tsx", "app/admin/table-view.tsx", "components/ArticleBody.tsx", "app/page.tsx"]) {
+    for (const path of ["components/Navbar.tsx", "app/admin/admin-styles.ts", "app/admin/articles/editor.tsx", "app/admin/articles/save-bar.tsx", "app/layout.tsx", "components/SkipLink.tsx", "app/admin/table-view.tsx", "components/ArticleBody.tsx", "app/page.tsx"]) {
       expect(read(path), path).not.toMatch(/(^|[\s:"])z-(\d+|\[\d+\])(?=[\s"`])/);
     }
   });

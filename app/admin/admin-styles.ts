@@ -51,10 +51,11 @@ export const adminStyles = {
   // their own if they're taller than the room left on the screen.
   toolbarArea: "sticky top-(--kb-header-height) z-(--kb-z-toolbar)",
   toolbarPanels: "max-h-[calc(100dvh-var(--kb-header-height)-8rem)] overflow-y-auto overscroll-contain scrollbar-thin",
-  // On phones the toolbar is one row that scrolls sideways, shaded at each end while buttons are
-  // hidden past it (ScrollShade); arrow keys and Tab still move along it, and keyboard focus
-  // scrolls the button into view, clear of the shades.
-  toolbar: "flex w-full flex-wrap gap-1 border-b border-kb-line bg-kb-panel p-1.5 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:scroll-px-8 max-sm:scrollbar-thin max-sm:[&>*]:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
+  // The toolbar is always one row, so it never grows to cover more of the body. It fits on a
+  // laptop; narrower, it scrolls sideways, shaded at each end while buttons are hidden past it
+  // (ScrollShade); arrow keys and Tab still move along it, and keyboard focus scrolls the button
+  // into view, clear of the shades.
+  toolbar: "flex w-full gap-1 overflow-x-auto overscroll-x-contain scroll-px-8 scrollbar-thin border-b border-kb-line bg-kb-panel p-1.5 *:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
   linkPanel: "grid gap-1.5 border-b border-kb-line bg-kb-panel p-2.5 text-sm",
   linkControls: "flex flex-wrap items-center gap-1.5 [&_input]:min-w-40 [&_input]:flex-1",
   // A form's Save and Cancel: each 44px tall on phones and touch screens.

@@ -37,7 +37,7 @@ export function MoveToTrash({
   return (
     <div className={controlled ? "contents" : styles.deleteArea}>
       <AlertDialog isOpen={isOpen} onOpenChange={onOpenChange}>
-        {!controlled && <Button type="button" variant="danger-soft">Move to trash</Button>}
+        {!controlled && <Button type="button" variant="danger-soft" className="touch:min-h-11">Move to trash</Button>}
         <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>
           <AlertDialog.Container>
             <AlertDialog.Dialog className={styles.deleteDialog}>

@@ -20,7 +20,7 @@ import {
   TableCellsIcon,
   UnderlineIcon,
 } from "@heroicons/react/20/solid";
-import { Button, Dropdown, Input, ToggleButton, Toolbar, Tooltip } from "@heroui/react";
+import { Button, Dropdown, Input, Label, ToggleButton, Toolbar, Tooltip } from "@heroui/react";
 import type { JSONContent } from "@tiptap/core";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { articleTableMaxColumns, validHref } from "@/lib/admin/validation";
@@ -38,7 +38,26 @@ const textStyles = [
 ] as const;
 
 const toolbarGroup = "flex items-center gap-0.5";
-const groupSeparators = "phone:[&>div+div]:ms-[0.15rem] phone:[&>div+div]:border-s phone:[&>div+div]:border-kb-line phone:[&>div+div]:ps-[0.35rem]";
+/** The CSS variable the editor's box gets with the sticky toolbar area's height. */
+export const toolbarHeight = "--kb-editor-toolbar-height";
+// A line between groups, from phone width up.
+const groupSeparators = "phone:[&>div+div]:border-s phone:[&>div+div]:border-kb-line phone:[&>div+div]:ps-1.5";
+// HeroUI's ghost buttons, as pills: 32px, and 44px on phones and touch screens (the site's rule),
+// where the row scrolls sideways so the extra width costs nothing.
+const iconButton = "touch:size-11";
+// The menu buttons (Text style, Insert, Table): bold heading-coloured labels, shaded while open.
+const menuButton = "gap-1.5 px-2.5 font-bold text-kb-heading aria-expanded:bg-kb-hover touch:h-11";
+const menuItem = "touch:min-h-11";
+
+/** The blocks the Insert menu adds at the cursor. */
+const insertActions = [
+  { id: "image", label: "Image", icon: PhotoIcon },
+  { id: "alert", label: "Alert", icon: InformationCircleIcon },
+  { id: "tabs", label: "Tabs", icon: RectangleStackIcon },
+  { id: "accordion", label: "Accordion", icon: QueueListIcon },
+  { id: "table", label: "Table", icon: TableCellsIcon },
+] as const;
+type InsertAction = (typeof insertActions)[number]["id"];
 
 type FormatCommand = {
   label: string;
@@ -100,12 +119,30 @@ export default function FormattingToolbar({
   const linkInput = useRef<HTMLInputElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const toolbarEdges = useScrollEdges(toolbarRef);
+  const areaRef = useRef<HTMLDivElement>(null);
   const linkOpen = link !== null;
   const imagePanelOpen = imageOpen || !!imageRequest;
 
   useEffect(() => {
     if (linkOpen) linkInput.current?.focus();
   }, [linkOpen]);
+
+  // The sticky area's height (the toolbar, and any link or image panel open under it), as
+  // --kb-editor-toolbar-height on the editor's box, so controls in the body that get focus scroll
+  // clear of it (editor.tsx).
+  useEffect(() => {
+    const area = areaRef.current;
+    const box = area?.parentElement;
+    if (!area || !box) return;
+    const measure = () => box.style.setProperty(toolbarHeight, `${area.offsetHeight}px`);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(area);
+    return () => {
+      observer?.disconnect();
+      box.style.removeProperty(toolbarHeight);
+    };
+  }, []);
 
   const active = useEditorState({
     editor,
@@ -169,6 +206,19 @@ export default function FormattingToolbar({
     }
   });
   const linkLabel = active.link ? "Edit link" : "Add link";
+  // Code blocks and table cells hold text only; an alert can't hold another alert, nor a tab or
+  // accordion section another tab set or accordion.
+  const disabledInserts = insertActions.map(({ id }) => id).filter((id) => {
+    switch (id) {
+      case "alert":
+        return blockInsertDisabled || active.insideAlert;
+      case "tabs":
+      case "accordion":
+        return blockInsertDisabled || active.insidePanelGroup;
+      default:
+        return blockInsertDisabled;
+    }
+  });
 
   function changeTextStyle(key: React.Key) {
     const chain = editor.chain().focus();
@@ -245,6 +295,28 @@ export default function FormattingToolbar({
     }
   }
 
+  function insert(key: React.Key) {
+    switch (key as InsertAction) {
+      case "image":
+        setLink(null);
+        setLinkError(false);
+        setImageOpen(true);
+        break;
+      case "alert":
+        insertBlock({ type: "articleAlert", content: [{ type: "paragraph" }] });
+        break;
+      case "tabs":
+        insertPanelGroup("articleTabs");
+        break;
+      case "accordion":
+        insertPanelGroup("articleAccordion");
+        break;
+      case "table":
+        insertTable();
+        break;
+    }
+  }
+
   function insertPanelGroup(type: ArticlePanelGroup) {
     insertBlock({
       type,
@@ -269,21 +341,51 @@ export default function FormattingToolbar({
   }
 
   return (
-    <div className={adminStyles.toolbarArea}>
+    <div ref={areaRef} className={adminStyles.toolbarArea}>
       {/* On phones the row scrolls sideways; a shade at each end shows while buttons are hidden
           past it. The shades sit outside the toolbar, so they don't scroll with it. */}
       <div className="group/scroll relative" data-before={toolbarEdges.before || undefined} data-more={toolbarEdges.more || undefined}>
         <Toolbar ref={toolbarRef} className={`${adminStyles.toolbar} ${groupSeparators}`} aria-label="Article formatting">
+          {/* First, as in most editors, so on a narrow screen the end of the row that scrolls out of
+              view is the Table menu, which is only used inside a table. */}
+          <div className={toolbarGroup} role="group" aria-label="History">
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                className={iconButton}
+                isDisabled={!active.canUndo}
+                aria-label="Undo"
+                onPress={() => editor.chain().focus().undo().run()}
+              >
+                <ArrowUturnLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Undo</Tooltip.Content>
+            </Tooltip>
+            <Tooltip delay={300}>
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                isIconOnly
+                className={iconButton}
+                isDisabled={!active.canRedo}
+                aria-label="Redo"
+                onPress={() => editor.chain().focus().redo().run()}
+              >
+                <ArrowUturnRightIcon aria-hidden="true" className="size-4 shrink-0" />
+              </Button>
+              <Tooltip.Content>Redo</Tooltip.Content>
+            </Tooltip>
+          </div>
           <div className={toolbarGroup}>
             <Dropdown>
-              <Dropdown.Trigger
-                className="inline-flex min-h-8 min-w-24 items-center justify-between gap-[0.4rem] rounded-md px-2 text-sm font-bold text-kb-heading hover:bg-kb-hover data-[open]:bg-kb-hover"
-                type="button"
-                aria-label={`Text style: ${textStyle.label}`}
-              >
+              <Button variant="ghost" size="sm" type="button" className={`${menuButton} min-w-24 justify-between`} aria-label={`Text style: ${textStyle.label}`}>
                 {textStyle.label}
                 <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
-              </Dropdown.Trigger>
+              </Button>
               <Dropdown.Popover placement="bottom start">
                 <Dropdown.Menu
                   aria-label="Text style"
@@ -292,7 +394,7 @@ export default function FormattingToolbar({
                   onAction={changeTextStyle}
                 >
                   {textStyles.map(({ id, label }) => (
-                    <Dropdown.Item key={id} id={id} textValue={label}>
+                    <Dropdown.Item key={id} id={id} textValue={label} className={menuItem}>
                       {label}
                       <Dropdown.ItemIndicator />
                     </Dropdown.Item>
@@ -305,6 +407,8 @@ export default function FormattingToolbar({
           <ToggleGroup label="Text formatting" commands={marks} />
           <ToggleGroup label="Lists and blocks" commands={blocks} />
 
+          {/* Link stays a button of its own: it marks text and opens the link panel. The blocks are
+              one menu, so the toolbar fits on one row on a laptop. */}
           <div className={toolbarGroup} role="group" aria-label="Insert content">
             <Tooltip delay={300}>
               <Button
@@ -312,6 +416,7 @@ export default function FormattingToolbar({
                 size="sm"
                 type="button"
                 isIconOnly
+                className={iconButton}
                 isDisabled={active.codeBlock}
                 aria-label={linkLabel}
                 aria-expanded={linkOpen}
@@ -328,138 +433,39 @@ export default function FormattingToolbar({
               </Button>
               <Tooltip.Content>{linkLabel}</Tooltip.Content>
             </Tooltip>
-            <Tooltip delay={300}>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                isIconOnly
-                isDisabled={blockInsertDisabled}
-                aria-label="Insert image"
-                aria-expanded={imagePanelOpen}
-                aria-controls={imagePanelOpen ? imagePanelId : undefined}
-                onPress={() => {
-                  if (imagePanelOpen) closeImagePanel();
-                  else {
-                    setLink(null);
-                    setLinkError(false);
-                    setImageOpen(true);
-                  }
-                }}
-              >
-                <PhotoIcon aria-hidden="true" className="size-4 shrink-0" />
-              </Button>
-              <Tooltip.Content>Insert image</Tooltip.Content>
-            </Tooltip>
-            <Tooltip delay={300}>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                isIconOnly
-                isDisabled={blockInsertDisabled || active.insideAlert}
-                aria-label="Insert alert"
-                onPress={() => insertBlock({ type: "articleAlert", content: [{ type: "paragraph" }] })}
-              >
-                <InformationCircleIcon aria-hidden="true" className="size-4 shrink-0" />
-              </Button>
-              <Tooltip.Content>Insert alert</Tooltip.Content>
-            </Tooltip>
-            <Tooltip delay={300}>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                isIconOnly
-                isDisabled={blockInsertDisabled || active.insidePanelGroup}
-                aria-label="Insert tabs"
-                onPress={() => insertPanelGroup("articleTabs")}
-              >
-                <RectangleStackIcon aria-hidden="true" className="size-4 shrink-0" />
-              </Button>
-              <Tooltip.Content>Insert tabs</Tooltip.Content>
-            </Tooltip>
-            <Tooltip delay={300}>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                isIconOnly
-                isDisabled={blockInsertDisabled || active.insidePanelGroup}
-                aria-label="Insert accordion"
-                onPress={() => insertPanelGroup("articleAccordion")}
-              >
-                <QueueListIcon aria-hidden="true" className="size-4 shrink-0" />
-              </Button>
-              <Tooltip.Content>Insert accordion</Tooltip.Content>
-            </Tooltip>
-            <Tooltip delay={300}>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                isIconOnly
-                isDisabled={blockInsertDisabled}
-                aria-label="Insert table"
-                onPress={insertTable}
-              >
-                <TableCellsIcon aria-hidden="true" className="size-4 shrink-0" />
-              </Button>
-              <Tooltip.Content>Insert table</Tooltip.Content>
-            </Tooltip>
-          </div>
-          <div className={toolbarGroup}>
             <Dropdown>
-              <Dropdown.Trigger
-                className="inline-flex min-h-8 items-center gap-[0.4rem] rounded-md px-2 text-sm font-bold text-kb-heading hover:bg-kb-hover disabled:cursor-not-allowed disabled:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[open]:bg-kb-hover"
-                type="button"
-                aria-label="Table options"
-                isDisabled={!active.insideTable}
-              >
-                {/* Short, so the toolbar fits on one row on a laptop. */}
-                Table
+              <Button variant="ghost" size="sm" type="button" className={menuButton} isDisabled={blockInsertDisabled}>
+                Insert
                 <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
-              </Dropdown.Trigger>
+              </Button>
               <Dropdown.Popover placement="bottom start">
-                <Dropdown.Menu aria-label="Table options" disabledKeys={disabledTableActions} onAction={runTableAction}>
-                  {tableActions.map(({ id, label }) => (
-                    <Dropdown.Item key={id} id={id} textValue={label} variant={id === "delete-table" ? "danger" : undefined}>
-                      {label}
+                <Dropdown.Menu aria-label="Insert" disabledKeys={disabledInserts} onAction={insert}>
+                  {insertActions.map(({ id, label, icon: Icon }) => (
+                    <Dropdown.Item key={id} id={id} textValue={label} className={menuItem}>
+                      <Icon aria-hidden="true" className="size-4 shrink-0 text-kb-muted" />
+                      <Label>{label}</Label>
                     </Dropdown.Item>
                   ))}
                 </Dropdown.Menu>
               </Dropdown.Popover>
             </Dropdown>
           </div>
-          <div className={toolbarGroup} role="group" aria-label="History">
-            <Tooltip delay={300}>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                isIconOnly
-                isDisabled={!active.canUndo}
-                aria-label="Undo"
-                onPress={() => editor.chain().focus().undo().run()}
-              >
-                <ArrowUturnLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+          <div className={toolbarGroup}>
+            <Dropdown>
+              <Button variant="ghost" size="sm" type="button" className={menuButton} aria-label="Table options" isDisabled={!active.insideTable}>
+                Table
+                <ChevronDownIcon aria-hidden="true" className="size-4 shrink-0" />
               </Button>
-              <Tooltip.Content>Undo</Tooltip.Content>
-            </Tooltip>
-            <Tooltip delay={300}>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                isIconOnly
-                isDisabled={!active.canRedo}
-                aria-label="Redo"
-                onPress={() => editor.chain().focus().redo().run()}
-              >
-                <ArrowUturnRightIcon aria-hidden="true" className="size-4 shrink-0" />
-              </Button>
-              <Tooltip.Content>Redo</Tooltip.Content>
-            </Tooltip>
+              <Dropdown.Popover placement="bottom start">
+                <Dropdown.Menu aria-label="Table options" disabledKeys={disabledTableActions} onAction={runTableAction}>
+                  {tableActions.map(({ id, label }) => (
+                    <Dropdown.Item key={id} id={id} textValue={label} className={menuItem} variant={id === "delete-table" ? "danger" : undefined}>
+                      {label}
+                    </Dropdown.Item>
+                  ))}
+                </Dropdown.Menu>
+              </Dropdown.Popover>
+            </Dropdown>
           </div>
         </Toolbar>
         {/* Stopping above the toolbar's bottom border. */}
@@ -534,6 +540,7 @@ function ToggleGroup({ label, commands }: { label: string; commands: FormatComma
             size="sm"
             isIconOnly
             variant="ghost"
+            className={iconButton}
             aria-label={label}
             isSelected={pressed}
             isDisabled={disabled}

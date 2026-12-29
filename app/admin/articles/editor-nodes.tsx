@@ -164,7 +164,7 @@ function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
     <NodeViewWrapper className={nodePanel}>
       <div className={nodeToolbar} contentEditable={false}>
         <span className="me-auto font-bold">{heading}</span>
-        <Button type="button" variant="ghost" size="sm" isDisabled={node.childCount >= maxPanels} onPress={addPanel}>
+        <Button type="button" variant="ghost" size="sm" className="touch:h-11" isDisabled={node.childCount >= maxPanels} onPress={addPanel}>
           <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
           {addLabel}
         </Button>
@@ -221,7 +221,8 @@ function RemoveNodeButton({
   disabled?: boolean;
 }) {
   return (
-    <Button type="button" variant="ghost" size="sm" isIconOnly isDisabled={disabled} aria-label={label} onPress={remove}>
+    // 44px on phones and touch screens, where a mis-tap on Remove costs the most.
+    <Button type="button" variant="ghost" size="sm" isIconOnly className="touch:size-11" isDisabled={disabled} aria-label={label} onPress={remove}>
       <TrashIcon aria-hidden="true" className="size-4 shrink-0" />
     </Button>
   );

@@ -4,7 +4,7 @@ import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useStat
 import type { JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import { Button, Chip, Description, FieldError, Form, Input, InputGroup, Label, TextField } from "@heroui/react";
+import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { CheckIcon } from "@heroicons/react/16/solid";
 import Link from "next/link";
 import { find } from "linkifyjs";
@@ -15,14 +15,14 @@ import { isAwaitingReview } from "@/lib/admin/review-request";
 import { canPublish, type AdminRole } from "@/lib/admin/roles";
 import { articleTableExtensions } from "./editor-extensions";
 import { slugFromTitle } from "@/lib/admin/slug";
-import { articleKeywordMaxLength, articleKeywordsMax, splitArticleKeywords, validHref } from "@/lib/admin/validation";
-import { audienceChoices, defaultArticleAudience, type ArticleAudience } from "@/lib/article-audience";
+import { splitArticleKeywords, validHref } from "@/lib/admin/validation";
+import { defaultArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { shortDate } from "@/lib/date-format";
-import SiteTime from "../site-time";
 import { LastReviewedDetail } from "../last-reviewed";
 import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import AutoGrowTextArea, { toSingleLine } from "../auto-grow-text-area";
+import ArticleSettings, { fieldHint, sideCard } from "./article-settings";
 import { adminStyles as styles } from "../admin-styles";
 import DiscardDraft from "./discard-draft";
 import DraftPreview from "./draft-preview";
@@ -44,9 +44,10 @@ import {
   type UploadNotice,
 } from "./image-files";
 import { MoveToTrash } from "./move-to-trash";
+import PublicationCard from "./publication-card";
 import PublishReview, { reviewButtonLabel } from "./publish-review";
-import RelatedGuidesPicker from "./related-guides";
 import { ReviewRequestBanner } from "./review-request";
+import SaveBar from "./save-bar";
 import UnpublishArticle from "./unpublish";
 import UnsavedChangesWarning from "../unsaved-changes";
 
@@ -71,13 +72,13 @@ const saveMessages = new Map([
 ]);
 const saveNewArticle = keepFormOnFailure(createArticle);
 const saveExistingArticle = keepFormOnFailure(updateArticle);
-const fieldHint = "text-sm leading-normal text-kb-muted";
-// The Audience choices: 44px rows on phones and touch screens.
-const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-table:min-h-11 pointer-coarse:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
-const choiceInput = "size-4 flex-none accent-accent kb-focus";
 const editorSurface = [
   "[&_.tiptap]:min-h-60 lg:[&_.tiptap]:min-h-88 [&_.tiptap]:p-4 [&_.tiptap]:leading-relaxed [&_.tiptap]:text-kb-heading [&_.tiptap]:[overflow-wrap:anywhere]",
   "[&_.tiptap:focus-visible]:-outline-offset-2 [&_.tiptap:focus-visible]:outline-2 [&_.tiptap:focus-visible]:outline-focus",
+  // A control in the body that gets focus, such as an image's alt text or a Remove button, scrolls
+  // clear of the sticky formatting toolbar as well as the site header: the page's top scroll padding
+  // covers the header, and this margin the toolbar area FormattingToolbar measures.
+  "[&_.tiptap_*]:scroll-mt-(--kb-editor-toolbar-height)",
   "[&_:is(h2,h3)]:mt-4 [&_:is(h2,h3)]:mb-1.5 [&_:is(h2,h3)]:font-bold [&_:is(h2,h3)]:leading-snug [&_h2]:text-2xl [&_h3]:text-lg",
   "[&_p+p]:mt-2 [&_:is(ul,ol)]:my-1.5 [&_:is(ul,ol)]:ps-6 [&_ul]:list-disc [&_ol]:list-decimal",
   "[&_blockquote]:border-s-[3px] [&_blockquote]:border-kb-line [&_blockquote]:ps-[.8rem]",
@@ -167,7 +168,6 @@ export default function AdminArticleForm({
   const reviewMode = publisher ? "publish" : "submit";
   const reviewRequest = article?.reviewRequest ?? null;
   const formId = useId();
-  const extraTopicsId = `${formId}-extra-topics`;
   const bodyLabelId = `${formId}-body-label`;
   const settingsId = `${formId}-settings`;
   const reviewId = `${formId}-review`;
@@ -185,7 +185,6 @@ export default function AdminArticleForm({
   const [relatedSlugs, setRelatedSlugs] = useState(savedRelatedSlugs);
   const savedAudience = editable?.audience ?? defaultArticleAudience;
   const [audience, setAudience] = useState<ArticleAudience>(savedAudience);
-  const audienceId = `${formId}-audience`;
   const savedOwnerId = article?.ownerId ?? "";
   const savedReviewDueOn = article?.reviewDueOn ?? "";
   // A new article has no review history to show.
@@ -448,43 +447,21 @@ export default function AdminArticleForm({
             aside's own clipped them. Once the aside is beside the body, the bottom bar takes over
             Save and Review and publish when the card's Save button scrolls out of view. */}
         <aside className="grid min-w-0 content-start gap-4" aria-labelledby={settingsId}>
-          <section
-            className="grid min-w-0 gap-3 rounded-card border border-kb-line bg-kb-panel p-4.5"
-            aria-labelledby={publicationId}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id={publicationId} className={styles.sectionHeading}>Publication</h2>
-              <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
-                <Chip.Label>{live ? "Live" : "Private draft"}</Chip.Label>
-              </Chip>
-            </div>
-            {live && (
-              <div className="grid min-w-0 gap-0.5 text-sm wrap-anywhere">
-                <span className="font-semibold text-kb-heading">Live version</span>
-                <span className="text-kb-muted">{live.title}</span>
-                <Link href={`/articles/${encodeURIComponent(live.slug)}`} className={styles.backLink}>/articles/{live.slug}</Link>
-              </div>
-            )}
-            {workingDraft ? (
-              <div className="grid min-w-0 gap-0.5 text-sm">
-                <span className="font-semibold text-kb-heading">Editing the working draft</span>
-                <span className={fieldHint}>Saved <SiteTime date={workingDraft.updated} /></span>
-              </div>
-            ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
-            {!publisher && (
-              <p className={fieldHint}>
-                Student workers can’t publish. Submit your changes for review, and an editor or administrator publishes them.
-              </p>
-            )}
-            {saveError && (
-              <AdminFeedback status="danger">
+          <PublicationCard
+            headingId={publicationId}
+            live={live}
+            workingDraftSaved={workingDraft?.updated}
+            publisher={publisher}
+            error={saveError && (
+              <>
                 {saveError}
                 <SignInAgain state={result} />
-              </AdminFeedback>
+              </>
             )}
-            {showSaved && <AdminFeedback status="success">{savedMessage}</AdminFeedback>}
-            <div ref={publicationActions} className={styles.formActions}>
-              {saveButton}
+            saved={showSaved ? savedMessage : undefined}
+            actionsRef={publicationActions}
+            save={saveButton}
+            review={(
               <PublishReview
                 formId={formId}
                 current={publicationDetails}
@@ -505,6 +482,8 @@ export default function AdminArticleForm({
                   : undefined}
                 hasUnsavedChanges={hasUnsavedChanges}
               />
+            )}
+            preview={(
               <DraftPreview
                 title={title}
                 summary={summary}
@@ -512,10 +491,10 @@ export default function AdminArticleForm({
                 body={body ?? initialBody}
                 isDisabled={!editor || saving || uploading}
               />
-              <Link className={styles.textAction} href="/admin" prefetch={false}>Cancel</Link>
-            </div>
-            {article && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">
+            )}
+            cancel={<Link className={styles.textAction} href="/admin" prefetch={false}>Cancel</Link>}
+            more={article && (
+              <>
                 <DuplicateArticle
                   slug={article.slug}
                   title={article.title}
@@ -526,6 +505,16 @@ export default function AdminArticleForm({
                   hasUnsavedChanges={hasUnsavedChanges}
                   disabled={saving || uploading}
                 />
+                {live && canUnpublish && (
+                  <UnpublishArticle
+                    slug={live.slug}
+                    title={live.title}
+                    updatedToken={live.updatedToken}
+                    draftToken={workingDraft?.updatedToken ?? ""}
+                    hasUnsavedChanges={hasUnsavedChanges}
+                    disabled={actionsDisabled}
+                  />
+                )}
                 {workingDraft && canDiscard && (
                   <DiscardDraft
                     slug={article.slug}
@@ -537,142 +526,34 @@ export default function AdminArticleForm({
                     disabled={saving || uploading}
                   />
                 )}
-                {live && canUnpublish && (
-                  <UnpublishArticle
-                    slug={live.slug}
-                    title={live.title}
-                    updatedToken={live.updatedToken}
-                    draftToken={workingDraft?.updatedToken ?? ""}
-                    hasUnsavedChanges={hasUnsavedChanges}
-                    disabled={actionsDisabled}
-                  />
-                )}
-              </div>
+              </>
             )}
-          </section>
-          <div className="grid min-w-0 gap-4 rounded-card border border-kb-line bg-kb-panel p-4.5">
-            <h2 id={settingsId} className={styles.sectionHeading}>Article settings</h2>
-            <AdminSelect
-              label="Primary topic"
-              name="topicSlug"
-              options={topicOptions}
-              value={topic}
-              onChange={(selected) => {
-                setTopic(selected);
-                setExtraTopics((slugs) => slugs.filter((candidate) => candidate !== selected));
-              }}
-              placeholder="Select a topic"
-              error={errors.topicSlug}
-              isRequired
-              isDisabled={saving}
-            />
-
-            {topics.length > 1 && (
-              <fieldset className="grid min-w-0 gap-1.5" aria-describedby={errors.additionalTopicSlug ? `${extraTopicsId}-error` : undefined}>
-                <legend className="pb-1.5 text-sm font-bold text-kb-heading">Additional topics</legend>
-                <div className="grid max-h-44 divide-y divide-kb-line overflow-y-auto rounded-lg border border-kb-line bg-background px-2.5 py-1">
-                  {topics.map((item) => (
-                    <label
-                      key={item.slug}
-                      className="flex items-baseline gap-2 py-1.5 text-sm leading-snug text-kb-heading [overflow-wrap:anywhere] has-[:disabled]:text-kb-muted"
-                    >
-                      <input
-                        className="flex-none accent-accent kb-focus"
-                        type="checkbox"
-                        name="additionalTopicSlug"
-                        value={item.slug}
-                        checked={extraTopics.includes(item.slug)}
-                        disabled={item.slug === topic || (extraTopics.length >= 99 && !extraTopics.includes(item.slug))}
-                        onChange={(event) => {
-                          const checked = event.target.checked;
-                          setExtraTopics((slugs) => checked ? [...slugs, item.slug] : slugs.filter((candidate) => candidate !== item.slug));
-                        }}
-                      />
-                      <span>{topicLabel(item)}</span>
-                    </label>
-                  ))}
-                </div>
-                {errors.additionalTopicSlug && (
-                  <AdminFeedback id={`${extraTopicsId}-error`} status="danger">{errors.additionalTopicSlug}</AdminFeedback>
-                )}
-              </fieldset>
-            )}
-
-            <TextField
-              className={styles.field}
-              name="slug"
-              value={slug}
-              onChange={setSlugOverride}
-              isRequired
-              isInvalid={!!errors.slug}
-            >
-              <Label>Article URL slug</Label>
-              <InputGroup fullWidth className="min-w-0 max-w-full [&_input]:min-w-0 [&_input]:flex-1">
-                <InputGroup.Prefix aria-hidden="true">/articles/</InputGroup.Prefix>
-                <InputGroup.Input maxLength={96} autoCapitalize="none" autoComplete="off" spellCheck={false} />
-              </InputGroup>
-              <Description className={fieldHint}>
-                Use lowercase letters, numbers, and hyphens.
-                {live && " Publishing a new slug redirects the current public URL."}
-              </Description>
-              {errors.slug && <FieldError>{errors.slug}</FieldError>}
-            </TextField>
-
-            {/* A text area, so Enter adds a line, which also separates keywords, instead of
-                saving the draft. */}
-            <TextField
-              className={styles.field}
-              name="keywords"
-              value={keywordsText}
-              onChange={setKeywordsText}
-              isInvalid={!!errors.keywords}
-            >
-              <Label>Search keywords</Label>
-              <AutoGrowTextArea fullWidth maxLength={2000} autoCapitalize="none" className="min-h-12" />
-              <Description className={fieldHint}>
-                Other words people search for that the title doesn’t use, such as a product name, separated by commas.
-                Search finds the article by them. Not shown to readers. Up to {articleKeywordsMax}, each up
-                to {articleKeywordMaxLength} characters ({keywords.length} of {articleKeywordsMax}).
-              </Description>
-              {errors.keywords && <FieldError>{errors.keywords}</FieldError>}
-            </TextField>
-
-            {/* A label for readers, not access control, so the help text says the guide stays public. */}
-            <fieldset
-              className="grid min-w-0 gap-1"
-              aria-describedby={`${audienceId}-hint${errors.audience ? ` ${audienceId}-error` : ""}`}
-            >
-              <legend className="pb-1.5 text-sm font-bold text-kb-heading">Audience</legend>
-              {audienceChoices.map((choice) => (
-                <label key={choice.value} className={choiceRow}>
-                  <input
-                    type="radio"
-                    name="audience"
-                    value={choice.value}
-                    checked={audience === choice.value}
-                    onChange={() => setAudience(choice.value)}
-                    className={choiceInput}
-                  />
-                  <span>{choice.label}</span>
-                </label>
-              ))}
-              <p id={`${audienceId}-hint`} className={fieldHint}>
-                Who the guide is written for. Students only or Faculty and staff only adds a label by its title and
-                lets readers filter lists. It’s only a label: the guide stays public, and everyone can still find and read it.
-              </p>
-              {errors.audience && <AdminFeedback id={`${audienceId}-error`} status="danger">{errors.audience}</AdminFeedback>}
-            </fieldset>
-
-            <RelatedGuidesPicker
-              options={relatedOptions}
-              selfSlug={article?.slug}
-              value={relatedSlugs}
-              onChange={setRelatedSlugs}
-              error={errors.relatedSlugs}
-              disabled={saving}
-            />
-          </div>
-          <section className="grid min-w-0 gap-3 rounded-card border border-kb-line bg-kb-panel p-4.5" aria-labelledby={reviewId}>
+          />
+          <ArticleSettings
+            headingId={settingsId}
+            topics={topics}
+            topicOptions={topicOptions}
+            topicLabel={topicLabel}
+            topic={topic}
+            onTopicChange={setTopic}
+            extraTopics={extraTopics}
+            onExtraTopicsChange={setExtraTopics}
+            slug={slug}
+            onSlugChange={setSlugOverride}
+            live={!!live}
+            keywordsText={keywordsText}
+            keywordCount={keywords.length}
+            onKeywordsChange={setKeywordsText}
+            audience={audience}
+            onAudienceChange={setAudience}
+            relatedOptions={relatedOptions}
+            selfSlug={article?.slug}
+            relatedSlugs={relatedSlugs}
+            onRelatedChange={setRelatedSlugs}
+            errors={errors}
+            saving={saving}
+          />
+          <section className={`${sideCard} gap-3`} aria-labelledby={reviewId}>
             <h2 id={reviewId} className={styles.sectionHeading}>Review schedule</h2>
             {publisher ? (
               <>
@@ -708,7 +589,7 @@ export default function AdminArticleForm({
                       type="button"
                       variant="secondary"
                       size="sm"
-                      className="justify-self-start"
+                      className="justify-self-start touch:min-h-11"
                       isDisabled={saving}
                       onPress={() => {
                         setOwnerId(savedOwnerId);
@@ -740,38 +621,17 @@ export default function AdminArticleForm({
           )}
         </aside>
       </fieldset>
-      {/* Save and Review and publish also sit in a bar along the bottom of the window: in a form
-          narrower than 58rem the Publication card is below the body, and in a wider one it's beside
-          the body and scrolls away with the page. There the bar is hidden while the card's Save
-          button is wholly on screen, so the same buttons don't show twice, unless focus is in the
-          bar or the review dialog is open: focus moves into the dialog, and when it closes it goes
-          back to the button that opened it, which must still be shown or focus would fall to the
-          page. It's last in the form, so once
-          scrolled to the end it takes its own space and covers nothing. The buttons are the same
-          ones as in the Publication card: one submits the form, the other opens the same review
-          dialog. It reaches out to the window's edges, except from 64rem, where the admin menu is
-          to the left: there it spans the page's column exactly, clear of the menu, with its
-          buttons lined up with the page's left edge. */}
-      <div
-        role="group"
-        aria-label={publisher ? "Save and publish" : "Save and submit for review"}
-        data-kb-sticky-actions=""
-        data-card-save-in-view={(cardSaveInView && !reviewOpen) || undefined}
-        className="sticky bottom-0 z-(--kb-z-savebar) -mx-(--kb-gutter) flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-kb-line bg-background/95 px-(--kb-gutter) pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur @min-[58rem]/editor:data-card-save-in-view:not-focus-within:hidden lg:mx-0 lg:px-0"
-      >
-        {barStatus && <p className={`basis-full text-sm ${saveError ? "font-semibold text-danger" : "text-kb-muted"}`}>{barStatus}</p>}
-        {saveButton}
-        <Button
-          type="button"
-          variant="secondary"
-          aria-haspopup="dialog"
-          aria-expanded={reviewOpen}
-          isDisabled={actionsDisabled}
-          onPress={() => setReviewOpen(true)}
-        >
-          {reviewButtonLabel(reviewMode)}
-        </Button>
-      </div>
+      <SaveBar
+        label={publisher ? "Save and publish" : "Save and submit for review"}
+        status={barStatus}
+        failed={!!saveError}
+        saveButton={saveButton}
+        reviewLabel={reviewButtonLabel(reviewMode)}
+        reviewOpen={reviewOpen}
+        onReview={() => setReviewOpen(true)}
+        disabled={actionsDisabled}
+        cardSaveInView={cardSaveInView}
+      />
       <UnsavedChangesWarning active={hasUnsavedChanges} />
     </Form>
   );

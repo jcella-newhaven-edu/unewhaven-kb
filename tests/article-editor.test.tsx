@@ -751,7 +751,8 @@ describe("AdminArticleForm", () => {
     const alt = await screen.findByRole("textbox", { name: "Alt text" });
     expect(document.activeElement).toBe(alt);
     const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
-    expect(within(toolbar).getByRole("button", { name: "Insert image" }).getAttribute("aria-expanded")).toBe("true");
+    // The panel opens under the toolbar, inside its sticky area.
+    expect(toolbar.closest(".sticky")!.contains(alt)).toBe(true);
     await user.type(alt, "GlobalProtect sign-in");
     await user.click(screen.getAllByRole("button", { name: "Insert image" }).find((button) => !toolbar.contains(button))!);
 
@@ -828,7 +829,7 @@ describe("AdminArticleForm", () => {
     expect(await screen.findByText(/second\.png \(/)).toBeTruthy();
   });
 
-  it("keeps the formatting toolbar under the site header, scrolling sideways on phones, with arrow keys", async () => {
+  it("keeps the formatting toolbar under the site header, on one row that scrolls sideways when narrow, with arrow keys", async () => {
     const user = userEvent.setup();
     renderForm(vpnArticle);
     await bodyEditor();
@@ -836,7 +837,9 @@ describe("AdminArticleForm", () => {
     const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
     const area = toolbar.closest<HTMLElement>(".sticky")!;
     expect(area.className).toContain("top-(--kb-header-height)");
-    expect(toolbar.className).toContain("max-sm:overflow-x-auto");
+    // One row at every width, so the sticky toolbar never grows to cover more of the body.
+    expect(toolbar.className).toContain("overflow-x-auto");
+    expect(toolbar.className).not.toMatch(/(^|\s|:)flex-wrap\b/);
     // overflow-hidden would make the editor box the scroll container and stop the toolbar sticking.
     expect(area.parentElement!.className).toContain("overflow-clip");
     expect(area.parentElement!.className).not.toContain("overflow-hidden");
@@ -848,7 +851,7 @@ describe("AdminArticleForm", () => {
     expect(document.activeElement).toBe(within(toolbar).getByRole("button", { name: /Text style/ }));
   });
 
-  it("shades each end of the phone toolbar while buttons are hidden past it, and keeps focused buttons clear of the shades", async () => {
+  it("shades each end of the toolbar while buttons are hidden past it, and keeps focused buttons clear of the shades", async () => {
     let scrollWidth = 900;
     vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
       return this.getAttribute("role") === "toolbar" ? scrollWidth : 0;
@@ -876,7 +879,7 @@ describe("AdminArticleForm", () => {
       expect(shade.className).toContain("bottom-px");
       expect(shade.className).not.toContain("from-kb-panel");
     }
-    expect(toolbar.className).toContain("max-sm:scroll-px-8");
+    expect(toolbar.className).toContain("scroll-px-8");
     expect(frame.hasAttribute("data-before")).toBe(false);
     expect(frame.hasAttribute("data-more")).toBe(true);
 
@@ -894,7 +897,7 @@ describe("AdminArticleForm", () => {
     await user.keyboard("{ArrowRight}");
     expect(document.activeElement).toBe(within(toolbar).getByRole("button", { name: "Italic" }));
 
-    // Nothing to shade when the toolbar wraps onto more rows.
+    // Nothing to shade when the whole row fits, as on a laptop.
     scrollWidth = 360;
     toolbar.scrollLeft = 0;
     fireEvent.scroll(toolbar);
@@ -934,7 +937,8 @@ describe("AdminArticleForm", () => {
     expect(toolbar.scrollLeft).toBe(0);
     pointer.mockRestore();
 
-    act(() => toolbar.querySelectorAll("button")[0].focus());
+    // The third button, Text style: Undo and Redo come first, and are disabled until there's an edit.
+    act(() => toolbar.querySelectorAll("button")[2].focus());
     act(() => ninth.focus());
     expect(toolbar.scrollLeft).toBe(32);
   });
@@ -959,10 +963,13 @@ describe("AdminArticleForm", () => {
     expect(panels.parentElement).toBe(area);
     expect(panels.className).toContain("max-h-[calc(100dvh-var(--kb-header-height)-8rem)]");
 
-    await user.click(within(toolbar).getByRole("button", { name: "Insert image" }));
+    await user.click(within(toolbar).getByRole("button", { name: "Insert" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Image" }));
     expect(screen.queryByRole("textbox", { name: "Link URL" })).toBeNull();
-    const image = document.getElementById(within(toolbar).getByRole("button", { name: "Insert image" }).getAttribute("aria-controls")!)!;
+    const image = await screen.findByRole("textbox", { name: "Image URL" });
     expect(area.contains(image)).toBe(true);
+    // The panel takes focus, not the Insert button the menu closes back to.
+    await waitFor(() => expect(document.activeElement).toBe(image));
     expect(await axeViolations(area)).toEqual([]);
   });
 
@@ -975,14 +982,19 @@ describe("AdminArticleForm", () => {
     expect(options().hasAttribute("disabled") || options().getAttribute("aria-disabled") === "true").toBe(true);
 
     act(() => { editor.commands.focus("end"); });
-    await user.click(screen.getByRole("button", { name: "Insert table" }));
+    // TipTap focuses on the next frame; a menu that opened first would close as focus left it.
+    await waitFor(() => expect(document.activeElement).toBe(body));
+    const insert = screen.getByRole("button", { name: "Insert" });
+    // The Insert menu holds every block, so the toolbar fits on one row on a laptop.
+    await user.click(insert);
+    const blocks = await screen.findByRole("menu", { name: "Insert" });
+    expect(within(blocks).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Image", "Alert", "Tabs", "Accordion", "Table"]);
+    await user.click(within(blocks).getByRole("menuitem", { name: "Table" }));
     const table = await within(body).findByRole("table");
     expect(within(table).getAllByRole("columnheader")).toHaveLength(3);
     expect(within(table).getAllByRole("row")).toHaveLength(3);
-    // Blocks that can't go in a cell are turned off.
-    for (const name of ["Insert table", "Insert image", "Insert alert", "Insert tabs", "Insert accordion"]) {
-      expect(screen.getByRole("button", { name }).hasAttribute("disabled"), name).toBe(true);
-    }
+    // Blocks can't go in a cell, so the whole menu is turned off.
+    expect(insert.hasAttribute("disabled") || insert.getAttribute("aria-disabled") === "true").toBe(true);
 
     // Wait for the previous menu to finish closing before reopening it; under
     // full-suite load the exit transition can outlast the default 1 s timeout.
@@ -997,6 +1009,92 @@ describe("AdminArticleForm", () => {
     await waitFor(() => expect(within(body).getAllByRole("columnheader")).toHaveLength(4));
     await chooseTableOption("Delete table");
     await waitFor(() => expect(within(body).queryByRole("table")).toBeNull());
+  });
+
+  it("lays out Publication's buttons evenly: Save alone, Review and publish with Preview, then Cancel as a link", async () => {
+    renderForm({ ...vpnArticle, published: true, workingDraft: { ...vpnArticle, bodyText: "", updated: new Date("2026-12-01T15:30:00Z"), updatedToken: "d1" } });
+    await bodyEditor();
+
+    const save = saveButton("Save working draft");
+    const actions = save.parentElement!;
+    // A column of full-width HeroUI buttons, 44px tall on phones and touch screens.
+    expect(actions.className).toContain("touch:*:min-h-11");
+    expect(actions.className).toContain("[&>button]:w-full");
+    expect(actions.firstElementChild).toBe(save);
+    const pair = save.nextElementSibling!;
+    expect([...pair.children].map((child) => child.textContent)).toEqual(["Review and publish", "Preview"]);
+    // Side by side only where both fit.
+    expect(pair.className).toContain("@sm:grid-cols-2");
+    const cancel = within(actions).getByRole("link", { name: "Cancel" });
+    expect(actions.lastElementChild).toBe(cancel);
+    // The article's other actions share each row evenly.
+    const more = within(publication()).getByRole("button", { name: "Duplicate" }).parentElement!;
+    expect([...more.children].map((child) => child.textContent)).toEqual(["Duplicate", "Unpublish", "Discard working draft"]);
+    expect(more.className).toContain("*:grow");
+    expect(more.className).toContain("touch:*:min-h-11");
+    // The bottom bar's buttons are 44px tall on phones and touch screens too.
+    expect(actionBar().className).toContain("touch:[&>button]:min-h-11");
+  });
+
+  it("offers additional topics as checkboxes with 44px rows on phones, sending one additionalTopicSlug each", async () => {
+    actions.updateArticle.mockResolvedValue({ error: "Stop here." });
+    const user = userEvent.setup();
+    render(
+      <AdminArticleForm
+        article={vpnArticle}
+        role="editor"
+        topics={[
+          { slug: "it", title: "IT Services", parentSlug: null },
+          { slug: "wifi", title: "Wi-Fi", parentSlug: "it" },
+          { slug: "email", title: "Email", parentSlug: null },
+        ]}
+        owners={[]}
+      />,
+    );
+    await bodyEditor();
+
+    const group = screen.getByRole("group", { name: "Additional topics" });
+    const boxes = within(group).getAllByRole<HTMLInputElement>("checkbox");
+    expect(boxes.map((box) => box.closest("label")?.textContent)).toEqual(["IT Services", "IT Services / Wi-Fi", "Email"]);
+    // The primary topic can't also be an additional one.
+    expect(boxes[0].disabled).toBe(true);
+    for (const box of boxes) {
+      expect(box.closest("label")!.className).toContain("max-table:min-h-11");
+      expect(box.closest("label")!.className).toContain("pointer-coarse:min-h-11");
+    }
+    await user.click(within(group).getByRole("checkbox", { name: "IT Services / Wi-Fi" }));
+    await user.click(within(group).getByRole("checkbox", { name: "Email" }));
+    expect(unloadIsBlocked()).toBe(true);
+    expect(await axeViolations(group)).toEqual([]);
+
+    await user.click(saveButton());
+    await screen.findByText("Stop here.");
+    expect(submittedForm().getAll("additionalTopicSlug")).toEqual(["wifi", "email"]);
+  });
+
+  it("keeps controls in the body clear of the sticky toolbar when they get focus", async () => {
+    renderForm(withBody([{ type: "image", attrs: { src: "https://www.newhaven.edu/vpn.png", alt: "VPN" } }, { type: "paragraph" }]));
+    const body = await bodyEditor();
+
+    const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
+    const box = toolbar.closest(".sticky")!.parentElement!;
+    // The toolbar area's measured height (jsdom lays nothing out, so 0px here).
+    expect(box.style.getPropertyValue("--kb-editor-toolbar-height")).toBe("0px");
+    const surface = body.parentElement!;
+    expect(surface.className).toContain("[&_.tiptap_*]:scroll-mt-(--kb-editor-toolbar-height)");
+    // Remove buttons and the block controls are 44px on phones and touch screens.
+    expect(screen.getByRole("button", { name: "Remove image" }).className).toContain("touch:size-11");
+  });
+
+  it("gives every toolbar button a 44px target on phones and touch screens", async () => {
+    renderForm(vpnArticle);
+    await bodyEditor();
+
+    const buttons = within(screen.getByRole("toolbar", { name: "Article formatting" })).getAllByRole("button");
+    expect(buttons.length).toBeGreaterThan(10);
+    for (const button of buttons) {
+      expect(button.className, button.getAttribute("aria-label") ?? button.textContent ?? "").toMatch(/\btouch:(size|h)-11\b/);
+    }
   });
 
   it("flags an image whose alt text is empty", async () => {
