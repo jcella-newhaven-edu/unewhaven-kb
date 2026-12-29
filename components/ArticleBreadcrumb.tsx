@@ -11,5 +11,5 @@ export default function ArticleBreadcrumb({ trail, title }: { trail: { slug: str
     ...trail.map((topic) => ({ label: topic.title, href: `/topics/${encodeURIComponent(topic.slug)}` })),
     { label: title },
   ];
-  return <PageBreadcrumbs items={items} className="mb-7 max-tablet:mb-4 print:hidden" />;
+  return <PageBreadcrumbs items={items} className="mb-6 tablet:mb-7 print:hidden" />;
 }

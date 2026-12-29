@@ -328,8 +328,9 @@ describe("TopicsBreadcrumbs", () => {
 
   it("gives its links a 44px target on phones and touch screens without moving the row", () => {
     render(<TopicsBreadcrumbs trail={trails.accounts} />);
-    const list = screen.getByRole("navigation", { name: "Breadcrumbs" }).querySelector("ol")!;
-    expect(classesOf(list)).toEqual(expect.arrayContaining(["touch:[&_a]:min-h-11", "touch:-my-3", "flex-wrap"]));
+    const nav = screen.getByRole("navigation", { name: "Breadcrumbs" });
+    expect(classesOf(nav.querySelector("ol")!)).toEqual(expect.arrayContaining(["touch:-my-3", "flex-wrap"]));
+    for (const crumb of nav.querySelectorAll(".breadcrumbs__link")) expect(classesOf(crumb)).toContain("touch:py-3");
   });
 
   it("puts a subtopic after its topic, which links to the topic's page", async () => {

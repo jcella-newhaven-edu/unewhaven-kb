@@ -31,8 +31,14 @@ import AdminSelect from "../admin-select";
 import { adminStyles } from "../admin-styles";
 
 const nodePanel = "my-3 overflow-hidden rounded-xl border border-kb-line bg-kb-panel";
+// A block's header: its name, then its buttons. The buttons stay together at the end, so if the
+// row is too narrow for them they move under the name side by side, never one without the other.
 const nodeToolbar = "flex flex-wrap items-center gap-2 px-2.5 py-2 text-sm text-kb-heading";
-const nodeField = `${nodeToolbar} [&>input]:min-w-32 [&>input]:flex-1 [&>label]:font-bold`;
+const nodeButtons = "ms-auto flex items-center gap-1";
+// A field with its Remove button (an image's alt text, a tab's or section's title). On phones the
+// label sits over the field, so the field and its 44px Remove button keep one row between them;
+// from sm, all three share one row. A hint or error under it takes the whole width.
+const nodeField = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 px-2.5 py-2 text-sm text-kb-heading sm:grid-cols-[auto_minmax(0,1fr)_auto] [&>input]:w-full [&>input]:min-w-0 [&>label]:col-span-full [&>label]:font-bold sm:[&>label]:col-span-1 [&>p]:col-span-full";
 const maxPanels = 8;
 const maxTitleLength = 80;
 const alertTypes = Object.entries(articleAlertStatuses).map(([value, label]) => ({ value, label }));
@@ -93,7 +99,7 @@ function ImageView({ node, updateAttributes, deleteNode, selected }: NodeViewPro
           onKeyDown={preventFormSubmit}
         />
         <RemoveNodeButton label="Remove image" remove={deleteNode} />
-        {altMissing && <p id={altHintId} className={`basis-full ${adminStyles.error}`}>Enter alt text that describes the image.</p>}
+        {altMissing && <p id={altHintId} className={adminStyles.error}>Enter alt text that describes the image.</p>}
       </div>
     </NodeViewWrapper>
   );
@@ -107,7 +113,9 @@ function AlertView({ editor, node, updateAttributes, deleteNode }: NodeViewProps
   return (
     <NodeViewWrapper>
       <ArticleAlert status={alertStatus} title={null}>
-        <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2" contentEditable={false}>
+        {/* The fields' edges are a step darker (lighter in dark mode) here, so they stand out at
+            3:1 on the callout's tint as well as on their own fill. */}
+        <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 [--field-border:var(--kb-control-line-strong)]" contentEditable={false}>
           <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(7rem,0.55fr)_minmax(0,1fr)]">
             <AdminSelect
               label="Alert type"
@@ -163,12 +171,14 @@ function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
   return (
     <NodeViewWrapper className={nodePanel}>
       <div className={nodeToolbar} contentEditable={false}>
-        <span className="me-auto font-bold">{heading}</span>
-        <Button type="button" variant="ghost" size="sm" className="touch:h-11" isDisabled={node.childCount >= maxPanels} onPress={addPanel}>
-          <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
-          {addLabel}
-        </Button>
-        <RemoveNodeButton label={deleteLabel} remove={deleteNode} />
+        <span className="font-bold">{heading}</span>
+        <div className={nodeButtons}>
+          <Button type="button" variant="ghost" size="sm" className="touch:h-11" isDisabled={node.childCount >= maxPanels} onPress={addPanel}>
+            <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
+            {addLabel}
+          </Button>
+          <RemoveNodeButton label={deleteLabel} remove={deleteNode} />
+        </div>
       </div>
       <NodeViewContent className="px-2.5 pb-2.5" />
     </NodeViewWrapper>

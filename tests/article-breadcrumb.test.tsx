@@ -65,10 +65,30 @@ describe("PageBreadcrumbs", () => {
     expect(screen.getByRole("list").className).toContain("flex-wrap");
   });
 
-  it("makes the links 44px tall on phones and touch screens, keeping a single row where it was", () => {
+  it("makes the links 44px tall on phones and touch screens, keeping the trail's first line and the gap under it where they were", () => {
     render(<PageBreadcrumbs items={[{ label: "Home", href: "/" }, { label: "Search" }]} />);
-    const list = screen.getByRole("list").className;
-    expect(list).toContain("touch:[&_a]:min-h-11");
-    expect(list).toContain("touch:-my-3");
+    const list = screen.getByRole("list").className.split(" ");
+    expect(list).toEqual(expect.arrayContaining(["touch:-my-3", "touch:gap-y-0"]));
+    // Every crumb, the current page's as well, has the same 12px above and below its text, so the
+    // trail's last row always has room under it for the negative margin to take back, however it wraps.
+    const crumbs = screen.getByRole("list").querySelectorAll(".breadcrumbs__link");
+    expect(crumbs).toHaveLength(2);
+    for (const crumb of crumbs) expect(crumb.className.split(" ")).toContain("touch:py-3");
+  });
+
+  it("stops a long current page at two lines, since the heading under it shows the whole title", () => {
+    const title = "Post final grades in the portal at the end of a term, including late changes and incomplete marks";
+    render(<ArticleBreadcrumb trail={trail} title={title} />);
+    const current = screen.getByRole("list").querySelector("[aria-current=page]")!;
+    expect(current.textContent).toBe(title);
+    expect(current.querySelector(".line-clamp-2")?.textContent).toBe(title);
+    // The links above it are never cut short.
+    for (const link of screen.getByRole("list").querySelectorAll("a")) expect(link.querySelector(".line-clamp-2")).toBeNull();
+  });
+
+  it("leaves the same room under the trail as a topic page's on phones, and a little more from the tablet width", () => {
+    render(<ArticleBreadcrumb trail={trail} title="Set up multi-factor sign-in" />);
+    const nav = screen.getByRole("navigation", { name: "Breadcrumbs" }).className.split(" ");
+    expect(nav).toEqual(expect.arrayContaining(["mb-6", "tablet:mb-7"]));
   });
 });

@@ -155,6 +155,10 @@
   /* The edge of a control that must stand out at 3:1, such as the admin row buttons: 3.59:1 on
      --background, 3.28:1 on --kb-panel, 3.08:1 on --kb-hover. */
   --kb-control-line: #7b889e;
+  /* The same edge on a tinted surface, such as a field in the editor's callouts: a fifth of the
+     way to --kb-heading, at least 3.7:1 on every callout tint in both themes (the plain line is
+     2.7–3:1 there). Set here once; it follows the dark theme's values too. */
+  --kb-control-line-strong: color-mix(in oklab, var(--kb-control-line) 80%, var(--kb-heading));
   --kb-hero-start: var(--color-unh-primary);
   --kb-hero-end: #233b60;
   /* The see-through shade at the edge of a row that scrolls sideways (ScrollShade). */
