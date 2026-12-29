@@ -191,8 +191,6 @@ const ArticleTableCell = TableCell.extend({
   },
 });
 
-export const articleTableExtensions = [ArticleTable, ArticleTableRow, ArticleTableHeader, ArticleTableCell];
-
 // How far an arrow key scrolls a focused table sideways.
 const tableScrollStep = 40;
 

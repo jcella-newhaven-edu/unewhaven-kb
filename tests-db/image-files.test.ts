@@ -336,7 +336,9 @@ describe("removing image files", () => {
 
     expect(await sweepOrphanedImageFiles()).toBe(2);
     expect((await storedFiles()).sort()).toEqual([described, newOrphan].sort());
-    expect(await readdir(join(articleImageDirectory(), "bb"))).toEqual([newOrphan]);
+    // The partial write is gone. The described image's random id may also start with "bb" (1 run in
+    // 256), so it's left out of this check; the line above already says it was kept.
+    expect((await readdir(join(articleImageDirectory(), "bb"))).filter((name) => name !== described)).toEqual([newOrphan]);
     expect(await sweepOrphanedImageFiles()).toBe(0);
   });
 

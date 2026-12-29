@@ -144,9 +144,9 @@ describe("a group's getting started page", () => {
     // The intro keeps its readable measure.
     expect(classes(screen.getByText("A second paragraph that only the page shows."))).toContain("max-w-2xl");
     const guides = within(section).getByRole("list");
-    expect(classes(guides)).toEqual(expect.arrayContaining(["lg:grid", "lg:grid-cols-2", "lg:border-0"]));
+    expect(classes(guides)).toEqual(expect.arrayContaining(["cards:grid", "cards:grid-cols-2", "cards:border-0"]));
     for (const item of within(guides).getAllByRole("listitem")) {
-      expect(classes(item)).toEqual(expect.arrayContaining(["lg:rounded-2xl", "lg:border"]));
+      expect(classes(item)).toEqual(expect.arrayContaining(["cards:rounded-2xl", "cards:border"]));
     }
     expect(container.querySelector("[class*='max-w-3xl']")).toBeNull();
   });

@@ -30,12 +30,14 @@
      phone   33.125rem  phone layouts: tighter padding, one column of cards
      tablet  49.375rem  public pages gain their side columns (the Topics rail, an article's topics)
      table   52rem      admin lists switch from phone cards to tables
+     cards   56rem      a getting started group's guides become cards, two to a row
      wide    66.875rem  an article's "On this page" column; the home page's hero artwork */
 @theme {
   --breakpoint-xs: 23rem;
   --breakpoint-phone: 33.125rem;
   --breakpoint-tablet: 49.375rem;
   --breakpoint-table: 52rem;
+  --breakpoint-cards: 56rem;
   --breakpoint-wide: 66.875rem;
 
   /* Two type sizes between Tailwind's, which the site uses as steps of its own. Like text-[15px]

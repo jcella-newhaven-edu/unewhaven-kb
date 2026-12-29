@@ -5,8 +5,8 @@ import type { ArticleAudience } from "@/lib/article-audience";
 
 // From 56rem, a columns list drops its shared border and dividers, and each row is a card of its own.
 const cardGrid =
-  "lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0";
-const cardItem = "lg:overflow-hidden lg:rounded-2xl lg:border lg:border-kb-line";
+  "cards:grid cards:grid-cols-2 cards:gap-3 cards:divide-y-0 cards:overflow-visible cards:rounded-none cards:border-0";
+const cardItem = "cards:overflow-hidden cards:rounded-2xl cards:border cards:border-kb-line";
 
 type ArticleRow = {
   slug: string;

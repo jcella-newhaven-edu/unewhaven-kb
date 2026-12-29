@@ -24,7 +24,7 @@ export const articleProse = {
     "my-3 max-w-xl list-none ps-0",
     "[&>li]:relative [&>li]:mb-2.5 [&>li]:min-h-6.25 [&>li]:ps-8.75 [&>li]:text-foreground",
     "[&>li]:before:absolute [&>li]:before:start-0 [&>li]:before:top-0 [&>li]:before:grid [&>li]:before:h-6.25 [&>li]:before:min-w-6.25",
-    "[&>li]:before:place-items-center [&>li]:before:rounded-full [&>li]:before:bg-kb-highlight [&>li]:before:px-[0.2rem]",
+    "[&>li]:before:place-items-center [&>li]:before:rounded-full [&>li]:before:bg-kb-highlight [&>li]:before:px-1",
     "[&>li]:before:text-xs [&>li]:before:font-bold [&>li]:before:text-kb-heading [&>li]:before:content-[counter(list-item)]",
   ].join(" "),
   listItem: "[&>p:first-child]:mt-0",

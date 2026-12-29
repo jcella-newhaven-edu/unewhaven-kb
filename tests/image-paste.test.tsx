@@ -5,7 +5,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { blockInsertPosition, imageRequest, transferredFiles, type ImageRequest } from "@/app/admin/articles/image-files";
 import ImagePanel from "@/app/admin/articles/image-panel";
-import { ArticleImage, articleTableExtensions } from "@/app/admin/articles/editor-extensions";
+import { ArticleImage, editorTableExtensions } from "@/app/admin/articles/editor-extensions";
 
 const id = "0b5f2a7c-1d2e-4f30-9a8b-112233445566";
 const editors: Editor[] = [];
@@ -129,7 +129,8 @@ describe("pasted and dropped image files", () => {
   it("puts a block after the code block or table that holds the position", () => {
     const editor = new Editor({
       element: document.createElement("div"),
-      extensions: [StarterKit, ArticleImage, ...articleTableExtensions],
+      // The editor's own table setup (its focusable, scrolling view and article styles).
+      extensions: [StarterKit, ArticleImage, ...editorTableExtensions],
       content: "<p>Intro</p><pre><code>ipconfig</code></pre><table><tr><th><p>A</p></th></tr><tr><td><p>B</p></td></tr></table><p>End</p>",
     });
     editors.push(editor);

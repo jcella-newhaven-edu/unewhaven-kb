@@ -58,7 +58,7 @@ export default async function TopicSidebar({
                   </Accordion.Trigger>
                 </Accordion.Heading>
                 <Accordion.Panel>
-                  <Accordion.Body className="pt-0 pe-0 pb-[0.15rem] ps-[0.8125rem]">
+                  <Accordion.Body className="pt-0 pe-0 pb-0.5 ps-3.25">
                     <ul className={topicLinks}>
                       <li>
                         <Link href={`/topics/${encodeURIComponent(topic.slug)}`} className={mutedTopicLink} prefetch={false}>

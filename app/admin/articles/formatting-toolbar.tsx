@@ -39,7 +39,7 @@ const textStyles = [
 
 const toolbarGroup = "flex items-center gap-0.5";
 /** The CSS variable the editor's box gets with the sticky toolbar area's height. */
-export const toolbarHeight = "--kb-editor-toolbar-height";
+const toolbarHeight = "--kb-editor-toolbar-height";
 // A line between groups, from phone width up.
 const groupSeparators = "phone:[&>div+div]:border-s phone:[&>div+div]:border-kb-line phone:[&>div+div]:ps-1.5";
 // HeroUI's ghost buttons, as pills: 32px, and 44px on phones and touch screens (the site's rule),

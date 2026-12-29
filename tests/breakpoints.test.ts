@@ -14,6 +14,7 @@ describe("breakpoints", () => {
       phone: "33.125rem",
       tablet: "49.375rem",
       table: "52rem",
+      cards: "56rem",
       wide: "66.875rem",
     });
   });

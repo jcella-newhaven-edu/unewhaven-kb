@@ -49,10 +49,10 @@ export default function SupportContacts({
           const location = contact.location?.trim();
           return (
             <div key={`${contact.audience} ${contact.team}`} className="min-w-0">
-              <Heading className="leading-[1.3] text-kb-heading">
+              <Heading className="leading-snug text-kb-heading">
                 <span className="block text-[0.9286em] font-semibold text-kb-muted">{contact.audience}</span>
                 <span className="sr-only">: </span>
-                <span className="block text-[1.0714em] font-bold tracking-[-0.01em]">{contact.team}</span>
+                <span className="block text-[1.0714em] font-bold tracking-tight">{contact.team}</span>
               </Heading>
               {/* One label column width for every team, the width of its longest label, "Location",
                   in ems so it follows the text size, so the details of stacked teams line up. */}
