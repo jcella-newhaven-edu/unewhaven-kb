@@ -53,8 +53,10 @@ describe("ArticleFeedback", () => {
     await user.click(within(widget()).getByRole("button", { name: "No" }));
     expect(submitArticleFeedback).not.toHaveBeenCalled();
 
-    const reasons = within(widget()).getByRole("group", { name: /What went wrong/ });
-    expect(document.activeElement).toBe(reasons);
+    // HeroUI's RadioGroup: focus goes to the first reason, which is read with the group's question.
+    const reasons = within(widget()).getByRole("radiogroup", { name: /What went wrong/ });
+    expect(document.activeElement).toBe(within(reasons).getAllByRole("radio")[0]);
+    expect((document.activeElement as HTMLInputElement).checked).toBe(false);
     expect(within(reasons).getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual([
       "The information is out of date",
       "The steps didn’t work",
@@ -116,7 +118,7 @@ describe("ArticleFeedback", () => {
     const user = userEvent.setup();
     render(<ArticleFeedback slug="vpn-setup" />);
     await user.click(within(widget()).getByRole("button", { name: "No" }));
-    const reasons = within(widget()).getByRole("group", { name: /What went wrong/ });
+    const reasons = within(widget()).getByRole("radiogroup", { name: /What went wrong/ });
     await user.click(within(reasons).getByRole("radio", { name: "It was hard to follow" }));
     answerInAnotherTab("vpn-setup");
 

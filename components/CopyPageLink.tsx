@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Button } from "@heroui/react";
 import { CheckIcon, LinkIcon } from "@heroicons/react/20/solid";
 
 type CopyState = { status: "idle" } | { status: "copied" } | { status: "failed"; url: string };
@@ -30,14 +31,11 @@ export default function CopyPageLink() {
   return (
     <div className="mt-3 print:hidden">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <button
-          type="button"
-          onClick={copy}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover kb-focus"
-        >
-          <LinkIcon aria-hidden="true" className="size-4 flex-none" />
+        {/* HeroUI's outline button, 44px tall on phones and touch screens. */}
+        <Button variant="outline" onPress={copy} className="border-kb-line bg-background font-bold text-kb-heading touch:h-11">
+          <LinkIcon aria-hidden="true" />
           Copy link to this page
-        </button>
+        </Button>
         {state.status === "copied" && (
           <span aria-hidden="true" className="inline-flex items-center gap-1 text-sm font-bold text-kb-heading">
             <CheckIcon className="size-4 flex-none" /> Copied

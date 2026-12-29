@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Button, Label, Radio, RadioGroup } from "@heroui/react";
 import { HandThumbDownIcon, HandThumbUpIcon } from "@heroicons/react/20/solid";
 import { submitArticleFeedback } from "@/app/articles/feedback-actions";
-import { feedbackReasons, type ArticleFeedbackResult, type FeedbackReason } from "@/lib/article-feedback";
+import { feedbackReasons, isFeedbackReason, type ArticleFeedbackResult, type FeedbackReason } from "@/lib/article-feedback";
 import { endCard, endCardHeading } from "./end-card-styles";
 
 type Step = "ask" | "reasons" | "done";
 
-const button = `inline-flex min-h-10 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover disabled:cursor-not-allowed disabled:opacity-60 motion-safe:transition-colors kb-focus`;
+// HeroUI's outline buttons, on the card's own background, 44px tall on phones and touch screens.
+const button = "border-kb-line bg-background font-bold text-kb-heading touch:h-11";
 
 const thanks = {
   helpful: "Thank you for your feedback.",
@@ -58,7 +60,7 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
   const [error, setError] = useState("");
   const noRef = useRef<HTMLButtonElement>(null);
   const askRef = useRef<HTMLDivElement>(null);
-  const reasonsRef = useRef<HTMLFieldSetElement>(null);
+  const reasonsRef = useRef<HTMLDivElement>(null);
   const thanksRef = useRef<HTMLParagraphElement>(null);
   const movedFocus = useRef(false);
   // An answer sent from another tab removes the Yes and No buttons here; if one of them had focus,
@@ -81,8 +83,9 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
   const answeredElsewhere = useSyncExternalStore(subscribeToStorage, () => answeredToday(slug), () => false);
   const alreadyAnswered = step === "ask" && answeredElsewhere;
 
-  // Keep keyboard and screen reader users where the content changed: on the reasons after
-  // "No", back on "No" after Cancel, and on the thank-you once the buttons they used are gone.
+  // Keep keyboard and screen reader users where the content changed: on the first reason after
+  // "No" (read with the group's question), back on "No" after Cancel, and on the thank-you once
+  // the buttons they used are gone.
   // The thank-you is not a live region: focusing it reads it once, where a live region would
   // read it a second time.
   useEffect(() => {
@@ -90,7 +93,7 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
     movedFocus.current = false;
     // After Cancel, the buttons may be gone if another tab answered meanwhile.
     if (step === "ask") (noRef.current ?? thanksRef.current)?.focus();
-    if (step === "reasons") reasonsRef.current?.focus();
+    if (step === "reasons") reasonsRef.current?.querySelector<HTMLInputElement>("input[type=radio]")?.focus();
     if (step === "done") thanksRef.current?.focus();
   }, [step]);
 
@@ -156,45 +159,46 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
 
       {finished === null && step === "ask" && (
         <div ref={askRef} role="group" aria-labelledby={headingId} className="mt-2.5 flex flex-wrap gap-2">
-          <button type="button" className={button} disabled={sending} onClick={() => void send(true, null)}>
-            <HandThumbUpIcon aria-hidden="true" className="size-4 flex-none" /> Yes
-          </button>
-          <button ref={noRef} type="button" className={button} disabled={sending} onClick={chooseNo}>
-            <HandThumbDownIcon aria-hidden="true" className="size-4 flex-none" /> No
-          </button>
+          <Button variant="outline" className={button} isDisabled={sending} onPress={() => void send(true, null)}>
+            <HandThumbUpIcon aria-hidden="true" /> Yes
+          </Button>
+          <Button ref={noRef} variant="outline" className={button} isDisabled={sending} onPress={chooseNo}>
+            <HandThumbDownIcon aria-hidden="true" /> No
+          </Button>
         </div>
       )}
 
       {finished === null && step === "reasons" && (
         <form onSubmit={submitReasons} aria-busy={sending} className="mt-2.5 grid justify-items-start gap-3">
-          <fieldset ref={reasonsRef} tabIndex={-1} disabled={sending} className={`grid gap-1.5 rounded-sm kb-focus`}>
-            <legend className="mb-1.5 font-bold text-kb-heading">What went wrong? Choose one, or send without a reason.</legend>
+          {/* HeroUI's RadioGroup: one tab stop, arrow keys between the reasons, each row 44px tall
+              on phones and touch screens. */}
+          <RadioGroup
+            ref={reasonsRef}
+            name={`${id}-reason`}
+            value={reason}
+            onChange={(value) => setReason(isFeedbackReason(value) ? value : null)}
+            isDisabled={sending}
+            className="gap-1.5"
+          >
+            <Label className="mb-1.5 text-sm font-bold text-kb-heading">What went wrong? Choose one, or send without a reason.</Label>
             {feedbackReasons.map(({ id: value, label }) => (
-              <label key={value} className="flex min-h-8 cursor-pointer items-center gap-2.5 text-kb-heading">
-                <input
-                  type="radio"
-                  name={`${id}-reason`}
-                  value={value}
-                  checked={reason === value}
-                  onChange={() => setReason(value)}
-                  className={`size-4 flex-none accent-[var(--link)] kb-focus`}
-                />
-                {label}
-              </label>
+              <Radio key={value} value={value} className="mt-0">
+                <Radio.Content className="min-h-8 gap-2.5 text-kb-heading touch:min-h-11">
+                  <Radio.Control>
+                    <Radio.Indicator />
+                  </Radio.Control>
+                  {label}
+                </Radio.Content>
+              </Radio>
             ))}
-          </fieldset>
+          </RadioGroup>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={button} disabled={sending}>
+            <Button type="submit" variant="outline" className={button} isDisabled={sending}>
               {sending ? "Sending…" : "Send feedback"}
-            </button>
-            <button
-              type="button"
-              className={button}
-              disabled={sending}
-              onClick={cancelReasons}
-            >
+            </Button>
+            <Button variant="outline" className={button} isDisabled={sending} onPress={cancelReasons}>
               Cancel
-            </button>
+            </Button>
           </div>
         </form>
       )}
