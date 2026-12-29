@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Chip } from "@heroui/react";
 import { PlusIcon } from "@heroicons/react/20/solid";
 import { listSynonymGroups } from "@/lib/data/search-synonyms";
 import { SYNONYM_GROUPS_MAX } from "@/lib/search-synonyms";
@@ -74,10 +75,13 @@ export default function AdminSearchSynonyms({ searchParams }: { searchParams: Pr
                       return (
                         <tr key={group.id} className={adminTable.row}>
                           <th scope="row" className={adminTable.name}>
+                            {/* Each term a HeroUI Chip, the site's static label, in a list that says how many. */}
                             <ul className="flex flex-wrap gap-1.5 font-normal">
                               {group.terms.map((term) => (
-                                <li key={term} className="rounded-md border border-kb-line bg-kb-panel px-2 py-0.5 text-sm text-kb-heading">
-                                  {term}
+                                <li key={term} className="max-w-full">
+                                  <Chip variant="soft" size="lg" className="max-w-full font-normal text-kb-heading">
+                                    <Chip.Label className="wrap-anywhere whitespace-normal">{term}</Chip.Label>
+                                  </Chip>
                                 </li>
                               ))}
                             </ul>

@@ -59,7 +59,7 @@ export default function NewSynonymGroup({ searchParams }: { searchParams: Promis
                     <li key={group.id}>
                       <Link
                         href={`/admin/search-synonyms/${group.id}?${new URLSearchParams({ add: term })}`}
-                        className={`${adminStyles.backLink} inline-flex min-h-11 items-center wrap-anywhere`}
+                        className={`${adminStyles.textAction} min-h-11 wrap-anywhere`}
                         prefetch={false}
                       >
                         {group.terms.join(", ")}

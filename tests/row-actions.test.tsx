@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -208,14 +209,29 @@ describe("an Articles row's actions", () => {
 });
 
 describe("admin row actions", () => {
-  it("keeps a blocked topic delete disabled with its reason in the name and a hover title", async () => {
+  it("explains a blocked topic delete to keyboard and touch users too: focusable, with a tooltip and a note on press", async () => {
+    const user = userEvent.setup();
     const reason = "Move or remove its articles first.";
     const { container } = render(<DeleteTopic compact slug="printing" title="Printing" updatedToken="1" blockedReason={reason} />);
     const button = screen.getByRole("button", { name: `Delete Printing. ${reason}` });
-    expect(button.hasAttribute("disabled")).toBe(true);
+    // Marked unavailable, but not disabled, so it can take focus.
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
     expect(button.className).toContain(adminStyles.rowAction);
-    expect(button.parentElement?.getAttribute("title")).toBe(reason);
+    expect(button.className).not.toContain(adminStyles.rowActionDanger);
+    expect(button.parentElement?.hasAttribute("title")).toBe(false);
     expect(await axeViolations(container)).toEqual([]);
+
+    await user.tab();
+    expect(document.activeElement).toBe(button);
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Can’t delete yet");
+
+    await user.click(button);
+    const note = await screen.findByRole("dialog", { name: "Why Printing can’t be deleted" });
+    expect(note.textContent).toBe(`Printing can’t be deleted yet.${reason}`);
+    // Nothing that would delete it.
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(await axeViolations(note)).toEqual([]);
   });
 
   it("offers a topic delete with a tooltip when nothing blocks it", async () => {
@@ -243,8 +259,24 @@ describe("the row action style", () => {
     expect(classes(adminStyles.rowActionText).some((name) => /^(max-\[52rem\]:)?h-/.test(name))).toBe(false);
   });
 
-  it("turns danger actions red only on hover and keyboard focus", () => {
-    expect(classes(adminStyles.rowActionDanger).every((name) => /^(hover|focus-visible):/.test(name))).toBe(true);
+  it("is a pill, or a circle for an icon alone, like the site's other buttons", () => {
+    expect(classes(adminStyles.rowAction)).toContain("rounded-full");
+    expect(classes(adminStyles.rowAction).some((name) => /^rounded-(sm|md|lg|xl)$/.test(name))).toBe(false);
+  });
+
+  it("turns danger actions red only on hover and keyboard focus, through HeroUI's button variables without !important", () => {
+    expect(adminStyles.rowActionDanger).toBe("row-action-danger");
+    const css = readFileSync("app/globals.css", "utf8");
+    const rule = /\.button\.row-action-danger([^{]*)\{([^}]*)\}/.exec(css);
+    expect(rule?.[1]).toContain(":hover");
+    expect(rule?.[1]).toContain("[data-focus-visible=\"true\"]");
+    // A blocked action (a topic still in use) doesn't look like it would delete.
+    expect(rule?.[1]).toContain(':not([aria-disabled="true"])');
+    expect(rule?.[2]).toContain("--button-bg: var(--danger-soft);");
+    expect(rule?.[2]).toContain("--button-fg: var(--danger-soft-foreground);");
+    expect(rule?.[2]).not.toContain("!important");
+    // No other class in the admin styles needs !important to beat HeroUI.
+    expect(Object.values(adminStyles).some((value) => /(^|\s)\S+!(\s|$)/.test(value))).toBe(false);
   });
 });
 

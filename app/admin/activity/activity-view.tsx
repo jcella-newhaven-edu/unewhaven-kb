@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Button } from "@heroui/react";
 import { roleLabel } from "@/lib/admin/roles";
 import type { ActivityEvent, ActivityPerson } from "@/lib/data/audit-log";
 import {
@@ -22,7 +23,9 @@ const entityNames: Record<string, string> = {
 };
 
 const input = "min-h-10 min-w-0 w-full rounded-field border border-field-border bg-field px-3 py-2 text-sm text-kb-heading touch:min-h-11 kb-focus";
-const secondaryButton = "inline-flex min-h-10 items-center justify-center rounded-lg border border-kb-line bg-kb-panel px-3.5 py-2 text-sm font-semibold text-kb-heading hover:bg-kb-hover kb-focus";
+// Open article, Only this article and the rest: links standing on their own under an event, 44px
+// tall on phones and touch screens.
+const eventLink = "inline-flex items-center font-semibold text-link underline underline-offset-4 touch:min-h-11 kb-focus";
 
 function Actor({ event }: { event: ActivityEvent }) {
   if (event.actorName === null) {
@@ -80,8 +83,8 @@ function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; peo
       {filters.topic && <input type="hidden" name="topic" value={filters.topic} />}
       {filters.alert && <input type="hidden" name="alert" value={filters.alert} />}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={secondaryButton}>Filter</button>
-        <Link href="/admin/activity" className={adminStyles.backLink} prefetch={false}>Clear filters</Link>
+        <Button type="submit" variant="secondary" className="touch:min-h-11">Filter</Button>
+        <Link href="/admin/activity" className={adminStyles.textAction} prefetch={false}>Clear filters</Link>
       </div>
     </form>
   );
@@ -107,14 +110,14 @@ function ActivityRow({ event, filters }: { event: ActivityEvent; filters: Activi
         {(event.href || showArticleActivity) && (
           <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {event.href && entity && (
-              <Link href={event.href} className="font-semibold text-link underline underline-offset-4" prefetch={false}>
+              <Link href={event.href} className={eventLink} prefetch={false}>
                 Open {entity}<span className="sr-only">{`: ${event.entityLabel ?? event.entityId}`}</span>
               </Link>
             )}
             {showArticleActivity && event.articleSlug && (
               <Link
                 href={activityHref({ ...filters, article: event.articleSlug, page: 1 })}
-                className="font-semibold text-link underline underline-offset-4"
+                className={eventLink}
                 prefetch={false}
               >
                 Only this article<span className="sr-only">{`: ${event.entityLabel ?? event.articleSlug}`}</span>
@@ -183,13 +186,13 @@ export function ActivityView({
       {(filters.page > 1 || hasMore) && (
         <nav aria-label="Activity pages" className="mt-4 flex flex-wrap items-center gap-4 text-sm">
           {filters.page > 1 && (
-            <Link href={activityHref({ ...filters, page: filters.page - 1 })} className={adminStyles.backLink} prefetch={false}>
+            <Link href={activityHref({ ...filters, page: filters.page - 1 })} className={adminStyles.textAction} prefetch={false}>
               Newer activity
             </Link>
           )}
           <span className="text-kb-muted">Page {filters.page}</span>
           {hasMore && filters.page < AUDIT_MAX_PAGE && (
-            <Link href={activityHref({ ...filters, page: filters.page + 1 })} className={adminStyles.backLink} prefetch={false}>
+            <Link href={activityHref({ ...filters, page: filters.page + 1 })} className={adminStyles.textAction} prefetch={false}>
               Older activity
             </Link>
           )}

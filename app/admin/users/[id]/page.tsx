@@ -79,7 +79,7 @@ export default function AdminUserDetails({ params }: { params: Promise<{ id: str
         return (
           <>
             <AdminHeader title={user.displayName}>
-              <Link href="/admin/users" className={`${adminStyles.backLink} inline-flex items-center gap-1.5`} prefetch={false}>
+              <Link href="/admin/users" className={`${adminStyles.textAction} gap-1.5`} prefetch={false}>
                 <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
                 Back to users
               </Link>

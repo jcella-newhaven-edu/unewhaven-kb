@@ -29,7 +29,7 @@ export default function AdminError({ error, retry }: { error: unknown; retry: ()
         {digest && <p className="text-sm">Reference: {digest}</p>}
         <div className="flex flex-wrap items-center gap-4">
           <Button type="button" onPress={() => retry()}>Try again</Button>
-          <Link href="/admin" className={adminStyles.backLink}>Back to articles</Link>
+          <Link href="/admin" className={adminStyles.textAction}>Back to articles</Link>
         </div>
       </section>
     </main>

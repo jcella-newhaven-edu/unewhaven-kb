@@ -77,7 +77,7 @@ export default function SynonymForm({ group, initialText }: { group?: SynonymFor
         <Button type="submit" variant="primary" isPending={saving} isDisabled={saving}>
           {saving ? "Saving…" : group ? "Save changes" : "Add group"}
         </Button>
-        <Link className={styles.backLink} href="/admin/search-synonyms" prefetch={false}>Cancel</Link>
+        <Link className={styles.textAction} href="/admin/search-synonyms" prefetch={false}>Cancel</Link>
       </div>
       <UnsavedChangesWarning active={text !== savedText} />
     </Form>

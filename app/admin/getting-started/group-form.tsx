@@ -244,7 +244,7 @@ export default function GroupForm({
         <Button type="submit" variant="primary" isPending={saving} isDisabled={saving}>
           {saving ? "Saving…" : group ? "Save changes" : "Add group"}
         </Button>
-        <Link className={styles.backLink} href="/admin/getting-started" prefetch={false}>Cancel</Link>
+        <Link className={styles.textAction} href="/admin/getting-started" prefetch={false}>Cancel</Link>
       </div>
       <UnsavedChangesWarning active={hasUnsavedChanges} />
     </Form>

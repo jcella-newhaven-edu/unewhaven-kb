@@ -512,7 +512,7 @@ export default function AdminArticleForm({
                 body={body ?? initialBody}
                 isDisabled={!editor || saving || uploading}
               />
-              <Link className={styles.backLink} href="/admin" prefetch={false}>Cancel</Link>
+              <Link className={styles.textAction} href="/admin" prefetch={false}>Cancel</Link>
             </div>
             {article && (
               <div className="flex flex-wrap items-center gap-2 border-t border-kb-line pt-3">

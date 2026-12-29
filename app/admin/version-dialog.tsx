@@ -50,7 +50,7 @@ export function VersionControl({
           size="sm"
           aria-haspopup="dialog"
           onPress={() => setOpen(true)}
-          className="h-auto min-h-0 px-1.5 py-1 text-xs font-normal text-kb-muted tabular-nums hover:text-kb-heading"
+          className="h-auto min-h-0 px-1.5 py-1 text-xs font-normal text-kb-muted tabular-nums hover:text-kb-heading touch:min-h-11"
         >
           {label}
         </Button>

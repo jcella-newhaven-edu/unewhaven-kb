@@ -136,7 +136,7 @@ export default function AlertForm({ alert }: { alert?: AlertFormValues }) {
         <Button type="submit" variant="primary" isPending={saving} isDisabled={saving}>
           {saving ? "Saving…" : alert ? "Save changes" : "Post alert"}
         </Button>
-        <Link className={styles.backLink} href="/admin/alerts" prefetch={false}>Cancel</Link>
+        <Link className={styles.textAction} href="/admin/alerts" prefetch={false}>Cancel</Link>
       </div>
       <UnsavedChangesWarning active={hasUnsavedChanges} />
     </Form>

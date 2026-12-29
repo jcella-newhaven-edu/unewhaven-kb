@@ -181,7 +181,7 @@ export default function TopicForm({
         <Button type="submit" variant="primary" isPending={saving} isDisabled={saving}>
           {saving ? "Saving…" : topic ? "Save changes" : "Create topic"}
         </Button>
-        <Link className={styles.backLink} href="/admin/topics" prefetch={false}>Cancel</Link>
+        <Link className={styles.textAction} href="/admin/topics" prefetch={false}>Cancel</Link>
       </div>
       <UnsavedChangesWarning active={hasUnsavedChanges} />
     </Form>

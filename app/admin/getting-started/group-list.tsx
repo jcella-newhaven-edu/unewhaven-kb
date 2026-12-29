@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Button } from "@heroui/react";
+import { Button, Chip } from "@heroui/react";
 import { ArrowDownIcon, ArrowUpIcon } from "@heroicons/react/20/solid";
 import { moveGettingStartedGroup, type MoveGettingStartedResult } from "@/lib/admin/getting-started-actions";
 import { guideCount } from "@/lib/browse-links";
@@ -25,13 +25,17 @@ export type GroupRow = {
 
 type Direction = "up" | "down";
 
-/** Whether readers see the group, and why not when they don't. */
+/**
+ * Whether readers see the group, and why not when they don't, as a HeroUI Chip like the other admin
+ * lists' statuses: green when readers see it, amber when it's published but hidden, grey when not
+ * published. The words say it, so colour is never the only cue.
+ */
 function visibility(group: GroupRow) {
-  if (!group.published) return { label: "Not published", detail: "Hidden from readers" };
+  if (!group.published) return { label: "Not published", detail: "Hidden from readers", color: "default" } as const;
   if (group.externalUrl === null && group.publishedGuideCount === 0) {
-    return { label: "Published, but hidden", detail: "None of its guides are published" };
+    return { label: "Published, but hidden", detail: "None of its guides are published", color: "warning" } as const;
   }
-  return { label: "Published", detail: null };
+  return { label: "Published", detail: null, color: "success" } as const;
 }
 
 /** The guides a page lists, saying how many readers don't see. */
@@ -103,7 +107,8 @@ export default function GroupList({ groups, canDelete }: { groups: GroupRow[]; c
                 <th scope="col" className={`${adminTable.column} w-[38%] rounded-ss-xl`}>Group</th>
                 <th scope="col" className={adminTable.column}>Lists</th>
                 <th scope="col" className={adminTable.column}>Status</th>
-                <th scope="col" className={`${adminTable.column} w-[12.5rem] rounded-se-xl`}>Actions</th>
+                {/* Room for Move up, Move down and Edit, and Delete's label, on one line. */}
+                <th scope="col" className={`${adminTable.column} w-56 rounded-se-xl`}>Actions</th>
               </tr>
             </thead>
             <tbody className={adminTable.body}>
@@ -129,11 +134,18 @@ export default function GroupList({ groups, canDelete }: { groups: GroupRow[]; c
                           {lists.detail && <span className={adminStyles.rowDetail}>{lists.detail}</span>}
                         </>
                       ) : (
-                        <span className="wrap-anywhere">{group.externalUrl}</span>
+                        // The site's name, not the whole address, which broke over several lines in a
+                        // narrow column. The edit page has the address.
+                        <>
+                          External link
+                          <span className={`${adminStyles.rowDetail} wrap-anywhere`}>{externalSite(group.externalUrl!)}</span>
+                        </>
                       )}
                     </td>
                     <td data-label="Status" className={adminTable.cell}>
-                      {shown.label}
+                      <Chip color={shown.color} variant="soft" size="sm">
+                        <Chip.Label>{shown.label}</Chip.Label>
+                      </Chip>
                       {shown.detail && <span className={adminStyles.rowDetail}>{shown.detail}</span>}
                     </td>
                     <td className={adminTable.actions}>

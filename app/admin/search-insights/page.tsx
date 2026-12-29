@@ -10,7 +10,7 @@ import { AdminGate, AdminHeader, AdminPage } from "../shell";
 export const metadata: Metadata = { title: "Search insights" };
 
 // Text links rather than row buttons: they open other pages. Tall enough to tap on phones.
-const rowLink = `${adminStyles.backLink} inline-flex min-h-8 items-center max-table:min-h-11`;
+const rowLink = `${adminStyles.textAction} min-h-8 max-table:min-h-11`;
 
 export default function AdminSearchInsights() {
   return (
@@ -22,7 +22,7 @@ export default function AdminSearchInsights() {
         return (
           <>
             <AdminHeader title="Search insights" />
-            <p className="mb-4 text-sm text-kb-muted">Most frequent submitted searches with no results in the last 30 days. Counts are grouped by search term, and each visitor counts once per term per day.</p>
+            <p className="mb-4 max-w-3xl text-sm text-kb-muted">Most frequent submitted searches with no results in the last 30 days. Counts are grouped by search term, and each visitor counts once per term per day.</p>
             <p className="mb-4 max-w-3xl text-sm text-kb-muted">
               To make a search find something, add the term to a synonym group with words that already find guides, or
               add it to the search keywords of the guide that answers it.
