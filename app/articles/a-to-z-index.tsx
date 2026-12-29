@@ -69,7 +69,7 @@ export default function AToZIndex({ groups, filtered = false }: { groups: Letter
           <div key={group.id} className="not-first:border-t not-first:border-kb-line not-first:pt-6 max-phone:not-first:pt-5">
             <div className="mb-2 flex items-center gap-x-3">
               <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h2 id={group.id} className="text-2xl leading-tight font-extrabold tracking-[-0.035em] text-kb-heading">
+                <h2 id={group.id} className="text-2xl leading-tight font-extrabold tracking-tight text-kb-heading">
                   <LetterLabel letter={group.letter} />
                 </h2>
                 <p className="text-sm whitespace-nowrap text-kb-muted">{guideCount(group.guides.length)}</p>

@@ -164,7 +164,7 @@ describe("the search page", () => {
     expect(list.className).toContain("divide-kb-line");
     expect(within(list as HTMLElement).getByText("Use the", { exact: false }).className).toContain("max-w-[75ch]");
     // No one-off width cap on the page any more: the container's full width.
-    expect(container.innerHTML).not.toContain("max-w-[50.625rem] rounded-2xl");
+    expect(container.innerHTML).not.toContain("max-w-3xl rounded-2xl");
   });
 
   it("shows each result's topic with its icon, the title as a link with its audience label, and the matching words marked", async () => {

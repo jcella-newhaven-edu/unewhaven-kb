@@ -120,7 +120,7 @@ export default function GroupList({ groups, canDelete }: { groups: GroupRow[]; c
                 return (
                   <tr key={group.id} data-group-id={group.id} data-position={index + 1} className={adminTable.row}>
                     <th scope="row" className={adminTable.name}>
-                      <div className="grid min-w-0 gap-[0.2rem]">
+                      <div className="grid min-w-0 gap-1">
                         <Link href={editHref} className={adminStyles.rowLink} prefetch={false}>{group.title}</Link>
                         <span className={adminStyles.rowDetail}>
                           {isPage ? `Page: ${gettingStartedHref(group.slug)}` : `Link to ${externalSite(group.externalUrl!)}`}

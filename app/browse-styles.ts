@@ -13,7 +13,7 @@ export const clearButtonTouch = [
 const headingText = "text-title text-kb-heading wrap-anywhere";
 
 /** The browse pages' intro type, without the space above it. */
-const introText = "max-w-[40rem] text-lg leading-normal text-kb-muted";
+const introText = "max-w-2xl text-lg leading-normal text-kb-muted";
 
 /**
  * The selected state of every side-column choice (the Topics page's topics, Search's Refine results,
@@ -51,11 +51,11 @@ export function sidebarLink({ muted = false, inset = false, compact = false }: {
 
 export const browseStyles = {
   shell: "kb-shell flex-1 pt-[clamp(1.5rem,4vw,2.5rem)] pb-14",
-  heading: `mt-[1.55rem] ${headingText}`,
+  heading: `mt-6 ${headingText}`,
   headingText,
   intro: `mt-3 ${introText}`,
   introText,
-  status: "mt-6 max-w-[50.625rem] text-sm leading-normal text-kb-muted wrap-anywhere",
+  status: "mt-6 max-w-3xl text-sm leading-normal text-kb-muted wrap-anywhere",
   /** A choice's count at its end: "17", which screen readers hear as "17 guides". */
   sidebarCount: "ms-auto ps-2 text-xs font-normal tabular-nums text-kb-muted max-tablet:text-sm",
   /**

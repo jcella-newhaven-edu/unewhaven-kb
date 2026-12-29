@@ -68,7 +68,7 @@ async function Group({ params }: Pick<PageProps<"/getting-started/[slug]">, "par
       ))}
 
       <section aria-labelledby="getting-started-guides" className="mt-8 max-phone:mt-6">
-        <h2 id="getting-started-guides" className="text-xl leading-tight font-extrabold tracking-[-0.035em] text-kb-heading">
+        <h2 id="getting-started-guides" className="text-xl leading-tight font-extrabold tracking-tight text-kb-heading">
           Start with these guides
         </h2>
         {page.guides.length ? (

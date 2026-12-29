@@ -83,7 +83,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   if (found.allTopicsCount === 0) {
     return (
       <>
-        <ResultsHeading key={key} describedBy={describedBy} className={`mt-8 max-w-[50.625rem] rounded-sm text-2xl leading-tight font-extrabold tracking-[-0.045em] text-kb-heading wrap-anywhere kb-focus`}>
+        <ResultsHeading key={key} describedBy={describedBy} className={`mt-8 max-w-3xl rounded-sm text-2xl leading-tight font-extrabold tracking-tighter text-kb-heading wrap-anywhere kb-focus`}>
           No articles{forWhom} match “{query}”
         </ResultsHeading>
         {notice}
@@ -158,7 +158,7 @@ async function QueryBox({ searchParams }: Pick<PageProps<"/search">, "searchPara
  */
 function SearchForm({ defaultValue, audience }: { defaultValue: string; audience: AudienceFilter | null }) {
   return (
-    <SearchFormElement className="mt-5.5 flex max-w-[40rem] items-stretch gap-2.5">
+    <SearchFormElement className="mt-5.5 flex max-w-2xl items-stretch gap-2.5">
       <SearchField name="q" defaultValue={defaultValue} aria-label="Search articles" variant="secondary" className="min-w-0 flex-1">
         <SearchField.Group className="h-auto min-h-11 rounded-field bg-background shadow-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
           <SearchField.SearchIcon className="text-kb-muted" />

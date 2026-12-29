@@ -26,7 +26,7 @@ export function VersionHistory({ releases, currentVersion }: { releases: Changel
             className={`grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border bg-kb-panel p-4 wrap-anywhere sm:p-5 ${unreleased ? "border-dashed border-kb-line" : current ? "border-accent" : "border-kb-line"}`}
           >
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 id={headingId} className="m-0 text-lg font-bold tracking-[-0.02em] text-kb-heading">
+              <h2 id={headingId} className="m-0 text-lg font-bold tracking-tight text-kb-heading">
                 {unreleased ? "Not released yet" : `Version ${release.version}`}
               </h2>
               {release.date && (

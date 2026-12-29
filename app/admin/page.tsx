@@ -124,7 +124,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                             return (
                               <tr key={article.slug} className={adminTable.row}>
                                 <th scope="row" data-col="title" className={adminTable.name}>
-                                  <div className="grid gap-[0.2rem]">
+                                  <div className="grid gap-1">
                                     <Link href={href} className={adminStyles.rowLink} prefetch={false}>
                                       {article.title}
                                     </Link>

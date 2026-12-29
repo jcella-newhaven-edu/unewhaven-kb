@@ -14,7 +14,7 @@ export const articleProse = {
   paragraph: "mt-2 mb-3 max-w-xl",
   /** Both heading levels: an h2 starts a section, with a line above it; an h3 is smaller. */
   heading: [
-    "leading-tight font-bold tracking-[-0.035em] text-kb-heading",
+    "leading-tight font-bold tracking-tight text-kb-heading",
     "[&:is(h2)]:mt-6.25 [&:is(h2)]:mb-2 [&:is(h2)]:border-t [&:is(h2)]:border-kb-line [&:is(h2)]:pt-6.25 [&:is(h2)]:text-2xl",
     "[&:is(h3)]:mt-6 [&:is(h3)]:mb-2.5 [&:is(h3)]:text-xl",
   ].join(" "),

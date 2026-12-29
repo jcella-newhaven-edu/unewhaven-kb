@@ -207,7 +207,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
                   <div key={label} className="grid gap-1">
                     {/* In the rail the group's heading is a thin line, and still names its list for screen readers. */}
                     {collapsed && <span aria-hidden="true" data-menu-separator="" className="mx-3 my-1 hidden h-px bg-kb-line lg:block" />}
-                    <span id={labelId} className={`px-3 text-xs font-semibold tracking-[0.06em] text-kb-muted uppercase ${collapsed ? "lg:sr-only" : ""}`}>{label}</span>
+                    <span id={labelId} className={`px-3 text-xs font-semibold tracking-wider text-kb-muted uppercase ${collapsed ? "lg:sr-only" : ""}`}>{label}</span>
                     <ul aria-labelledby={labelId} className="grid gap-0.5">
                       {items.map(({ id, label: itemLabel, href, icon: Icon }) => (
                         <li key={id}>

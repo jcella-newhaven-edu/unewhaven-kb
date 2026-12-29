@@ -19,7 +19,7 @@ function editorHref(slug: string) {
 
 function ArticleLink({ article }: { article: ArticleFeedbackSummary }) {
   return (
-    <div className="grid gap-[0.2rem]">
+    <div className="grid gap-1">
       <Link href={editorHref(article.slug)} className={adminStyles.rowLink} prefetch={false}>
         {article.title}
       </Link>
@@ -69,7 +69,7 @@ export default function ArticleFeedbackReport({
   return (
     <section aria-labelledby="article-feedback-report" className="mt-10 grid gap-4">
       <div className="grid gap-1">
-        <h2 id="article-feedback-report" className="text-xl font-extrabold tracking-[-0.03em] text-kb-heading">Reader feedback</h2>
+        <h2 id="article-feedback-report" className="text-xl font-extrabold tracking-tight text-kb-heading">Reader feedback</h2>
         <p className="max-w-3xl text-sm text-kb-muted">
           Answers to “Was this article helpful?” in the last {FEEDBACK_REPORT_DAYS} days. Each browser can answer once per
           article per day. Reader-days are the network addresses that answered each day, added up over the period:

@@ -99,7 +99,7 @@ export default function AdminTopics({
                             className={column.className}
                           />
                         ))}
-                        <th scope="col" className={`${adminTable.column} w-[7rem] rounded-se-xl`}>Actions</th>
+                        <th scope="col" className={`${adminTable.column} w-28 rounded-se-xl`}>Actions</th>
                       </tr>
                     </thead>
                     <tbody className={adminTable.body}>
@@ -120,7 +120,7 @@ export default function AdminTopics({
                                 <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-kb-highlight text-kb-heading">
                                   <TopicIcon icon={topic.icon} drawing="mini" className="size-4.5" />
                                 </span>
-                                <div className="grid min-w-0 gap-[0.2rem]">
+                                <div className="grid min-w-0 gap-1">
                                   <Link href={editHref} className={adminStyles.rowLink} prefetch={false}>{topic.title}</Link>
                                   {topic.description && <span className={adminStyles.rowDetail}>{topic.description}</span>}
                                 </div>

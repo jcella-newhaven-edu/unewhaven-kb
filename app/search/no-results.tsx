@@ -15,8 +15,8 @@ import { SearchResultsLink } from "./search-focus";
  */
 export default function NoResults({ allAudiencesHref }: { allAudiencesHref?: string }) {
   return (
-    <div className="max-w-[50.625rem]">
-      <p className="mt-2 max-w-[40rem] text-md leading-normal text-kb-muted">
+    <div className="max-w-3xl">
+      <p className="mt-2 max-w-2xl text-md leading-normal text-kb-muted">
         Check the spelling, try fewer or more general words, or describe what you’re trying to do
         instead of pasting an error message.
       </p>

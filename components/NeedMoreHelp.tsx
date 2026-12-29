@@ -48,7 +48,7 @@ export default function NeedMoreHelp({
       <Heading id={headingId} className={endCardHeading}>
         {HELP_DESK_HEADING}
       </Heading>
-      <p className="mt-1.5 max-w-[60ch]">
+      <p className="mt-1.5 max-w-prose">
         {HELP_DESK_INTRO}
         {/* Not on paper, where there's no link to copy; the printed page ends with its address. */}
         {showCopyLink && <span className="print:hidden"> Copy the link to this page first and paste it into the ticket, so they know which page you were on.</span>}

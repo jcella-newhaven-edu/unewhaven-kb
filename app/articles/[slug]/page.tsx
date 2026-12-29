@@ -70,10 +70,10 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
       <div
         className="grid grid-cols-[var(--article-sidebar-width,0px)_minmax(0,1fr)_var(--article-outline-width,0px)] items-start print:block [grid-template-areas:'topics_article_outline'] tablet:has-[[data-article-sidebar]]:[--article-sidebar-width:13.1875rem] wide:has-[[data-article-sidebar]]:[--article-sidebar-width:15.4375rem] wide:has-[[data-article-outline]]:[--article-outline-width:12.625rem]"
       >
-        <article className="min-w-0 max-w-[49rem] pb-[2.375rem] wrap-anywhere [grid-area:article] tablet:pe-3 print:max-w-none print:p-0">
+        <article className="min-w-0 max-w-[49rem] pb-9.5 wrap-anywhere [grid-area:article] tablet:pe-3 print:max-w-none print:p-0">
           <ArticleHeader title={article.title} summary={article.summary} audience={article.audience}>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <p className="flex flex-wrap gap-[0.45rem] text-xs text-kb-muted">
+              <p className="flex flex-wrap gap-2 text-xs text-kb-muted">
                 <span>Updated <time dateTime={article.updated.toISOString()}>{updated}</time></span>
                 <span aria-hidden="true">·</span>
                 <span>{readingMinutes(article.bodyText)} min read</span>
@@ -81,7 +81,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
               <PrintButton />
             </div>
           </ArticleHeader>
-          {hasOutline && <MobileOutline headings={headings} helpTargetId={HELP_HEADING_ID} className="mt-[1.125rem] wide:hidden" />}
+          {hasOutline && <MobileOutline headings={headings} helpTargetId={HELP_HEADING_ID} className="mt-4.5 wide:hidden" />}
           <ArticleText body={content} />
           {/* After the body and before the feedback card, so the Help Desk panel stays last. */}
           {/* Related guides and feedback are for the screen; a printed guide keeps the Help Desk panel. */}

@@ -128,7 +128,7 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
             <Count n={topic.allGuides.length} className={browseStyles.sidebarCount} />
           </Link>
           {topic.subtopics.length > 0 && (openTopic === undefined || openTopic === topic.slug) && (
-            <ul role="list" aria-label={`${topic.title} subtopics`} className="ms-[1.15rem] mt-0.5 mb-1 grid gap-0.5 border-s border-kb-line ps-1.5">
+            <ul role="list" aria-label={`${topic.title} subtopics`} className="ms-4.5 mt-0.5 mb-1 grid gap-0.5 border-s border-kb-line ps-1.5">
               {topic.subtopics.map((s) => (
                 <li key={s.slug}>
                   <Link
@@ -168,7 +168,7 @@ function GroupIcon({ icon }: { icon: string }) {
 }
 
 const sectionClass = "not-first:border-t not-first:border-kb-line not-first:pt-7 max-phone:not-first:pt-6";
-const sectionHeading = "text-xl leading-tight font-extrabold tracking-[-0.035em] text-kb-heading wrap-anywhere";
+const sectionHeading = "text-xl leading-tight font-extrabold tracking-tight text-kb-heading wrap-anywhere";
 
 function TopicSection({ topic }: { topic: TopicGroup }) {
   const headingId = `guides-in-${topic.slug}`;
@@ -258,7 +258,7 @@ function ChosenTopicHeader({ topic, subtopic }: { topic: TopicGroup; subtopic?: 
   const shown = subtopic ?? topic;
   const count = subtopic ? subtopic.guides.length : topic.allGuides.length;
   return (
-    <div className="mt-[1.55rem]">
+    <div className="mt-6">
       <div className="flex items-start gap-4 max-tablet:gap-3">
         <span aria-hidden="true" className="mt-0.5 grid size-12 flex-none place-items-center rounded-xl bg-kb-highlight text-link max-tablet:mt-0 max-tablet:size-10">
           <TopicIcon icon={shown.icon} className="size-6 max-tablet:size-5" />

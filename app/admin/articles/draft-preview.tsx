@@ -24,7 +24,7 @@ export function DraftPreviewContent({ title, summary, body, audience }: PreviewA
         <MobileOutline
           headings={headings}
           onJump={(heading) => document.getElementById(heading)?.scrollIntoView({ block: "start" })}
-          className="mt-[1.125rem]"
+          className="mt-4.5"
         />
       )}
       {content.content?.length

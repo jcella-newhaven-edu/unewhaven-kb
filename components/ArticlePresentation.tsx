@@ -34,7 +34,7 @@ export function ArticleHeader({
           <AudienceChip audience={audience} size="md" />
         </p>
       )}
-      {summary && <p className="mt-3 max-w-[40rem] text-lg leading-normal text-kb-muted">{summary}</p>}
+      {summary && <p className="mt-3 max-w-2xl text-lg leading-normal text-kb-muted">{summary}</p>}
       {children}
     </header>
   );
@@ -111,11 +111,11 @@ export function MobileOutline({
 }) {
   return (
     <details className={`group rounded-lg border border-kb-line bg-kb-panel print:hidden ${className}`}>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-[0.8125rem] text-sm font-bold text-kb-heading kb-focus [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-[inherit] px-3.25 text-sm font-bold text-kb-heading kb-focus [&::-webkit-details-marker]:hidden">
         On this page
         <IconChevronDown aria-hidden="true" className="size-4 flex-none text-kb-muted group-open:rotate-180 motion-safe:transition-transform" />
       </summary>
-      <div className="px-[0.8125rem] pb-2.5">
+      <div className="px-3.25 pb-2.5">
         <OutlineLinks headings={headings} onJump={onJump} />
         {helpTargetId && <OutlineHelpLink targetId={helpTargetId} className="mt-1.5 flex border-t border-kb-line pt-2.5 pb-1" />}
       </div>

@@ -142,13 +142,13 @@ describe("a group's getting started page", () => {
     const panel = screen.getByRole("region", { name: "Contact the Help Desk" });
     for (const el of [section, panel]) expect(classes(el).some((name) => name.startsWith("max-w-"))).toBe(false);
     // The intro keeps its readable measure.
-    expect(classes(screen.getByText("A second paragraph that only the page shows."))).toContain("max-w-[40rem]");
+    expect(classes(screen.getByText("A second paragraph that only the page shows."))).toContain("max-w-2xl");
     const guides = within(section).getByRole("list");
     expect(classes(guides)).toEqual(expect.arrayContaining(["lg:grid", "lg:grid-cols-2", "lg:border-0"]));
     for (const item of within(guides).getAllByRole("listitem")) {
       expect(classes(item)).toEqual(expect.arrayContaining(["lg:rounded-2xl", "lg:border"]));
     }
-    expect(container.querySelector("[class*='max-w-[50.625rem]']")).toBeNull();
+    expect(container.querySelector("[class*='max-w-3xl']")).toBeNull();
   });
 
   it("still opens, pointing to Topics, when none of its guides are published", async () => {

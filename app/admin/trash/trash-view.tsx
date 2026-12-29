@@ -98,7 +98,7 @@ export function TrashView({ articles, now, notice, columnView = "" }: { articles
                   return (
                     <tr key={article.slug} className={adminTable.row}>
                       <th scope="row" data-col="title" className={adminTable.name}>
-                        <div className="grid gap-[0.2rem]">
+                        <div className="grid gap-1">
                           <span className="text-md font-semibold text-kb-heading">{article.title}</span>
                           <span className={adminStyles.rowDetail}>/articles/{article.slug}</span>
                           <span className={adminStyles.rowDetail}>{article.topicTitle}</span>
