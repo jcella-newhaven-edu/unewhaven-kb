@@ -5,6 +5,7 @@ import TopicIcon from "@/components/TopicIcon";
 import { listManagedTopics, type ManagedTopic } from "@/lib/admin/topics";
 import { topicUsedByTrash } from "@/lib/trash";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
+import AdminFeedback from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminEditLink } from "../row-actions";
 import { ClearNoticeQuery } from "../clear-notice-query";
@@ -79,7 +80,7 @@ export default function AdminTopics({
         return (
           <>
             <AdminHeader title="Topics" actions={<AdminCreateLink href="/admin/topics/new" label="New topic" />} />
-            {query.deleted === "1" && <p className={adminStyles.notice} role="status">Topic deleted.</p>}
+            {query.deleted === "1" && <AdminFeedback status="success" className="mb-5 max-w-3xl">Topic deleted.</AdminFeedback>}
             <ClearNoticeQuery names={["deleted"]} />
 
             <div className={adminStyles.directory}>

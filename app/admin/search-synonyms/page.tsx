@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Chip } from "@heroui/react";
 import { listSynonymGroups } from "@/lib/data/search-synonyms";
 import { SYNONYM_GROUPS_MAX } from "@/lib/search-synonyms";
+import AdminFeedback from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
 import { ClearNoticeQuery } from "../clear-notice-query";
 import { AdminEditLink } from "../row-actions";
@@ -34,7 +35,7 @@ export default function AdminSearchSynonyms({ searchParams }: { searchParams: Pr
               title="Search synonyms"
               actions={full ? undefined : <AdminCreateLink href="/admin/search-synonyms/new" label="New synonym group" />}
             />
-            {saved && <p className={adminStyles.notice} role="status">{saved}</p>}
+            {saved && <AdminFeedback status="success" className="mb-5 max-w-3xl">{saved}</AdminFeedback>}
             <ClearNoticeQuery names={["saved"]} />
             <div className="mb-4 grid max-w-3xl gap-2 text-sm text-kb-muted">
               <p>
@@ -49,9 +50,9 @@ export default function AdminSearchSynonyms({ searchParams }: { searchParams: Pr
               </p>
             </div>
             {full && (
-              <p className={adminStyles.notice} role="status">
+              <AdminFeedback status="warning" role="status" className="mb-5 max-w-3xl">
                 There are {SYNONYM_GROUPS_MAX} groups, the most allowed. Delete or merge some to add another.
-              </p>
+              </AdminFeedback>
             )}
             <div className={adminStyles.directory}>
               {groups.length ? (

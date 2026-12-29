@@ -1,7 +1,7 @@
 "use client";
 
 import { useId } from "react";
-import { Checkbox, CheckboxGroup, Description, FieldError, InputGroup, Label, TextField } from "@heroui/react";
+import { Checkbox, CheckboxGroup, Description, FieldError, InputGroup, Label, Radio, RadioGroup, TextField } from "@heroui/react";
 import type { AdminTopic, RelatedGuideOption } from "@/lib/admin/articles";
 import { articleKeywordMaxLength, articleKeywordsMax } from "@/lib/admin/validation";
 import { audienceChoices, type ArticleAudience } from "@/lib/article-audience";
@@ -11,17 +11,9 @@ import AutoGrowTextArea from "../auto-grow-text-area";
 import { adminStyles as styles } from "../admin-styles";
 import RelatedGuidesPicker from "./related-guides";
 
-/** A hint under a field in the editor's side cards. */
-export const fieldHint = "text-sm leading-normal text-kb-muted";
-/** A side card: Publication, Article settings and Review schedule. */
-export const sideCard = "grid min-w-0 rounded-card border border-kb-line bg-kb-panel p-4.5";
-// The Audience choices: 44px rows on phones and touch screens.
-const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-table:min-h-11 pointer-coarse:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
-const choiceInput = "size-4 flex-none accent-accent kb-focus";
-// Additional topics: HeroUI's checkbox, its whole row the label to tap, 44px tall on phones and
-// touch screens like Audience's rows.
+// Additional topics: HeroUI's checkbox, its whole row the label to tap.
 const topicRow = "mt-0 w-full";
-const topicLabelRow = "w-full items-center gap-2 py-1.5 text-sm font-normal leading-snug text-kb-heading wrap-anywhere max-table:min-h-11 pointer-coarse:min-h-11";
+const topicLabelRow = `w-full ${styles.choice}`;
 const maxAdditionalTopics = 99;
 
 type FieldErrors = Partial<Record<"topicSlug" | "additionalTopicSlug" | "slug" | "keywords" | "audience" | "relatedSlugs", string>>;
@@ -80,7 +72,7 @@ export default function ArticleSettings({
   const audienceId = `${id}-audience`;
 
   return (
-    <div className={`${sideCard} gap-4`}>
+    <div className={`${styles.card} gap-4`}>
       <h2 id={headingId} className={styles.sectionHeading}>Article settings</h2>
       <AdminSelect
         label="Primary topic"
@@ -109,7 +101,7 @@ export default function ArticleSettings({
           aria-describedby={errors.additionalTopicSlug ? `${extraTopicsId}-error` : undefined}
           className="grid min-w-0 gap-1.5"
         >
-          <Label className="pb-1.5 text-sm font-bold text-kb-heading">Additional topics</Label>
+          <Label className={styles.legend}>Additional topics</Label>
           <div className="grid max-h-44 divide-y divide-kb-line overflow-y-auto rounded-lg border border-kb-line bg-background px-2.5 py-1">
             {topics.map((item) => (
               <Checkbox
@@ -146,7 +138,7 @@ export default function ArticleSettings({
           <InputGroup.Prefix aria-hidden="true">/articles/</InputGroup.Prefix>
           <InputGroup.Input maxLength={96} autoCapitalize="none" autoComplete="off" spellCheck={false} />
         </InputGroup>
-        <Description className={fieldHint}>
+        <Description className={styles.hint}>
           Use lowercase letters, numbers, and hyphens.
           {live && " Publishing a new slug redirects the current public URL."}
         </Description>
@@ -164,7 +156,7 @@ export default function ArticleSettings({
       >
         <Label>Search keywords</Label>
         <AutoGrowTextArea fullWidth maxLength={2000} autoCapitalize="none" className="min-h-12" />
-        <Description className={fieldHint}>
+        <Description className={styles.hint}>
           Other words people search for that the title doesn’t use, such as a product name, separated by commas.
           Search finds the article by them. Not shown to readers. Up to {articleKeywordsMax}, each up
           to {articleKeywordMaxLength} characters ({keywordCount} of {articleKeywordsMax}).
@@ -173,30 +165,30 @@ export default function ArticleSettings({
       </TextField>
 
       {/* A label for readers, not access control, so the help text says the guide stays public. */}
-      <fieldset
-        className="grid min-w-0 gap-1"
+      <RadioGroup
+        name="audience"
+        value={audience}
+        onChange={(value) => onAudienceChange(value as ArticleAudience)}
         aria-describedby={`${audienceId}-hint${errors.audience ? ` ${audienceId}-error` : ""}`}
+        className="grid min-w-0 gap-1"
       >
-        <legend className="pb-1.5 text-sm font-bold text-kb-heading">Audience</legend>
+        <Label className={styles.legend}>Audience</Label>
         {audienceChoices.map((choice) => (
-          <label key={choice.value} className={choiceRow}>
-            <input
-              type="radio"
-              name="audience"
-              value={choice.value}
-              checked={audience === choice.value}
-              onChange={() => onAudienceChange(choice.value)}
-              className={choiceInput}
-            />
-            <span>{choice.label}</span>
-          </label>
+          <Radio key={choice.value} value={choice.value} className="mt-0">
+            <Radio.Content className={styles.choice}>
+              <Radio.Control>
+                <Radio.Indicator />
+              </Radio.Control>
+              {choice.label}
+            </Radio.Content>
+          </Radio>
         ))}
-        <p id={`${audienceId}-hint`} className={fieldHint}>
+        <p id={`${audienceId}-hint`} className={styles.hint}>
           Who the guide is written for. Students only or Faculty and staff only adds a label by its title and
           lets readers filter lists. It’s only a label: the guide stays public, and everyone can still find and read it.
         </p>
         {errors.audience && <AdminFeedback id={`${audienceId}-error`} status="danger">{errors.audience}</AdminFeedback>}
-      </fieldset>
+      </RadioGroup>
 
       <RelatedGuidesPicker
         options={relatedOptions}

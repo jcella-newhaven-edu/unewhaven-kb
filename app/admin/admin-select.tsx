@@ -3,7 +3,8 @@
 import { Description, FieldError, Label, ListBox, Select } from "@heroui/react";
 import { adminStyles } from "./admin-styles";
 
-type SelectOption = { value: string; label: string };
+/** `disabled` keeps an option in the list but stops it being chosen. */
+type SelectOption = { value: string; label: string; disabled?: boolean };
 
 function optionKey(value: string) {
   return `option:${value}`;
@@ -47,6 +48,7 @@ export default function AdminSelect({
       isRequired={isRequired}
       isDisabled={isDisabled}
       isInvalid={Boolean(error)}
+      disabledKeys={options.filter(({ disabled }) => disabled).map(({ value }) => optionKey(value))}
     >
       {/* Keep the original form value, including an empty string for the top-level topic. */}
       {name && <input type="hidden" name={name} value={selected?.value ?? ""} disabled={isDisabled} />}

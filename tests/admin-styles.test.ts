@@ -138,3 +138,23 @@ describe("colours HeroUI gets wrong for this site", () => {
     }
   });
 });
+
+describe("styles shared instead of copied", () => {
+  const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? sources(`${dir}/${entry.name}`) : /\.tsx?$/.test(entry.name) ? [`${dir}/${entry.name}`] : []);
+  const adminFiles = sources("app/admin").filter((file) => !file.endsWith("admin-styles.ts"));
+
+  it("keeps the card, hint, legend and page title in adminStyles, not copied into pages", () => {
+    for (const file of adminFiles) {
+      const source = readFileSync(file, "utf8");
+      expect(source, file).not.toContain("rounded-card border border-kb-line bg-kb-panel");
+      expect(source, file).not.toContain('"text-sm leading-normal text-kb-muted"');
+      expect(source, file).not.toContain('"pb-1.5 text-sm font-bold text-kb-heading"');
+      expect(source, file).not.toContain("browseStyles.headingText");
+      // Page notices are HeroUI alerts (AdminFeedback), not a hand-styled paragraph.
+      expect(source, file).not.toContain("adminStyles.notice");
+    }
+    expect(adminStyles).not.toHaveProperty("notice");
+  });
+});
+

@@ -265,7 +265,7 @@ export default function ImagePanel({
               if (sourceError) setError(null);
             }}
           />
-          <p id={formatsId} className="text-sm leading-normal text-kb-muted">PNG, JPEG, GIF, or WebP. Maximum {imageLimitMiB} MiB.</p>
+          <p id={formatsId} className={styles.hint}>PNG, JPEG, GIF, or WebP. Maximum {imageLimitMiB} MiB.</p>
         </>
       )}
       <label htmlFor={`${formId}-alt`} className={imageFieldLabel}>Alt text</label>

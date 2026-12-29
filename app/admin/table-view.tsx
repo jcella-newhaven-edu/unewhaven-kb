@@ -15,7 +15,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { Button, Popover } from "@heroui/react";
+import { Button, Checkbox, CheckboxGroup, Label, NumberField, Popover, ToggleButton, ToggleButtonGroup } from "@heroui/react";
 import { CheckIcon } from "@heroicons/react/16/solid";
 import { MinusIcon, PlusIcon, ViewColumnsIcon } from "@heroicons/react/20/solid";
 import {
@@ -316,9 +316,12 @@ export function HiddenSortNote({ column, label, direction }: { column: string; l
   );
 }
 
-const menuButton = "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-kb-line bg-kb-panel px-2.5 text-sm font-semibold text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-kb-panel touch:min-h-11 kb-focus";
-const sizeButton = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-kb-control-line text-kb-heading hover:bg-kb-hover aria-disabled:cursor-default aria-disabled:text-kb-muted aria-disabled:hover:bg-transparent touch:size-11 kb-focus [&_svg]:size-4";
-const groupLabel = "text-xs font-semibold tracking-[0.06em] text-kb-muted uppercase";
+const groupLabel = "text-xs font-semibold tracking-wider text-kb-muted uppercase";
+// The panel's buttons and fields: 44px tall on phones and touch screens.
+const panelButton = "touch:h-11";
+// A preset: HeroUI's toggle button. The one showing is shaded and bold, with a tick, like the
+// site's other selected items.
+const presetButton = "touch:h-11 data-[selected=true]:bg-kb-highlight data-[selected=true]:font-bold data-[selected=true]:text-kb-heading";
 
 /**
  * The Columns button and its panel: the table's preset views, a checkbox for each column that can
@@ -346,93 +349,135 @@ export function TableViewMenu() {
       <Popover.Content placement="bottom end" className="flex w-80 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-kb-line bg-background">
         <Popover.Dialog aria-label={title} className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-4 text-sm text-kb-heading scrollbar-thin">
           {!!config.presets.length && !!hideable.length && (
-            <div role="group" aria-labelledby={`${ids}-views`} className="grid gap-2">
+            <div className="grid gap-2">
               <span id={`${ids}-views`} className={groupLabel}>Views</span>
-              <div className="flex flex-wrap gap-1.5">
-                {config.presets.map(({ id, label, description }) => {
-                  const current = preset?.id === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      aria-pressed={current}
-                      onClick={() => update(applyPreset(config, state, id, available))}
-                      className={`${menuButton} aria-pressed:border-transparent aria-pressed:bg-kb-highlight aria-pressed:font-bold`}
-                    >
-                      {current && <CheckIcon aria-hidden="true" className="size-4 shrink-0" />}
-                      {label}
-                      <span className="sr-only">: {description}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {/* HeroUI's toggle buttons, one tab stop with the arrow keys between them. None is
+                  selected while the columns match no preset. */}
+              <ToggleButtonGroup
+                aria-labelledby={`${ids}-views`}
+                selectionMode="single"
+                disallowEmptySelection
+                isDetached
+                size="sm"
+                selectedKeys={preset ? [preset.id] : []}
+                onSelectionChange={(keys) => {
+                  const [id] = keys;
+                  if (id !== undefined) update(applyPreset(config, state, String(id), available));
+                }}
+                className="flex-wrap gap-1.5"
+              >
+                {config.presets.map(({ id, label, description }) => (
+                  <ToggleButton key={id} id={id} className={presetButton}>
+                    {preset?.id === id && <CheckIcon aria-hidden="true" />}
+                    {label}
+                    <span className="sr-only">: {description}</span>
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
             </div>
           )}
           {!!hideable.length && (
-            <fieldset className="grid gap-1">
-              <legend className={`${groupLabel} mb-1.5`}>Show columns</legend>
+            // HeroUI's checkboxes. The column that fills the table is always shown, so its box is
+            // ticked and can't be changed.
+            <CheckboxGroup
+              value={columns.filter((column) => column.fill || (column.hideable && !state.hidden.includes(column.id))).map(({ id }) => id)}
+              onChange={(shown) => {
+                const changed = hideable.find((column) => shown.includes(column.id) === state.hidden.includes(column.id));
+                if (changed) update(toggleColumn(config, state, changed.id));
+              }}
+              className="grid gap-0.5"
+            >
+              <Label className={`${groupLabel} mb-1.5`}>Show columns</Label>
               {columns.filter((column) => column.hideable || column.fill).map((column) => (
-                <label key={column.id} className={`flex min-h-8 items-center gap-2.5 rounded-md px-1 touch:min-h-11 ${column.fill ? "text-kb-muted" : "cursor-pointer hover:bg-kb-hover"}`}>
-                  <input
-                    type="checkbox"
-                    checked={!state.hidden.includes(column.id)}
-                    disabled={!column.hideable}
-                    onChange={() => update(toggleColumn(config, state, column.id))}
-                    className="size-4 shrink-0 accent-accent kb-focus"
-                  />
-                  <span>
+                <Checkbox key={column.id} value={column.id} isDisabled={!column.hideable} className="mt-0 w-full">
+                  <Checkbox.Content className="min-h-8 w-full items-center gap-2.5 rounded-md px-1 text-sm text-kb-heading hover:bg-kb-hover touch:min-h-11">
+                    <Checkbox.Control>
+                      <Checkbox.Indicator />
+                    </Checkbox.Control>
                     {column.label}
-                    {column.fill && <span className="text-xs"> (always shown)</span>}
-                  </span>
-                </label>
+                    {column.fill && <span className="text-xs text-kb-muted"> (always shown)</span>}
+                  </Checkbox.Content>
+                </Checkbox>
               ))}
-            </fieldset>
+            </CheckboxGroup>
           )}
           {!!resizable.length && (
-            <div role="group" aria-labelledby={`${ids}-widths`} className="grid gap-1.5">
+            <div role="group" aria-labelledby={`${ids}-widths`} aria-describedby={`${ids}-widths-hint`} className="grid gap-1.5">
               <span id={`${ids}-widths`} className={groupLabel}>Column widths</span>
-              <p className="text-sm text-kb-muted">
-                Or drag the left edge of a column heading. {columns.find((column) => column.fill)?.label} takes the space that’s left.
+              <p id={`${ids}-widths-hint`} className="text-sm text-kb-muted">
+                In pixels, {BUTTON_RESIZE_STEP} at a time. Or drag the left edge of a column heading. {columns.find((column) => column.fill)?.label} takes the space that’s left.
               </p>
-              <ul className="grid gap-1">
-                {resizable.map((column) => {
-                  const width = columnWidth(column, state);
-                  return (
-                    <li key={column.id} className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 wrap-anywhere">{column.label}</span>
-                      <span className="w-14 text-end text-sm text-kb-muted tabular-nums">{width} px</span>
-                      <button
-                        type="button"
-                        aria-label={`Narrower ${column.label} column`}
-                        aria-disabled={width <= column.min! || undefined}
-                        onClick={() => update(setColumnWidth(config, state, column.id, width - BUTTON_RESIZE_STEP))}
-                        className={sizeButton}
-                      >
-                        <MinusIcon aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Wider ${column.label} column`}
-                        aria-disabled={width >= column.max! || undefined}
-                        onClick={() => update(setColumnWidth(config, state, column.id, width + BUTTON_RESIZE_STEP))}
-                        className={sizeButton}
-                      >
-                        <PlusIcon aria-hidden="true" />
-                      </button>
-                    </li>
-                  );
-                })}
+              <ul className="grid gap-1.5">
+                {resizable.map((column) => (
+                  <li key={column.id} className="flex items-center gap-1.5">
+                    {/* HeroUI's number field, to type a width (the arrow keys move it a pixel), and
+                        Narrower and Wider beside it, a step at a time. Its own step buttons would
+                        snap the width to the step, so a dragged width would show wrong. The buttons
+                        stay focusable at a limit, marked unavailable, so focus doesn't drop out. */}
+                    <NumberField
+                      value={columnWidth(column, state)}
+                      minValue={column.min}
+                      maxValue={column.max}
+                      onChange={(width) => {
+                        if (width !== undefined && !Number.isNaN(width)) update(setColumnWidth(config, state, column.id, width));
+                      }}
+                      variant="secondary"
+                      className="flex min-w-0 flex-1 flex-row items-center gap-2"
+                    >
+                      <Label className="min-w-0 flex-1 text-sm font-normal text-kb-heading wrap-anywhere">
+                        {column.label} <span className="sr-only">column width</span>
+                      </Label>
+                      <NumberField.Group className="w-16 flex-none touch:h-11">
+                        <NumberField.Input className="min-w-0 px-2 text-center tabular-nums touch:h-11" />
+                      </NumberField.Group>
+                    </NumberField>
+                    {([["Narrower", -1, MinusIcon, column.min!], ["Wider", 1, PlusIcon, column.max!]] as const).map(([name, sign, Icon, limit]) => {
+                      const width = columnWidth(column, state);
+                      const atLimit = sign < 0 ? width <= limit : width >= limit;
+                      return (
+                        <Button
+                          key={name}
+                          variant="outline"
+                          size="sm"
+                          isIconOnly
+                          aria-label={`${name} ${column.label} column`}
+                          aria-disabled={atLimit || undefined}
+                          onPress={() => {
+                            if (!atLimit) update(setColumnWidth(config, state, column.id, width + sign * BUTTON_RESIZE_STEP));
+                          }}
+                          className={`${adminStyles.rowAction} ${adminStyles.rowActionIcon}`}
+                        >
+                          <Icon aria-hidden="true" />
+                        </Button>
+                      );
+                    })}
+                  </li>
+                ))}
               </ul>
             </div>
           )}
+          {/* Unavailable while there's nothing to reset, but still focusable, so focus doesn't
+              drop out of the panel after pressing one. */}
           <div className="flex flex-wrap gap-2 border-t border-kb-line pt-3">
-            <button type="button" aria-disabled={!Object.keys(state.widths).length || undefined} onClick={() => update(resetWidths(config, state))} className={menuButton}>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-disabled={!Object.keys(state.widths).length || undefined}
+              onPress={() => update(resetWidths(config, state))}
+              className={panelButton}
+            >
               Reset column widths
-            </button>
+            </Button>
             {!!hideable.length && (
-              <button type="button" aria-disabled={isDefault || undefined} onClick={() => update(resetView(config, state, available))} className={menuButton}>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-disabled={isDefault || undefined}
+                onPress={() => update(resetView(config, state, available))}
+                className={panelButton}
+              >
                 Reset to default
-              </button>
+              </Button>
             )}
           </div>
         </Popover.Dialog>

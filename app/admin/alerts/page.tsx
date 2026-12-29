@@ -11,6 +11,7 @@ import {
   type AlertSeverity,
   type AlertStatus,
 } from "@/lib/site-alerts";
+import AdminFeedback from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import { AdminEditLink } from "../row-actions";
@@ -101,16 +102,16 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
               title="Service alerts"
               actions={<AdminCreateLink href="/admin/alerts/new" label="New alert" />}
             />
-            {saved && <p className={adminStyles.notice} role="status">{saved}</p>}
+            {saved && <AdminFeedback status="success" className="mb-5 max-w-3xl">{saved}</AdminFeedback>}
             <ClearNoticeQuery names={["saved"]} />
             <p className="mb-4 max-w-3xl text-sm text-kb-muted">
               Alerts show in a banner at the top of every page, including these admin pages, from their start time until
               their end time. At most {ALERT_MAX_SHOWN} show at once, outages first. Only administrators can post them.
             </p>
             {active.length > ALERT_MAX_SHOWN && (
-              <p className={adminStyles.notice} role="status">
+              <AdminFeedback status="warning" role="status" className="mb-5 max-w-3xl">
                 {active.length} alerts are active, but only {ALERT_MAX_SHOWN} show. End the ones that are no longer needed.
-              </p>
+              </AdminFeedback>
             )}
             <div className="grid gap-6">
               {groups.map(({ status, title, empty }) => {

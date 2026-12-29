@@ -7,13 +7,10 @@ import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { AdminMenu } from "./admin-menu";
 import { readAdminMenuCollapsed } from "./admin-menu-server";
 import { navItems, type AdminSection, type EditableSection } from "./admin-nav";
-import { browseStyles } from "../browse-styles";
 import { adminStyles } from "./admin-styles";
 import { AdminVersion } from "./version";
 
 type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
-
-const heading = `m-0 ${browseStyles.headingText}`;
 
 /**
  * An admin page's frame. data-admin-page widens the site's frame from 64rem (globals.css), for the
@@ -83,8 +80,8 @@ function AdminSignIn({
   // Centered on the page: a sign-in screen has one thing to do, and a narrow card on the left
   // of a wide page read as unfinished. The text stays left-aligned, which reads better.
   return (
-    <section className="mx-auto mt-[clamp(0rem,6vh,3rem)] grid w-full max-w-[34rem] justify-items-start gap-4 rounded-card border border-kb-line bg-kb-panel p-[clamp(1.25rem,4vw,2rem)] text-kb-muted">
-      <h1 className={heading}>{title}</h1>
+    <section className={`mx-auto sm:mt-12 ${adminStyles.messageCard}`}>
+      <h1 className={adminStyles.pageTitle}>{title}</h1>
       <p>{message}</p>
       {canSignIn && <a href="/api/admin/auth/login" className={adminStyles.primaryLink}>Sign in with Microsoft</a>}
     </section>
@@ -128,9 +125,9 @@ export function AdminHeader({
 }) {
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
-      <div className="grid min-w-0 gap-[0.7rem]">
+      <div className="grid min-w-0 gap-3">
         {children}
-        <h1 className={heading}>{title}</h1>
+        <h1 className={adminStyles.pageTitle}>{title}</h1>
       </div>
       {actions}
     </header>

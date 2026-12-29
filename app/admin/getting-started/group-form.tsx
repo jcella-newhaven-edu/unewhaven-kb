@@ -2,7 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 import Link from "next/link";
-import { Alert, Button, Description, FieldError, Form, Input, InputGroup, Label, TextArea, TextField } from "@heroui/react";
+import { Alert, Button, Checkbox, Description, FieldError, Form, Input, InputGroup, Label, Radio, RadioGroup, TextArea, TextField } from "@heroui/react";
 import type { RelatedGuideOption } from "@/lib/admin/articles";
 import { createGettingStartedGroup, updateGettingStartedGroup } from "@/lib/admin/getting-started-actions";
 import { slugFromTitle } from "@/lib/admin/slug";
@@ -56,11 +56,11 @@ const kinds: { value: GettingStartedKind; label: string; description: string }[]
   },
 ];
 
-// Native controls, like the editor's topic checkboxes, with rows 44px tall on phones.
-// The hint sits under the label, not in it, so each control's name is just its label.
-const choiceRow = "flex cursor-pointer items-center gap-2.5 justify-self-start rounded-lg py-1 text-sm text-kb-heading max-table:min-h-11 has-[:disabled]:cursor-default has-[:disabled]:text-kb-muted";
-const choiceInput = "size-4 flex-none accent-accent kb-focus";
-const choiceHint = "ps-6.5 text-sm leading-normal text-kb-muted";
+// HeroUI's radios and checkbox, like the editor's Audience and Additional topics. The hint sits
+// under the label (HeroUI's Description, read with it), not in it, so each control's name is just
+// its label; it's indented to line up with the label.
+const choiceLabel = `${styles.choice} font-semibold`;
+const choiceHint = `ps-7 ${styles.hint}`;
 
 /**
  * Adds or edits a getting started group. `initialTitle` starts a new group's title, from the list
@@ -159,27 +159,27 @@ export default function GroupForm({
           </TextField>
         )}
 
-        <fieldset className="grid min-w-0 gap-1" aria-describedby={errors.kind ? `${id}-kind-error` : undefined}>
-          <legend className="pb-1.5 text-sm font-bold text-kb-heading">Type</legend>
+        <RadioGroup
+          name="kind"
+          value={kind}
+          onChange={(value) => setKind(value as GettingStartedKind)}
+          aria-describedby={errors.kind ? `${id}-kind-error` : undefined}
+          className="grid min-w-0 gap-1"
+        >
+          <Label className={styles.legend}>Type</Label>
           {kinds.map((option) => (
-            <div key={option.value} className="grid">
-              <label className={choiceRow}>
-                <input
-                  type="radio"
-                  name="kind"
-                  value={option.value}
-                  checked={kind === option.value}
-                  onChange={() => setKind(option.value)}
-                  aria-describedby={`${id}-kind-${option.value}`}
-                  className={choiceInput}
-                />
-                <span className="font-semibold">{option.label}</span>
-              </label>
-              <p id={`${id}-kind-${option.value}`} className={choiceHint}>{option.description}</p>
-            </div>
+            <Radio key={option.value} value={option.value} className="mt-0">
+              <Radio.Content className={choiceLabel}>
+                <Radio.Control>
+                  <Radio.Indicator />
+                </Radio.Control>
+                {option.label}
+              </Radio.Content>
+              <Description className={choiceHint}>{option.description}</Description>
+            </Radio>
           ))}
           {errors.kind && <AdminFeedback id={`${id}-kind-error`} status="danger">{errors.kind}</AdminFeedback>}
-        </fieldset>
+        </RadioGroup>
 
         <TextField className={styles.field} name="intro" value={intro} onChange={setIntro} isInvalid={!!errors.intro}>
           <Label>Intro</Label>
@@ -221,23 +221,18 @@ export default function GroupForm({
           />
         )}
 
-        <div className="grid">
-          <label className={choiceRow}>
-            <input
-              type="checkbox"
-              name="published"
-              checked={published}
-              onChange={(event) => setPublished(event.target.checked)}
-              aria-describedby={`${id}-published-hint`}
-              className={choiceInput}
-            />
-            <span className="font-semibold">Published</span>
-          </label>
-          <p id={`${id}-published-hint`} className={choiceHint}>
+        <Checkbox name="published" value="on" isSelected={published} onChange={setPublished} className="mt-0">
+          <Checkbox.Content className={choiceLabel}>
+            <Checkbox.Control>
+              <Checkbox.Indicator />
+            </Checkbox.Control>
+            Published
+          </Checkbox.Content>
+          <Description className={choiceHint}>
             Shown on the public Getting started page.
             {kind === "page" && " A page needs at least one guide, and is hidden while none of its guides are published."}
-          </p>
-        </div>
+          </Description>
+        </Checkbox>
       </fieldset>
 
       <div className={styles.formActions}>

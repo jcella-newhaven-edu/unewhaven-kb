@@ -1,6 +1,21 @@
 import { linkButton } from "@/components/button-styles";
+import { browseStyles } from "../browse-styles";
 
 export const adminStyles = {
+  // An admin page's title (AdminHeader, the sign-in card and the admin error page).
+  pageTitle: `m-0 ${browseStyles.headingText}`,
+  // The card that stands in for a page: the sign-in card and the admin error page.
+  messageCard: "grid w-full max-w-xl justify-items-start gap-4 rounded-card border border-kb-line bg-kb-panel p-5 text-kb-muted sm:p-8",
+  // A card beside or in a form: the editor's Publication, Article settings and Review schedule
+  // cards and a review request.
+  card: "grid min-w-0 rounded-card border border-kb-line bg-kb-panel p-4.5",
+  // A hint under a field or a group of choices, and a group's legend over its choices (Audience,
+  // Type, Additional topics, a guide picker).
+  hint: "text-sm leading-normal text-kb-muted",
+  legend: "pb-1.5 text-sm font-bold text-kb-heading",
+  // A HeroUI Radio's or Checkbox's row (its .Content, the part to tap): 44px tall below the table
+  // layout and on touch screens. Radio and Checkbox get mt-0 to drop HeroUI's gap between rows.
+  choice: "items-center gap-2.5 py-1 text-sm font-normal leading-snug text-kb-heading wrap-anywhere max-table:min-h-11 touch:min-h-11",
   // A link that does a page's main thing (New article, Sign in with Microsoft): HeroUI's primary
   // pill button, the same as Save and Publish, 44px tall on phones and touch screens.
   primaryLink: linkButton({ variant: "primary" }),
@@ -17,7 +32,6 @@ export const adminStyles = {
   dialogHeading: "text-lg font-bold tracking-tight text-kb-heading",
   tableHeading: "border-b border-kb-line px-4 py-3 text-md font-semibold text-kb-heading",
   emptyResults: "grid gap-2 px-4 py-6 text-kb-muted",
-  notice: "mb-5 max-w-3xl rounded-lg border border-kb-line bg-kb-highlight px-3.5 py-3 text-sm font-semibold text-kb-heading",
   directory: "rounded-xl border border-kb-line bg-background",
   rowDetail: "mt-0.5 block text-sm font-normal text-kb-muted",
   // A row's title link. On phones and touch screens its padding makes it 44px tall to tap, and the
@@ -46,9 +60,10 @@ export const adminStyles = {
   slug: "grid min-w-0 gap-1.5 text-kb-heading [&_span]:text-sm [&_span]:font-semibold [&_a]:wrap-anywhere [&_a]:text-sm [&_a]:font-semibold [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-focus",
   fieldPair: "grid grid-cols-1 gap-4 sm:grid-cols-2",
   // A native file picker (Import file, an image upload) in a field's box, its Choose file button
-  // drawn like HeroUI's small outline pill. The whole box opens the picker; it's 40px tall, 44px
-  // on phones and touch screens. Native, so it keeps its label, drag and drop and the file name.
-  fileInput: "min-w-0 w-full max-w-full rounded-field border border-field-border bg-field p-1 text-sm text-kb-heading file:me-3 file:h-8 file:cursor-pointer file:rounded-full file:border file:border-solid file:border-kb-control-line file:bg-transparent file:px-3 file:font-medium file:text-kb-heading hover:file:bg-kb-hover touch:file:h-9 kb-focus",
+  // drawn like HeroUI's small outline pill. The whole box opens the picker; it's 40px tall like
+  // the other fields, 44px on phones and touch screens. Native, so it keeps its label, drag and
+  // drop and the chosen file's name.
+  fileInput: "min-w-0 w-full max-w-full rounded-field border border-field-border bg-field p-1 text-sm text-kb-heading file:me-3 file:h-7.5 file:cursor-pointer file:rounded-full file:border file:border-solid file:border-kb-control-line file:bg-transparent file:px-3 file:font-medium file:text-kb-heading hover:file:bg-kb-hover touch:file:h-8.5 kb-focus",
   error: "text-sm text-danger",
   // overflow-clip rounds the corners without becoming a scroll container, so the toolbar can stick.
   // Unlike overflow-hidden it doesn't let the grid shrink the box, hence min-w-0.

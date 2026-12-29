@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button } from "@heroui/react";
+import { Button, Input } from "@heroui/react";
 import { roleLabel } from "@/lib/admin/roles";
 import type { ActivityEvent, ActivityPerson } from "@/lib/data/audit-log";
 import {
@@ -10,6 +10,7 @@ import {
   describeAuditEvent,
   type ActivityFilters,
 } from "@/lib/audit-events";
+import AdminFeedback from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
 import SiteTime from "../site-time";
 
@@ -22,7 +23,6 @@ const entityNames: Record<string, string> = {
   getting_started: "getting started group",
 };
 
-const input = "min-h-10 min-w-0 w-full rounded-field border border-field-border bg-field px-3 py-2 text-sm text-kb-heading touch:min-h-11 kb-focus";
 // Open article, Only this article and the rest: links standing on their own under an event, 44px
 // tall on phones and touch screens.
 const eventLink = "inline-flex items-center font-semibold text-link underline underline-offset-4 touch:min-h-11 kb-focus";
@@ -46,6 +46,9 @@ function Actor({ event }: { event: ActivityEvent }) {
   );
 }
 
+// A plain GET form that works before scripts load, or without them: the text and date boxes are
+// HeroUI's Input (a native input underneath), and Person and Action stay native selects, styled
+// like the admin's other fields (adminStyles.field), since HeroUI's Select needs scripts to open.
 function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; people: ActivityPerson[] }) {
   const actorIsKnown = filters.actor === null || filters.actor === "system" || people.some(({ id }) => id === filters.actor);
   return (
@@ -69,15 +72,15 @@ function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; peo
         </div>
         <div className={adminStyles.field}>
           <label htmlFor="activity-article">Article URL slug</label>
-          <input id="activity-article" name="article" type="text" className={input} defaultValue={filters.article ?? filters.invalidArticle ?? ""} maxLength={200} autoComplete="off" spellCheck={false} />
+          <Input id="activity-article" name="article" type="text" fullWidth defaultValue={filters.article ?? filters.invalidArticle ?? ""} maxLength={200} autoComplete="off" spellCheck={false} />
         </div>
         <div className={adminStyles.field}>
           <label htmlFor="activity-from">From</label>
-          <input id="activity-from" name="from" type="date" className={input} defaultValue={filters.from ?? ""} />
+          <Input id="activity-from" name="from" type="date" fullWidth defaultValue={filters.from ?? ""} />
         </div>
         <div className={adminStyles.field}>
           <label htmlFor="activity-to">To</label>
-          <input id="activity-to" name="to" type="date" className={input} defaultValue={filters.to ?? ""} />
+          <Input id="activity-to" name="to" type="date" fullWidth defaultValue={filters.to ?? ""} />
         </div>
       </div>
       {filters.topic && <input type="hidden" name="topic" value={filters.topic} />}
@@ -150,14 +153,14 @@ export function ActivityView({
         only administrators can see it. Views, searches and failed attempts are not recorded.
       </p>
       {scope && (
-        <p className={adminStyles.notice} role="status">
-          Showing activity for {scope}. <Link href={activityHref({ ...filters, topic: null, alert: null, page: 1 })} className="text-link underline underline-offset-4" prefetch={false}>Show all activity</Link>
-        </p>
+        <AdminFeedback status="accent" className="mb-5 max-w-3xl">
+          Showing activity for {scope}. <Link href={activityHref({ ...filters, topic: null, alert: null, page: 1 })} className={adminStyles.backLink} prefetch={false}>Show all activity</Link>
+        </AdminFeedback>
       )}
       {filters.invalidArticle !== null && (
-        <p className={adminStyles.notice} role="status">
+        <AdminFeedback status="warning" role="status" className="mb-5 max-w-3xl">
           That article URL slug isn’t valid, so showing all activity.
-        </p>
+        </AdminFeedback>
       )}
       <div className={adminStyles.directory}>
         <ActivityFilterForm filters={filters} people={people} />

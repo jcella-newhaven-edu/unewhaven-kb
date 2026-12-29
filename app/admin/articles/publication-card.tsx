@@ -6,7 +6,6 @@ import Link from "next/link";
 import SiteTime from "../site-time";
 import AdminFeedback from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
-import { fieldHint, sideCard } from "./article-settings";
 
 /**
  * The buttons in the Publication card, full-width HeroUI buttons in a column up to 24rem wide: the
@@ -60,7 +59,7 @@ export default function PublicationCard({
   more?: ReactNode;
 }) {
   return (
-    <section className={`${sideCard} gap-3`} aria-labelledby={headingId}>
+    <section className={`${styles.card} gap-3`} aria-labelledby={headingId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={headingId} className={styles.sectionHeading}>Publication</h2>
         <Chip size="sm" variant="soft" color={live ? "success" : "default"}>
@@ -77,11 +76,11 @@ export default function PublicationCard({
       {workingDraftSaved ? (
         <div className="grid min-w-0 gap-0.5 text-sm">
           <span className="font-semibold text-kb-heading">Editing the working draft</span>
-          <span className={fieldHint}>Saved <SiteTime date={workingDraftSaved} /></span>
+          <span className={styles.hint}>Saved <SiteTime date={workingDraftSaved} /></span>
         </div>
-      ) : live && <p className={fieldHint}>Save a working draft to keep your edits private.</p>}
+      ) : live && <p className={styles.hint}>Save a working draft to keep your edits private.</p>}
       {!publisher && (
-        <p className={fieldHint}>
+        <p className={styles.hint}>
           Student workers can’t publish. Submit your changes for review, and an editor or administrator publishes them.
         </p>
       )}

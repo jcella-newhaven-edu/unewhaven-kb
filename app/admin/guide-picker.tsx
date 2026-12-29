@@ -146,8 +146,8 @@ export default function GuidePicker({
 
   return (
     <fieldset className="grid min-w-0 gap-2" aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`} disabled={disabled}>
-      <legend className="pb-1.5 text-sm font-bold text-kb-heading">{text.legend}</legend>
-      <p id={`${id}-hint`} className="text-sm leading-normal text-kb-muted">{text.hint(value.length, max)}</p>
+      <legend className={styles.legend}>{text.legend}</legend>
+      <p id={`${id}-hint`} className={styles.hint}>{text.hint(value.length, max)}</p>
       <input type="hidden" name={text.fieldName} value={JSON.stringify(value)} />
 
       {value.length > 0 && (
@@ -218,7 +218,7 @@ export default function GuidePicker({
       )}
 
       {full ? (
-        <p className="text-sm leading-normal text-kb-muted">Remove a guide to choose another.</p>
+        <p className={styles.hint}>Remove a guide to choose another.</p>
       ) : (
         <ComboBox
           key={searchKey}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { listSynonymGroups } from "@/lib/data/search-synonyms";
 import { linkedSynonymTerm, SYNONYM_TERM_MAX_LENGTH, SYNONYM_TERMS_MAX } from "@/lib/search-synonyms";
+import AdminFeedback from "../../admin-feedback";
 import { adminStyles } from "../../admin-styles";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import SynonymForm from "../synonym-form";
@@ -34,18 +35,18 @@ export default function NewSynonymGroup({ searchParams }: { searchParams: Promis
               <AdminBackLink section="search-synonyms" />
             </AdminHeader>
             {unusable && (
-              <p className={adminStyles.notice} role="status">
+              <AdminFeedback status="warning" role="status" className="mb-5 max-w-3xl">
                 That search can’t be used as a synonym term. Terms are up to {SYNONYM_TERM_MAX_LENGTH} characters and need a
                 letter or number. Enter the terms below instead.
-              </p>
+              </AdminFeedback>
             )}
             {containing && (
-              <p className={adminStyles.notice} role="status">
+              <AdminFeedback status="accent" className="mb-5 max-w-3xl">
                 “{term}” is already in the group {containing.terms.join(", ")}.{" "}
                 <Link href={`/admin/search-synonyms/${containing.id}`} className={adminStyles.backLink} prefetch={false}>
                   Edit that group
                 </Link>
-              </p>
+              </AdminFeedback>
             )}
             {term && <p className="mb-4 max-w-3xl text-sm text-kb-muted">Add the words that mean the same as “{term}” after it.</p>}
             <SynonymForm initialText={term ? `${term}, ` : ""} />

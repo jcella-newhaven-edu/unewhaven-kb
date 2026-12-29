@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@heroui/react";
-import { browseStyles } from "../browse-styles";
 import { adminStyles } from "./admin-styles";
 
 // Keeps the site chrome when an admin page fails to render, and offers a retry.
@@ -20,15 +19,15 @@ export default function AdminError({ error, retry }: { error: unknown; retry: ()
       <title>Something went wrong | IT Knowledge Base</title>
       <section
         role="alert"
-        className="grid max-w-[34rem] justify-items-start gap-4 rounded-card border border-kb-line bg-kb-panel p-[clamp(1.25rem,4vw,2rem)] text-kb-muted"
+        className={adminStyles.messageCard}
       >
-        <h1 className={`m-0 ${browseStyles.headingText}`}>
+        <h1 className={adminStyles.pageTitle}>
           Something went wrong
         </h1>
         <p>This administration page couldn’t be loaded. Try again, or go back to the article list.</p>
         {digest && <p className="text-sm">Reference: {digest}</p>}
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="button" onPress={() => retry()}>Try again</Button>
+          <Button type="button" onPress={() => retry()} className="touch:h-11">Try again</Button>
           <Link href="/admin" className={adminStyles.textAction}>Back to articles</Link>
         </div>
       </section>

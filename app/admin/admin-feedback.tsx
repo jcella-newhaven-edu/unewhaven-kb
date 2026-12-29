@@ -44,22 +44,30 @@ export function SignInAgain({ state, retry = "save again", keepsChanges = true }
   );
 }
 
+/**
+ * A message in a form or at the top of an admin page: HeroUI's Alert on the site's panel. Success
+ * and accent (information, such as "Showing activity for one topic") are polite status messages;
+ * danger and warning interrupt, unless `role="status"` says a warning is only part of the page, such
+ * as a list that's full.
+ */
 export default function AdminFeedback({
   status,
   children,
   className = "",
   id,
+  role,
 }: {
-  status: "danger" | "success" | "warning";
+  status: "danger" | "success" | "warning" | "accent";
   children: ReactNode;
   className?: string;
   id?: string;
+  role?: "alert" | "status";
 }) {
   return (
     <Alert
       id={id}
       status={status}
-      role={status === "danger" || status === "warning" ? "alert" : "status"}
+      role={role ?? (status === "danger" || status === "warning" ? "alert" : "status")}
       className={`min-w-0 items-start gap-2 rounded-xl border border-kb-line bg-kb-panel px-3 py-2.5 shadow-none ${className}`}
     >
       <Alert.Indicator aria-hidden="true" className="shrink-0" />

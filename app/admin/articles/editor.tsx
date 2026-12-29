@@ -23,7 +23,7 @@ import { LastReviewedDetail } from "../last-reviewed";
 import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import AutoGrowTextArea, { toSingleLine } from "../auto-grow-text-area";
-import ArticleSettings, { fieldHint, sideCard } from "./article-settings";
+import ArticleSettings from "./article-settings";
 import { adminStyles as styles } from "../admin-styles";
 import DiscardDraft from "./discard-draft";
 import DraftPreview from "./draft-preview";
@@ -561,7 +561,7 @@ export default function AdminArticleForm({
             errors={errors}
             saving={saving}
           />
-          <section className={`${sideCard} gap-3`} aria-labelledby={reviewId}>
+          <section className={`${styles.card} gap-3`} aria-labelledby={reviewId}>
             <h2 id={reviewId} className={styles.sectionHeading}>Review schedule</h2>
             {publisher ? (
               <>
@@ -666,7 +666,7 @@ function ReadOnlyReviewSchedule({ owner, dueOn, lastReview }: {
         </div>
         {lastReview && <LastReviewedDetail {...lastReview} />}
       </dl>
-      <p className={fieldHint}>Only editors and administrators can change the review schedule.</p>
+      <p className={styles.hint}>Only editors and administrators can change the review schedule.</p>
     </>
   );
 }
@@ -704,7 +704,7 @@ function BodyField({
   return (
     <div className={styles.field}>
       <span id={labelId}>Article body</span>
-      <p id={helpId} className={fieldHint}>
+      <p id={helpId} className={styles.hint}>
         Use headings for sections and lists for steps. Paste or drop a screenshot to add it with alt text.
       </p>
       {templates}
@@ -764,7 +764,7 @@ function TemplatePicker({ current, replaceable, disabled, onChoose }: {
           );
         })}
       </div>
-      <p id={`${id}-hint`} className={fieldHint}>
+      <p id={`${id}-hint`} className={styles.hint}>
         {replaceable
           ? "A template adds headings and placeholder text to the body for you to replace."
           : "To choose a template, clear the article body first. Templates replace the whole body."}

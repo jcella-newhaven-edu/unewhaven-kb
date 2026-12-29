@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { listManagedGettingStartedGroups } from "@/lib/admin/getting-started";
 import { canPublish } from "@/lib/admin/roles";
 import { GETTING_STARTED_GROUPS_MAX, gettingStartedHref } from "@/lib/getting-started";
+import AdminFeedback from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 import { ClearNoticeQuery } from "../clear-notice-query";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
@@ -36,7 +37,7 @@ export default function AdminGettingStarted({ searchParams }: { searchParams: Pr
               title="Getting started"
               actions={full ? undefined : <AdminCreateLink href="/admin/getting-started/new" label="New group" />}
             />
-            {saved && <p className={adminStyles.notice} role="status">{saved}</p>}
+            {saved && <AdminFeedback status="success" className="mb-5 max-w-3xl">{saved}</AdminFeedback>}
             <ClearNoticeQuery names={["saved"]} />
             <div className="mb-4 grid max-w-3xl gap-2 text-sm text-kb-muted">
               <p>
@@ -64,9 +65,9 @@ export default function AdminGettingStarted({ searchParams }: { searchParams: Pr
               </div>
             )}
             {full && (
-              <p className={adminStyles.notice} role="status">
+              <AdminFeedback status="warning" role="status" className="mb-5 max-w-3xl">
                 There are {GETTING_STARTED_GROUPS_MAX} groups, the most allowed. Delete one to add another.
-              </p>
+              </AdminFeedback>
             )}
             <GroupList
               groups={groups.map(({ id, slug, title, externalUrl, published, guideSlugs, publishedGuideCount }) => (

@@ -391,8 +391,8 @@
   color: var(--button-fg);
 }
 
-/* Informational chips: Awaiting review, an administrator's role, This build and an info alert's
-   severity. HeroUI's soft accent chip is the accent colour, which in dark mode is UNH gold and reads
+/* Informational chips and notices: Awaiting review, an administrator's role, This build, an info
+   alert's severity and the admin's information notices (AdminFeedback status="accent"). HeroUI's soft accent chip is the accent colour, which in dark mode is UNH gold and reads
    like the amber warning chips beside it (Review overdue). Blue in dark mode too: the link colour
    lightened a little, on a tint of it, at least 5:1 on the page, a panel and a hovered row. Same
    layer as HeroUI's rule; the .dark ancestor makes it win. */
@@ -400,6 +400,10 @@
   .dark .chip--accent.chip--soft {
     --chip-bg: color-mix(in oklab, var(--link) 16%, transparent);
     --chip-fg: color-mix(in oklab, var(--link) 75%, var(--foreground));
+  }
+  .dark .alert--accent .alert__indicator,
+  .dark .alert--accent .alert__title {
+    color: color-mix(in oklab, var(--link) 75%, var(--foreground));
   }
 }
 

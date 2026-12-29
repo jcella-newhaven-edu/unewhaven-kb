@@ -182,21 +182,23 @@ describe("the Columns menu", () => {
     const user = userEvent.setup();
     const { container } = render(<ArticlesTable />);
     const panel = await openMenu(user);
-    const preset = (name: string) => within(panel).getByRole("button", { name: new RegExp(`^${name}:`) });
-    expect(preset("Default").getAttribute("aria-pressed")).toBe("true");
+    // HeroUI's toggle buttons, as a group with one choice.
+    expect(within(panel).getByRole("radiogroup", { name: "Views" })).toBeTruthy();
+    const preset = (name: string) => within(panel).getByRole("radio", { name: new RegExp(`^${name}:`) });
+    expect(preset("Default").getAttribute("aria-checked")).toBe("true");
     // The description is part of the name, and only once: not repeated as a tooltip.
     expect(preset("Upkeep").textContent).toBe("Upkeep: Status, reviews and views");
     expect(preset("Upkeep").hasAttribute("title")).toBe(false);
-    expect(preset("Upkeep").getAttribute("aria-pressed")).toBe("false");
+    expect(preset("Upkeep").getAttribute("aria-checked")).toBe("false");
 
     await user.click(preset("Upkeep"));
-    expect(preset("Upkeep").getAttribute("aria-pressed")).toBe("true");
-    expect(preset("Default").getAttribute("aria-pressed")).toBe("false");
+    expect(preset("Upkeep").getAttribute("aria-checked")).toBe("true");
+    expect(preset("Default").getAttribute("aria-checked")).toBe("false");
     for (const id of ["author", "published", "updated"]) expect(css(container)).toContain(`[data-col="${id}"]{display:none}`);
     expect(cookie()).toBe("v1.h-author-published-updated");
 
     await user.click(within(panel).getByRole("checkbox", { name: "Author" }));
-    expect(within(panel).queryAllByRole("button", { pressed: true })).toHaveLength(0);
+    expect(within(panel).queryAllByRole("radio", { checked: true })).toHaveLength(0);
 
     await user.click(within(panel).getByRole("button", { name: "Wider Status column" }));
     await user.click(within(panel).getByRole("button", { name: "Reset to default" }));
@@ -212,12 +214,22 @@ describe("the Columns menu", () => {
     const { container } = render(<ArticlesTable />);
     const panel = await openMenu(user);
     await user.click(within(panel).getByRole("checkbox", { name: "Views (30 days)" }));
+    // HeroUI's number fields show each width, and Narrower and Wider move it 32 pixels.
+    const status = within(panel).getByRole("textbox", { name: "Status column width" }) as HTMLInputElement;
+    expect(status.value).toBe("174");
     await user.click(within(panel).getByRole("button", { name: "Wider Status column" }));
     await user.click(within(panel).getByRole("button", { name: "Wider Status column" }));
+    expect(status.value).toBe("238");
     expect(css(container)).toContain('th[data-col="status"]{width:14.875rem}');
     await user.click(within(panel).getByRole("button", { name: "Narrower Last edited column" }));
     expect(cookie()).toBe("v1.h-views.w-status:238-updated:104");
     expect(within(panel).getByRole("button", { name: "Narrower Last edited column" }).getAttribute("aria-disabled")).toBe("true");
+
+    // A width can be typed, too.
+    const views = within(panel).getByRole("textbox", { name: "Last reviewed column width" });
+    await user.clear(views);
+    await user.type(views, "180{Enter}");
+    expect(cookie()).toBe("v1.h-views.w-status:238-updated:104-reviewed:180");
 
     await user.click(within(panel).getByRole("button", { name: "Reset column widths" }));
     expect(cookie()).toBe("v1.h-views");
@@ -232,11 +244,11 @@ describe("the Columns menu", () => {
     expect(within(panel).queryByRole("button", { name: "Wider Author column" })).toBeNull();
 
     // An editor's Upkeep view leaves Author alone for whoever uses this browser next.
-    await user.click(within(panel).getByRole("button", { name: /^Upkeep:/ }));
+    await user.click(within(panel).getByRole("radio", { name: /^Upkeep:/ }));
     expect(cookie()).toBe("v1.h-published-updated");
     await user.click(within(panel).getByRole("checkbox", { name: "First published" }));
     await user.click(within(panel).getByRole("checkbox", { name: "Last edited" }));
-    expect(within(panel).getByRole("button", { name: /^Default:/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(panel).getByRole("radio", { name: /^Default:/ }).getAttribute("aria-checked")).toBe("true");
     expect(within(panel).getByRole("button", { name: "Reset to default" }).getAttribute("aria-disabled")).toBe("true");
     expect(cookie()).toBeUndefined();
   });

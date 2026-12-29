@@ -430,7 +430,7 @@ describe("AdminArticleForm", () => {
     const { container } = renderForm(vpnArticle);
     await bodyEditor();
 
-    const group = screen.getByRole("group", { name: "Audience" });
+    const group = screen.getByRole("radiogroup", { name: "Audience" });
     const radios = within(group).getAllByRole("radio") as HTMLInputElement[];
     expect(radios.map((radio) => [radio.value, (radio.labels?.[0]?.textContent ?? "")])).toEqual([
       ["everyone", "Everyone"], ["students", "Students only"], ["faculty_staff", "Faculty and staff only"],
@@ -486,7 +486,7 @@ describe("AdminArticleForm", () => {
     await user.click(screen.getByRole("radio", { name: "Students only" }));
     await user.click(saveButton());
     const error = await screen.findByText("Choose Everyone, Students only, or Faculty and staff only.");
-    expect(screen.getByRole("group", { name: "Audience" }).getAttribute("aria-describedby")).toContain(error.closest("[id]")!.id);
+    expect(screen.getByRole("radiogroup", { name: "Audience" }).getAttribute("aria-describedby")).toContain(error.closest("[id]")!.id);
   });
 
   it("picks related guides in Article settings, as a change that is saved with the article", async () => {
@@ -1062,7 +1062,7 @@ describe("AdminArticleForm", () => {
     expect(boxes[0].disabled).toBe(true);
     for (const box of boxes) {
       expect(box.closest("label")!.className).toContain("max-table:min-h-11");
-      expect(box.closest("label")!.className).toContain("pointer-coarse:min-h-11");
+      expect(box.closest("label")!.className).toContain("touch:min-h-11");
     }
     await user.click(within(group).getByRole("checkbox", { name: "IT Services / Wi-Fi" }));
     await user.click(within(group).getByRole("checkbox", { name: "Email" }));

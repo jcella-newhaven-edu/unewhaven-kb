@@ -122,6 +122,12 @@ describe("the getting started group form", () => {
     expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Faculty and staff");
     expect((screen.getByRole("textbox", { name: "URL slug" }) as HTMLInputElement).value).toBe("faculty-and-staff");
     expect((screen.getByRole("radio", { name: "A page on this site" }) as HTMLInputElement).checked).toBe(true);
+    // HeroUI's radios and checkbox, each with its hint read as its description.
+    const described = (element: Element) =>
+      (element.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    expect(screen.getByRole("radiogroup", { name: "Type" })).toBeTruthy();
+    expect(described(screen.getByRole("radio", { name: "A page on this site" }))).toMatch(/Its own page with a short intro/);
+    expect(described(screen.getByRole("checkbox", { name: "Published" }))).toMatch(/Shown on the public Getting started page/);
     expect(screen.getByRole("group", { name: "Guides" })).toBeTruthy();
     expect(screen.queryByRole("textbox", { name: "Address" })).toBeNull();
     expect(await axeViolations(container)).toEqual([]);

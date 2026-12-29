@@ -13,11 +13,21 @@ import {
   type TransferSummary,
 } from "@/lib/admin/content-transfer-types";
 import { SignInAgain } from "../admin-feedback";
+import AdminSelect from "../admin-select";
 import { adminStyles } from "../admin-styles";
 
 const transferEndpoint = "/api/admin/content-transfer";
 const maxFileSize = transferMaxBytes / (1024 * 1024);
 const panel = "grid min-w-0 gap-4 rounded-xl border border-kb-line bg-background p-4 sm:p-5";
+const importModes = [
+  { value: "skip", label: "Skip existing content" },
+  { value: "update", label: "Update existing content" },
+] as const;
+const exportScopes = [
+  { value: "all", label: "All articles and topics" },
+  { value: "topics", label: "Topics only" },
+  { value: "topic", label: "Articles in a topic" },
+] as const;
 
 type Problem = { error: string; issues?: string[]; signInRequired?: boolean };
 type ImportPhase = "preview" | "apply";
@@ -185,28 +195,21 @@ function ImportForm() {
             className={adminStyles.fileInput}
             onChange={(event) => chooseFile(event.currentTarget.files?.[0] ?? null)}
           />
-          <p id={`${fieldId}-help`} className="text-xs text-kb-muted">JSON files up to {maxFileSize} MiB.</p>
+          <p id={`${fieldId}-help`} className={adminStyles.hint}>JSON files up to {maxFileSize} MiB.</p>
         </div>
-        <div className={adminStyles.field}>
-          <label htmlFor={`${fieldId}-mode`}>If a slug already exists</label>
-          <select
-            id={`${fieldId}-mode`}
-            value={mode}
-            disabled={busy}
-            onChange={(event) => {
-              setMode(event.currentTarget.value as TransferMode);
-              chooseFile(file);
-            }}
-          >
-            <option value="skip">Skip existing content</option>
-            <option value="update">Update existing content</option>
-          </select>
-          <p className="text-xs text-kb-muted">
-            {mode === "skip"
-              ? "Only new slugs are added."
-              : "Matching slugs replace the stored content, topic assignments, and publication status. Content that already matches is skipped."}
-          </p>
-        </div>
+        <AdminSelect
+          label="If a slug already exists"
+          options={importModes}
+          value={mode}
+          isDisabled={busy}
+          onChange={(value) => {
+            setMode(value as TransferMode);
+            chooseFile(file);
+          }}
+          description={mode === "skip"
+            ? "Only new slugs are added."
+            : "Matching slugs replace the stored content, topic assignments, and publication status. Content that already matches is skipped."}
+        />
 
         {state.stage === "error" && <TransferError problem={state.problem} />}
         {(ready || state.stage === "done") && <ImportSummary summary={state.summary} applied={state.stage === "done"} />}
@@ -244,7 +247,6 @@ function ExportForm({ topics }: { topics: AdminTopic[] }) {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const [started, setStarted] = useState(false);
-  const fieldId = useId();
   const titles = new Map(topics.map(({ slug, title }) => [slug, title]));
 
   function resetNotice() {
@@ -291,43 +293,32 @@ function ExportForm({ topics }: { topics: AdminTopic[] }) {
         event.preventDefault();
         void download();
       }}>
-        <div className={adminStyles.field}>
-          <label htmlFor={fieldId}>Content to export</label>
-          <select
-            id={fieldId}
-            value={scope}
-            disabled={pending}
-            onChange={(event) => {
-              setScope(event.currentTarget.value as ExportScope);
+        <AdminSelect
+          label="Content to export"
+          options={exportScopes.map((option) => option.value === "topic" ? { ...option, disabled: !topics.length } : option)}
+          value={scope}
+          isDisabled={pending}
+          onChange={(value) => {
+            setScope(value as ExportScope);
+            resetNotice();
+          }}
+        />
+        {scope === "topic" && (
+          <AdminSelect
+            label="Topic"
+            options={topics.map(({ slug, title, parentSlug }) => ({
+              value: slug,
+              label: parentSlug ? `${titles.get(parentSlug) ?? parentSlug} / ${title}` : title,
+            }))}
+            value={topic}
+            placeholder="Choose a topic"
+            isDisabled={pending}
+            onChange={(value) => {
+              setTopic(value);
               resetNotice();
             }}
-          >
-            <option value="all">All articles and topics</option>
-            <option value="topics">Topics only</option>
-            <option value="topic" disabled={!topics.length}>Articles in a topic</option>
-          </select>
-        </div>
-        {scope === "topic" && (
-          <div className={adminStyles.field}>
-            <label htmlFor={`${fieldId}-topic`}>Topic</label>
-            <select
-              id={`${fieldId}-topic`}
-              value={topic}
-              disabled={pending}
-              onChange={(event) => {
-                setTopic(event.currentTarget.value);
-                resetNotice();
-              }}
-            >
-              <option value="">Choose a topic</option>
-              {topics.map(({ slug, title, parentSlug }) => (
-                <option key={slug} value={slug}>
-                  {parentSlug ? `${titles.get(parentSlug) ?? parentSlug} / ${title}` : title}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-kb-muted">The export includes topics needed by the selected articles.</p>
-          </div>
+            description="The export includes topics needed by the selected articles."
+          />
         )}
         {problem && <TransferError problem={problem} />}
         <div className={adminStyles.formActions}>
