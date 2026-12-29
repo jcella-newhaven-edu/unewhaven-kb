@@ -253,6 +253,10 @@ describe("AdminArticleForm", () => {
     expect(bar.hasAttribute("data-card-save-in-view")).toBe(false);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(within(dialog).getByRole("button", { name: "Publish article" }).getAttribute("type")).toBe("submit");
+    // The preview fills the dialog's width instead of its own content's, so nothing is cut off on phones.
+    expect(dialog.querySelector("article")!.className.split(" ")).toContain("w-full");
+    // Titled in the card headings' style, never lighter than the subheadings inside.
+    expect(within(dialog).getByRole("heading", { name: "Review and publish" }).className).toContain("font-bold");
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

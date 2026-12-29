@@ -6,6 +6,7 @@ import type { JSONContent } from "@tiptap/core";
 import { useId, useState } from "react";
 import { audienceName, type ArticleAudience } from "@/lib/article-audience";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
+import { adminStyles } from "../admin-styles";
 import { DraftPreviewContent } from "./draft-preview";
 import { relatedGuideTitles } from "./related-guides";
 import { ReturnReviewForm } from "./review-request";
@@ -183,7 +184,7 @@ export default function PublishReview({
         <Modal.Container scroll="inside" size="lg">
           <Modal.Dialog className="max-w-[54rem] border border-kb-line bg-background" aria-busy={busy}>
             <Modal.Header className="border-b border-kb-line">
-              <Modal.Heading>{showReturn ? "Return with note" : reviewButtonLabel(mode)}</Modal.Heading>
+              <Modal.Heading className={adminStyles.dialogHeading}>{showReturn ? "Return with note" : reviewButtonLabel(mode)}</Modal.Heading>
               <Modal.CloseTrigger aria-label={submits ? "Close review" : "Close publication review"} isDisabled={busy} />
             </Modal.Header>
             <Modal.Body className="grid min-w-0 gap-5">

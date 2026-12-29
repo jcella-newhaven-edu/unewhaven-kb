@@ -40,7 +40,7 @@ export default function MarkReviewed({
             {({ close }) => (
               <>
                 <Modal.Header>
-                  <Modal.Heading>Mark article reviewed</Modal.Heading>
+                  <Modal.Heading className={adminStyles.dialogHeading}>Mark article reviewed</Modal.Heading>
                 </Modal.Header>
                 <form action={review} aria-busy={pending} onResetCapture={(event) => event.preventDefault()}>
                   <input type="hidden" name="slug" value={slug} />

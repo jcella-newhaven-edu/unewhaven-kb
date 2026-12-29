@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { AlertDialog, Button } from "@heroui/react";
 import { restoreArticleRevision } from "@/lib/admin/article-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { adminStyles } from "../admin-styles";
 
 const restoreRevision = keepFormOnFailure(restoreArticleRevision);
 
@@ -35,7 +36,7 @@ export default function RestoreArticleRevision({
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Restore this revision?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={adminStyles.dialogHeading}>Restore this revision?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={restore} aria-busy={pending}>
                   <input type="hidden" name="originalSlug" value={slug} />

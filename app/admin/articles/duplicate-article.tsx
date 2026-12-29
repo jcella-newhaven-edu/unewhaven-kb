@@ -5,6 +5,7 @@ import { AlertDialog, Button } from "@heroui/react";
 import { duplicateArticle } from "@/lib/admin/article-actions";
 import { duplicateSource, duplicateSourceLabel, duplicateTitle } from "@/lib/admin/article-duplicate";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { adminStyles } from "../admin-styles";
 
 const duplicate = keepFormOnFailure(duplicateArticle);
 
@@ -55,7 +56,7 @@ export default function DuplicateArticle({
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Duplicate this article?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={adminStyles.dialogHeading}>Duplicate this article?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={submit} aria-busy={pending}>
                   <input type="hidden" name="slug" value={slug} />

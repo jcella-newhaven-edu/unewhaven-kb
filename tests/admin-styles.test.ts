@@ -72,6 +72,19 @@ describe("admin form and table styles", () => {
     expect(source).toMatch(/<TabLabel current=\{[^}]+\}>\{label\}<\/TabLabel>/);
   });
 
+  it("gives every admin dialog's title one style, as heavy as the card headings, never HeroUI's lighter default", () => {
+    expect(classes(adminStyles.dialogHeading)).toEqual(expect.arrayContaining(["text-lg", "font-bold", "text-kb-heading"]));
+    const headings = readdirSync(new URL("../app/admin/", import.meta.url), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx"))
+      .flatMap((file) => {
+        const source = readFileSync(new URL(`../app/admin/${file}`, import.meta.url), "utf8");
+        return [...source.matchAll(/<(?:Modal|AlertDialog)\.Heading\b[^>]*>/g)].map(([tag]) => [file, tag] as const);
+      });
+    // The editor's dialogs, the unsaved-changes warning, the version notes and every delete dialog.
+    expect(headings.length).toBeGreaterThanOrEqual(15);
+    for (const [file, tag] of headings) expect(tag, file).toMatch(/className=\{(?:adminStyles|styles)\.dialogHeading\}/);
+  });
+
   it("gives standalone admin links and controls a 44px target on phones and touch screens", () => {
     for (const style of [adminStyles.primaryLink, adminStyles.textAction, adminStyles.tab, adminStyles.filterTrigger, adminStyles.filterItem]) {
       expect(classes(style)).toContain("touch:min-h-11");

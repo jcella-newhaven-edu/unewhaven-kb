@@ -4,6 +4,7 @@ import { AlertDialog, Button } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { editorNavigationEvent } from "@/lib/editor-navigation";
+import { adminStyles } from "./admin-styles";
 
 function leavesEditor(destination: URL) {
   return destination.origin !== location.origin
@@ -120,7 +121,7 @@ export default function UnsavedChangesWarning({ active }: { active: boolean }) {
         <AlertDialog.Container>
           <AlertDialog.Dialog>
             <AlertDialog.Header>
-              <AlertDialog.Heading>Discard unsaved changes?</AlertDialog.Heading>
+              <AlertDialog.Heading className={adminStyles.dialogHeading}>Discard unsaved changes?</AlertDialog.Heading>
             </AlertDialog.Header>
             <AlertDialog.Body>
               <p>Your edits will be lost if you leave this page.</p>

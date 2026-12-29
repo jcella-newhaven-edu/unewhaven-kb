@@ -7,6 +7,7 @@ import { EyeIcon } from "@heroicons/react/20/solid";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, MobileOutline } from "@/components/ArticlePresentation";
 import type { ArticleAudience } from "@/lib/article-audience";
+import { adminStyles } from "../admin-styles";
 
 type PreviewArticle = { title: string; summary: string; body: JSONContent; audience?: ArticleAudience };
 
@@ -15,7 +16,9 @@ export function DraftPreviewContent({ title, summary, body, audience }: PreviewA
   const { content, headings } = prepareArticleBody(body, `preview-${id}`);
 
   return (
-    <article className="mx-auto min-w-0 max-w-[49rem] wrap-anywhere">
+    // w-full: in the review dialog the article sits in a grid, where it would otherwise size to its
+    // content (up to 49rem) instead of the dialog, and be cut off on phones and tablets.
+    <article className="mx-auto w-full min-w-0 max-w-[49rem] wrap-anywhere">
       <ArticleHeader title={title.trim() || "Untitled article"} summary={summary.trim()} audience={audience} />
       {headings.length > 0 && (
         <MobileOutline
@@ -48,7 +51,7 @@ export default function DraftPreview({
         <Modal.Container scroll="inside" size="lg">
           <Modal.Dialog className="max-w-[54rem] border border-kb-line bg-background">
             <Modal.Header className="border-b border-kb-line">
-              <Modal.Heading className="text-base font-semibold text-kb-heading">Draft preview</Modal.Heading>
+              <Modal.Heading className={adminStyles.dialogHeading}>Draft preview</Modal.Heading>
               <Modal.CloseTrigger aria-label="Close draft preview" />
             </Modal.Header>
             <Modal.Body className="min-w-0">

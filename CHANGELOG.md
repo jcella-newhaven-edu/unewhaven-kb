@@ -26,6 +26,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **Search synonyms** shows each term as a HeroUI chip, and **Getting started** shows each group's status as a chip (green when readers see it, amber when it's published but hidden, grey when it isn't published), like the other admin lists. A link group's **Lists** column shows the site's name instead of its whole address, and the **Actions** column is wide enough for **Delete** to stay on the same line as the other buttons.
 - In dark mode, **Awaiting review**, an administrator's role, **This build** and an info alert's label are blue instead of gold, so they no longer look like the amber **Review overdue** warning.
 - **Guide titles in lists share one style**: related guides, a getting started page's guides, search results and the **Topics** and **All guides** columns. The titles in the **Topics** and **All guides** columns are now bold, like the others.
+- **Every admin dialog's title is bold**, in the card headings' size, so titles such as **Review and publish** no longer look lighter than the subheadings inside them.
 
 ### Fixed
 
@@ -47,6 +48,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **Skip to content** on an admin page goes past the admin menu to the page itself, instead of leaving a dozen menu links before it.
 - The **Articles** status tab that's showing is no longer announced as a second "current page" beside the admin menu's **Articles** link.
 - **Search insights**' first paragraph keeps to the same width as the other admin intros, instead of running the width of the page.
+- **The review dialog's preview fits on phones and tablets.** In **Review and publish** and **Submit for review**, the article preview was as wide as the article page and cut off at the right edge below about 870 pixels; it now fits the dialog, at 320 pixels too.
 
 ## [0.10.0] - 2026-12-28
 

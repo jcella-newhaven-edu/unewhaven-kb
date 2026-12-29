@@ -15,6 +15,7 @@ import {
   versionAnchor,
   type BuildInfo,
 } from "@/lib/build-label";
+import { adminStyles } from "./admin-styles";
 
 // Plain values that can be passed from the server; the time is an ISO string.
 export type VersionDetails = {
@@ -73,7 +74,7 @@ export function VersionControl({
         <Modal.Container scroll="inside" size="lg">
           <Modal.Dialog className="border border-kb-line bg-background">
             <Modal.Header className="border-b border-kb-line">
-              <Modal.Heading className="text-base font-semibold text-kb-heading">What&apos;s new in {version}</Modal.Heading>
+              <Modal.Heading className={adminStyles.dialogHeading}>What&apos;s new in {version}</Modal.Heading>
               <Modal.CloseTrigger aria-label="Close what's new" />
             </Modal.Header>
             <Modal.Body className="grid min-w-0 gap-6">

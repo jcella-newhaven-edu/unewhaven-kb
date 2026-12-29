@@ -87,7 +87,7 @@ function WithdrawReview({ slug, token, hasUnsavedChanges, disabled }: {
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Withdraw this submission?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={styles.dialogHeading}>Withdraw this submission?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={action} aria-busy={pending}>
                   <input type="hidden" name="slug" value={slug} />

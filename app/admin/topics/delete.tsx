@@ -85,7 +85,7 @@ export function DeleteTopic({
               {({ close }) => (
                 <>
                   <AlertDialog.Header>
-                    <AlertDialog.Heading>Delete this topic?</AlertDialog.Heading>
+                    <AlertDialog.Heading className={adminStyles.dialogHeading}>Delete this topic?</AlertDialog.Heading>
                   </AlertDialog.Header>
                   <form action={remove} aria-busy={pending}>
                     <input type="hidden" name="slug" value={slug} />

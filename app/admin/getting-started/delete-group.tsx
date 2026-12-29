@@ -22,7 +22,7 @@ export default function DeleteGettingStartedGroup({ id, label, isPage }: { id: s
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Delete this group?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={adminStyles.dialogHeading}>Delete this group?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={submit} aria-busy={pending}>
                   <input type="hidden" name="id" value={id} />

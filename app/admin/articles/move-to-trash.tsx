@@ -44,7 +44,7 @@ export function MoveToTrash({
               {({ close }) => (
                 <>
                   <AlertDialog.Header>
-                    <AlertDialog.Heading>Move this article to the trash?</AlertDialog.Heading>
+                    <AlertDialog.Heading className={styles.dialogHeading}>Move this article to the trash?</AlertDialog.Heading>
                   </AlertDialog.Header>
                   <form action={submit} aria-busy={pending}>
                     <input type="hidden" name="slug" value={slug} />

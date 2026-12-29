@@ -55,7 +55,7 @@ export function DeleteAlert({ id, message }: { id: string; message: string }) {
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Delete this alert?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={adminStyles.dialogHeading}>Delete this alert?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={submit} aria-busy={pending}>
                   <input type="hidden" name="id" value={id} />

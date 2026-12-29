@@ -4,6 +4,7 @@ import { AlertDialog, Button } from "@heroui/react";
 import { useActionState } from "react";
 import { discardWorkingDraft } from "@/lib/admin/article-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { adminStyles } from "../admin-styles";
 
 const discardDraft = keepFormOnFailure(discardWorkingDraft);
 
@@ -27,7 +28,7 @@ export default function DiscardDraft({ slug, title, published, updatedToken, dra
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Discard this working draft?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={adminStyles.dialogHeading}>Discard this working draft?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={discard} aria-busy={pending}>
                   <input type="hidden" name="originalSlug" value={slug} />

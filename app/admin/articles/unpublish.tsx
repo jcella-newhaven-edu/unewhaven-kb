@@ -4,6 +4,7 @@ import { AlertDialog, Button } from "@heroui/react";
 import { useActionState } from "react";
 import { unpublishArticle } from "@/lib/admin/article-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { adminStyles } from "../admin-styles";
 
 const unpublishLive = keepFormOnFailure(unpublishArticle);
 
@@ -26,7 +27,7 @@ export default function UnpublishArticle({ slug, title, updatedToken, draftToken
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Unpublish this article?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={adminStyles.dialogHeading}>Unpublish this article?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={unpublish} aria-busy={pending}>
                   <input type="hidden" name="originalSlug" value={slug} />

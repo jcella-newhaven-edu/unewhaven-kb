@@ -62,7 +62,7 @@ export function PurgeArticle(target: Target) {
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Delete this article permanently?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={adminStyles.dialogHeading}>Delete this article permanently?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={submit} aria-busy={pending}>
                   <TokenFields {...target} />

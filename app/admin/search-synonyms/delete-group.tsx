@@ -21,7 +21,7 @@ export default function DeleteSynonymGroup({ id, label }: { id: string; label: s
             {({ close }) => (
               <>
                 <AlertDialog.Header>
-                  <AlertDialog.Heading>Delete this synonym group?</AlertDialog.Heading>
+                  <AlertDialog.Heading className={adminStyles.dialogHeading}>Delete this synonym group?</AlertDialog.Heading>
                 </AlertDialog.Header>
                 <form action={submit} aria-busy={pending}>
                   <input type="hidden" name="id" value={id} />

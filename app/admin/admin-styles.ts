@@ -8,6 +8,9 @@ export const adminStyles = {
   // Review schedule cards, review requests, existing synonym groups), and one over a table inside a
   // bordered list (Service alerts' groups, the feedback report's tables).
   sectionHeading: "text-lg font-bold tracking-tight text-kb-heading",
+  // Every admin dialog's title (HeroUI's Modal.Heading and AlertDialog.Heading): the card heading's
+  // size and weight, so a title never looks lighter than the subheadings inside its dialog.
+  dialogHeading: "text-lg font-bold tracking-tight text-kb-heading",
   tableHeading: "border-b border-kb-line px-4 py-3 text-md font-semibold text-kb-heading",
   emptyResults: "grid gap-2 px-4 py-6 text-kb-muted",
   notice: "mb-5 max-w-3xl rounded-lg border border-kb-line bg-kb-highlight px-3.5 py-3 text-sm font-semibold text-kb-heading",
