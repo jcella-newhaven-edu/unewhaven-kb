@@ -169,10 +169,10 @@ describe("the Print button", () => {
     expect(print).toHaveBeenCalledTimes(1);
   });
 
-  it("is 44 pixels tall on phones and touch screens, and isn't printed", () => {
+  it("is HeroUI's outline pill, 44 pixels tall on phones and touch screens, and isn't printed", () => {
     render(<PrintButton />);
     expect(classes(screen.getByRole("button"))).toEqual(
-      expect.arrayContaining(["max-tablet:min-h-11", "pointer-coarse:min-h-11", "print:hidden"]),
+      expect.arrayContaining(["button", "button--outline", "touch:h-11", "print:hidden"]),
     );
   });
 

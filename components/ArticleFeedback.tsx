@@ -5,12 +5,13 @@ import { Button, Label, Radio, RadioGroup } from "@heroui/react";
 import { HandThumbDownIcon, HandThumbUpIcon } from "@heroicons/react/20/solid";
 import { submitArticleFeedback } from "@/app/articles/feedback-actions";
 import { feedbackReasons, isFeedbackReason, type ArticleFeedbackResult, type FeedbackReason } from "@/lib/article-feedback";
+import { buttonStyles } from "./button-styles";
 import { endCard, endCardHeading } from "./end-card-styles";
 
 type Step = "ask" | "reasons" | "done";
 
-// HeroUI's outline buttons, on the card's own background, 44px tall on phones and touch screens.
-const button = "border-kb-line bg-background font-bold text-kb-heading touch:h-11";
+// HeroUI's outline buttons, 44px tall on phones and touch screens, like Copy link and Print.
+const button = buttonStyles.outline;
 
 const thanks = {
   helpful: "Thank you for your feedback.",

@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Chip } from "@heroui/react";
-import { PlusIcon } from "@heroicons/react/20/solid";
 import SiteTime from "../site-time";
 import { listManagedSiteAlerts, type ManagedSiteAlert } from "@/lib/data/site-alerts";
 import {
@@ -14,7 +12,7 @@ import {
   type AlertStatus,
 } from "@/lib/site-alerts";
 import { adminStyles, adminTable } from "../admin-styles";
-import { AdminGate, AdminHeader, AdminPage } from "../shell";
+import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import { AdminEditLink } from "../row-actions";
 import { ClearNoticeQuery } from "../clear-notice-query";
 import { DeleteAlert, EndAlert } from "./alert-controls";
@@ -101,12 +99,7 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
           <>
             <AdminHeader
               title="Service alerts"
-              actions={(
-                <Link href="/admin/alerts/new" className={adminStyles.primaryLink} prefetch={false}>
-                  <PlusIcon aria-hidden="true" />
-                  New alert
-                </Link>
-              )}
+              actions={<AdminCreateLink href="/admin/alerts/new" label="New alert" />}
             />
             {saved && <p className={adminStyles.notice} role="status">{saved}</p>}
             <ClearNoticeQuery names={["saved"]} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Disclosure } from "@heroui/react";
+import { Button, Disclosure } from "@heroui/react";
 import { useState } from "react";
 import type { AdminTopic, ArticleRevision } from "@/lib/admin/articles";
 import { audienceName } from "@/lib/article-audience";
@@ -120,9 +120,9 @@ function RevisionDetails({ current, revision, text, topicsBySlug, guideTitles, o
           {text.message}
           <SignInAgain state={text} retry="try again" keepsChanges={false} />
         </AdminFeedback>
-        <button type="button" onClick={onRetry} className="justify-self-start rounded-md px-1.5 py-1 text-xs font-semibold text-kb-heading underline hover:bg-kb-hover kb-focus">
+        <Button type="button" variant="ghost" size="sm" onPress={onRetry} className="justify-self-start touch:h-11">
           Try again
-        </button>
+        </Button>
       </div>
     );
   }

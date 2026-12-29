@@ -10,6 +10,7 @@ import {
   validArticleImageSrc,
 } from "@/lib/article-media";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
+import { adminStyles as styles } from "../admin-styles";
 import {
   blockInsertPosition,
   imageFileMessage,
@@ -253,7 +254,7 @@ export default function ImagePanel({
           <input
             ref={sourceInput}
             id={`${formId}-source`}
-            className="min-w-0 max-w-full text-sm text-kb-heading file:me-2 file:min-h-9 file:cursor-pointer file:rounded-md file:border file:border-kb-line file:bg-background file:px-2.5 file:font-bold file:text-kb-heading kb-focus"
+            className={styles.fileInput}
             type="file"
             accept={articleImageAccept}
             aria-invalid={sourceError || undefined}

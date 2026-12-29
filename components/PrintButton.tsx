@@ -1,21 +1,20 @@
 "use client";
 
+import { Button } from "@heroui/react";
 import { PrinterIcon } from "@heroicons/react/20/solid";
+import { buttonStyles } from "./button-styles";
 
 /**
  * Opens the browser's print dialog for the article. globals.css lays the page out for paper: the
  * site's header, navigation and this button are left out, and every tab and accordion section is
- * shown. Its name, "Print this guide", starts with the visible "Print" (WCAG 2.5.3).
+ * shown. Its name, "Print this guide", starts with the visible "Print" (WCAG 2.5.3). HeroUI's
+ * small outline button, 44px tall on phones and touch screens.
  */
 export default function PrintButton({ className = "" }: { className?: string }) {
   return (
-    <button
-      type="button"
-      onClick={() => window.print()}
-      className={`inline-flex min-h-9 items-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3 text-sm font-bold text-kb-heading hover:border-link hover:bg-kb-hover kb-focus max-tablet:min-h-11 pointer-coarse:min-h-11 print:hidden ${className}`}
-    >
-      <PrinterIcon aria-hidden="true" className="size-4 flex-none" />
+    <Button type="button" variant="outline" size="sm" onPress={() => window.print()} className={`${buttonStyles.outline} print:hidden ${className}`}>
+      <PrinterIcon aria-hidden="true" />
       Print <span className="sr-only">this guide</span>
-    </button>
+    </Button>
   );
 }

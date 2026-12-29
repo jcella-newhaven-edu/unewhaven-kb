@@ -1,5 +1,9 @@
+import { linkButton } from "@/components/button-styles";
+
 export const adminStyles = {
-  primaryLink: `inline-flex min-h-10 touch:min-h-11 items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-center text-sm font-semibold text-accent-foreground hover:bg-accent/90 [&_svg]:size-4 [&_svg]:shrink-0 kb-focus`,
+  // A link that does a page's main thing (New article, Sign in with Microsoft): HeroUI's primary
+  // pill button, the same as Save and Publish, 44px tall on phones and touch screens.
+  primaryLink: linkButton({ variant: "primary" }),
   // A text link in a sentence or a notice. textAction is the same link standing on its own (Cancel,
   // Clear search, Clear filters, Newer activity), 44px tall on phones and touch screens.
   backLink: `justify-self-start text-sm font-semibold text-link underline underline-offset-4 kb-focus`,
@@ -41,6 +45,10 @@ export const adminStyles = {
   field: "grid min-w-0 content-start gap-1.5 text-kb-heading [&>label]:text-sm [&>label]:font-semibold [&>span:not([data-slot])]:text-sm [&>span:not([data-slot])]:font-semibold [&>[data-slot=label]]:text-sm [&>[data-slot=label]]:font-semibold [&>[data-slot=description]]:text-sm [&>[data-slot=description]]:leading-normal [&>[data-slot=description]]:text-kb-muted [&>[data-slot=field-error]]:text-sm [&>select]:min-h-10 [&>select]:min-w-0 [&>select]:w-full [&>select]:rounded-field [&>select]:border [&>select]:border-field-border [&>select]:bg-field [&>select]:px-3 [&>select]:py-2 [&>select]:text-sm touch:[&>select]:min-h-11 [&>select:focus-visible]:outline-2 [&>select:focus-visible]:outline-offset-2 [&>select:focus-visible]:outline-focus",
   slug: "grid min-w-0 gap-1.5 text-kb-heading [&_span]:text-sm [&_span]:font-semibold [&_a]:wrap-anywhere [&_a]:text-sm [&_a]:font-semibold [&_a]:text-link [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-focus",
   fieldPair: "grid grid-cols-1 gap-4 sm:grid-cols-2",
+  // A native file picker (Import file, an image upload) in a field's box, its Choose file button
+  // drawn like HeroUI's small outline pill. The whole box opens the picker; it's 40px tall, 44px
+  // on phones and touch screens. Native, so it keeps its label, drag and drop and the file name.
+  fileInput: "min-w-0 w-full max-w-full rounded-field border border-field-border bg-field p-1 text-sm text-kb-heading file:me-3 file:h-8 file:cursor-pointer file:rounded-full file:border file:border-solid file:border-kb-control-line file:bg-transparent file:px-3 file:font-medium file:text-kb-heading hover:file:bg-kb-hover touch:file:h-9 kb-focus",
   error: "text-sm text-danger",
   // overflow-clip rounds the corners without becoming a scroll container, so the toolbar can stick.
   // Unlike overflow-hidden it doesn't let the grid shrink the box, hence min-w-0.

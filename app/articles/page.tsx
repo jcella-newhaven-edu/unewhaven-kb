@@ -46,11 +46,8 @@ function AudienceForm({ audience }: { audience: AudienceFilter }) {
   return (
     <form method="get" action="/articles" aria-label="Filter guides" className="mt-5 flex flex-wrap items-center gap-2.5">
       <AudienceSelect id="guides-audience" value={audience} />
-      <Button
-        type="submit"
-        variant="secondary"
-        className={`h-auto min-h-11 rounded-[0.625rem] border border-kb-line bg-kb-panel font-bold text-kb-heading data-[hovered]:bg-kb-hover`}
-      >
+      {/* HeroUI's large secondary pill, 44px tall like the Audience select beside it. */}
+      <Button type="submit" variant="secondary" size="lg" className="h-11">
         Show guides
       </Button>
     </form>

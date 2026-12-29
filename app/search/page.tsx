@@ -169,10 +169,8 @@ function SearchForm({ defaultValue, audience }: { defaultValue: string; audience
       </SearchField>
       {/* "all" from the form is no choice (app/search/actions.ts), so only a narrowing filter goes with it. */}
       {audience && audience !== "all" && <input type="hidden" name="audience" value={audience} />}
-      <Button
-        type="submit"
-        className={`h-auto min-h-11 rounded-[0.625rem] bg-unh-secondary font-bold text-unh-primary hover:bg-unh-secondary-dark data-[hovered]:bg-unh-secondary-dark`}
-      >
+      {/* HeroUI's large primary pill, 44px tall like the search field beside it. */}
+      <Button type="submit" variant="primary" size="lg" className="h-11">
         Search
       </Button>
     </SearchFormElement>

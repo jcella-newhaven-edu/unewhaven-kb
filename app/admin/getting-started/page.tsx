@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { PlusIcon } from "@heroicons/react/20/solid";
 import { listManagedGettingStartedGroups } from "@/lib/admin/getting-started";
 import { canPublish } from "@/lib/admin/roles";
 import { GETTING_STARTED_GROUPS_MAX, gettingStartedHref } from "@/lib/getting-started";
 import { adminStyles } from "../admin-styles";
 import { ClearNoticeQuery } from "../clear-notice-query";
-import { AdminGate, AdminHeader, AdminPage } from "../shell";
+import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import GroupList from "./group-list";
 
 export const metadata: Metadata = { title: "Getting started" };
@@ -35,12 +34,7 @@ export default function AdminGettingStarted({ searchParams }: { searchParams: Pr
           <>
             <AdminHeader
               title="Getting started"
-              actions={full ? undefined : (
-                <Link href="/admin/getting-started/new" className={adminStyles.primaryLink} prefetch={false}>
-                  <PlusIcon aria-hidden="true" />
-                  New group
-                </Link>
-              )}
+              actions={full ? undefined : <AdminCreateLink href="/admin/getting-started/new" label="New group" />}
             />
             {saved && <p className={adminStyles.notice} role="status">{saved}</p>}
             <ClearNoticeQuery names={["saved"]} />

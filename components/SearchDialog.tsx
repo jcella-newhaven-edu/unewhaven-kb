@@ -98,7 +98,7 @@ export function NavbarSearchTrigger() {
       aria-label="Search articles"
       aria-keyshortcuts="Control+K Meta+K"
       size="sm"
-      className="size-11 min-w-11 gap-2 rounded-lg border border-kb-line bg-kb-panel px-0 font-semibold text-kb-heading data-[hovered=true]:bg-kb-hover sm:h-9 sm:w-auto sm:min-w-9 sm:px-2.5 pointer-coarse:h-11"
+      className="size-11 min-w-11 gap-2 border border-kb-line bg-kb-panel px-0 font-semibold text-kb-heading data-[hovered=true]:bg-kb-hover sm:h-9 sm:w-auto sm:min-w-9 sm:px-3 pointer-coarse:h-11"
     >
       <MagnifyingGlassIcon aria-hidden="true" className="size-5 shrink-0 sm:size-4" />
       <span className="hidden sm:inline">Search</span>

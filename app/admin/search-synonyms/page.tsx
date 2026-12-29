@@ -2,14 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Chip } from "@heroui/react";
-import { PlusIcon } from "@heroicons/react/20/solid";
 import { listSynonymGroups } from "@/lib/data/search-synonyms";
 import { SYNONYM_GROUPS_MAX } from "@/lib/search-synonyms";
 import { adminStyles, adminTable } from "../admin-styles";
 import { ClearNoticeQuery } from "../clear-notice-query";
 import { AdminEditLink } from "../row-actions";
 import SiteTime from "../site-time";
-import { AdminGate, AdminHeader, AdminPage } from "../shell";
+import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import DeleteSynonymGroup from "./delete-group";
 
 export const metadata: Metadata = { title: "Search synonyms" };
@@ -33,12 +32,7 @@ export default function AdminSearchSynonyms({ searchParams }: { searchParams: Pr
           <>
             <AdminHeader
               title="Search synonyms"
-              actions={full ? undefined : (
-                <Link href="/admin/search-synonyms/new" className={adminStyles.primaryLink} prefetch={false}>
-                  <PlusIcon aria-hidden="true" />
-                  New synonym group
-                </Link>
-              )}
+              actions={full ? undefined : <AdminCreateLink href="/admin/search-synonyms/new" label="New synonym group" />}
             />
             {saved && <p className={adminStyles.notice} role="status">{saved}</p>}
             <ClearNoticeQuery names={["saved"]} />

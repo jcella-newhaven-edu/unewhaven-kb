@@ -89,7 +89,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
 
           return (
             <>
-              <AdminHeader title="Articles" actions={<AdminCreateLink section="articles" />} />
+              <AdminHeader title="Articles" actions={<AdminCreateLink href="/admin/articles/new" label="New article" />} />
               {query.trashed === "1" && (
                 <AdminFeedback status="success" className="mb-5 max-w-3xl">
                   Article moved to the trash. An administrator can restore it for {TRASH_RETENTION_DAYS} days.{" "}

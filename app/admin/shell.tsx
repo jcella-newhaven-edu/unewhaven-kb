@@ -147,10 +147,10 @@ export function AdminBackLink({ section }: { section: EditableSection | "getting
   );
 }
 
-export function AdminCreateLink({ section }: { section: EditableSection }) {
-  const label = section === "articles" ? "New article" : "New topic";
+/** A list page's "New …" link, beside its title: articles, topics, alerts, synonym groups and getting started groups. */
+export function AdminCreateLink({ href, label }: { href: string; label: string }) {
   return (
-    <Link href={`/admin/${section}/new`} className={adminStyles.primaryLink} prefetch={false}>
+    <Link href={href} className={adminStyles.primaryLink} prefetch={false}>
       <PlusIcon aria-hidden="true" />
       {label}
     </Link>

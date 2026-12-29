@@ -1,12 +1,10 @@
 import type { ArticleAudience } from "@/lib/article-audience";
 import { IT_SUPPORT_URL, KACE_PORTAL_URL, supportContactsFor } from "@/lib/site-links";
+import { linkButton } from "./button-styles";
 import CopyPageLink from "./CopyPageLink";
 import ExternalLinkIcon from "./ExternalLinkIcon";
 import SupportContacts, { contactLink } from "./SupportContacts";
 import { endCard, endCardHeading } from "./end-card-styles";
-
-// The home page's band uses the home page's focus ring, a little heavier than the panel's.
-const bandFocus = "focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus";
 
 /** The heading and first line of the Help Desk panel and of the home page's band, so they match. */
 const HELP_DESK_HEADING = "Contact the Help Desk";
@@ -92,10 +90,8 @@ export function HelpDeskBand() {
         </h2>
         <p className="mt-1 text-sm leading-[1.45] text-kb-muted">{HELP_DESK_INTRO}</p>
       </div>
-      <a
-        className={`inline-flex min-h-11 flex-none items-center justify-center gap-1.5 rounded-[0.625rem] border border-kb-line bg-background px-3.5 text-sm font-bold whitespace-nowrap text-kb-heading hover:border-link hover:bg-kb-hover ${bandFocus}`}
-        href={KACE_PORTAL_URL}
-      >
+      {/* HeroUI's large outline pill, 44px tall on phones and touch screens. */}
+      <a className={linkButton({ variant: "outline", size: "lg", className: "flex-none text-sm max-sm:w-full" })} href={KACE_PORTAL_URL}>
         Submit a ticket <ExternalLinkIcon />
       </a>
     </section>

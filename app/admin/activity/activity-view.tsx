@@ -83,7 +83,7 @@ function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; peo
       {filters.topic && <input type="hidden" name="topic" value={filters.topic} />}
       {filters.alert && <input type="hidden" name="alert" value={filters.alert} />}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="secondary" className="touch:min-h-11">Filter</Button>
+        <Button type="submit" variant="secondary" className="touch:h-11">Filter</Button>
         <Link href="/admin/activity" className={adminStyles.textAction} prefetch={false}>Clear filters</Link>
       </div>
     </form>

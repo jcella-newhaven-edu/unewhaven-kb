@@ -78,7 +78,7 @@ export default function AdminTopics({
 
         return (
           <>
-            <AdminHeader title="Topics" actions={<AdminCreateLink section="topics" />} />
+            <AdminHeader title="Topics" actions={<AdminCreateLink href="/admin/topics/new" label="New topic" />} />
             {query.deleted === "1" && <p className={adminStyles.notice} role="status">Topic deleted.</p>}
             <ClearNoticeQuery names={["deleted"]} />
 

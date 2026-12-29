@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Button } from "@heroui/react";
 import { CheckIcon, LinkIcon } from "@heroicons/react/20/solid";
+import { buttonStyles } from "./button-styles";
 
 type CopyState = { status: "idle" } | { status: "copied" } | { status: "failed"; url: string };
 
@@ -32,7 +33,7 @@ export default function CopyPageLink() {
     <div className="mt-3 print:hidden">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         {/* HeroUI's outline button, 44px tall on phones and touch screens. */}
-        <Button variant="outline" onPress={copy} className="border-kb-line bg-background font-bold text-kb-heading touch:h-11">
+        <Button variant="outline" onPress={copy} className={buttonStyles.outline}>
           <LinkIcon aria-hidden="true" />
           Copy link to this page
         </Button>

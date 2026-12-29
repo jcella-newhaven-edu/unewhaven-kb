@@ -86,9 +86,11 @@ describe("admin form and table styles", () => {
   });
 
   it("gives standalone admin links and controls a 44px target on phones and touch screens", () => {
-    for (const style of [adminStyles.primaryLink, adminStyles.textAction, adminStyles.tab, adminStyles.filterTrigger, adminStyles.filterItem]) {
+    for (const style of [adminStyles.textAction, adminStyles.tab, adminStyles.filterTrigger, adminStyles.filterItem]) {
       expect(classes(style)).toContain("touch:min-h-11");
     }
+    // New article and Sign in are HeroUI's primary pill button, 44px tall there.
+    expect(classes(adminStyles.primaryLink)).toEqual(expect.arrayContaining(["button", "button--primary", "touch:h-11"]));
     expect(classes(adminStyles.rowAction)).toContain("touch:h-11");
     expect(classes(adminStyles.rowActionIcon)).toContain("touch:w-11");
     // A link inside a sentence keeps its line's height.
