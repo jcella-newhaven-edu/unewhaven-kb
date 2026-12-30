@@ -94,6 +94,18 @@
   }
 }
 
+/* Keeps an inline icon on the same line as the word before it, such as a breadcrumb's chevron after
+   its crumb. Chrome breaks a line before an inline icon even with no space between them; a word
+   joiner (U+2060) in front of it, in a span that doesn't wrap, holds the two together. As a
+   pseudo-element it isn't part of the page's text, so it isn't copied, searched or read out. */
+@utility kb-join-previous {
+  white-space: nowrap;
+
+  &::before {
+    content: "\2060";
+  }
+}
+
 /* HeroUI and the documentation layout share the UNH palette. */
 :root {
   --background: #ffffff;

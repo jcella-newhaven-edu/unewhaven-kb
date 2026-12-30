@@ -60,20 +60,37 @@ describe("PageBreadcrumbs", () => {
     render(<TopicsBreadcrumbs trail={[{ slug: "network", title: "Network" }, { slug: "wifi", title: "Wi-Fi" }]} />);
     const items = crumbs();
     expect(items.map((item) => item.textContent)).toEqual(["Home", "Topics", "Network", "Wi-Fi"]);
-    // Every crumb but the current page ends with its chevron, inside the same item, so the two
-    // move to the next line together; each item starts with the crumb itself.
+    // Every crumb but the current page ends with its chevron, so the two move to the next line
+    // together; each item is the crumb's link and nothing else.
     expect(items.map((item) => item.querySelector("svg") !== null)).toEqual([true, true, true, false]);
-    for (const item of items) expect(item.firstElementChild?.classList.contains("breadcrumbs__link")).toBe(true);
+    for (const item of items) {
+      expect(item.children).toHaveLength(1);
+      expect(item.firstElementChild?.classList.contains("breadcrumbs__link")).toBe(true);
+    }
     for (const item of items.slice(0, -1)) {
-      const separator = item.lastElementChild!;
+      const link = item.querySelector(".breadcrumbs__link")!;
+      // The chevron ends the crumb's one run of text, so when a long crumb wraps inside itself the
+      // chevron follows its last word instead of standing at the far edge of the line. It's in a
+      // span that joins it to that word (a word joiner before it, as a pseudo-element, so it isn't
+      // in the text) and is hidden from screen readers, so the link is named by the crumb alone.
+      const run = link.firstElementChild!;
+      expect(link.children).toHaveLength(1);
+      expect(run.lastElementChild?.tagName.toLowerCase()).toBe("span");
+      const joined = run.lastElementChild!;
+      expect(joined.getAttribute("aria-hidden")).toBe("true");
+      expect(joined.className.split(" ")).toContain("kb-join-previous");
+      expect(joined.textContent).toBe("");
+      const separator = joined.firstElementChild!;
       expect(separator.tagName.toLowerCase()).toBe("svg");
-      expect(separator.getAttribute("aria-hidden")).toBe("true");
       expect(separator.getAttribute("data-slot")).toBe("breadcrumbs-separator");
+      expect(separator.getAttribute("class")!.split(" ")).toEqual(expect.arrayContaining(["inline-block", "align-middle"]));
+      expect(link.textContent).toBe(item.textContent);
+      expect(within(item).getByRole("link").textContent).toBe(item.textContent);
     }
     // The current page stays the last item.
     expect(items.at(-1)!.querySelector("[aria-current=page]")?.textContent).toBe("Wi-Fi");
-    // Whole items wrap: the list wraps, and an item only shrinks (and wraps inside) when it's
-    // longer than a line on its own.
+    // Whole items wrap: the list wraps, and an item only shrinks (and wraps inside) when it and its
+    // chevron are longer than a line on their own.
     expect(screen.getByRole("list").className).toContain("flex-wrap");
     for (const item of items) expect(item.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "shrink"]));
   });

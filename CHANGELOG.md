@@ -6,7 +6,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ### Fixed
 
-- **A breadcrumb that wraps on a phone no longer starts a line with a chevron.** Each chevron now follows its crumb, as HeroUI draws it, and moves to the next line with it, so a long trail such as Home › Sample Wi-Fi and network › Sample VPN › Connect to the sample VPN breaks between crumbs and every line starts with a crumb's name. A line may end with a chevron, which reads as "the trail continues". It's the same on articles, topic pages, **Search**, **Getting started** and the other pages with a breadcrumb.
+- **A breadcrumb that wraps on a phone no longer starts a line with a chevron.** Each chevron now follows its crumb and moves to the next line with it, so a long trail such as Home › Sample Wi-Fi and network › Sample VPN › Connect to the sample VPN breaks between crumbs and every line starts with a crumb's name. A line may end with a chevron, which reads as "the trail continues". A long topic or group name that has to wrap keeps its chevron right after its last word. It's the same on articles, topic pages, **Search**, **Getting started** and the other pages with a breadcrumb.
 - **The 7-day views figure on Articles fits on one line.** Under each count in the **Views** column it reads "7 days: 255" instead of "Last 7 days: 255", which broke onto two lines under the count beside the admin menu, and the column is 16 pixels wider by default (a four-digit figure fits too), taken from the narrowest the **Article** column gets, so the table still fits a 1440-pixel window beside the menu. Screen readers still hear "Last 7 days". Column widths you've set yourself are kept; **Reset column widths** gives the new default.
 
 ## [0.11.0] - 2026-12-29
