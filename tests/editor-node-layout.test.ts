@@ -22,8 +22,18 @@ describe("the editor's block controls", () => {
     expect(field).not.toContain("flex-wrap");
   });
 
-  it("keeps a tab group's or accordion's Add and Remove together at the end of its header", () => {
-    expect(constant("nodeButtons")).toEqual(expect.arrayContaining(["ms-auto", "flex"]));
-    expect(source).toMatch(/<div className=\{nodeButtons\}>\s*<Button[\s\S]*?\{addLabel\}\s*<\/Button>\s*<RemoveNodeButton label=\{deleteLabel\}/);
+  it("keeps a tab group's or accordion's Add and Remove together at the end of its header, on the name's row", () => {
+    // Two columns, the name and the buttons, so on a phone the buttons never drop under the name;
+    // the name wraps beside them instead.
+    expect(constant("nodeToolbar")).toEqual(expect.arrayContaining(["grid", "grid-cols-[minmax(0,1fr)_auto]"]));
+    expect(constant("nodeToolbar")).not.toContain("flex-wrap");
+    expect(constant("nodeButtons")).toContain("flex");
+    expect(source).toMatch(/<div className=\{nodeButtons\}>[\s\S]*?<Button[\s\S]*?\{addLabel\}<\/span>\s*<\/Button>[\s\S]*?<RemoveNodeButton label=\{deleteLabel\}/);
+  });
+
+  it("makes Add a 44px icon below sm, where its label stays the button's name", () => {
+    // "Tabbed content" and two 44px buttons fit a 375px phone's block; with Add's label they don't.
+    expect(constant("addButton")).toEqual(expect.arrayContaining(["touch:h-11", "max-sm:w-11", "max-sm:px-0"]));
+    expect(constant("addText")).toEqual(["max-sm:sr-only"]);
   });
 });

@@ -20,7 +20,11 @@ describe("breakpoints", () => {
   });
 
   it("give scripts the same widths as the classes", () => {
-    // lg is Tailwind's own, which globals.css doesn't restate.
+    // sm and lg are Tailwind's own, which globals.css doesn't restate. Below sm is also where the
+    // touch: variant applies at any pointer.
+    expect(breakpoints.sm).toBe("40rem");
+    expect(css).toMatch(/@custom-variant touch \{\s*@media \(width < 40rem\)/);
+    expect(minWidthQuery("sm")).toBe("(width >= 40rem)");
     expect(breakpoints.lg).toBe("64rem");
     expect(breakpoints.table).toBe(themed.get("table"));
     expect(minWidthQuery("table")).toBe("(width >= 52rem)");
@@ -28,7 +32,7 @@ describe("breakpoints", () => {
   });
 
   it("are never written out in class names", () => {
-    const sources = ["app/admin/admin-menu.tsx", "app/admin/table-view-state.ts", "app/articles/[slug]/page.tsx", "components/TopicSidebar.tsx"];
+    const sources = ["app/admin/admin-menu.tsx", "app/admin/articles/editor-nodes.tsx", "app/admin/table-view-state.ts", "app/articles/[slug]/page.tsx", "components/TopicSidebar.tsx"];
     for (const file of sources) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
       expect(text, file).not.toMatch(/(min|max)-\[[\d.]+(rem|px)\]:|min-width:\s*\d/);

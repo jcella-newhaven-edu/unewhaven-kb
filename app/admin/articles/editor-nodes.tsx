@@ -1,8 +1,8 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useSyncExternalStore } from "react";
 import { PlusIcon, TrashIcon } from "@heroicons/react/20/solid";
-import { Button, Input } from "@heroui/react";
+import { Button, Input, Tooltip } from "@heroui/react";
 import type { JSONContent } from "@tiptap/core";
 import {
   NodeViewContent,
@@ -27,14 +27,21 @@ import {
   isArticleAlertStatus,
 } from "@/lib/article-alert";
 import { articleImageAltMaxLength, validArticleImageSrc } from "@/lib/article-media";
+import { minWidthQuery } from "@/lib/breakpoints";
 import AdminSelect from "../admin-select";
 import { adminStyles } from "../admin-styles";
 
 const nodePanel = "my-3 overflow-hidden rounded-xl border border-kb-line bg-kb-panel";
-// A block's header: its name, then its buttons. The buttons stay together at the end, so if the
-// row is too narrow for them they move under the name side by side, never one without the other.
-const nodeToolbar = "flex flex-wrap items-center gap-2 px-2.5 py-2 text-sm text-kb-heading";
-const nodeButtons = "ms-auto flex items-center gap-1";
+// A block's header: its name, then its buttons, always on one row. The buttons stay together at the
+// end, and if the row is still too narrow the name wraps beside them. Below sm, Add is an icon
+// (addButton), so "Tabbed content" fits beside two 44px buttons on a 375px phone; on a 320px one
+// the name takes two lines, still within the buttons' height.
+const nodeToolbar = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2 text-sm text-kb-heading";
+const nodeButtons = "flex items-center gap-1";
+// Add tab or Add section: a pill with its label from sm, a 44px circle with just the + below it,
+// where the label stays as the button's name for screen readers and shows in a tooltip.
+const addButton = "touch:h-11 max-sm:w-11 max-sm:px-0";
+const addText = "max-sm:sr-only";
 // A field with its Remove button (an image's alt text, a tab's or section's title). On phones the
 // label sits over the field, so the field and its 44px Remove button keep one row between them;
 // from sm, all three share one row. A hint or error under it takes the whole width.
@@ -153,10 +160,25 @@ function AlertView({ editor, node, updateAttributes, deleteNode }: NodeViewProps
   );
 }
 
+// The same width as the sm: classes that turn Add into an icon (lib/breakpoints.ts).
+const smQuery = minWidthQuery("sm");
+
+function subscribeSm(listener: () => void) {
+  const query = window.matchMedia(smQuery);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+
+/** Whether the window is narrower than sm, where Add tab and Add section show only their icon. */
+function useBelowSm() {
+  return useSyncExternalStore(subscribeSm, () => !window.matchMedia(smQuery).matches, () => false);
+}
+
 function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
   const type = node.type.name === "articleAccordion" ? "articleAccordion" : "articleTabs";
   const { heading, panelLabel, deleteLabel } = groups[type];
   const addLabel = `Add ${panelLabel.toLowerCase()}`;
+  const iconOnly = useBelowSm();
 
   function addPanel() {
     const position = getPos();
@@ -173,10 +195,14 @@ function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
       <div className={nodeToolbar} contentEditable={false}>
         <span className="font-bold">{heading}</span>
         <div className={nodeButtons}>
-          <Button type="button" variant="ghost" size="sm" className="touch:h-11" isDisabled={node.childCount >= maxPanels} onPress={addPanel}>
-            <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
-            {addLabel}
-          </Button>
+          {/* The tooltip only names the button while its label is hidden. */}
+          <Tooltip delay={300} isDisabled={!iconOnly}>
+            <Button type="button" variant="ghost" size="sm" className={addButton} isDisabled={node.childCount >= maxPanels} onPress={addPanel}>
+              <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
+              <span className={addText}>{addLabel}</span>
+            </Button>
+            <Tooltip.Content>{addLabel}</Tooltip.Content>
+          </Tooltip>
           <RemoveNodeButton label={deleteLabel} remove={deleteNode} />
         </div>
       </div>
@@ -231,10 +257,14 @@ function RemoveNodeButton({
   disabled?: boolean;
 }) {
   return (
-    // 44px on phones and touch screens, where a mis-tap on Remove costs the most.
-    <Button type="button" variant="ghost" size="sm" isIconOnly className="touch:size-11" isDisabled={disabled} aria-label={label} onPress={remove}>
-      <TrashIcon aria-hidden="true" className="size-4 shrink-0" />
-    </Button>
+    // 44px on phones and touch screens, where a mis-tap on Remove costs the most. An icon alone, so
+    // its name also shows in a tooltip on hover and keyboard focus, as on the admin tables' buttons.
+    <Tooltip delay={300}>
+      <Button type="button" variant="ghost" size="sm" isIconOnly className="touch:size-11" isDisabled={disabled} aria-label={label} onPress={remove}>
+        <TrashIcon aria-hidden="true" className="size-4 shrink-0" />
+      </Button>
+      <Tooltip.Content>{label}</Tooltip.Content>
+    </Tooltip>
   );
 }
 

@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminArticleForm from "@/app/admin/articles/editor";
 import { articleProse } from "@/components/article-prose";
 import ArticleBody from "@/components/ArticleBody";
@@ -1116,6 +1116,68 @@ describe("AdminArticleForm", () => {
     expect(surface.className).toContain("[&_.tiptap_*]:scroll-mt-(--kb-editor-toolbar-height)");
     // Remove buttons and the block controls are 44px on phones and touch screens.
     expect(screen.getByRole("button", { name: "Remove image" }).className).toContain("touch:size-11");
+  });
+
+  describe("a tab group's and an accordion's header", () => {
+    const panel = (label: string): JSONContent => ({ type: "paragraph", content: [{ type: "text", text: label }] });
+    const groups = withBody([
+      { type: "articleTabs", content: [
+        { type: "articleTab", attrs: { label: "Windows" }, content: [panel("Open Start.")] },
+        { type: "articleTab", attrs: { label: "Mac" }, content: [panel("Open Finder.")] },
+      ] },
+      { type: "articleAccordion", content: [{ type: "articleAccordionItem", attrs: { title: "It won't open" }, content: [panel("Restart.")] }] },
+    ]);
+    // A window sm (40rem) or wider, or a narrower one; jsdom's own matchMedia matches nothing.
+    const windowWidth = (wide: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+      matches: wide && query === "(width >= 40rem)", media: query, onchange: null, addListener() {}, removeListener() {},
+      addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
+    }));
+    afterEach(() => vi.restoreAllMocks());
+    const tooltipAfterFocus = async (button: HTMLElement) => {
+      // Keyboard focus, as from Tab: a tooltip opens on focus only when the focus ring shows.
+      fireEvent.keyDown(document.body, { key: "Tab" });
+      act(() => button.focus());
+      // Longer than the tooltip's delay, so one that was going to open has.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      const tooltip = screen.queryByRole("tooltip")?.textContent ?? null;
+      act(() => button.blur());
+      return tooltip;
+    };
+
+    it("keeps Add and Remove on the name's row, Add an icon named by its label below sm", async () => {
+      windowWidth(false);
+      renderForm(groups);
+      await bodyEditor();
+
+      for (const [add, remove, name] of [["Add tab", "Remove tab group", "Tabbed content"], ["Add section", "Remove accordion", "Accordion"]]) {
+        const addButton = screen.getByRole("button", { name: add });
+        const removeButton = screen.getByRole("button", { name: remove });
+        const header = addButton.parentElement!.parentElement!;
+        // The name, then the buttons together: two columns, so the buttons never drop under the name.
+        expect(header.firstElementChild!.textContent).toBe(name);
+        expect(header.className.split(/\s+/)).toEqual(expect.arrayContaining(["grid", "grid-cols-[minmax(0,1fr)_auto]"]));
+        expect(header.className).not.toContain("flex-wrap");
+        expect(removeButton.parentElement).toBe(addButton.parentElement);
+        // A 44px circle below sm: the label is hidden there but stays the button's name.
+        expect(addButton.className.split(/\s+/)).toEqual(expect.arrayContaining(["touch:h-11", "max-sm:w-11", "max-sm:px-0"]));
+        expect(addButton.getAttribute("aria-label")).toBeNull();
+        expect(within(addButton).getByText(add).className).toBe("max-sm:sr-only");
+        expect(await tooltipAfterFocus(addButton)).toBe(add);
+        expect(await tooltipAfterFocus(removeButton)).toBe(remove);
+      }
+    });
+
+    it("shows Add's label from sm, so its tooltip would only repeat it", async () => {
+      windowWidth(true);
+      const { container } = renderForm(groups);
+      await bodyEditor();
+
+      const addButton = screen.getByRole("button", { name: "Add tab" });
+      expect(await tooltipAfterFocus(addButton)).toBeNull();
+      // Remove is always an icon, so it always has its tooltip.
+      expect(await tooltipAfterFocus(screen.getByRole("button", { name: "Remove tab group" }))).toBe("Remove tab group");
+      expect(await axeViolations(container)).toEqual([]);
+    });
   });
 
   it("gives every toolbar button a 44px target on phones and touch screens", async () => {
