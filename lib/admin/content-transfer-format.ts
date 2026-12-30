@@ -4,6 +4,8 @@ import { articleImageMaxBytes, isArticleImageId } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
 import { articleAudiences, defaultArticleAudience, isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
+import { GETTING_STARTED_GUIDES_MAX, parseGettingStartedForm } from "@/lib/getting-started";
+import { parseSynonymTerms, SYNONYM_TERMS_MAX, SYNONYM_TERMS_MIN } from "@/lib/search-synonyms";
 import {
   transferFormat,
   transferMaxBytes,
@@ -11,7 +13,9 @@ import {
   transferMaxRecords,
   transferVersion,
   type TransferArticle,
+  type TransferGettingStartedGroup,
   type TransferRedirect,
+  type TransferSynonymGroup,
   type TransferTopic,
 } from "./content-transfer-types";
 import { articleKeywordsMax, isArticleSlug, isRecord, relatedGuidesMax, validateArticle, validateRelatedSlugs } from "./validation";
@@ -21,6 +25,8 @@ export type ValidatedTransfer = {
   articles: (TransferArticle & { bodyText: string; keywords: string[]; relatedSlugs: string[]; audience: ArticleAudience })[];
   images: { id: string; contentType: string; content: Buffer }[];
   redirects: TransferRedirect[];
+  synonymGroups: TransferSynonymGroup[];
+  gettingStartedGroups: TransferGettingStartedGroup[];
 };
 
 const issueLimit = 20;
@@ -156,6 +162,52 @@ function parseRedirect(value: unknown): TransferRedirect | string {
   return { oldSlug, articleSlug };
 }
 
+function parseSynonymGroup(value: unknown): TransferSynonymGroup | string {
+  if (!isRecord(value)) return "Expected a synonym group object.";
+  const { terms } = value;
+  if (!Array.isArray(terms) || terms.length > SYNONYM_TERMS_MAX || !terms.every((term) => typeof term === "string")) {
+    return `Use an array of ${SYNONYM_TERMS_MIN} to ${SYNONYM_TERMS_MAX} term strings for terms.`;
+  }
+  // Checked and normalized as the Search synonyms form does, so an import can't store a group a
+  // save would refuse. As in the form, a comma separates terms.
+  const parsed = parseSynonymTerms(terms.join(", "));
+  return "error" in parsed ? parsed.error : { terms: parsed.terms };
+}
+
+function parseGettingStartedGroup(value: unknown): TransferGettingStartedGroup | string {
+  if (!isRecord(value)) return "Expected a getting started group object.";
+  const { slug, title, intro = "", externalUrl = null, published = false, guideSlugs = [] } = value;
+  if (typeof slug !== "string") return "Enter a URL slug.";
+  if (typeof title !== "string") return "Enter a title.";
+  if (typeof intro !== "string") return "Enter a text intro.";
+  if (externalUrl !== null && typeof externalUrl !== "string") return "Use an https:// address, or null for a page on this site, for externalUrl.";
+  if (typeof published !== "boolean") return "Use true or false for published.";
+  if (!Array.isArray(guideSlugs) || guideSlugs.length > GETTING_STARTED_GUIDES_MAX || !guideSlugs.every(validTransferSlug)) {
+    return `Use an array of up to ${GETTING_STARTED_GUIDES_MAX} different article slugs for guideSlugs.`;
+  }
+  if (externalUrl !== null && guideSlugs.length) {
+    return "A link to another site lists no guides. Use an empty guideSlugs array, or null for externalUrl.";
+  }
+
+  // Checked and tidied as the Getting started form does, so an import can't store a group a save
+  // would refuse, with one exception: a published page may list no guides. Exports leave out
+  // guides in the trash, so a published page whose guides are all there has none in the file;
+  // readers don't see such a page, as on the site it came from.
+  const group = new FormData();
+  group.set("slug", slug);
+  group.set("title", title);
+  group.set("kind", externalUrl === null ? "page" : "link");
+  group.set("intro", intro);
+  group.set("externalUrl", externalUrl ?? "");
+  group.set("guideSlugs", JSON.stringify(guideSlugs));
+  if (published && (externalUrl !== null || guideSlugs.length)) group.set("published", "on");
+  const checked = parseGettingStartedForm(group, true);
+  if ("fieldErrors" in checked) return Object.values(checked.fieldErrors).join(" ");
+
+  const { data } = checked;
+  return { slug: data.slug, title: data.title, intro: data.intro, externalUrl: data.externalUrl, published, guideSlugs: data.guideSlugs };
+}
+
 /** Each redirect must lead to an article in the file, and must not hide one. */
 function checkRedirects(redirects: TransferRedirect[], articles: { slug: string }[], issues: string[]) {
   const articleSlugs = new Set(articles.map(({ slug }) => slug));
@@ -212,11 +264,14 @@ export function parseContentTransfer(raw: string): { data: ValidatedTransfer } |
     return { issues: [`Use a ${transferFormat} version ${transferVersion} content file.`] };
   }
 
-  const { topics, articles, images = [], redirects = [] } = document;
-  if (!Array.isArray(topics) || !Array.isArray(articles) || !Array.isArray(images) || !Array.isArray(redirects)) {
-    return { issues: ["Provide topics and articles arrays. If included, images and redirects must also be arrays."] };
+  const { topics, articles, images = [], redirects = [], synonymGroups = [], gettingStartedGroups = [] } = document;
+  if (!Array.isArray(topics) || !Array.isArray(articles) || !Array.isArray(images) || !Array.isArray(redirects)
+    || !Array.isArray(synonymGroups) || !Array.isArray(gettingStartedGroups)) {
+    return {
+      issues: ["Provide topics and articles arrays. If included, images, redirects, synonymGroups and gettingStartedGroups must also be arrays."],
+    };
   }
-  if ([topics, articles, images, redirects].some((entries) => entries.length > transferMaxRecords)) {
+  if ([topics, articles, images, redirects, synonymGroups, gettingStartedGroups].some((entries) => entries.length > transferMaxRecords)) {
     return { issues: [`Use at most ${transferMaxRecords.toLocaleString("en-US")} records in each array.`] };
   }
 
@@ -226,6 +281,9 @@ export function parseContentTransfer(raw: string): { data: ValidatedTransfer } |
     articles: parseEntries(articles, "Article", parseArticle, (article) => article.slug, issues),
     images: parseEntries(images, "Image", parseImage, (image) => image.id, issues),
     redirects: parseEntries(redirects, "Redirect", parseRedirect, (redirect) => redirect.oldSlug, issues),
+    // The same terms in another order are the same group.
+    synonymGroups: parseEntries(synonymGroups, "Synonym group", parseSynonymGroup, (group) => [...group.terms].sort().join(", "), issues),
+    gettingStartedGroups: parseEntries(gettingStartedGroups, "Getting started group", parseGettingStartedGroup, (group) => group.slug, issues),
   };
   if (!issues.length) checkRedirects(data.redirects, data.articles, issues);
   return issues.length ? { issues } : { data };

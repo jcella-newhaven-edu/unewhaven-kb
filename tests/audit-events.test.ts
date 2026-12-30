@@ -363,6 +363,14 @@ describe("describeAuditEvent", () => {
     expect(describe_("content.exported", { scope: "topic", topic: "it", articles: 4, topics: 2, images: 1 }, null))
       .toEqual({ summary: "Exported topic “it”", detail: "4 articles, 2 topics, 1 image." });
     expect(describe_("content.exported", { scope: "all" }, null).summary).toBe("Exported all content");
+    expect(describe_("content.exported", {
+      scope: "all", articles: 9, topics: 3, images: 0, synonymGroups: 2, gettingStartedGroups: 1,
+    }, null).detail).toBe("9 articles, 3 topics, 0 images, 2 synonym groups, 1 getting started group.");
+    expect(describe_("content.imported", {
+      mode: "skip",
+      synonymGroups: { created: 2, updated: 0, skipped: 1 },
+      gettingStartedGroups: { created: 0, updated: 1, skipped: 0 },
+    }, null).summary).toBe("Imported content: 2 synonym groups created, 1 getting started group updated");
     expect(describe_("image.uploaded", { contentType: "image/png", bytes: 153_600 }, null).summary).toBe("Uploaded PNG image (150 KB)");
     expect(describe_("image.cleanup", { removed: 1 }, null).summary).toBe("Removed 1 unused image");
     expect(describe_("account.created", { role: "editor" }, "Pat").summary).toBe("Account created for “Pat” at first sign-in");

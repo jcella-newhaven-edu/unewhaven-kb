@@ -382,7 +382,10 @@ function count(value: AuditValue | undefined) {
 
 function importSummary(details: AuditDetails) {
   const parts: string[] = [];
-  for (const [key, one] of [["articles", "article"], ["topics", "topic"], ["redirects", "redirect"]] as const) {
+  for (const [key, one] of [
+    ["articles", "article"], ["topics", "topic"], ["redirects", "redirect"],
+    ["synonymGroups", "synonym group"], ["gettingStartedGroups", "getting started group"],
+  ] as const) {
     const counts = details[key];
     if (typeof counts !== "object" || counts === null || Array.isArray(counts)) continue;
     const created = count(counts.created);
@@ -606,6 +609,8 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
         typeof details.articles === "number" ? plural(details.articles, "article") : null,
         typeof details.topics === "number" ? plural(details.topics, "topic") : null,
         typeof details.images === "number" ? plural(details.images, "image") : null,
+        typeof details.synonymGroups === "number" ? plural(details.synonymGroups, "synonym group") : null,
+        typeof details.gettingStartedGroups === "number" ? plural(details.gettingStartedGroups, "getting started group") : null,
       ].filter(Boolean);
       return { summary: `Exported ${what}`, detail: counts.length ? `${counts.join(", ")}.` : null };
     }

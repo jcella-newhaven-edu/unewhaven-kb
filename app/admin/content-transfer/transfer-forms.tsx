@@ -24,7 +24,7 @@ const importModes = [
   { value: "update", label: "Update existing content" },
 ] as const;
 const exportScopes = [
-  { value: "all", label: "All articles and topics" },
+  { value: "all", label: "All content" },
   { value: "topics", label: "Topics only" },
   { value: "topic", label: "Articles in a topic" },
 ] as const;
@@ -37,6 +37,17 @@ type ImportState =
   | { stage: "ready"; token: string; summary: TransferSummary }
   | { stage: "done"; summary: TransferSummary }
   | { stage: "error"; problem: Problem };
+
+/** The preview's rows, in the table and in what the status region reads out. */
+function summaryRows(summary: TransferSummary) {
+  return [
+    ["Topics", summary.topics],
+    ["Articles", summary.articles],
+    ["Redirects", summary.redirects],
+    ["Synonym groups", summary.synonymGroups],
+    ["Getting started groups", summary.gettingStartedGroups],
+  ] as const;
+}
 
 async function readResult(response: Response): Promise<TransferResponse | null> {
   const payload: unknown = await response.json().catch(() => null);
@@ -88,18 +99,18 @@ function ImportSummary({ summary, applied }: { summary: TransferSummary; applied
         <thead className="border-b border-kb-line text-kb-muted">
           <tr>
             <th scope="col" className="pb-2 text-start font-medium">Content</th>
-            <th scope="col" className="pb-2 text-end font-medium">New</th>
-            <th scope="col" className="pb-2 text-end font-medium">Updated</th>
-            <th scope="col" className="pb-2 text-end font-medium">Skipped</th>
+            <th scope="col" className="pb-2 ps-3 text-end font-medium">New</th>
+            <th scope="col" className="pb-2 ps-3 text-end font-medium">Updated</th>
+            <th scope="col" className="pb-2 ps-3 text-end font-medium">Skipped</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-kb-line text-kb-heading">
-          {([["Topics", summary.topics], ["Articles", summary.articles], ["Redirects", summary.redirects]] as const).map(([label, count]) => (
+          {summaryRows(summary).map(([label, count]) => (
             <tr key={label}>
               <th scope="row" className="py-2 text-start font-semibold">{label}</th>
-              <td className="py-2 text-end tabular-nums">{count.created}</td>
-              <td className="py-2 text-end tabular-nums">{count.updated}</td>
-              <td className="py-2 text-end tabular-nums">{count.skipped}</td>
+              <td className="py-2 ps-3 text-end tabular-nums">{count.created}</td>
+              <td className="py-2 ps-3 text-end tabular-nums">{count.updated}</td>
+              <td className="py-2 ps-3 text-end tabular-nums">{count.skipped}</td>
             </tr>
           ))}
         </tbody>
@@ -121,7 +132,7 @@ function ImportSummary({ summary, applied }: { summary: TransferSummary; applied
 // What the status region reads out, since the summary itself mounts with its content and a live
 // region announces only changes made after it is in the page.
 function summaryAnnouncement(summary: TransferSummary, applied: boolean) {
-  const counts = ([["Topics", summary.topics], ["Articles", summary.articles], ["Redirects", summary.redirects]] as const)
+  const counts = summaryRows(summary)
     .map(([label, { created, updated, skipped }]) => `${label}: ${created} new, ${updated} updated, ${skipped} skipped.`);
   return [applied ? "Import complete." : "Import preview ready.", ...counts].join(" ");
 }
@@ -302,6 +313,9 @@ function ExportForm({ topics }: { topics: AdminTopic[] }) {
             setScope(value as ExportScope);
             resetNotice();
           }}
+          description={scope === "all"
+            ? "Every topic and article, with the search synonym groups and getting started groups."
+            : undefined}
         />
         {scope === "topic" && (
           <AdminSelect

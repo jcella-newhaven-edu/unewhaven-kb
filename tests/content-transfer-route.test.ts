@@ -129,7 +129,10 @@ describe("content import POST", () => {
   }
 
   function summary(redirects: typeof none) {
-    return { topics: none, articles: { ...none, skipped: 1 }, images: { created: 0, reused: 0 }, publishedArticles: 0, redirects };
+    return {
+      topics: none, articles: { ...none, skipped: 1 }, images: { created: 0, reused: 0 }, publishedArticles: 0, redirects,
+      synonymGroups: none, gettingStartedGroups: none,
+    };
   }
 
   it("refreshes cached pages when an import only adds or moves redirects", async () => {
@@ -139,6 +142,20 @@ describe("content import POST", () => {
       expect((await POST(applyRequest())).status).toBe(200);
       expect(mocks.revalidateTag).toHaveBeenCalledWith("articles", { expire: 0 });
     }
+  });
+
+  it("refreshes search's synonyms and the Getting started pages when an import changes them", async () => {
+    mocks.planContentTransfer.mockResolvedValueOnce({ summary: { ...summary(none), synonymGroups: { ...none, created: 1 } } });
+    expect((await POST(applyRequest())).status).toBe(200);
+    expect(mocks.revalidateTag).toHaveBeenCalledWith("search-synonyms", { expire: 0 });
+    expect(mocks.revalidateTag).not.toHaveBeenCalledWith("getting-started", { expire: 0 });
+
+    mocks.revalidateTag.mockReset();
+    mocks.planContentTransfer.mockResolvedValueOnce({ summary: { ...summary(none), gettingStartedGroups: { ...none, updated: 1 } } });
+    expect((await POST(applyRequest())).status).toBe(200);
+    expect(mocks.revalidateTag).toHaveBeenCalledWith("getting-started", { expire: 0 });
+    expect(mocks.revalidateTag).toHaveBeenCalledWith("articles", { expire: 0 });
+    expect(mocks.revalidateTag).not.toHaveBeenCalledWith("search-synonyms", { expire: 0 });
   });
 
   it("leaves the cache alone when an import changes nothing", async () => {

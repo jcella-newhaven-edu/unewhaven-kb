@@ -55,6 +55,9 @@ describe("parseContentTransfer", () => {
         images: [],
         // Files from before redirects were exported have none.
         redirects: [],
+        // Nor synonym or getting started groups, which only exports of all content have.
+        synonymGroups: [],
+        gettingStartedGroups: [],
       },
     });
   });
@@ -136,16 +139,22 @@ describe("parseContentTransfer", () => {
   });
 
   it("requires arrays and limits their length", () => {
-    const arrays = ["Provide topics and articles arrays. If included, images and redirects must also be arrays."];
+    const arrays = [
+      "Provide topics and articles arrays. If included, images, redirects, synonymGroups and gettingStartedGroups must also be arrays.",
+    ];
     expect(issues(transfer({ topics: undefined }))).toEqual(arrays);
     expect(issues(transfer({ articles: {} }))).toEqual(arrays);
     expect(issues(transfer({ images: null }))).toEqual(arrays);
     expect(issues(transfer({ redirects: {} }))).toEqual(arrays);
-    expect(issues(transfer({ images: [], redirects: [] }))).toEqual([]);
+    expect(issues(transfer({ synonymGroups: {} }))).toEqual(arrays);
+    expect(issues(transfer({ gettingStartedGroups: "students" }))).toEqual(arrays);
+    expect(issues(transfer({ images: [], redirects: [], synonymGroups: [], gettingStartedGroups: [] }))).toEqual([]);
 
     expect(issues(transfer({ articles: Array.from({ length: 10_001 }, () => 0) })))
       .toEqual(["Use at most 10,000 records in each array."]);
     expect(issues(transfer({ redirects: Array.from({ length: 10_001 }, () => 0) })))
+      .toEqual(["Use at most 10,000 records in each array."]);
+    expect(issues(transfer({ synonymGroups: Array.from({ length: 10_001 }, () => 0) })))
       .toEqual(["Use at most 10,000 records in each array."]);
   });
 
@@ -300,6 +309,82 @@ describe("parseContentTransfer redirects", () => {
       articles: [article, { ...article, slug: "password-reset" }],
       redirects: [redirect],
     }))).toEqual(["Redirect 1. “password-reset” is also an article slug in this file."]);
+  });
+});
+
+describe("parseContentTransfer synonym groups", () => {
+  const synonymIssue = (group: unknown) => issues(transfer({ synonymGroups: [group] }));
+
+  it("reads groups as the Search synonyms form saves them: normalized, repeats dropped", () => {
+    const result = parseContentTransfer(transfer({ synonymGroups: [{ terms: ["Wi‑Fi,", "wireless", "WIRELESS"] }, { terms: ["vpn", "remote access"] }] }));
+    expect(result).toMatchObject({ data: { synonymGroups: [{ terms: ["wi-fi", "wireless"] }, { terms: ["vpn", "remote access"] }] } });
+  });
+
+  it("checks each group as the form does", () => {
+    expect(synonymIssue(null)).toEqual(["Synonym group 1. Expected a synonym group object."]);
+    expect(synonymIssue({ terms: "wifi, wireless" })).toEqual(["Synonym group 1. Use an array of 2 to 10 term strings for terms."]);
+    expect(synonymIssue({ terms: ["wifi", 5] })).toEqual(["Synonym group 1. Use an array of 2 to 10 term strings for terms."]);
+    expect(synonymIssue({ terms: Array.from({ length: 11 }, (_, n) => `term ${n}`) }))
+      .toEqual(["Synonym group 1. Use an array of 2 to 10 term strings for terms."]);
+    expect(synonymIssue({ terms: ["wifi", "WiFi"] })).toEqual(["Synonym group 1. Enter at least 2 different terms, separated by commas."]);
+    expect(synonymIssue({ terms: ["wifi", "x".repeat(41)] })[0]).toContain("Keep each term to 40 characters or fewer.");
+  });
+
+  it("reports the same terms twice, in any order", () => {
+    expect(issues(transfer({ synonymGroups: [{ terms: ["wifi", "wireless"] }, { terms: ["Wireless", "wifi"] }] })))
+      .toEqual(["Synonym group 2. “wifi, wireless” appears more than once."]);
+  });
+});
+
+describe("parseContentTransfer getting started groups", () => {
+  const page = { slug: "faculty-and-staff", title: "Faculty and staff", intro: "Start here.", published: true, guideSlugs: ["reset-password"] };
+  const groupIssue = (fields: Record<string, unknown>) => issues(transfer({ gettingStartedGroups: [{ ...page, ...fields }] }));
+
+  it("reads pages and links, filling in defaults and tidying as the form does", () => {
+    const result = parseContentTransfer(transfer({
+      gettingStartedGroups: [
+        { ...page, title: "  Faculty   and staff ", intro: "One.\r\n\r\nTwo.  " },
+        { slug: "students", title: "Students", externalUrl: "https://Example.edu/new", published: true },
+        { slug: "draft", title: "Draft" },
+      ],
+    }));
+    expect(result).toMatchObject({
+      data: {
+        gettingStartedGroups: [
+          { ...page, intro: "One.\n\nTwo." },
+          { slug: "students", title: "Students", intro: "", externalUrl: "https://example.edu/new", published: true, guideSlugs: [] },
+          { slug: "draft", title: "Draft", intro: "", externalUrl: null, published: false, guideSlugs: [] },
+        ],
+      },
+    });
+  });
+
+  it("lets a published page list no guides, as an export of one whose guides are all in the trash does", () => {
+    expect(parseContentTransfer(transfer({ gettingStartedGroups: [{ ...page, guideSlugs: [] }] })))
+      .toMatchObject({ data: { gettingStartedGroups: [{ ...page, guideSlugs: [] }] } });
+  });
+
+  it("checks each group as the form does", () => {
+    expect(groupIssue({ slug: "Faculty" })).toEqual(["Getting started group 1. Use up to 96 lowercase letters, numbers, or hyphen-separated words."]);
+    expect(groupIssue({ slug: 5 })).toEqual(["Getting started group 1. Enter a URL slug."]);
+    expect(groupIssue({ title: "" })).toEqual(["Getting started group 1. Enter a title of up to 120 characters."]);
+    expect(groupIssue({ intro: "x".repeat(1001) })).toEqual(["Getting started group 1. Use 1,000 characters or fewer, as plain text."]);
+    expect(groupIssue({ published: "yes" })).toEqual(["Getting started group 1. Use true or false for published."]);
+    expect(groupIssue({ externalUrl: "http://example.edu", guideSlugs: [] }))
+      .toEqual(["Getting started group 1. Enter a full address that starts with https://."]);
+    expect(groupIssue({ externalUrl: "https://example.edu" }))
+      .toEqual(["Getting started group 1. A link to another site lists no guides. Use an empty guideSlugs array, or null for externalUrl."]);
+    const guides = "Getting started group 1. Use an array of up to 30 different article slugs for guideSlugs.";
+    expect(groupIssue({ guideSlugs: "reset-password" })).toEqual([guides]);
+    expect(groupIssue({ guideSlugs: ["a?b"] })).toEqual([guides]);
+    expect(groupIssue({ guideSlugs: Array.from({ length: 31 }, (_, n) => `guide-${n}`) })).toEqual([guides]);
+    expect(groupIssue({ guideSlugs: ["reset-password", "reset-password"] }))
+      .toEqual(["Getting started group 1. Choose up to 30 different guides."]);
+  });
+
+  it("reports a slug used twice", () => {
+    expect(issues(transfer({ gettingStartedGroups: [page, { ...page, title: "Again" }] })))
+      .toEqual(["Getting started group 2. “faculty-and-staff” appears more than once."]);
   });
 });
 

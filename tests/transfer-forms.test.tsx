@@ -10,13 +10,15 @@ afterEach(() => {
 });
 
 describe("import preview", () => {
-  it("counts the file's redirects alongside topics and articles", async () => {
+  it("counts the file's redirects, synonym groups and getting started groups alongside topics and articles", async () => {
     const none = { created: 0, updated: 0, skipped: 0 };
     const summary = {
       topics: none,
       articles: { created: 1, updated: 0, skipped: 0 },
       images: { created: 0, reused: 0 },
       redirects: { created: 2, updated: 1, skipped: 3 },
+      synonymGroups: { created: 4, updated: 0, skipped: 1 },
+      gettingStartedGroups: { created: 1, updated: 2, skipped: 0 },
       publishedArticles: 1,
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ summary, token: "0".repeat(64) })));
@@ -26,8 +28,11 @@ describe("import preview", () => {
     await user.upload(screen.getByLabelText("Import file"), new File(["{}"], "export.json", { type: "application/json" }));
     await user.click(screen.getByRole("button", { name: "Preview import" }));
 
-    const row = (await screen.findByRole("rowheader", { name: "Redirects" })).closest("tr")!;
-    expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["2", "1", "3"]);
+    const counts = async (label: string) => within((await screen.findByRole("rowheader", { name: label })).closest("tr")!)
+      .getAllByRole("cell").map((cell) => cell.textContent);
+    expect(await counts("Redirects")).toEqual(["2", "1", "3"]);
+    expect(await counts("Synonym groups")).toEqual(["4", "0", "1"]);
+    expect(await counts("Getting started groups")).toEqual(["1", "2", "0"]);
   });
 
   it("keeps the summary's heading a heading and announces the counts in a status region", async () => {
@@ -36,6 +41,8 @@ describe("import preview", () => {
       articles: { created: 3, updated: 1, skipped: 2 },
       images: { created: 0, reused: 0 },
       redirects: { created: 0, updated: 0, skipped: 0 },
+      synonymGroups: { created: 0, updated: 0, skipped: 2 },
+      gettingStartedGroups: { created: 1, updated: 0, skipped: 0 },
       publishedArticles: 4,
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ summary, token: "0".repeat(64) })));
@@ -53,7 +60,8 @@ describe("import preview", () => {
     expect(screen.getByRole("table", { name: "Import preview" })).toBeTruthy();
     expect(status.textContent).toBe(
       "Import preview ready. Topics: 0 new, 1 updated, 0 skipped. Articles: 3 new, 1 updated, 2 skipped. "
-      + "Redirects: 0 new, 0 updated, 0 skipped.",
+      + "Redirects: 0 new, 0 updated, 0 skipped. Synonym groups: 0 new, 0 updated, 2 skipped. "
+      + "Getting started groups: 1 new, 0 updated, 0 skipped.",
     );
   });
 });

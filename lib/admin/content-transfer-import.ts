@@ -4,6 +4,8 @@ import { DatabaseError, type PoolClient } from "pg";
 import { articleImageStore } from "@/lib/article-image-store";
 import { articleImageIds } from "@/lib/article-media-server";
 import { AUDIT_IMPORT_SLUG_LIMIT } from "@/lib/audit-events";
+import { GETTING_STARTED_GROUPS_MAX } from "@/lib/getting-started";
+import { SYNONYM_GROUPS_MAX } from "@/lib/search-synonyms";
 import { withTransaction } from "@/lib/postgres";
 import { recordBaselines } from "./article-editorial";
 import { auditActorById, auditPersonName, recordAudit } from "./audit";
@@ -15,10 +17,14 @@ type Topic = ValidatedTransfer["topics"][number];
 type Article = ValidatedTransfer["articles"][number];
 type Image = ValidatedTransfer["images"][number];
 type Redirect = ValidatedTransfer["redirects"][number];
+type SynonymGroup = ValidatedTransfer["synonymGroups"][number];
+type GettingStartedGroup = ValidatedTransfer["gettingStartedGroups"][number];
 type StoredTopic = { slug: string; parentSlug: string | null; revision: string };
 type StoredArticle = { slug: string; revision: string; draftRevision: string | null; trashed: boolean };
 type StoredRedirect = { oldSlug: string; articleSlug: string; trashed: boolean };
 type StoredImage = { id: string; revision: string; contentType: string; digest: string | null };
+type StoredSynonymGroup = { id: string; terms: string[]; revision: string };
+type StoredGettingStartedGroup = { id: string; slug: string; revision: string; guideSlugs: string[] };
 
 type OldSlugUse = {
   slug: string;
@@ -35,10 +41,20 @@ type TransferPlan = {
   articles: Article[];
   images: Image[];
   redirects: Redirect[];
+  synonymGroups: { created: SynonymGroup[]; updated: { id: string; terms: string[] }[] };
+  gettingStartedGroups: { created: GettingStartedGroup[]; updated: GettingStartedGroup[] };
   summary: TransferSummary;
   issues: string[];
-  revisions: [StoredTopic[], StoredArticle[], StoredRedirect[], StoredImage[], OldSlugUse[]];
+  revisions: [
+    StoredTopic[], StoredArticle[], StoredRedirect[], StoredImage[], OldSlugUse[], StoredSynonymGroup[], StoredGettingStartedGroup[],
+  ];
 };
+
+const issueLimit = 20;
+
+function report(issues: string[], issue: string) {
+  if (issues.length < issueLimit) issues.push(issue);
+}
 
 /**
  * New slugs, and in Update mode existing ones whose content differs. An entry that already matches
@@ -75,23 +91,31 @@ async function unchangedTopics(client: PoolClient, topics: Topic[]) {
 }
 
 /**
- * An imported article's related guides as the import stores them, from the file's `incoming`
- * record: each slug as the article it names here, directly or through an old URL, in the file's
- * order, without the article itself or repeats. `known` is SQL for whether a resolved slug counts:
- * imports store only articles that exist, and the unchanged check also counts the file's own
- * articles, which may not exist yet, so one picking a new article is updated.
+ * Slugs from the file's `incoming` record's `picks` column as the import stores them: each slug as
+ * the article it names here, directly or through an old URL, in the file's order, without repeats.
+ * `known` is SQL for whether a resolved slug counts.
  */
-function resolvedRelatedSlugs(known: string) {
+function resolvedSlugs(picks: "relatedSlugs" | "guideSlugs", known: string) {
   return `ARRAY(
     SELECT resolved.slug FROM (
       SELECT COALESCE(redirect.article_slug, picked.slug) AS slug, min(picked.n) AS n
-      FROM unnest(incoming."relatedSlugs") WITH ORDINALITY AS picked(slug, n)
+      FROM unnest(incoming."${picks}") WITH ORDINALITY AS picked(slug, n)
       LEFT JOIN article_slug_redirects redirect ON redirect.old_slug = picked.slug
       GROUP BY 1
     ) resolved
-    WHERE resolved.slug <> incoming.slug AND (${known})
+    WHERE ${known}
     ORDER BY resolved.n
   )`;
+}
+
+/**
+ * An imported article's related guides as the import stores them, without the article itself.
+ * `known` is SQL for whether a resolved slug counts: imports store only articles that exist, and
+ * the unchanged check also counts the file's own articles, which may not exist yet, so one picking
+ * a new article is updated.
+ */
+function resolvedRelatedSlugs(known: string) {
+  return resolvedSlugs("relatedSlugs", `resolved.slug <> incoming.slug AND (${known})`);
 }
 
 /**
@@ -184,22 +208,160 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
   validateReferences(storedTopics, topics.changes, articles.changes, issues);
   const imagePlan = await resolveImages(client, articles.changes, data.images, issues);
   const redirectPlan = await resolveRedirects(client, data.redirects, mode, issues);
+  const synonymPlan = await planSynonymGroups(client, data.synonymGroups, mode, issues);
+  const groupPlan = await planGettingStartedGroups(client, data, mode, issues);
 
   return {
     topics: topics.changes,
     articles: articles.changes,
     images: imagePlan.created,
     redirects: redirectPlan.changes,
+    synonymGroups: synonymPlan.changes,
+    gettingStartedGroups: groupPlan.changes,
     summary: {
       topics: topics.counts,
       articles: articles.counts,
       images: { created: imagePlan.created.length, reused: imagePlan.reused },
       redirects: redirectPlan.counts,
+      synonymGroups: synonymPlan.counts,
+      gettingStartedGroups: groupPlan.counts,
       publishedArticles: articles.changes.filter(({ published }) => published).length,
     },
     issues,
-    revisions: [storedTopics, storedArticles, redirects, imagePlan.stored, redirectPlan.stored],
+    revisions: [storedTopics, storedArticles, redirects, imagePlan.stored, redirectPlan.stored, synonymPlan.stored, groupPlan.stored],
   };
+}
+
+const synonymLabel = (terms: string[]) => `“${terms.join(", ")}”`;
+
+/**
+ * Synonym groups have no slug, so a group in the file is the group here that shares a term with
+ * it. One that shares none is new. Skip mode leaves a group here as it is; Update mode replaces its
+ * terms with the file's, unless they already match, term for term. A file group that shares terms
+ * with two groups here, or two file groups that share terms with one here, can't be matched, so
+ * Update mode reports them instead of guessing.
+ */
+async function planSynonymGroups(client: PoolClient, groups: SynonymGroup[], mode: TransferMode, issues: string[]) {
+  // Every group, since the limit counts them all. There are at most SYNONYM_GROUPS_MAX.
+  const { rows: stored } = await client.query<StoredSynonymGroup>(
+    "SELECT id::text, terms, xmin::text AS revision FROM search_synonym_groups ORDER BY id",
+  );
+  const changes: TransferPlan["synonymGroups"] = { created: [], updated: [] };
+  const counts = { created: 0, updated: 0, skipped: 0 };
+  if (!groups.length) return { changes, counts, stored };
+
+  const byTerm = new Map<string, StoredSynonymGroup[]>();
+  for (const group of stored) {
+    for (const term of group.terms) byTerm.set(term, [...(byTerm.get(term) ?? []), group]);
+  }
+  const matches = groups.map(({ terms }) => [...new Set(terms.flatMap((term) => byTerm.get(term) ?? []))]);
+  const claims = new Map<string, number[]>();
+  for (const [index, found] of matches.entries()) {
+    for (const { id } of found) claims.set(id, [...(claims.get(id) ?? []), index]);
+  }
+  const reported = new Set<string>();
+
+  for (const [index, group] of groups.entries()) {
+    const found = matches[index];
+    if (!found.length) {
+      changes.created.push(group);
+      counts.created += 1;
+    } else if (mode === "skip") {
+      counts.skipped += 1;
+    } else if (found.length > 1) {
+      report(issues, `Synonym group ${index + 1} in the file, ${synonymLabel(group.terms)}, shares terms with ${found.length} groups here: `
+        + `${found.map(({ terms }) => synonymLabel(terms)).join(" and ")}. Merge them on Search synonyms, then import again.`);
+    } else if (claims.get(found[0].id)!.length > 1) {
+      if (!reported.has(found[0].id)) {
+        reported.add(found[0].id);
+        const rivals = claims.get(found[0].id)!.map((rival) => rival + 1);
+        report(issues, `Synonym groups ${rivals.join(" and ")} in the file share terms with the same group here, `
+          + `${synonymLabel(found[0].terms)}. Merge them into one group in the file, then import again.`);
+      }
+    } else if (found[0].terms.length === group.terms.length && found[0].terms.every((term, n) => term === group.terms[n])) {
+      counts.skipped += 1;
+    } else {
+      changes.updated.push({ id: found[0].id, terms: group.terms });
+      counts.updated += 1;
+    }
+  }
+  const total = stored.length + counts.created;
+  if (total > SYNONYM_GROUPS_MAX) {
+    report(issues, `The import would make ${total} synonym groups, and up to ${SYNONYM_GROUPS_MAX} are allowed. `
+      + "Delete or merge some on Search synonyms, or remove some from the file, then import again.");
+  }
+  return { changes, counts, stored };
+}
+
+/**
+ * Slugs of the file's getting started groups that already have these fields and guides here. A
+ * group's guides in the trash here are left out on both sides, as exports leave them out, so
+ * importing an export into the site it came from finds its groups unchanged.
+ */
+async function unchangedGettingStartedGroups(client: PoolClient, groups: GettingStartedGroup[]) {
+  const { rows } = await client.query<{ slug: string }>(
+    `SELECT g.slug
+     FROM jsonb_to_recordset($1::jsonb) AS incoming(
+       slug text, title text, intro text, "externalUrl" text, published boolean, "guideSlugs" text[]
+     )
+     JOIN getting_started_groups g ON g.slug = incoming.slug
+     WHERE g.title = incoming.title AND g.intro = incoming.intro AND g.published = incoming.published
+       AND g.external_url IS NOT DISTINCT FROM incoming."externalUrl"
+       AND ARRAY(SELECT i.article_slug FROM getting_started_items i JOIN articles a ON a.slug = i.article_slug
+                 WHERE i.group_id = g.id AND a.deleted_at IS NULL ORDER BY i.position)
+         = ${resolvedSlugs("guideSlugs", "NOT EXISTS (SELECT 1 FROM articles x WHERE x.slug = resolved.slug AND x.deleted_at IS NOT NULL)")}`,
+    [JSON.stringify(groups)],
+  );
+  return new Set(rows.map(({ slug }) => slug));
+}
+
+/**
+ * Getting started groups are matched by URL slug, like topics. A new group goes after the groups
+ * here, in the file's order, as one added by hand does; a group here keeps its place. Each guide
+ * must be an article in the file or here, directly or by an old URL.
+ */
+async function planGettingStartedGroups(client: PoolClient, data: ValidatedTransfer, mode: TransferMode, issues: string[]) {
+  const groups = data.gettingStartedGroups;
+  // Every group, since the limit counts them all. There are at most GETTING_STARTED_GROUPS_MAX.
+  const { rows: stored } = await client.query<StoredGettingStartedGroup>(
+    `SELECT g.id::text, g.slug, g.xmin::text AS revision,
+            ARRAY(SELECT i.article_slug FROM getting_started_items i WHERE i.group_id = g.id ORDER BY i.position) AS "guideSlugs"
+     FROM getting_started_groups g ORDER BY g.id`,
+  );
+  const changes: TransferPlan["gettingStartedGroups"] = { created: [], updated: [] };
+  if (!groups.length) return { changes, counts: { created: 0, updated: 0, skipped: 0 }, stored };
+
+  const existing = new Set(stored.map(({ slug }) => slug));
+  const unchanged = mode === "update" && groups.some(({ slug }) => existing.has(slug))
+    ? await unchangedGettingStartedGroups(client, groups)
+    : new Set<string>();
+  const selected = selectChanges(groups, stored, mode, unchanged);
+  for (const group of selected.changes) (existing.has(group.slug) ? changes.updated : changes.created).push(group);
+
+  const total = stored.length + changes.created.length;
+  if (total > GETTING_STARTED_GROUPS_MAX) {
+    report(issues, `The import would make ${total} getting started groups, and up to ${GETTING_STARTED_GROUPS_MAX} are allowed. `
+      + "Delete some on Getting started, or remove some from the file, then import again.");
+  }
+
+  const guides = [...new Set(selected.changes.flatMap(({ guideSlugs }) => guideSlugs))];
+  if (guides.length) {
+    const inFile = [...data.articles.map(({ slug }) => slug), ...data.redirects.map(({ oldSlug }) => oldSlug)];
+    const { rows: missing } = await client.query<{ slug: string }>(
+      `SELECT picked.slug FROM unnest($1::text[]) AS picked(slug)
+       WHERE picked.slug <> ALL($2::text[])
+         AND NOT EXISTS (SELECT 1 FROM articles a WHERE a.slug = picked.slug)
+         AND NOT EXISTS (SELECT 1 FROM article_slug_redirects r WHERE r.old_slug = picked.slug)`,
+      [guides, inFile],
+    );
+    const unknown = new Set(missing.map(({ slug }) => slug));
+    for (const { slug, guideSlugs } of selected.changes) {
+      for (const guide of guideSlugs) {
+        if (unknown.has(guide)) report(issues, `Getting started group “${slug}” refers to missing guide “${guide}”.`);
+      }
+    }
+  }
+  return { changes, counts: selected.counts, stored };
 }
 
 /**
@@ -354,6 +516,86 @@ async function applyPlan(client: PoolClient, plan: TransferPlan, actorId: string
     await saveRelatedGuides(client, plan.articles);
     await recordImportedRevisions(client, plan.articles, actorId);
   }
+
+  await saveSynonymGroups(client, plan.synonymGroups, actorId);
+  // After the articles and redirects, so each guide is an article here.
+  await saveGettingStartedGroups(client, plan.gettingStartedGroups, actorId);
+}
+
+/** Adds the new synonym groups in the file's order and replaces the terms of matched ones. */
+async function saveSynonymGroups(client: PoolClient, { created, updated }: TransferPlan["synonymGroups"], actorId: string) {
+  if (created.length) {
+    await client.query(
+      `INSERT INTO search_synonym_groups (terms, created_by, updated_by)
+       SELECT ARRAY(SELECT term FROM jsonb_array_elements_text(incoming.terms) WITH ORDINALITY AS t(term, k) ORDER BY k),
+              $2::uuid, $2::uuid
+       FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY AS incoming(terms, n)
+       ORDER BY incoming.n`,
+      [JSON.stringify(created.map(({ terms }) => terms)), actorId],
+    );
+  }
+  if (updated.length) {
+    await client.query(
+      `UPDATE search_synonym_groups g SET terms = incoming.terms, updated_by = $2::uuid, updated_at = statement_timestamp()
+       FROM jsonb_to_recordset($1::jsonb) AS incoming(id bigint, terms text[])
+       WHERE g.id = incoming.id`,
+      [JSON.stringify(updated), actorId],
+    );
+  }
+}
+
+/**
+ * Adds the new getting started groups after the ones here, in the file's order, updates matched
+ * ones in place, and replaces both's guides. A guide is stored as the article it names here,
+ * following an old URL, and two that name the same article keep the first, as the form does.
+ */
+async function saveGettingStartedGroups(
+  client: PoolClient,
+  { created, updated }: TransferPlan["gettingStartedGroups"],
+  actorId: string,
+) {
+  if (created.length) {
+    await client.query(
+      `INSERT INTO getting_started_groups (slug, title, intro, external_url, published, position, created_by, updated_by)
+       SELECT incoming.slug, incoming.title, incoming.intro, incoming."externalUrl", incoming.published,
+              last.position + incoming.n, $2::uuid, $2::uuid
+       FROM jsonb_to_recordset($1::jsonb) AS incoming(
+         slug text, title text, intro text, "externalUrl" text, published boolean, n integer
+       )
+       CROSS JOIN (SELECT COALESCE(max(position), 0) AS position FROM getting_started_groups) last
+       ORDER BY incoming.n`,
+      [JSON.stringify(created.map((group, index) => ({ ...group, n: index + 1 }))), actorId],
+    );
+  }
+  if (updated.length) {
+    await client.query(
+      `UPDATE getting_started_groups g
+       SET title = incoming.title, intro = incoming.intro, external_url = incoming."externalUrl",
+           published = incoming.published, updated_by = $2::uuid, updated_at = statement_timestamp()
+       FROM jsonb_to_recordset($1::jsonb) AS incoming(
+         slug text, title text, intro text, "externalUrl" text, published boolean
+       )
+       WHERE g.slug = incoming.slug`,
+      [JSON.stringify(updated), actorId],
+    );
+  }
+
+  const groups = [...created, ...updated];
+  if (!groups.length) return;
+  await client.query(
+    `DELETE FROM getting_started_items i USING getting_started_groups g
+     WHERE i.group_id = g.id AND g.slug = ANY($1::text[])`,
+    [groups.map(({ slug }) => slug)],
+  );
+  await client.query(
+    `INSERT INTO getting_started_items (group_id, article_slug, position)
+     SELECT g.id, chosen.slug, chosen.position
+     FROM jsonb_to_recordset($1::jsonb) AS incoming(slug text, "guideSlugs" text[])
+     JOIN getting_started_groups g ON g.slug = incoming.slug
+     CROSS JOIN LATERAL unnest(${resolvedSlugs("guideSlugs", "EXISTS (SELECT 1 FROM articles x WHERE x.slug = resolved.slug)")})
+       WITH ORDINALITY AS chosen(slug, position)`,
+    [JSON.stringify(groups.map(({ slug, guideSlugs }) => ({ slug, guideSlugs })))],
+  );
 }
 
 /**
@@ -517,7 +759,14 @@ export async function planContentTransfer(
         await client.query("SET LOCAL lock_timeout = '5s'");
         // Match article editing's topic, slug namespace, then article lock order.
         await client.query("LOCK TABLE topics IN EXCLUSIVE MODE");
-        if (data.articles.length) {
+        // Synonym and getting started saves don't touch topics. Getting started saves lock their
+        // table before their guides' articles, so it comes before the article locks here too.
+        if (data.synonymGroups.length) await client.query("LOCK TABLE search_synonym_groups IN SHARE ROW EXCLUSIVE MODE");
+        if (data.gettingStartedGroups.length) {
+          await client.query("LOCK TABLE getting_started_groups IN SHARE ROW EXCLUSIVE MODE");
+        }
+        // Getting started guides must stay articles until the import commits.
+        if (data.articles.length || data.gettingStartedGroups.length) {
           await client.query("SELECT lock_article_slug_namespace()");
           await client.query("LOCK TABLE articles, article_working_drafts, article_images IN SHARE ROW EXCLUSIVE MODE");
         }

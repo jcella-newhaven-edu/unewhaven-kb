@@ -6,6 +6,8 @@ import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
 import { transferMaxBytes, transferMaxMiB, type TransferResponse } from "@/lib/admin/content-transfer-types";
 import { isArticleSlug } from "@/lib/admin/validation";
+import { GETTING_STARTED_TAG } from "@/lib/data/getting-started";
+import { SEARCH_SYNONYMS_TAG } from "@/lib/data/search-synonyms";
 import { log } from "@/lib/log";
 import { readBoundedBody } from "@/lib/request-body";
 
@@ -112,9 +114,11 @@ export async function POST(request: Request) {
     return json({ error: "The import could not be completed. Preview the file again." }, 500);
   }
   if ("error" in result) return json(result, phase === "apply" ? 409 : 422);
-  const { topics, articles, redirects } = result.summary;
-  if (phase === "apply" && (topics.created || topics.updated || articles.created || articles.updated
-    || redirects.created || redirects.updated)) {
+  const { topics, articles, redirects, synonymGroups, gettingStartedGroups } = result.summary;
+  const changed = (counts: { created: number; updated: number }) => counts.created + counts.updated > 0;
+  if (phase === "apply" && [topics, articles, redirects, synonymGroups, gettingStartedGroups].some(changed)) {
+    if (changed(synonymGroups)) revalidateTag(SEARCH_SYNONYMS_TAG, { expire: 0 });
+    if (changed(gettingStartedGroups)) revalidateTag(GETTING_STARTED_TAG, { expire: 0 });
     revalidateTag("topics", { expire: 0 });
     revalidateTag("articles", { expire: 0 });
     revalidatePath("/", "layout");

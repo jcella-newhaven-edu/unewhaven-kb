@@ -44,6 +44,28 @@ export type TransferRedirect = {
   articleSlug: string;
 };
 
+/**
+ * A search synonym group: its terms, as the Search synonyms page stores them. Groups have no slug,
+ * so an import matches one to a group here that shares a term with it.
+ */
+export type TransferSynonymGroup = {
+  terms: string[];
+};
+
+/**
+ * A group on the Getting started page, matched by its URL slug. A page lists `guideSlugs`, the
+ * guides' article slugs in order; a link has an `externalUrl` and no guides. Groups are listed in
+ * the order the page shows them.
+ */
+export type TransferGettingStartedGroup = {
+  slug: string;
+  title: string;
+  intro: string;
+  externalUrl: string | null;
+  published: boolean;
+  guideSlugs: string[];
+};
+
 export type TransferImage = {
   id: string;
   contentType: string;
@@ -58,6 +80,10 @@ export type ContentTransfer = {
   images: TransferImage[];
   // Added after version 1 shipped. Files without it import as before.
   redirects?: TransferRedirect[];
+  // Added after version 1 shipped, and only in exports of all content. Files without them import
+  // as before, leaving the synonym and getting started groups here as they are.
+  synonymGroups?: TransferSynonymGroup[];
+  gettingStartedGroups?: TransferGettingStartedGroup[];
 };
 
 type TransferCounts = { created: number; updated: number; skipped: number };
@@ -67,6 +93,8 @@ export type TransferSummary = {
   articles: TransferCounts;
   images: { created: number; reused: number };
   redirects: TransferCounts;
+  synonymGroups: TransferCounts;
+  gettingStartedGroups: TransferCounts;
   publishedArticles: number;
 };
 

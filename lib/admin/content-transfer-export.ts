@@ -17,8 +17,10 @@ import {
   type ContentTransfer,
   type ExportScope,
   type TransferArticle,
+  type TransferGettingStartedGroup,
   type TransferImage,
   type TransferRedirect,
+  type TransferSynonymGroup,
   type TransferTopic,
 } from "./content-transfer-types";
 
@@ -43,6 +45,14 @@ const articleFields = `a.slug, a.title, a.summary, a.topic_slug AS "topicSlug",
   a.published, a.body, a.keywords, a.audience,
   ARRAY(SELECT g.related_slug FROM article_related_guides g
     WHERE g.article_slug = a.slug ORDER BY g.position) AS "relatedSlugs"`;
+// Groups in the order the Getting started page lists them. A page's guides leave out any in the
+// trash, which the export leaves out too, so every guide the file names is an article in it. A
+// link has no guides.
+const gettingStartedFields = `g.slug, g.title, g.intro, g.external_url AS "externalUrl", g.published,
+  CASE WHEN g.external_url IS NULL THEN ARRAY(
+    SELECT i.article_slug FROM getting_started_items i JOIN articles a ON a.slug = i.article_slug AND a.deleted_at IS NULL
+    WHERE i.group_id = g.id ORDER BY i.position
+  ) ELSE '{}'::text[] END AS "guideSlugs"`;
 
 async function readBoundedRows<Row extends QueryResultRow>(
   client: PoolClient,
@@ -142,7 +152,7 @@ export async function exportContentTransfer(
 async function readExport(
   scope: ExportScope,
   topic?: string,
-): Promise<{ json: string; counts: { topics: number; articles: number; images: number } } | ExportFailure> {
+): Promise<{ json: string; counts: Record<string, number> } | ExportFailure> {
   return withTransaction(async (client) => {
     await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
     // Large exports can take longer than the pool's 30-second statement limit.
@@ -200,6 +210,36 @@ async function readExport(
       budget -= redirectRows.bytes;
     }
 
+    // Search synonyms and the Getting started page belong to the whole site, so only an export of
+    // all content has them.
+    let site: { synonymGroups: TransferSynonymGroup[]; gettingStartedGroups: TransferGettingStartedGroup[] } | null = null;
+    if (scope === "all") {
+      const synonymRows = await readBoundedRows<TransferSynonymGroup>(
+        client,
+        "SELECT g.terms FROM search_synonym_groups g ORDER BY g.id",
+        [],
+        budget,
+      );
+      if ("error" in synonymRows) return synonymRows;
+      budget -= synonymRows.bytes;
+      const groupRows = await readBoundedRows<TransferGettingStartedGroup>(
+        client,
+        `SELECT ${gettingStartedFields} FROM getting_started_groups g ORDER BY g.position, g.id`,
+        [],
+        budget,
+      );
+      if ("error" in groupRows) return groupRows;
+      budget -= groupRows.bytes;
+      site = {
+        synonymGroups: synonymRows.rows,
+        // As with related guides, a slug import couldn't route is left out.
+        gettingStartedGroups: groupRows.rows.map((group) => ({
+          ...group,
+          guideSlugs: group.guideSlugs.filter((guide) => validTransferSlug(guide)),
+        })),
+      };
+    }
+
     const ancestors = scope === "topic"
       ? `WITH RECURSIVE included(slug) AS (
           SELECT unnest($1::text[])
@@ -227,9 +267,17 @@ async function readExport(
     const images = await readImages(client, articles, budget - results.bytes);
     if ("error" in images) return images;
 
-    const data: ContentTransfer = { format: transferFormat, version: transferVersion, topics, articles, images, redirects };
+    const data: ContentTransfer = { format: transferFormat, version: transferVersion, topics, articles, images, redirects, ...site };
     const json = JSON.stringify(data);
     if (Buffer.byteLength(json) > transferMaxBytes) return limitError;
-    return { json, counts: { topics: topics.length, articles: articles.length, images: images.length } };
+    return {
+      json,
+      counts: {
+        topics: topics.length,
+        articles: articles.length,
+        images: images.length,
+        ...(site && { synonymGroups: site.synonymGroups.length, gettingStartedGroups: site.gettingStartedGroups.length }),
+      },
+    };
   });
 }
