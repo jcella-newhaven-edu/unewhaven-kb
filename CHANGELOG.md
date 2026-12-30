@@ -4,6 +4,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Fixed
+
+- **A breadcrumb that wraps on a phone no longer starts a line with a chevron.** Each chevron now follows its crumb, as HeroUI draws it, and moves to the next line with it, so a long trail such as Home › Sample Wi-Fi and network › Sample VPN › Connect to the sample VPN breaks between crumbs and every line starts with a crumb's name. A line may end with a chevron, which reads as "the trail continues". It's the same on articles, topic pages, **Search**, **Getting started** and the other pages with a breadcrumb.
+
 ## [0.11.0] - 2026-12-29
 
 ### Changed

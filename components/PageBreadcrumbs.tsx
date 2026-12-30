@@ -21,10 +21,11 @@ const touchCrumb = "touch:py-3";
  * every page and at every width. The last crumb is the current page (aria-current="page"), as
  * HeroUI marks it.
  *
- * HeroUI puts each separator after its crumb, so a trail that wraps ends its first line with a
- * chevron pointing at nothing. Here each separator comes before its crumb instead, inside the same
- * item, so it moves to the next line with it. Long titles wrap inside their crumb; the current
- * page's stops at two lines, since the page's own heading under it shows the rest.
+ * Each separator comes after its crumb, inside the same item, as HeroUI draws it, so a trail that
+ * wraps moves whole crumbs to the next line and every line starts with a crumb's name; a line may
+ * end with a chevron, which reads as "continues". The current page, last, has none. A crumb only
+ * wraps inside itself when it's too long for a line of its own; the current page's stops at two
+ * lines, since the page's own heading under it shows the rest.
  */
 export default function PageBreadcrumbs({ items, className = "" }: { items: readonly Crumb[]; className?: string }) {
   return (
@@ -34,10 +35,10 @@ export default function PageBreadcrumbs({ items, className = "" }: { items: read
           <Breadcrumbs.Item key={`${index}:${href ?? label}`} className="min-w-0 shrink gap-1.5 wrap-anywhere">
             {() => (
               <>
-                {index > 0 && <IconChevronRight aria-hidden="true" data-slot="breadcrumbs-separator" className="breadcrumbs__separator flex-none" />}
                 <Link href={href} className={`breadcrumbs__link min-w-0 ${touchCrumb}`}>
                   {href ? label : <span className="line-clamp-2">{label}</span>}
                 </Link>
+                {index < items.length - 1 && <IconChevronRight aria-hidden="true" data-slot="breadcrumbs-separator" className="breadcrumbs__separator flex-none" />}
               </>
             )}
           </Breadcrumbs.Item>

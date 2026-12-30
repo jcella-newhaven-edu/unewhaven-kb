@@ -56,13 +56,31 @@ describe("ArticleBreadcrumb", () => {
 });
 
 describe("PageBreadcrumbs", () => {
-  it("puts each separator before its crumb, so a wrapped crumb takes it along and no line ends with one", () => {
+  it("puts each separator after its crumb, so a wrapped trail never starts a line with one", () => {
     render(<TopicsBreadcrumbs trail={[{ slug: "network", title: "Network" }, { slug: "wifi", title: "Wi-Fi" }]} />);
     const items = crumbs();
     expect(items.map((item) => item.textContent)).toEqual(["Home", "Topics", "Network", "Wi-Fi"]);
-    expect(items.map((item) => item.querySelector("svg") !== null)).toEqual([false, true, true, true]);
-    for (const item of items.slice(1)) expect(item.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    // Every crumb but the current page ends with its chevron, inside the same item, so the two
+    // move to the next line together; each item starts with the crumb itself.
+    expect(items.map((item) => item.querySelector("svg") !== null)).toEqual([true, true, true, false]);
+    for (const item of items) expect(item.firstElementChild?.classList.contains("breadcrumbs__link")).toBe(true);
+    for (const item of items.slice(0, -1)) {
+      const separator = item.lastElementChild!;
+      expect(separator.tagName.toLowerCase()).toBe("svg");
+      expect(separator.getAttribute("aria-hidden")).toBe("true");
+      expect(separator.getAttribute("data-slot")).toBe("breadcrumbs-separator");
+    }
+    // The current page stays the last item.
+    expect(items.at(-1)!.querySelector("[aria-current=page]")?.textContent).toBe("Wi-Fi");
+    // Whole items wrap: the list wraps, and an item only shrinks (and wraps inside) when it's
+    // longer than a line on its own.
     expect(screen.getByRole("list").className).toContain("flex-wrap");
+    for (const item of items) expect(item.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "shrink"]));
+  });
+
+  it("draws no separator when the trail is a single crumb", () => {
+    render(<PageBreadcrumbs items={[{ label: "Home" }]} />);
+    expect(screen.getByRole("list").querySelector("svg")).toBeNull();
   });
 
   it("makes the links 44px tall on phones and touch screens, keeping the trail's first line and the gap under it where they were", () => {
