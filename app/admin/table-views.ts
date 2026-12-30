@@ -15,15 +15,18 @@ export const articlesView = {
   id: "articles",
   cookie: "kb-admin-articles-view",
   columns: [
-    { id: "title", label: "Article", fill: true, width: 220 },
+    // Its minimum leaves room for Views' trend; with the menu beside it in a 1440px window, the
+    // columns' default widths add up to exactly the table's room there.
+    { id: "title", label: "Article", fill: true, width: 204 },
     // Wide enough for the longest chip, Returned with a note, on one line.
     { id: "status", label: "Status", width: 174, min: 112, max: 320, hideable: true },
     { id: "author", label: "Author", width: 96, min: 96, max: 320, hideable: true },
     { id: "published", label: "First published", width: 124, min: 120, max: 280, hideable: true },
     { id: "updated", label: "Last edited", width: 124, min: 104, max: 320, hideable: true },
     { id: "reviewed", label: "Last reviewed", width: 124, min: 116, max: 320, hideable: true },
-    // Its heading is "Views" with "30 days" on a line under it (articleColumns' detail).
-    { id: "views", label: "Views (30 days)", width: 104, min: 96, max: 240, hideable: true },
+    // Its heading is "Views" with "30 days" on a line under it (articleColumns' detail). Wide
+    // enough for a four-digit trend, such as "7 days: 1,234", on one line under the count.
+    { id: "views", label: "Views (30 days)", width: 120, min: 96, max: 240, hideable: true },
     // Edit and More actions on one line, kept in view when the table scrolls sideways.
     { id: "actions", label: "Actions", width: 144, pinEnd: true },
   ],

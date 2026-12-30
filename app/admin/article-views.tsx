@@ -9,6 +9,10 @@ const count = new Intl.NumberFormat("en-US");
 /**
  * The dashboard row's Views (30 days) cell: the count, with the last VIEW_TREND_DAYS days under it
  * as a short trend. `views` is null when the counts couldn't be loaded.
+ *
+ * The trend reads "7 days: 255" so it fits on one line in the narrow column; screen readers hear
+ * "Last 7 days: 255". The number and "days" never part, so a count too wide for the line moves
+ * under "7 days:" whole.
  */
 export function ArticleViewsCell({ views }: { views: ArticleViewCounts | null }) {
   return (
@@ -16,7 +20,9 @@ export function ArticleViewsCell({ views }: { views: ArticleViewCounts | null })
       {views ? (
         <>
           <span className="tabular-nums">{count.format(views.total)}</span>
-          <span className={`${adminStyles.rowDetail} tabular-nums`}>Last {VIEW_TREND_DAYS} days: {count.format(views.recent)}</span>
+          <span className={`${adminStyles.rowDetail} tabular-nums`}>
+            <span className="sr-only">Last </span>{`${VIEW_TREND_DAYS}\u00a0days: ${count.format(views.recent)}`}
+          </span>
         </>
       ) : (
         <span className={adminStyles.rowDetail}>Not available</span>

@@ -99,7 +99,7 @@ describe("column resize handles", () => {
     // Dragging the start edge left widens the column.
     fireEvent.pointerDown(views, { button: 0, clientX: 500, pointerId: 1 });
     fireEvent.pointerMove(views, { clientX: 440, pointerId: 1 });
-    expect(views.getAttribute("aria-valuenow")).toBe("164");
+    expect(views.getAttribute("aria-valuenow")).toBe("180");
     fireEvent.pointerMove(views, { clientX: 100, pointerId: 1 });
     expect(views.getAttribute("aria-valuenow")).toBe("240");
     fireEvent.pointerUp(views, { pointerId: 1 });
@@ -109,7 +109,7 @@ describe("column resize handles", () => {
     expect(css(container)).toContain('th[data-col="views"]{width:15rem}');
 
     fireEvent.doubleClick(views);
-    expect(views.getAttribute("aria-valuenow")).toBe("104");
+    expect(views.getAttribute("aria-valuenow")).toBe("120");
   });
 
   it("keep the edge under the pointer by scrolling the table when it's wider than its card", () => {

@@ -179,6 +179,19 @@ describe("column widths", () => {
     const total = config.columns.reduce((sum, { width }) => sum + width, 0);
     expect(total).toBeLessThanOrEqual(content);
   });
+
+  it("gives Views room for its 7-day trend on one line without squeezing Article by more than a step", () => {
+    // "7 days: 1,234" is about 85px in the cell's 14px text, inside the cell's 16px padding each side.
+    expect(column("views").width - 32).toBeGreaterThanOrEqual(85);
+    // Views took its extra 16px from Article's minimum, so the defaults still fit at 1440.
+    expect(column("title").width).toBeGreaterThanOrEqual(220 - 16);
+  });
+
+  it("still reads views saved before the default widths changed", () => {
+    // Views' default used to be 104 and Article's minimum 220: a saved width is kept as it was.
+    expect(parseTableView(config, "v1.h-author.w-views:104")).toEqual({ hidden: ["author"], widths: { views: 104 } });
+    expect(parseTableView(config, "v1.w-status:200-views:96")).toEqual({ hidden: [], widths: { status: 200, views: 96 } });
+  });
 });
 
 describe("the view's CSS", () => {

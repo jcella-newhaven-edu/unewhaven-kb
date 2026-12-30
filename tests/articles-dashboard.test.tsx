@@ -411,9 +411,15 @@ describe("the Articles dashboard's Views column", () => {
     // "Views" in the table's header, with "30 days" on a line under it; named in full.
     const header = screen.getByRole("columnheader", { name: "Views (30 days)" });
     expect(header.textContent).toBe("Views (30 days)Views30 days");
+    // The trend shows as "7 days: 300", short enough for one line in the column; screen readers
+    // hear "Last 7 days: 300". The number and "days" stay together.
     expect(viewCells(container)).toEqual([
-      "2Last 7 days: 1", "1,234Last 7 days: 300", "0Last 7 days: 0", "40Last 7 days: 0",
+      "2Last 7\u00a0days: 1", "1,234Last 7\u00a0days: 300", "0Last 7\u00a0days: 0", "40Last 7\u00a0days: 0",
     ]);
+    const trend = container.querySelector('td[data-label="Views (30 days)"] > span:last-child')!;
+    expect(trend.querySelector(".sr-only")?.textContent).toBe("Last ");
+    expect([...trend.childNodes].filter((node) => !(node instanceof HTMLElement && node.classList.contains("sr-only"))).map((node) => node.textContent).join(""))
+      .toBe("7\u00a0days: 1");
   });
 
   it("sorts most viewed first, then least viewed first", async () => {
