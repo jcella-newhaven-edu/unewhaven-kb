@@ -241,56 +241,124 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
 }
 
 const synonymLabel = (terms: string[]) => `“${terms.join(", ")}”`;
+const synonymKey = (terms: string[]) => [...terms].sort().join("\n");
 
 /**
- * Synonym groups have no slug, so a group in the file is the group here that shares a term with
- * it. One that shares none is new. Skip mode leaves a group here as it is; Update mode replaces its
- * terms with the file's, unless they already match, term for term. A file group that shares terms
- * with two groups here, or two file groups that share terms with one here, can't be matched, so
- * Update mode reports them instead of guessing.
+ * The group here each of the file's synonym groups is, or undefined for a new one, and for a file
+ * group that can't be told apart, the groups here it shares terms with. Groups have no slug, and a
+ * site may have groups that share terms (the Search synonyms form allows it), so:
+ *
+ * 1. A group here with the same terms, in any order, is that group.
+ * 2. Otherwise a file group and a group here that each share more terms with the other than with
+ *    any other group not yet paired are the same group, changed. Pairing repeats until none is left.
+ * 3. A file group that shares terms only with groups already paired is new, as on the site it came
+ *    from, where it shared terms with them too. One that still shares terms with a group not paired
+ *    ties with another, so it is ambiguous.
+ */
+function matchSynonymGroups(groups: SynonymGroup[], stored: StoredSynonymGroup[]) {
+  const matched: (StoredSynonymGroup | undefined)[] = groups.map(() => undefined);
+  const paired = new Set<string>();
+  const byKey = new Map<string, StoredSynonymGroup[]>();
+  for (const group of stored) byKey.set(synonymKey(group.terms), [...(byKey.get(synonymKey(group.terms)) ?? []), group]);
+  for (const [index, { terms }] of groups.entries()) {
+    const same = byKey.get(synonymKey(terms))?.find(({ id }) => !paired.has(id));
+    if (same) {
+      matched[index] = same;
+      paired.add(same.id);
+    }
+  }
+
+  const byId = new Map(stored.map((group) => [group.id, group]));
+  const byTerm = new Map<string, string[]>();
+  for (const { id, terms } of stored) {
+    for (const term of terms) byTerm.set(term, [...(byTerm.get(term) ?? []), id]);
+  }
+  // How many terms each unmatched file group shares with each group here.
+  const shared = groups.map(({ terms }, index) => {
+    const counts = new Map<string, number>();
+    if (matched[index]) return counts;
+    for (const term of terms) {
+      for (const id of byTerm.get(term) ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  });
+  /** The one entry with the most, or undefined when none or a tie. */
+  const best = <Key>(entries: Iterable<[Key, number]>) => {
+    let top: Key | undefined;
+    let most = 0;
+    let tied = false;
+    for (const [key, count] of entries) {
+      if (count > most) [top, most, tied] = [key, count, false];
+      else if (count === most) tied = true;
+    }
+    return tied ? undefined : top;
+  };
+  const open = (index: number) => [...shared[index]].filter(([id]) => !paired.has(id));
+
+  for (let pairing = true; pairing;) {
+    pairing = false;
+    const unmatched = groups.flatMap((_, index) => (matched[index] ? [] : [index]));
+    const sharers = new Map<string, [number, number][]>();
+    for (const index of unmatched) {
+      for (const [id, count] of open(index)) sharers.set(id, [...(sharers.get(id) ?? []), [index, count]]);
+    }
+    // Each round's choices are made before any of its pairs, so a pair never depends on another's.
+    const choices = unmatched.map((index) => [index, best(open(index))] as const);
+    for (const [index, id] of choices) {
+      if (id !== undefined && best(sharers.get(id)!) === index) {
+        matched[index] = byId.get(id);
+        paired.add(id);
+        pairing = true;
+      }
+    }
+  }
+  return groups.map((_, index) => ({
+    match: matched[index],
+    ambiguous: matched[index] ? [] : open(index).map(([id]) => byId.get(id)!),
+  }));
+}
+
+/**
+ * Synonym groups, matched to the groups here by matchSynonymGroups. One that matches none is new.
+ * Skip mode leaves a matching group here as it is; Update mode replaces its terms with the file's,
+ * unless they already match, term for term. A file group that can't be told apart from another is
+ * skipped in Skip mode, and reported in Update mode instead of guessing.
  */
 async function planSynonymGroups(client: PoolClient, groups: SynonymGroup[], mode: TransferMode, issues: string[]) {
+  const changes: TransferPlan["synonymGroups"] = { created: [], updated: [] };
+  const counts = { created: 0, updated: 0, skipped: 0 };
+  // A file without groups leaves the groups here alone, so neither its preview nor its apply reads them.
+  if (!groups.length) return { changes, counts, stored: [] };
   // Every group, since the limit counts them all. There are at most SYNONYM_GROUPS_MAX.
   const { rows: stored } = await client.query<StoredSynonymGroup>(
     "SELECT id::text, terms, xmin::text AS revision FROM search_synonym_groups ORDER BY id",
   );
-  const changes: TransferPlan["synonymGroups"] = { created: [], updated: [] };
-  const counts = { created: 0, updated: 0, skipped: 0 };
-  if (!groups.length) return { changes, counts, stored };
 
-  const byTerm = new Map<string, StoredSynonymGroup[]>();
-  for (const group of stored) {
-    for (const term of group.terms) byTerm.set(term, [...(byTerm.get(term) ?? []), group]);
-  }
-  const matches = groups.map(({ terms }) => [...new Set(terms.flatMap((term) => byTerm.get(term) ?? []))]);
-  const claims = new Map<string, number[]>();
-  for (const [index, found] of matches.entries()) {
-    for (const { id } of found) claims.set(id, [...(claims.get(id) ?? []), index]);
-  }
+  const matches = matchSynonymGroups(groups, stored);
   const reported = new Set<string>();
-
   for (const [index, group] of groups.entries()) {
-    const found = matches[index];
-    if (!found.length) {
+    const { match, ambiguous } = matches[index];
+    if (match) {
+      if (mode === "skip" || (match.terms.length === group.terms.length && match.terms.every((term, n) => term === group.terms[n]))) {
+        counts.skipped += 1;
+      } else {
+        changes.updated.push({ id: match.id, terms: group.terms });
+        counts.updated += 1;
+      }
+    } else if (!ambiguous.length) {
       changes.created.push(group);
       counts.created += 1;
     } else if (mode === "skip") {
       counts.skipped += 1;
-    } else if (found.length > 1) {
-      report(issues, `Synonym group ${index + 1} in the file, ${synonymLabel(group.terms)}, shares terms with ${found.length} groups here: `
-        + `${found.map(({ terms }) => synonymLabel(terms)).join(" and ")}. Merge them on Search synonyms, then import again.`);
-    } else if (claims.get(found[0].id)!.length > 1) {
-      if (!reported.has(found[0].id)) {
-        reported.add(found[0].id);
-        const rivals = claims.get(found[0].id)!.map((rival) => rival + 1);
-        report(issues, `Synonym groups ${rivals.join(" and ")} in the file share terms with the same group here, `
-          + `${synonymLabel(found[0].terms)}. Merge them into one group in the file, then import again.`);
-      }
-    } else if (found[0].terms.length === group.terms.length && found[0].terms.every((term, n) => term === group.terms[n])) {
-      counts.skipped += 1;
-    } else {
-      changes.updated.push({ id: found[0].id, terms: group.terms });
-      counts.updated += 1;
+    } else if (ambiguous.length > 1) {
+      report(issues, `Synonym group ${index + 1} in the file, ${synonymLabel(group.terms)}, shares terms with ${ambiguous.length} groups here: `
+        + `${ambiguous.map(({ terms }) => synonymLabel(terms)).join(" and ")}. Merge them on Search synonyms, then import again.`);
+    } else if (!reported.has(ambiguous[0].id)) {
+      reported.add(ambiguous[0].id);
+      const rivals = matches.flatMap((other, rival) => (other.ambiguous.some(({ id }) => id === ambiguous[0].id) ? [rival + 1] : []));
+      report(issues, `Synonym groups ${rivals.join(" and ")} in the file share terms with the same group here, `
+        + `${synonymLabel(ambiguous[0].terms)}, so the import can't tell which one it is. `
+        + "Change that group on Search synonyms to match one of them, then import again.");
     }
   }
   const total = stored.length + counts.created;
@@ -330,14 +398,15 @@ async function unchangedGettingStartedGroups(client: PoolClient, groups: Getting
  */
 async function planGettingStartedGroups(client: PoolClient, data: ValidatedTransfer, mode: TransferMode, issues: string[]) {
   const groups = data.gettingStartedGroups;
+  const changes: TransferPlan["gettingStartedGroups"] = { created: [], updated: [] };
+  // A file without groups leaves the groups here alone, so neither its preview nor its apply reads them.
+  if (!groups.length) return { changes, counts: { created: 0, updated: 0, skipped: 0 }, stored: [] };
   // Every group, since the limit counts them all. There are at most GETTING_STARTED_GROUPS_MAX.
   const { rows: stored } = await client.query<StoredGettingStartedGroup>(
     `SELECT g.id::text, g.slug, g.xmin::text AS revision,
             ARRAY(SELECT i.article_slug FROM getting_started_items i WHERE i.group_id = g.id ORDER BY i.position) AS "guideSlugs"
      FROM getting_started_groups g ORDER BY g.id`,
   );
-  const changes: TransferPlan["gettingStartedGroups"] = { created: [], updated: [] };
-  if (!groups.length) return { changes, counts: { created: 0, updated: 0, skipped: 0 }, stored };
 
   const existing = new Set(stored.map(({ slug }) => slug));
   const unchanged = mode === "update" && groups.some(({ slug }) => existing.has(slug))

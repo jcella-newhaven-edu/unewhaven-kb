@@ -207,12 +207,55 @@ describe("importing synonym groups", () => {
       issues: [
         `Synonym group 1 in the file, “${a}, ${c}”, shares terms with 2 groups here: “${a}, ${b}” and “${c}, ${d}”. `
           + "Merge them on Search synonyms, then import again.",
-        `Synonym groups 2 and 3 in the file share terms with the same group here, “${e}, ${f}”. `
-          + "Merge them into one group in the file, then import again.",
+        `Synonym groups 2 and 3 in the file share terms with the same group here, “${e}, ${f}”, so the import can't tell which one it is. `
+          + "Change that group on Search synonyms to match one of them, then import again.",
       ],
     });
     expect(await planContentTransfer(data, "skip", actor, digest))
       .toMatchObject({ summary: { synonymGroups: { created: 0, updated: 0, skipped: 3 } } });
+  });
+
+  it("re-imports a site's own groups that share terms with each other, in either mode", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const [wifi, wireless, eduroam] = ["wifi", "wireless", "eduroam"].map(term);
+    // The Search synonyms form allows groups that share a term.
+    await addSynonymGroup([wifi, wireless]);
+    await addSynonymGroup([eduroam, wifi]);
+    const data = transfer({ synonymGroups: [{ terms: [wifi, wireless] }, { terms: [eduroam, wifi] }] });
+
+    for (const mode of ["update", "skip"] as const) {
+      expect(await importContent(data, actor, mode))
+        .toMatchObject({ summary: { synonymGroups: { created: 0, updated: 0, skipped: 2 } } });
+    }
+  });
+
+  it("adds a file's groups that share terms with each other, and finds them the next time", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const [laptop, notebook, chromebook] = ["laptop", "notebook", "chromebook"].map(term);
+    const data = transfer({ synonymGroups: [{ terms: [laptop, notebook] }, { terms: [notebook, chromebook] }] });
+
+    expect(await importContent(data, actor)).toMatchObject({ summary: { synonymGroups: { created: 2, updated: 0, skipped: 0 } } });
+    expect(await importContent(data, actor)).toMatchObject({ summary: { synonymGroups: { created: 0, updated: 0, skipped: 2 } } });
+  });
+
+  it("adds a group that shares terms only with a group the file already has, as when moving to a new stack", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const [wifi, wiFi, wireless, wiFiSpaced, wlan, eduroam] = ["wifi", "wi-fi", "wireless", "wi fi", "wlan", "eduroam"].map(term);
+    // Like the group a new stack's schema adds.
+    const seeded = await addSynonymGroup([wifi, wiFi, wireless, wiFiSpaced]);
+    const same = transfer({ synonymGroups: [{ terms: [wifi, wiFi, wireless, wiFiSpaced] }, { terms: [eduroam, wifi] }] });
+    // The source site changed its copy of that group too.
+    const changed = transfer({ synonymGroups: [{ terms: [wifi, wiFi, wireless, wiFiSpaced, wlan] }, { terms: [eduroam, wifi] }] });
+
+    expect(await planContentTransfer(same, "update", actor, digest))
+      .toMatchObject({ summary: { synonymGroups: { created: 1, updated: 0, skipped: 1 } } });
+    expect(await planContentTransfer(changed, "skip", actor, digest))
+      .toMatchObject({ summary: { synonymGroups: { created: 1, updated: 0, skipped: 1 } } });
+    expect(await importContent(changed, actor))
+      .toMatchObject({ summary: { synonymGroups: { created: 1, updated: 1, skipped: 0 } } });
+    expect(await synonymGroup(seeded)).toEqual({ terms: [wifi, wiFi, wireless, wiFiSpaced, wlan], updatedBy: actor });
+    const created = await queryRows<{ terms: string[] }>("SELECT terms FROM search_synonym_groups WHERE $1 = ANY(terms)", [eduroam]);
+    expect(created).toEqual([{ terms: [eduroam, wifi] }]);
   });
 
   it("refuses a file that would pass the limit on groups", async () => {
@@ -331,6 +374,22 @@ describe("importing getting started groups", () => {
       expect(await planContentTransfer(data, "update", actor, digest, preview.token))
         .toEqual({ error: "The file, import mode, or matching database records changed. Preview the file again." });
     }
+  });
+
+  it("applies a file without groups after a synonym or getting started group changed", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const synonym = await addSynonymGroup([term("one"), term("two")]);
+    const group = await addGettingStartedGroup({ title: "Group" });
+    const topic = uniqueSlug("topic");
+    const data = transfer({ topics: [{ slug: topic, title: "Topic" }] });
+
+    const preview = await planContentTransfer(data, "update", actor, digest);
+    if (!("token" in preview) || !preview.token) throw new Error(`Preview failed: ${JSON.stringify(preview)}`);
+    await queryRows("UPDATE search_synonym_groups SET terms = terms || $2::text WHERE id = $1", [synonym, term("three")]);
+    await queryRows("UPDATE getting_started_groups SET title = 'Renamed' WHERE slug = $1", [group]);
+    expect(await planContentTransfer(data, "update", actor, digest, preview.token))
+      .toMatchObject({ summary: { topics: { created: 1 }, synonymGroups: { created: 0, updated: 0, skipped: 0 } } });
+    await queryRows("DELETE FROM topics WHERE slug = $1", [topic]);
   });
 });
 

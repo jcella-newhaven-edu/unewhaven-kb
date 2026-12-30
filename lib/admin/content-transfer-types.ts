@@ -46,7 +46,7 @@ export type TransferRedirect = {
 
 /**
  * A search synonym group: its terms, as the Search synonyms page stores them. Groups have no slug,
- * so an import matches one to a group here that shares a term with it.
+ * so an import matches one to a group here by its terms (see matchSynonymGroups).
  */
 export type TransferSynonymGroup = {
   terms: string[];
