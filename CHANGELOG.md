@@ -4,6 +4,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-29
+
 ### Fixed
 
 - **A breadcrumb that wraps on a phone no longer starts a line with a chevron.** Each chevron now follows its crumb and moves to the next line with it, so a long trail such as Home › Sample Wi-Fi and network › Sample VPN › Connect to the sample VPN breaks between crumbs and every line starts with a crumb's name. A line may end with a chevron, which reads as "the trail continues". A long topic or group name that has to wrap keeps its chevron right after its last word. It's the same on articles, topic pages, **Search**, **Getting started** and the other pages with a breadcrumb.
@@ -490,7 +492,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.1
 [0.11.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.0
 [0.10.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.10.0
 [0.9.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.9.0
