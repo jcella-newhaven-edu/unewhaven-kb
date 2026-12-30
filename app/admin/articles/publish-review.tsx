@@ -247,7 +247,10 @@ export default function PublishReview({
                     value={submits ? "submit-review" : "apply"}
                     variant="primary"
                     isPending={saving}
-                    isDisabled={disabled}
+                    // Pending, not disabled, while saving: a disabled button drops focus to the page
+                    // behind the dialog, so a refusal, such as template text left in the body, would
+                    // be announced with focus nowhere. Pending keeps it here and ignores presses.
+                    isDisabled={disabled && !saving}
                   >
                     {submits
                       ? saving ? "Submitting…" : "Submit for review"

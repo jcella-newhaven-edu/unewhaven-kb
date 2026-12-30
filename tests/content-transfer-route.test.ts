@@ -131,7 +131,7 @@ describe("content import POST", () => {
   function summary(redirects: typeof none) {
     return {
       topics: none, articles: { ...none, skipped: 1 }, images: { created: 0, reused: 0 }, publishedArticles: 0, redirects,
-      synonymGroups: none, gettingStartedGroups: none,
+      synonymGroups: none, gettingStartedGroups: none, templateText: { articles: 0, slugs: [] },
     };
   }
 

@@ -103,3 +103,24 @@ export const articleTemplates: readonly ArticleTemplate[] = [
 export function articleTemplate(id: ArticleTemplateId): ArticleTemplate {
   return articleTemplates.find((template) => template.id === id) ?? articleTemplates[0];
 }
+
+/** A paragraph's text as one string, with a line break for each hard break. */
+export function paragraphText(paragraph: JSONContent): string {
+  return (paragraph.content ?? []).map((node) => node.type === "hardBreak" ? "\n" : node.text ?? "").join("");
+}
+
+function placeholdersIn(node: JSONContent): string[] {
+  if (node.type === "paragraph") return node.content?.length ? [paragraphText(node)] : [];
+  const title = node.type === "articleAccordionItem" && typeof node.attrs?.title === "string" ? [node.attrs.title] : [];
+  return [...title, ...(node.content ?? []).flatMap(placeholdersIn)];
+}
+
+/**
+ * The templates' placeholder wording, which an author must replace before publishing: the text of
+ * every paragraph in them and their accordion section titles, read from the templates above so the
+ * list can't drift from them. Headings, such as "Steps", and the Known issue alert's title are
+ * structure an author may keep, so they aren't here. Templates set no title or summary.
+ */
+export const articleTemplatePlaceholders: ReadonlySet<string> = new Set(
+  articleTemplates.flatMap(({ body }) => placeholdersIn(body)),
+);

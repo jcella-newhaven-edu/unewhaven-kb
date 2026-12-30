@@ -266,6 +266,36 @@ describe("AdminArticleForm", () => {
     expect(bar.hasAttribute("data-card-save-in-view")).toBe(true);
   });
 
+  it("shows template text the server refused to publish in the review dialog, and marks the body", async () => {
+    const message = "Replace the template text before publishing: “Step one.” under “Steps”.";
+    const pending = Promise.withResolvers<ArticleActionState>();
+    actions.updateArticle.mockReturnValue(pending.promise);
+    const user = userEvent.setup();
+    renderForm(vpnArticle);
+    const body = await bodyEditor();
+
+    await user.click(within(actionBar()).getByRole("button", { name: "Review and publish" }));
+    const dialog = await screen.findByRole("dialog", { name: "Review and publish" });
+    await user.click(within(dialog).getByRole("button", { name: "Publish article" }));
+    expect(submittedForm().get("intent")).toBe("apply");
+    // Pending rather than disabled while it publishes, so focus stays on it instead of falling to
+    // the page behind the dialog when the server refuses.
+    const publish = await within(dialog).findByRole("button", { name: /Publishing/ });
+    expect(publish.hasAttribute("disabled")).toBe(false);
+    expect(publish.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => pending.resolve({ error: message, fieldErrors: { body: message } }));
+    // Said in the dialog the author published from, not only by the body behind it.
+    expect((await within(dialog).findByRole("alert")).textContent).toContain(message);
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Publish article" }));
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(body.getAttribute("aria-invalid")).toBe("true");
+    const described = body.getAttribute("aria-describedby")!.split(" ").map((id) => document.getElementById(id)?.textContent);
+    expect(described).toContain(message);
+    expect(within(publication()).getByRole("alert").textContent).toContain(message);
+  });
+
   it("wraps a long title and saves a draft on Enter in it, as the one-line field did", async () => {
     actions.updateArticle.mockResolvedValue({});
     const user = userEvent.setup();

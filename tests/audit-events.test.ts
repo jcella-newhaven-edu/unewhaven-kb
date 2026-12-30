@@ -360,6 +360,8 @@ describe("describeAuditEvent", () => {
       summary: "Imported content: 3 articles created, 1 article updated, 1 topic created, 2 images added",
       detail: "Imported updating existing content.",
     });
+    expect(describe_("content.imported", { mode: "skip", articles: { created: 2 }, templateTextArticles: 1 }, null).detail)
+      .toBe("Imported skipping existing content. 1 published article still had template text to replace.");
     expect(describe_("content.exported", { scope: "topic", topic: "it", articles: 4, topics: 2, images: 1 }, null))
       .toEqual({ summary: "Exported topic “it”", detail: "4 articles, 2 topics, 1 image." });
     expect(describe_("content.exported", { scope: "all" }, null).summary).toBe("Exported all content");

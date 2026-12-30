@@ -353,7 +353,7 @@ function configuredSiteOrigin() {
 }
 
 // Shows a rejected value in an error message: shortened, with control characters made visible.
-function quoted(value: string) {
+export function quoted(value: string) {
   const characters = Array.from(value.toWellFormed().replace(/[\u0000-\u001f\u007f]/g, "\uFFFD"));
   return `“${characters.length > 60 ? `${characters.slice(0, 59).join("")}…` : characters.join("")}”`;
 }

@@ -96,6 +96,14 @@ export type TransferSummary = {
   synonymGroups: TransferCounts;
   gettingStartedGroups: TransferCounts;
   publishedArticles: number;
+  /**
+   * The articles the import publishes whose body still has a new-article template's placeholder
+   * text: how many, and the first templateTextSlugsListed of their slugs. The import doesn't refuse
+   * them, as the editor refuses publishing them, but the preview says so.
+   */
+  templateText: { articles: number; slugs: string[] };
 };
+
+export const templateTextSlugsListed = 20;
 
 export type TransferResponse = { summary: TransferSummary; token?: string } | { error: string; issues?: string[]; signInRequired?: boolean };

@@ -12,7 +12,7 @@ import {
   type TransferResponse,
   type TransferSummary,
 } from "@/lib/admin/content-transfer-types";
-import { SignInAgain } from "../admin-feedback";
+import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles } from "../admin-styles";
 
@@ -125,8 +125,28 @@ function ImportSummary({ summary, applied }: { summary: TransferSummary; applied
           <dd className="font-semibold text-kb-heading">{summary.images.created} new, {summary.images.reused} reused</dd>
         </div>
       </dl>
+      {/* Part of the summary, which the status region below reads out, so it doesn't interrupt. */}
+      {summary.templateText.articles > 0 && (
+        <AdminFeedback status="warning" role="status">{templateTextNotice(summary, applied)}</AdminFeedback>
+      )}
     </section>
   );
+}
+
+/**
+ * The articles the import publishes, or published, whose body still has template placeholder text.
+ * Imports don't refuse them, as the editor refuses publishing them, so this says which they are.
+ */
+function templateTextNotice({ templateText }: TransferSummary, applied: boolean) {
+  const { articles, slugs } = templateText;
+  if (!articles) return null;
+  const which = articles === 1 ? "1 article" : `${articles.toLocaleString("en-US")} articles`;
+  const more = articles > slugs.length ? `, and ${(articles - slugs.length).toLocaleString("en-US")} more` : "";
+  const named = `${slugs.map((slug) => `“${slug}”`).join(", ")}${more}`;
+  return applied
+    ? `${which} published by this import still ${articles === 1 ? "has" : "have"} template text, such as “Step one.”: ${named}. Replace it in the editor.`
+    : `${which} to publish still ${articles === 1 ? "has" : "have"} template text, such as “Step one.”: ${named}. `
+      + "The import publishes them as they are. Replace the text in the editor afterwards, or unpublish them in the file first.";
 }
 
 // What the status region reads out, since the summary itself mounts with its content and a live
@@ -134,7 +154,8 @@ function ImportSummary({ summary, applied }: { summary: TransferSummary; applied
 function summaryAnnouncement(summary: TransferSummary, applied: boolean) {
   const counts = summaryRows(summary)
     .map(([label, { created, updated, skipped }]) => `${label}: ${created} new, ${updated} updated, ${skipped} skipped.`);
-  return [applied ? "Import complete." : "Import preview ready.", ...counts].join(" ");
+  return [applied ? "Import complete." : "Import preview ready.", ...counts, templateTextNotice(summary, applied) ?? ""]
+    .join(" ").trim();
 }
 
 function ImportForm() {

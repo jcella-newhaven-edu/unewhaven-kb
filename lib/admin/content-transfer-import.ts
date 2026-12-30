@@ -11,7 +11,8 @@ import { recordBaselines } from "./article-editorial";
 import { auditActorById, auditPersonName, recordAudit } from "./audit";
 import { imageDimensions } from "./image-processing";
 import type { ValidatedTransfer } from "./content-transfer-format";
-import type { TransferMode, TransferResponse, TransferSummary } from "./content-transfer-types";
+import { templateTextSlugsListed, type TransferMode, type TransferResponse, type TransferSummary } from "./content-transfer-types";
+import { findTemplateText } from "./template-text";
 
 type Topic = ValidatedTransfer["topics"][number];
 type Article = ValidatedTransfer["articles"][number];
@@ -210,6 +211,9 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
   const redirectPlan = await resolveRedirects(client, data.redirects, mode, issues);
   const synonymPlan = await planSynonymGroups(client, data.synonymGroups, mode, issues);
   const groupPlan = await planGettingStartedGroups(client, data, mode, issues);
+  // Reported, not refused: an export of a site with such an article must still import, and the
+  // article can be fixed in the editor afterwards.
+  const templateText = articles.changes.filter(({ published, body }) => published && findTemplateText(body).length);
 
   return {
     topics: topics.changes,
@@ -226,6 +230,10 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
       synonymGroups: synonymPlan.counts,
       gettingStartedGroups: groupPlan.counts,
       publishedArticles: articles.changes.filter(({ published }) => published).length,
+      templateText: {
+        articles: templateText.length,
+        slugs: templateText.slice(0, templateTextSlugsListed).map(({ slug }) => slug),
+      },
     },
     issues,
     revisions: [storedTopics, storedArticles, redirects, imagePlan.stored, redirectPlan.stored, synonymPlan.stored, groupPlan.stored],
@@ -790,11 +798,13 @@ export async function planContentTransfer(
       // Counts, and the first slugs changed; never article bodies or image data.
       const articleSlugs = plan.articles.map(({ slug }) => slug);
       const topicSlugs = plan.topics.map(({ slug }) => slug);
+      const { templateText, ...counts } = plan.summary;
       await recordAudit(client, await auditActorById(client, actorId), {
         action: "content.imported",
         details: {
           mode,
-          ...plan.summary,
+          ...counts,
+          templateTextArticles: templateText.articles,
           articleSlugs: articleSlugs.slice(0, AUDIT_IMPORT_SLUG_LIMIT),
           topicSlugs: topicSlugs.slice(0, AUDIT_IMPORT_SLUG_LIMIT),
           slugsListed: articleSlugs.length <= AUDIT_IMPORT_SLUG_LIMIT && topicSlugs.length <= AUDIT_IMPORT_SLUG_LIMIT,

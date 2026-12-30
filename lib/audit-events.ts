@@ -600,7 +600,10 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
       return { summary: `Deleted getting started group ${name}`, detail: deletedGroupDetail(details) };
     case "content.imported": {
       const mode = details.mode === "update" ? "updating existing content" : "skipping existing content";
-      return { summary: `Imported content: ${importSummary(details)}`, detail: `Imported ${mode}.` };
+      // Imports don't refuse published articles with template text, as the editor does, so the log says how many.
+      const templateText = count(details.templateTextArticles)
+        ? ` ${plural(count(details.templateTextArticles), "published article")} still had template text to replace.` : "";
+      return { summary: `Imported content: ${importSummary(details)}`, detail: `Imported ${mode}.${templateText}` };
     }
     case "content.exported": {
       const what = details.scope === "topics" ? "topics only"

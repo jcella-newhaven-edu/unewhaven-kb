@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { articleTemplate } from "@/lib/admin/article-templates";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer, type ValidatedTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
@@ -90,6 +91,30 @@ describe("content import", () => {
       { slug: published.slug, label: "Imported", actorId: actor, details: { byImport: true, submittedBy: "Sam Student", returned: false } },
       { slug: replaced.slug, label: "Imported draft", actorId: actor, details: { byImport: true, submittedBy: "Sam Student", returned: false } },
     ].sort(bySlug));
+  });
+
+  it("imports published articles with template text, and says which they are", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const topicSlug = await createTopic();
+    const [templated, draft, written] = ["templated", "draft", "written"].map(uniqueSlug);
+    const body = articleTemplate("how-to").body;
+    const data = transfer([
+      { slug: templated, title: "Templated", topicSlug, body, published: true },
+      // Drafts can keep template text until they're published.
+      { slug: draft, title: "Draft", topicSlug, body, published: false },
+      { slug: written, title: "Written", topicSlug, bodyText: "Open GlobalProtect.", published: true },
+    ]);
+
+    const preview = await planContentTransfer(data, "update", actor, "0".repeat(64));
+    expect(preview).toMatchObject({ summary: { publishedArticles: 2, templateText: { articles: 1, slugs: [templated] } } });
+    expect(await importContent(data, actor)).toMatchObject({ summary: { templateText: { articles: 1, slugs: [templated] } } });
+    const [article] = await queryRows<{ published: boolean }>("SELECT published FROM articles WHERE slug = $1", [templated]);
+    expect(article).toEqual({ published: true });
+    const [event] = await queryRows<{ details: Record<string, unknown> }>(
+      "SELECT details FROM audit_events WHERE actor_id = $1 AND action = 'content.imported'", [actor],
+    );
+    expect(event.details).toMatchObject({ templateTextArticles: 1 });
+    expect(event.details).not.toHaveProperty("templateText");
   });
 
   it("adds no second baseline for an article that already has history", async () => {

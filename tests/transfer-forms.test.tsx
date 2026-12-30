@@ -20,6 +20,7 @@ describe("import preview", () => {
       synonymGroups: { created: 4, updated: 0, skipped: 1 },
       gettingStartedGroups: { created: 1, updated: 2, skipped: 0 },
       publishedArticles: 1,
+      templateText: { articles: 0, slugs: [] },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ summary, token: "0".repeat(64) })));
     const user = userEvent.setup();
@@ -44,6 +45,7 @@ describe("import preview", () => {
       synonymGroups: { created: 0, updated: 0, skipped: 2 },
       gettingStartedGroups: { created: 1, updated: 0, skipped: 0 },
       publishedArticles: 4,
+      templateText: { articles: 0, slugs: [] },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ summary, token: "0".repeat(64) })));
     const user = userEvent.setup();
@@ -63,6 +65,37 @@ describe("import preview", () => {
       + "Redirects: 0 new, 0 updated, 0 skipped. Synonym groups: 0 new, 0 updated, 2 skipped. "
       + "Getting started groups: 1 new, 0 updated, 0 skipped.",
     );
+  });
+});
+
+describe("template text in an import", () => {
+  const none = { created: 0, updated: 0, skipped: 0 };
+  const summary = {
+    topics: none,
+    articles: { created: 3, updated: 0, skipped: 0 },
+    images: { created: 0, reused: 0 },
+    redirects: none,
+    synonymGroups: none,
+    gettingStartedGroups: none,
+    publishedArticles: 3,
+    templateText: { articles: 2, slugs: ["vpn-setup", "printing"] },
+  };
+
+  it("names the articles to publish that still have it, without refusing the import", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ summary, token: "0".repeat(64) })));
+    const user = userEvent.setup();
+    render(<TransferForms topics={[]} />);
+    const status = screen.getAllByRole("status").find((element) => element.classList.contains("sr-only"))!;
+
+    await user.upload(screen.getByLabelText("Import file"), new File(["{}"], "export.json", { type: "application/json" }));
+    await user.click(screen.getByRole("button", { name: "Preview import" }));
+
+    const preview = await screen.findByRole("region", { name: "Import preview" });
+    const notice = "2 articles to publish still have template text, such as “Step one.”: “vpn-setup”, “printing”. "
+      + "The import publishes them as they are. Replace the text in the editor afterwards, or unpublish them in the file first.";
+    expect(within(preview).getByText(notice)).toBeTruthy();
+    expect(status.textContent).toContain(notice);
+    expect(screen.getByRole("button", { name: "Apply import" })).toBeTruthy();
   });
 });
 

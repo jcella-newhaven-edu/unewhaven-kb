@@ -30,6 +30,7 @@ import { duplicateSlugCandidates, duplicateSource, duplicateTitle } from "@/lib/
 import { canPublish } from "@/lib/admin/roles";
 import { defaultArticleAudience } from "@/lib/article-audience";
 import { lockArticleImages, missingImageError } from "@/lib/admin/image-cleanup";
+import { templateTextFailure } from "@/lib/admin/template-text";
 import {
   type ArticleActionState,
   type ArticleInput,
@@ -80,6 +81,19 @@ function roleFailure(
   if (published || intent === "apply") return publishForbidden;
   if (ownerId !== undefined || reviewDueOn !== undefined) return reviewScheduleForbidden;
   return null;
+}
+
+/**
+ * Refuses publishing, or submitting for review, while the body still has a new-article template's
+ * placeholder text, such as "Step one.", saying what is left and where. Saving a draft or working
+ * draft is always allowed, so an author can finish the article later. The message is the save's
+ * error, shown in the Publication card and the review dialog the author published from, and the
+ * body's, which marks the editor invalid.
+ */
+function templateTextRefusal(body: JSONContent | null, { publishes, submits }: { publishes: boolean; submits: boolean }) {
+  if (!publishes && !submits) return null;
+  const message = templateTextFailure(body, publishes ? "publish" : "submit");
+  return message ? { error: message, fieldErrors: { body: message } } : null;
 }
 
 /**
@@ -411,6 +425,8 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
   const forbidden = roleFailure(session, parsed.data);
   if (forbidden) return forbidden;
   if (!content) return saveFailed;
+  const templateText = templateTextRefusal(content.body, { publishes: published, submits: intent === "submit-review" });
+  if (templateText) return templateText;
   const keywords = parsed.data.keywords ?? [];
   const audience = parsed.data.audience ?? defaultArticleAudience;
   const submittedRelatedSlugs = parsed.data.relatedSlugs ?? [];
@@ -522,6 +538,9 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
         slug, title, summary, topicSlug, topicSlugs, body: source.body, bodyText: source.bodyText, keywords, relatedSlugs, audience,
       };
       const savesWorkingDraft = prior.published && intent !== "apply";
+      // Checked on the content being published or submitted, which is the working draft or the
+      // article itself when the form leaves the body out.
+      const templateText = templateTextRefusal(snapshot.body, { publishes: published && !savesWorkingDraft, submits });
       const actor = auditActor(session);
       const review = await reviewChanges(client, originalSlug, ownerId, reviewDueOn);
       const recordReview = async (articleSlug: string, label: string) => {
@@ -544,9 +563,11 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
         if (!submits) return { slug: originalSlug, notice: "1" };
         // A live article with no working draft has nothing to publish.
         if (prior.published && !draft) return { failure: nothingToReview };
+        if (templateText) return { failure: templateText };
         await requestReview(client, session, originalSlug, snapshot.title, prior.published);
         return { slug: originalSlug, notice: "submitted" };
       }
+      if (templateText) return { failure: templateText };
       if (await hasMissingImage(client, snapshot.body)) return { failure: missingImage };
 
       await recordBaseline(client, prior);
