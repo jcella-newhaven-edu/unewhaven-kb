@@ -1167,6 +1167,51 @@ describe("AdminArticleForm", () => {
       }
     });
 
+    it("opens a keyboard user's tooltip again after the page scrolls the button into view", async () => {
+      windowWidth(false);
+      renderForm(groups);
+      await bodyEditor();
+      const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
+      for (const name of ["Add tab", "Remove tab group"]) {
+        const button = screen.getByRole("button", { name });
+        fireEvent.keyDown(document.body, { key: "Tab" });
+        act(() => button.focus());
+        await wait(50);
+        expect(screen.getByRole("tooltip").textContent).toBe(name);
+        // React Aria closes a tooltip when the page scrolls, as it does to show a button reached by Tab.
+        fireEvent.scroll(window);
+        await wait(0);
+        expect(screen.queryByRole("tooltip")).toBeNull();
+        // Once the page is still, it opens again, since the button still has keyboard focus.
+        await wait(300);
+        expect(screen.getByRole("tooltip").textContent).toBe(name);
+
+        // Escape still closes it for good.
+        fireEvent.keyDown(button, { key: "Escape" });
+        await wait(300);
+        expect(screen.queryByRole("tooltip")).toBeNull();
+        act(() => button.blur());
+        await wait(50);
+      }
+    });
+
+    it("doesn't open a tooltip again after a scroll once focus has moved on", async () => {
+      windowWidth(false);
+      renderForm(groups);
+      await bodyEditor();
+      const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+
+      const button = screen.getByRole("button", { name: "Remove tab group" });
+      fireEvent.keyDown(document.body, { key: "Tab" });
+      act(() => button.focus());
+      await wait(50);
+      fireEvent.scroll(window);
+      act(() => button.blur());
+      await wait(300);
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    });
+
     it("shows Add's label from sm, so its tooltip would only repeat it", async () => {
       windowWidth(true);
       const { container } = renderForm(groups);

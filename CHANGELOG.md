@@ -18,6 +18,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
   - An import still publishes such an article, so an export of a site that has one can be imported, but the import preview names the articles, and **Activity** records how many.
 - **A tab group's and an accordion's buttons stay on the same row as the block's name on phones.** At 375 pixels **Tabbed content** left **Add tab** and **Remove** on a second row, 3 pixels short of room, and at 320 pixels the accordion did the same. Below 640 pixels **Add tab** and **Add section** now show just their + as a 44-pixel circle, keeping their name for screen readers and showing it in a tooltip on hover and keyboard focus. On a 320-pixel phone **Tabbed content** takes two lines beside the buttons instead of pushing them down. From 640 pixels the header looks as it did.
   - The body's **Remove** buttons, which are always just a bin, also name themselves in a tooltip, as the admin tables' icon buttons do.
+  - When Tab reaches one of these buttons and the page scrolls to show it, its tooltip opens again once the page stops, instead of closing with the scroll and leaving just the icon.
 
 ## [0.11.0] - 2026-12-29
 
