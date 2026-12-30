@@ -5,7 +5,7 @@ import { detectArticleImageType } from "@/lib/article-media-server";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
 import { articleAudiences, defaultArticleAudience, isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { GETTING_STARTED_GUIDES_MAX, parseGettingStartedForm } from "@/lib/getting-started";
-import { parseSynonymTerms, SYNONYM_TERMS_MAX, SYNONYM_TERMS_MIN } from "@/lib/search-synonyms";
+import { parseSynonymTerms, splitSynonymTerms, SYNONYM_TERMS_MAX, SYNONYM_TERMS_MIN } from "@/lib/search-synonyms";
 import {
   transferFormat,
   transferMaxBytes,
@@ -174,6 +174,14 @@ function parseSynonymGroup(value: unknown): TransferSynonymGroup | string {
   return "error" in parsed ? parsed.error : { terms: parsed.terms };
 }
 
+/**
+ * What a file may hold one synonym group of: its terms as the file is read, in any order. The
+ * same terms in another order are the same group.
+ */
+export function synonymGroupKey(terms: readonly string[]) {
+  return splitSynonymTerms(terms.join(", ")).sort().join(", ");
+}
+
 function parseGettingStartedGroup(value: unknown): TransferGettingStartedGroup | string {
   if (!isRecord(value)) return "Expected a getting started group object.";
   const { slug, title, intro = "", externalUrl = null, published = false, guideSlugs = [] } = value;
@@ -281,8 +289,7 @@ export function parseContentTransfer(raw: string): { data: ValidatedTransfer } |
     articles: parseEntries(articles, "Article", parseArticle, (article) => article.slug, issues),
     images: parseEntries(images, "Image", parseImage, (image) => image.id, issues),
     redirects: parseEntries(redirects, "Redirect", parseRedirect, (redirect) => redirect.oldSlug, issues),
-    // The same terms in another order are the same group.
-    synonymGroups: parseEntries(synonymGroups, "Synonym group", parseSynonymGroup, (group) => [...group.terms].sort().join(", "), issues),
+    synonymGroups: parseEntries(synonymGroups, "Synonym group", parseSynonymGroup, (group) => synonymGroupKey(group.terms), issues),
     gettingStartedGroups: parseEntries(gettingStartedGroups, "Getting started group", parseGettingStartedGroup, (group) => group.slug, issues),
   };
   if (!issues.length) checkRedirects(data.redirects, data.articles, issues);

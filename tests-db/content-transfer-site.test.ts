@@ -162,6 +162,26 @@ describe("exporting synonym and getting started groups", () => {
       expect(Object.keys(JSON.parse(partial.json))).not.toContain("gettingStartedGroups");
     }
   }));
+
+  it("lists a group the site has twice once, so the file imports, back into the site too", () => withDatabase([schemaFile, ...migrationFiles], async () => {
+    const actor = await createEditor("Exporter", "admin");
+    const [printer, printing, toner] = ["printer", "printing", "toner"].map(term);
+    // The Search synonyms form doesn't stop a second group with the same terms, in any order.
+    await addSynonymGroup([printer, printing]);
+    await addSynonymGroup([printer, toner]);
+    await addSynonymGroup([printing, printer]);
+    await addSynonymGroup([printer, printing]);
+
+    const file = await exportAll(actor);
+    expect(file.synonymGroups!.filter(({ terms }) => terms.includes(printer))).toEqual([{ terms: [printer, printing] }, { terms: [printer, toner] }]);
+    const parsed = parseContentTransfer(JSON.stringify(file));
+    if ("issues" in parsed) throw new Error(parsed.issues.join("\n"));
+    for (const mode of ["update", "skip"] as const) {
+      expect(await importContent(parsed.data, actor, mode)).toMatchObject({
+        summary: { synonymGroups: { created: 0, updated: 0, skipped: file.synonymGroups!.length } },
+      });
+    }
+  }));
 });
 
 describe("importing synonym groups", () => {

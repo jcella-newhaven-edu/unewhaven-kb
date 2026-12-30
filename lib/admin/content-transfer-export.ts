@@ -7,7 +7,7 @@ import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { auditActorById, recordAudit } from "./audit";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
-import { validTransferSlug } from "./content-transfer-format";
+import { synonymGroupKey, validTransferSlug } from "./content-transfer-format";
 import {
   transferFormat,
   transferMaxBytes,
@@ -230,8 +230,16 @@ async function readExport(
       );
       if ("error" in groupRows) return groupRows;
       budget -= groupRows.bytes;
+      // The Search synonyms form allows a second group with the same terms, which adds nothing to
+      // search, but a file can't repeat one, so the export lists it once.
+      const synonymKeys = new Set<string>();
       site = {
-        synonymGroups: synonymRows.rows,
+        synonymGroups: synonymRows.rows.filter(({ terms }) => {
+          const key = synonymGroupKey(terms);
+          if (synonymKeys.has(key)) return false;
+          synonymKeys.add(key);
+          return true;
+        }),
         // As with related guides, a slug import couldn't route is left out.
         gettingStartedGroups: groupRows.rows.map((group) => ({
           ...group,
