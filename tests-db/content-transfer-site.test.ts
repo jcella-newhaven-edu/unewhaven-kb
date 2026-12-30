@@ -1,6 +1,6 @@
 // Export and import of the site-wide content: search synonym groups and getting started groups.
 import { randomUUID } from "node:crypto";
-import type { Pool } from "pg";
+import { Client, type Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer, type ValidatedTransfer } from "@/lib/admin/content-transfer-format";
@@ -395,6 +395,41 @@ describe("importing getting started groups", () => {
         .toEqual({ error: "The file, import mode, or matching database records changed. Preview the file again." });
     }
   });
+
+  it("says the database is busy when PostgreSQL ends the import to break a deadlock", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const [x, y, z] = ["x", "y", "z"].map(term);
+    const id = await addSynonymGroup([x, y]);
+    const data = transfer({ synonymGroups: [{ terms: [x, y, z] }] });
+    const preview = await planContentTransfer(data, "update", actor, digest);
+    if (!("token" in preview) || !preview.token) throw new Error(`Preview failed: ${JSON.stringify(preview)}`);
+
+    // A save that locked the group's row, then needs the table the import holds to change it.
+    const saver = new Client({ connectionString: process.env.DATABASE_URL });
+    await saver.connect();
+    try {
+      await saver.query("BEGIN");
+      // So the import, not this save, is the one PostgreSQL ends.
+      await saver.query("SET LOCAL deadlock_timeout = '10s'");
+      await saver.query("SELECT 1 FROM search_synonym_groups WHERE id = $1 FOR UPDATE", [id]);
+      const importing = planContentTransfer(data, "update", actor, digest, preview.token);
+      for (const deadline = Date.now() + 5_000; ;) {
+        const { rows: [{ waiting }] } = await saver.query<{ waiting: number }>(
+          "SELECT count(*)::integer AS waiting FROM pg_locks WHERE NOT granted AND pid <> pg_backend_pid()",
+        );
+        if (waiting) break;
+        if (Date.now() > deadline) throw new Error("The import never waited for the row.");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const saving = saver.query("UPDATE search_synonym_groups SET updated_at = statement_timestamp() WHERE id = $1", [id]);
+      expect(await importing).toEqual({ error: "The database is busy. Try importing again." });
+      await saving;
+    } finally {
+      await saver.query("ROLLBACK").catch(() => {});
+      await saver.end();
+    }
+    expect(await synonymGroup(id)).toEqual({ terms: [x, y], updatedBy: null });
+  }, 15_000);
 
   it("applies a file without groups after a synonym or getting started group changed", async () => {
     const actor = await createEditor("Importer", "admin");

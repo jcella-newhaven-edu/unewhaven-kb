@@ -101,6 +101,9 @@ export async function updateSynonymGroup(_previous: SynonymActionState, form: Fo
 
   try {
     const saved = await withTransaction(async (client) => {
+      // The table before the row, as an import takes it: locking the row first lets an import
+      // that changes the group take the table in between, and the two deadlock.
+      await client.query("LOCK TABLE search_synonym_groups IN SHARE ROW EXCLUSIVE MODE");
       const { rows: [before] } = await client.query<{ terms: string[] }>(
         "SELECT terms FROM search_synonym_groups WHERE id = $1 AND xmin::text = $2 FOR UPDATE",
         [id, updatedToken],

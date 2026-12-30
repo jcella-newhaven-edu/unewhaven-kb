@@ -191,6 +191,9 @@ export async function updateGettingStartedGroup(
 
   try {
     const failure = await withTransaction(async (client): Promise<GettingStartedActionState | undefined> => {
+      // The table before the row, as an import takes it: locking the row first lets an import
+      // that changes the group take the table in between, and the two deadlock.
+      await client.query("LOCK TABLE getting_started_groups IN SHARE ROW EXCLUSIVE MODE");
       const { rows: [before] } = await client.query<GroupBefore>(
         `SELECT slug, title, intro, external_url AS "externalUrl", published FROM getting_started_groups
          WHERE id = $1 AND xmin::text = $2 FOR UPDATE`,

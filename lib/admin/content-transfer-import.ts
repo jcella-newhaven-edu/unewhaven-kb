@@ -836,8 +836,9 @@ export async function planContentTransfer(
         await client.query("SET LOCAL lock_timeout = '5s'");
         // Match article editing's topic, slug namespace, then article lock order.
         await client.query("LOCK TABLE topics IN EXCLUSIVE MODE");
-        // Synonym and getting started saves don't touch topics. Getting started saves lock their
-        // table before their guides' articles, so it comes before the article locks here too.
+        // Synonym and getting started saves don't touch topics. Saves that change a group lock its
+        // table before the row, and getting started saves before their guides' articles, so it
+        // comes before the article locks here too.
         if (data.synonymGroups.length) await client.query("LOCK TABLE search_synonym_groups IN SHARE ROW EXCLUSIVE MODE");
         if (data.gettingStartedGroups.length) {
           await client.query("LOCK TABLE getting_started_groups IN SHARE ROW EXCLUSIVE MODE");
@@ -882,7 +883,9 @@ export async function planContentTransfer(
       return { summary: plan.summary };
     });
   } catch (error) {
-    if (error instanceof DatabaseError && error.code === "55P03") {
+    // 55P03: a lock wasn't granted in time. 40P01: PostgreSQL ended this transaction to break a
+    // deadlock with another save. Either way nothing was imported, and trying again works.
+    if (error instanceof DatabaseError && (error.code === "55P03" || error.code === "40P01")) {
       return { error: "The database is busy. Try importing again." };
     }
     throw error;

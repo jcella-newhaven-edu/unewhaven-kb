@@ -14,6 +14,7 @@ import { getSearchSynonymGroups, getSynonymGroup, listSynonymGroups, SEARCH_SYNO
 import { parseActivityFilters } from "@/lib/audit-events";
 import { queryRows } from "@/lib/postgres";
 import { createArticle as insertArticle, createEditor, createTopic, uniqueSlug } from "./fixtures";
+import { saveDuringImport } from "./import-lock";
 
 const { cacheLife, cacheTag, updateTag } = vi.hoisted(() => ({ cacheLife: vi.fn(), cacheTag: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/cache", () => ({ cacheLife, cacheTag, updateTag, revalidatePath: vi.fn() }));
@@ -281,6 +282,19 @@ describe("search synonym groups", () => {
       { action: "synonym.deleted", entityType: "synonym", label: `${a}, ${b}, ${c}`, details: { terms: [a, b, c] } },
     ]);
   });
+
+  it("wait for an import that is changing them instead of deadlocking with it", async () => {
+    await signInAs("admin");
+    const [a, b, c] = [word(), word(), word()];
+    await redirected(createSynonymGroup({}, form({ terms: `${a}, ${b}` })));
+    const [created] = (await listSynonymGroups()).filter(({ terms }) => terms.includes(a));
+
+    // The import changed the group first, so the form is stale once the save gets its turn.
+    expect(await saveDuringImport("search_synonym_groups", created.id, () => updateSynonymGroup({}, form({
+      id: created.id, updatedToken: created.updatedToken, terms: `${a}, ${b}, ${c}`,
+    })))).toEqual({ error: "This synonym group changed or was removed. Reload the page before trying again." });
+    expect((await getSynonymGroup(created.id))?.terms).toEqual([a, b]);
+  }, 15_000);
 
   it("link from the Activity page to a group that still exists", async () => {
     await signInAs("admin");

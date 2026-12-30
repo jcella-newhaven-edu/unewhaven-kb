@@ -10,6 +10,7 @@ import {
 import { getGettingStartedGroups, getGettingStartedPage } from "@/lib/data/getting-started";
 import { queryRows } from "@/lib/postgres";
 import { createArticle, uniqueSlug } from "./fixtures";
+import { saveDuringImport } from "./import-lock";
 
 const { cacheLife, cacheTag, updateTag, revalidatePath } = vi.hoisted(() => ({
   cacheLife: vi.fn(), cacheTag: vi.fn(), updateTag: vi.fn(), revalidatePath: vi.fn(),
@@ -165,6 +166,20 @@ describe("getting started actions", () => {
     expect(await updateGettingStartedGroup({}, form({ id, updatedToken: stale, title: "Again", kind: "link", externalUrl: "https://example.edu/" })))
       .toEqual({ error: "This group changed or was removed. Reload the page before trying again." });
   });
+
+  it("waits for an import that is changing the groups instead of deadlocking with it", async () => {
+    await signIn("editor");
+    const duo = await createArticle({ title: "Set up Duo" });
+    const slug = uniqueSlug("group");
+    await expect(createGettingStartedGroup({}, pageForm(slug, [duo.slug]))).rejects.toThrow("redirect");
+    const id = (await groupId(slug))!;
+    const before = await token(id);
+
+    // The import changed the group first, so the form is stale once the save gets its turn.
+    expect(await saveDuringImport("getting_started_groups", id, () => updateGettingStartedGroup({}, pageForm(slug, [duo.slug], {
+      id, updatedToken: before, title: "Renamed",
+    })))).toEqual({ error: "This group changed or was removed. Reload the page before trying again." });
+  }, 15_000);
 
   it("moves groups up and down, closing gaps, and does nothing past either end", async () => {
     await signIn("editor");
