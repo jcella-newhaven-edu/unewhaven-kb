@@ -9,9 +9,9 @@ import { audienceFilters, type AudienceFilter } from "@/lib/article-audience";
  * The select is 44px tall, with the outlined controls' edge colour (3:1 against the page in both
  * themes, tests/control-contrast.test.ts).
  */
-export default function AudienceSelect({ id, value, className = "" }: { id: string; value: AudienceFilter; className?: string }) {
+export default function AudienceSelect({ id, value }: { id: string; value: AudienceFilter }) {
   return (
-    <div className={`flex min-w-0 items-center gap-2.5 ${className}`}>
+    <div className="flex min-w-0 items-center gap-2.5">
       <label htmlFor={id} className="text-sm font-bold text-kb-heading">Audience</label>
       {/* Keyed by the value, so after a filtered search or a link the select shows that filter. */}
       <select
@@ -27,12 +27,4 @@ export default function AudienceSelect({ id, value, className = "" }: { id: stri
       </select>
     </div>
   );
-}
-
-/** The address of a list with the filter, leaving out "all", the default. */
-export function withAudience(path: string, params: Record<string, string>, filter: AudienceFilter) {
-  const query = new URLSearchParams(params);
-  if (filter !== "all") query.set("audience", filter);
-  const text = query.toString();
-  return text ? `${path}?${text}` : path;
 }
