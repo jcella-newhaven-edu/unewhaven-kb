@@ -7,14 +7,13 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* Colors from newhaven.edu's stylesheet (global.css :root), by the role the site gives them.
-   Use as bg-unh-primary, text-unh-tertiary, border-unh-secondary, hover:bg-unh-secondary-dark, etc.
+   Use as bg-unh-primary, text-unh-tertiary, border-unh-secondary, text-unh-tertiary-light, etc.
    Contrast (WCAG AA needs 4.5:1 for text):
      gold, light blue  dark backgrounds only (1.5:1 and 3.0:1 on white)
      blue (tertiary)   light backgrounds only (2.8:1 on navy, 3.4:1 on deep) */
 @theme static {
   --color-unh-primary: #1c2b48;         /* navy: header menu, footer, hero, headings */
   --color-unh-secondary: #ffcc33;       /* gold: borders, buttons, links on navy */
-  --color-unh-secondary-dark: #ffae00;
   --color-unh-tertiary: #0c6dcf;        /* blue: body links, highlight buttons */
   --color-unh-tertiary-light: #00a0d5;  /* light blue: links and dividers on navy */
   --color-unh-text: #333333;
@@ -211,7 +210,6 @@
   --kb-danger-text: #f87171;
   --kb-danger-bg: color-mix(in oklab, var(--color-red-950) 60%, transparent);
   --kb-danger-edge: var(--color-red-400);
-  --kb-warning-text: var(--color-amber-300);
   --kb-warning-bg: color-mix(in oklab, var(--color-amber-950) 50%, transparent);
   --kb-warning-edge: var(--color-amber-400);
   --kb-warning-icon: var(--color-amber-300);
@@ -327,7 +325,6 @@
   --color-kb-danger: var(--kb-danger-text);
   --color-kb-danger-bg: var(--kb-danger-bg);
   --color-kb-danger-edge: var(--kb-danger-edge);
-  --color-kb-warning: var(--kb-warning-text);
   --color-kb-warning-bg: var(--kb-warning-bg);
   --color-kb-warning-edge: var(--kb-warning-edge);
   --color-kb-warning-icon: var(--kb-warning-icon);
