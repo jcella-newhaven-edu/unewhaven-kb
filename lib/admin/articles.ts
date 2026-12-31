@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
 import type { ReviewRequest } from "@/lib/admin/review-request";
 import { isArticleSlug } from "@/lib/admin/validation";
+import { versionToken } from "@/lib/admin/version-token";
 import type { Article } from "@/lib/data/articles";
 import { queryRows } from "@/lib/postgres";
 
@@ -75,7 +76,7 @@ export type ArticleRevision = Pick<Article, "slug" | "title" | "summary" | "topi
 };
 export const articleRevisionListLimit = 50;
 
-const draftToken = `to_char(draft.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const draftToken = versionToken("draft.updated");
 
 const fields = `
   a.slug, a.title, a.summary, a.topic_slug AS "topicSlug", COALESCE(t.title, a.topic_slug) AS "topicTitle",
@@ -83,7 +84,7 @@ const fields = `
   creator.id AS "authorId", editor.display_name AS "lastEditorName", editor.id AS "lastEditorId", a.published_at AS "publishedAt", a.published, a.updated,
   a.keywords, a.audience,
   ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position) AS "relatedSlugs",
-  to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
+  ${versionToken("a.updated")} AS "updatedToken",
   owner.id AS "ownerId", owner.display_name AS "ownerName", a.owner_id IS NOT NULL AS "ownerAssigned",
   to_char(a.review_due_on, 'YYYY-MM-DD') AS "reviewDueOn",
   a.review_version::text AS "reviewToken", a.last_reviewed_at AS "lastReviewedAt",
@@ -93,7 +94,7 @@ const fields = `
   COALESCE(draft.sole_editor_id = $1, false) AS "workingDraftMine",
   review.submitted_at AS "reviewSubmittedAt", submitter.display_name AS "reviewSubmitterName",
   COALESCE(review.submitted_by = $1, false) AS "reviewSubmittedByMe",
-  to_char(COALESCE(review.returned_at, review.submitted_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "reviewRequestToken",
+  ${versionToken("COALESCE(review.returned_at, review.submitted_at)")} AS "reviewRequestToken",
   review.returned_at AS "reviewReturnedAt", returner.display_name AS "reviewReturnerName"
 `;
 

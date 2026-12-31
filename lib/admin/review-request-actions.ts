@@ -13,6 +13,7 @@ import {
   validateReviewNote,
   validateReviewRequestToken,
 } from "@/lib/admin/validation";
+import { versionToken } from "@/lib/admin/version-token";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { articleInTrash } from "@/lib/trash";
@@ -57,7 +58,7 @@ async function lockRequest(client: PoolClient, slug: string) {
   if (article.trashed) return "trashed" as const;
   const { rows: [request] } = await client.query<Omit<RequestRow, "title" | "trashed">>(
     `SELECT r.submitted_by::text AS "submittedBy", submitter.display_name AS "submitterName",
-            to_char(COALESCE(r.returned_at, r.submitted_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS token,
+            ${versionToken("COALESCE(r.returned_at, r.submitted_at)")} AS token,
             r.returned_at IS NOT NULL AS returned
      FROM article_review_requests r LEFT JOIN admin_accounts submitter ON submitter.id = r.submitted_by
      WHERE r.article_slug = $1 FOR UPDATE OF r`,

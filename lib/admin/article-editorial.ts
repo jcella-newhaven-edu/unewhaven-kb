@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { JSONContent } from "@tiptap/core";
 import type { PoolClient } from "pg";
 import type { ArticleAudience } from "@/lib/article-audience";
+import { versionToken } from "@/lib/admin/version-token";
 
 export type ArticleSnapshot = {
   slug: string;
@@ -35,7 +36,7 @@ const topicSlugsField = 'topic_slugs AS "topicSlugs"';
 const relatedSlugsField = 'related_slugs AS "relatedSlugs"';
 const liveRelatedSlugs = `ARRAY(SELECT g.related_slug FROM article_related_guides g
   WHERE g.article_slug = articles.slug ORDER BY g.position) AS "relatedSlugs"`;
-const updatedVersion = `to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const updatedVersion = versionToken("updated");
 
 /**
  * Locks an article for a change and returns it, or null if it is gone or `updatedToken` is out of

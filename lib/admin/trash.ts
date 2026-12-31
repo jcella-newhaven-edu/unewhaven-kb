@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
 import { getAdminSession } from "@/lib/admin/auth";
+import { versionToken } from "@/lib/admin/version-token";
 import { log } from "@/lib/log";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { TRASH_PURGE_BATCH, TRASH_RETENTION_DAYS } from "@/lib/trash";
@@ -18,7 +19,7 @@ export type TrashedArticle = {
   deletedByName: string | null;
 };
 
-const deletedToken = `to_char(a.deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const deletedToken = versionToken("a.deleted_at");
 
 /** What an "article.purged" event keeps: no body, only enough to know what was removed. */
 type PurgeSnapshot = {

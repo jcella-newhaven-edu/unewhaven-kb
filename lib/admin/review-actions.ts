@@ -10,6 +10,7 @@ import {
   validateArticleVersion,
   validReviewDate,
 } from "@/lib/admin/validation";
+import { versionToken } from "@/lib/admin/version-token";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { articleInTrash } from "@/lib/trash";
@@ -45,7 +46,7 @@ export async function markArticleReviewed(
       // The previous due date, read under the row lock the update then takes over.
       const { rows: [before] } = await client.query<{ title: string; reviewDueOn: string | null; trashed: boolean; current: boolean }>(
         `SELECT title, to_char(review_due_on, 'YYYY-MM-DD') AS "reviewDueOn", deleted_at IS NOT NULL AS trashed,
-                to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $2
+                ${versionToken("updated")} = $2
                   AND review_version = $3::bigint AS current
          FROM articles WHERE slug = $1
          FOR UPDATE`,
@@ -59,7 +60,7 @@ export async function markArticleReviewed(
              last_reviewed_at = GREATEST(statement_timestamp(), a.last_reviewed_at + interval '1 microsecond'),
              last_reviewer_id = reviewer.id
          FROM admin_accounts reviewer
-         WHERE a.slug = $1 AND to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') = $2
+         WHERE a.slug = $1 AND ${versionToken("a.updated")} = $2
            AND a.review_version = $3::bigint AND reviewer.id = $5 AND reviewer.role = $6`,
         [slug, updatedToken, reviewToken, dueOn || null, session.id, session.role],
       );
