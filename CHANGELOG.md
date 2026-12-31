@@ -4,6 +4,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Fixed
+
+- **A person without access who signs in on a computer where someone else is still signed in sees the access-denied message.** Before, the earlier person's session stayed, so the admin area opened under their name and no message showed. Now that session ends, as it does when someone with access signs in there.
+
 ### Changed
 
 - Internal: tests now cover Microsoft sign-in and admin sessions: the callback's state, ID token and role checks, the session lookup's expiry, role and tenant checks against PostgreSQL, the sessions a sign-in ends, the sign-out Origin check and the sign-in route's top-level navigation check.

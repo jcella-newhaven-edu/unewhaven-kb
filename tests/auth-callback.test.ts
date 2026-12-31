@@ -203,6 +203,17 @@ describe("finishing a sign-in", () => {
     expect(values?.slice(0, 2)).toEqual([tenantId, objectId]);
   });
 
+  it("ends the browser's previous session when an account without an app role signs in, so the denial shows", async () => {
+    grantReturns({ roles: [] });
+    const previous = randomBytes(32).toString("base64url");
+    const response = await finishAdminSignIn(callback({ session: previous }));
+    expectRedirect(response, "/admin?error=access-denied");
+    expectSignInCleared(response);
+    expect(setCookies(response)["__Host-kb-admin-session"]).toMatch(/^__Host-kb-admin-session=;.*Max-Age=0/i);
+    expect(queryRows).toHaveBeenCalledOnce();
+    expect(vi.mocked(queryRows).mock.calls[0][1]).toEqual([tenantId, objectId, digest(previous)]);
+  });
+
   it("starts a session for an account with an app role and clears the sign-in", async () => {
     grantReturns();
     const response = await finishAdminSignIn(callback());

@@ -293,11 +293,12 @@ function optionalText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-async function revokeAccountSessions(tenantId: string, objectId: string): Promise<void> {
+/** Ends every session of the account, and the browser's previous session, which may be another account's. */
+async function revokeAccountSessions(tenantId: string, objectId: string, previousTokenHash: Buffer | null): Promise<void> {
   await queryRows(
     `DELETE FROM admin_sessions s USING admin_accounts a
-      WHERE s.account_id = a.id AND a.tenant_id = $1 AND a.object_id = $2`,
-    [tenantId, objectId],
+      WHERE s.account_id = a.id AND ((a.tenant_id = $1 AND a.object_id = $2) OR s.token_hash = $3)`,
+    [tenantId, objectId, previousTokenHash],
   );
 }
 
@@ -366,13 +367,20 @@ async function grantAdminSession(
     return signInRedirect("sign-in");
   }
 
+  const previousToken = request.cookies.get(cookieName(settings, "session"))?.value;
+  const previousTokenHash = validCookie(previousToken) ? digest(previousToken) : null;
+
   // KB.Admin, then KB.Editor, then KB.StudentWorker: the first the account holds.
   const role = roleFromClaims(claims.roles);
   if (!role) {
     // Expected for people without a role assignment; logged so "access denied" reports can be confirmed.
     log("info", "Admin sign-in denied: the account has none of the KB.Admin, KB.Editor and KB.StudentWorker app roles.");
-    await revokeAccountSessions(settings.tenantId, claims.oid);
-    return signInRedirect("access-denied");
+    // The browser's previous session ends too, so a shared computer shows the denial rather than
+    // the admin area of whoever signed in there before.
+    await revokeAccountSessions(settings.tenantId, claims.oid, previousTokenHash);
+    const response = signInRedirect("access-denied");
+    clearCookie(response, settings, "session");
+    return response;
   }
 
   const email = optionalText(claims.email) ?? optionalText(claims.preferred_username);
@@ -380,7 +388,6 @@ async function grantAdminSession(
   // never stores it: recordAudit() records such a person as "Unnamed account" (auditPersonName()).
   const displayName = optionalText(claims.name) ?? email ?? "Knowledge base editor";
   const token = randomBytes(32).toString("base64url");
-  const previousToken = request.cookies.get(cookieName(settings, "session"))?.value;
 
   await saveAdminSignIn({
     tenantId: settings.tenantId,
@@ -389,7 +396,7 @@ async function grantAdminSession(
     email,
     role,
     tokenHash: digest(token),
-    previousTokenHash: validCookie(previousToken) ? digest(previousToken) : null,
+    previousTokenHash,
     expiresAt,
   });
 
