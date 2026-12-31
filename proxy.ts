@@ -67,7 +67,9 @@ export async function proxy(request: NextRequest) {
   } catch {
     return NextResponse.next();
   }
-  if (!slug || slug.includes("\0")) return NextResponse.next();
+  if (!slug) return NextResponse.next();
+  // No article, topic or getting started page has NUL in its slug, and PostgreSQL refuses it in text.
+  if (slug.includes("\0")) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
 
   const key = `${section}/${slug}`;
   const expires = found.get(key);

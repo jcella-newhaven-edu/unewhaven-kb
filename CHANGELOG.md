@@ -9,6 +9,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **A person without access who signs in on a computer where someone else is still signed in sees the access-denied message.** Before, the earlier person's session stayed, so the admin area opened under their name and no message showed. Now that session ends, as it does when someone with access signs in there.
 - **A user's details page has the same Back to users link as other details pages.** It was always underlined, like a text action; now it's underlined on hover, like **Back to articles** and the rest.
 - **A failing health check logs once a minute, not on every call.** /api/health is public, so while PostgreSQL was down every check, from Compose, a monitor or anyone else, wrote a full error to the log. It now logs like the site's other public failures: one line a minute, with how many were skipped.
+- **A guide, topic or getting started address with an encoded null character (%00) in it is a real 404.** It showed the not-found page with a 200 status, which search engines can take for a page that exists.
 
 ### Changed
 

@@ -1,7 +1,13 @@
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { queryLookupRows } from "@/lib/postgres";
 import { config, proxy } from "@/proxy";
+
+vi.mock("@/lib/postgres", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/postgres")>(),
+  queryLookupRows: vi.fn(async () => []),
+}));
 
 const runsProxy = (url: string, headers: Record<string, string> = {}) =>
   unstable_doesMiddlewareMatch({ config, url: `https://kb.newhaven.edu${url}`, headers });
@@ -89,5 +95,27 @@ describe("old All guides topic links", () => {
   it("still send other odd topics to their own (missing) topic page in one path segment", async () => {
     expect((await visit("/articles?topic=...")).headers.get("location")).toBe("https://kb.newhaven.edu/topics/...");
     expect((await visit("/articles?topic=a%2F..")).headers.get("location")).toBe("https://kb.newhaven.edu/topics/a%2F..");
+  });
+});
+
+describe("slugs no page can have", () => {
+  const visit = (path: string) => proxy(new NextRequest(new URL(path, "https://kb.newhaven.edu")));
+
+  it.each(["/articles/sample-published%00", "/articles/a%00b", "/topics/%00", "/getting-started/%00"])(
+    "give %s a real 404 without looking it up",
+    async (path) => {
+      vi.mocked(queryLookupRows).mockClear();
+      const response = await visit(path);
+      expect(response.headers.get("x-middleware-rewrite")).toBe("https://kb.newhaven.edu/_kb-not-found");
+      expect(response.headers.get("x-middleware-next")).toBeNull();
+      expect(queryLookupRows).not.toHaveBeenCalled();
+    },
+  );
+
+  it("still look up an ordinary slug", async () => {
+    vi.mocked(queryLookupRows).mockClear();
+    const response = await visit("/topics/made-up");
+    expect(queryLookupRows).toHaveBeenCalledOnce();
+    expect(response.headers.get("x-middleware-rewrite")).toBe("https://kb.newhaven.edu/_kb-not-found");
   });
 });
