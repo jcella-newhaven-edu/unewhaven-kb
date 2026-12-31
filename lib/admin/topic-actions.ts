@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
+import { sessionUnavailable } from "@/lib/admin/action-states";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { canPublish } from "@/lib/admin/roles";
@@ -45,7 +46,6 @@ type TopicVersion = {
 const signIn = { error: "Sign in with an editorial account to change topics.", signInRequired: true };
 const staleTopic = { error: "This topic changed or was removed. Reload the page before trying again." };
 const missingParent = { fieldErrors: { parentSlug: "Choose an existing top-level topic." } };
-const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const topicsForbidden = { error: "Only editors and administrators can change topics." };
 
 function field(form: FormData, name: string, optional = false) {

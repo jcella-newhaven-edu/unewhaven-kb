@@ -2,6 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { sessionUnavailable } from "@/lib/admin/action-states";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { isSynonymGroupId, SEARCH_SYNONYMS_TAG } from "@/lib/data/search-synonyms";
@@ -17,7 +18,6 @@ export type SynonymActionState = {
 };
 
 const signIn = { error: "Sign in with an administrator account to manage search synonyms.", signInRequired: true };
-const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const adminOnly = { error: "Only administrators can manage search synonyms." };
 const staleGroup = { error: "This synonym group changed or was removed. Reload the page before trying again." };
 

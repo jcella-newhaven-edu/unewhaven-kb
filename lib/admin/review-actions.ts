@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect, RedirectType } from "next/navigation";
+import { sessionUnavailable } from "@/lib/admin/action-states";
 import { articleFilterParams } from "@/lib/admin/article-list";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
@@ -16,7 +17,6 @@ import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { articleInTrash } from "@/lib/trash";
 
-const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const signIn = { error: "Sign in with an editorial account to review articles.", signInRequired: true };
 
 export async function markArticleReviewed(

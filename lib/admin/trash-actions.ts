@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { refreshAdminPages, sessionUnavailable } from "@/lib/admin/action-states";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { lockTrashedArticles, purgeLockedArticles } from "@/lib/admin/trash";
@@ -16,16 +17,13 @@ export type TrashActionState = {
 };
 
 const signIn = { error: "Sign in with an editorial account to manage the trash.", signInRequired: true };
-const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const staleTrash = { error: "This article was restored, deleted or changed. Reload the page before trying again." };
 
 type Outcome = { failure: TrashActionState } | { slug: string };
 
 function refreshAdmin() {
-  revalidatePath("/admin");
+  refreshAdminPages();
   revalidatePath("/admin/trash");
-  revalidatePath("/admin/topics");
-  revalidatePath("/admin/users");
 }
 
 /**

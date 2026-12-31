@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
+import { sessionUnavailable } from "@/lib/admin/action-states";
 import { closeRevisionMerge } from "@/lib/admin/article-editorial";
 import { auditActor, auditPersonName, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
@@ -22,7 +23,6 @@ import { articleInTrash } from "@/lib/trash";
 // and editors and administrators approve them by publishing. These are the other two steps:
 // withdrawing a submission, and returning it with a note.
 
-const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const signIn = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
 const staleRequest = { error: "This submission changed or was withdrawn. Reload the page before trying again." };
 

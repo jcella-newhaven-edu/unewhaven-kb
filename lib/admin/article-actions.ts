@@ -5,6 +5,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { JSONContent } from "@tiptap/core";
 import { DatabaseError, type PoolClient } from "pg";
+import { refreshAdminPages, sessionUnavailable } from "@/lib/admin/action-states";
 import {
   articleAliases,
   closeRevisionMerge,
@@ -63,7 +64,6 @@ const slugTrashConflict = { fieldErrors: { slug: slugInTrash } };
 const inTrash = { error: articleInTrash };
 const signIn = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
 const saveFailed = { error: "The article could not be saved. Try again." };
-const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const missingImage = { fieldErrors: { body: missingImageError } };
 const relatedGuideGone = "A related guide was deleted or renamed after this page was opened. Remove it and save, then reload the page to see the current guides.";
 const publishForbidden = {
@@ -436,9 +436,7 @@ function refreshArticle(slug: string, aliases: string[]) {
 function finishChange(change: Change) {
   if ("failure" in change) return change.failure;
   if (change.public) refreshArticle(change.slug, change.aliases ?? []);
-  revalidatePath("/admin");
-  revalidatePath("/admin/topics");
-  revalidatePath("/admin/users");
+  refreshAdminPages();
   const editPath = `/admin/articles/${encodeURIComponent(change.slug)}`;
   revalidatePath(editPath);
   redirect(`${editPath}?saved=${change.notice}`);
@@ -957,9 +955,7 @@ export async function trashArticle(_previous: ArticleActionState, form: FormData
   }
 
   if (change.public) refreshArticle(slug, change.aliases ?? []);
-  revalidatePath("/admin");
-  revalidatePath("/admin/topics");
-  revalidatePath("/admin/users");
+  refreshAdminPages();
   revalidatePath("/admin/trash");
   redirect("/admin?trashed=1");
 }

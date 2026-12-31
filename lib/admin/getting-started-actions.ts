@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
+import { sessionUnavailable } from "@/lib/admin/action-states";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { canPublish } from "@/lib/admin/roles";
@@ -33,7 +34,6 @@ export type MoveGettingStartedResult = {
 };
 
 const signIn = { error: "Sign in with an editor or administrator account to change getting started groups.", signInRequired: true };
-const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const publishersOnly = { error: "Only editors and administrators can change getting started groups." };
 const staleGroup = { error: "This group changed or was removed. Reload the page before trying again." };
 const missingGuide = {
