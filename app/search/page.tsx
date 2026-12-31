@@ -96,7 +96,14 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   }
 
   const refine: RefineProps = {
-    audiences: found.audienceFacets.map((facet) => ({ ...facet, href: audienceChoiceHref(query, facet.value, topic?.slug ?? null) })),
+    // The chosen one links to this page's own address, as its aria-current says, even when the
+    // search's words chose it: ?audience= for that group would be another search, with no tiers.
+    audiences: found.audienceFacets.map((facet) => ({
+      ...facet,
+      href: facet.value === found.audience
+        ? topicChoiceHref(query, chosen, topic?.slug ?? null)
+        : audienceChoiceHref(query, facet.value, topic?.slug ?? null),
+    })),
     selectedAudience: found.audience,
     topics: [
       { slug: null, title: "All topics", icon: null, count: found.allTopicsCount, href: topicChoiceHref(query, chosen, null) },

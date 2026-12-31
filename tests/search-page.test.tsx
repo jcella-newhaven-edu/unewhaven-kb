@@ -75,12 +75,25 @@ type Child = ReactElement<object, (props: object) => Promise<ReactElement>>;
  * components inside Suspense boundaries, so each is awaited here and its result rendered.
  */
 async function renderSearchPage(q: string | string[] | undefined, more: Record<string, string | string[]> = {}) {
+  const [box, content] = await searchPageParts(q, more);
+  return render(<main><h1>Search</h1>{box}{content}</main>);
+}
+
+/** The query box and the results, awaited, as the server renders them inside their Suspense boundaries. */
+async function searchPageParts(q: string | string[] | undefined, more: Record<string, string | string[]> = {}) {
   const searchParams = { ...(q === undefined ? {} : { q }), ...more };
   const page = SearchPage({ params: Promise.resolve({}), searchParams: Promise.resolve(searchParams) }) as ReactElement<{ children: ReactElement[] }>;
   const boundaries = page.props.children.filter((child): child is ReactElement<{ children: Child }> =>
     typeof child === "object" && child !== null && typeof (child.props as { children?: Child }).children?.type === "function");
-  const [box, content] = await Promise.all(boundaries.map(({ props: { children } }) => children.type(children.props)));
-  return render(<main><h1>Search</h1>{box}{content}</main>);
+  return Promise.all(boundaries.map(({ props: { children } }) => children.type(children.props)));
+}
+
+/** The Audience choices' links in the server's HTML, before the page hydrates: [href, aria-current]. */
+async function serverAudienceLinks(q: string, more: Record<string, string> = {}) {
+  const [, content] = await searchPageParts(q, more);
+  const doc = new DOMParser().parseFromString(renderToString(<main>{content}</main>), "text/html");
+  const nav = doc.querySelector("nav[aria-labelledby='refine-audience-heading']")!;
+  return [...nav.querySelectorAll("a")].map((link) => [link.getAttribute("href"), link.getAttribute("aria-current")]);
 }
 
 const searchBox = () => screen.getByRole("searchbox", { name: "Search guides" }) as HTMLInputElement;
@@ -358,6 +371,28 @@ describe("the search page's Topic choices", () => {
     expect(screen.getByRole("status").textContent).toMatch(/^Showing guides for students, because your search mentions students\./);
     expect(within(screen.getByRole("status")).getByRole("link", { name: "Search all audiences" }).getAttribute("href"))
       .toBe("/search?q=student+vpn&audience=all&topic=accounts");
+  });
+
+  it("links the chosen Audience choice to the page itself before it hydrates, even when the search's words chose it", async () => {
+    found([{ ...results[0], audience: "students" }], "students");
+    // ?audience=students would be another search: the whole query for both groups, with no tiers.
+    expect(await serverAudienceLinks("student email")).toEqual([
+      ["/search?q=student+email&audience=all", null],
+      ["/search?q=student+email", "page"],
+      ["/search?q=student+email&audience=faculty-staff", null],
+    ]);
+    expect(await serverAudienceLinks("student email", { topic: "accounts" })).toEqual([
+      ["/search?q=student+email&audience=all&topic=accounts", null],
+      ["/search?q=student+email&topic=accounts", "page"],
+      ["/search?q=student+email&audience=faculty-staff&topic=accounts", null],
+    ]);
+    // A chosen filter is in the address already.
+    found(results);
+    expect(await serverAudienceLinks("vpn", { audience: "students" })).toEqual([
+      ["/search?q=vpn", null],
+      ["/search?q=vpn&audience=students", "page"],
+      ["/search?q=vpn&audience=faculty-staff", null],
+    ]);
   });
 
   it("keeps the chosen topic listed, at 0, when nothing in it matches, and offers every topic", async () => {
