@@ -100,7 +100,7 @@ const nodeMapping = {
     // Articles don't store image sizes, so the page can't reserve the exact space. max-width and
     // height: auto scale an image down without distorting it, and loading="lazy" loads it before
     // it scrolls into view, so it takes its space below what the visitor is reading.
-    // eslint-disable-next-line @next/next/no-img-element
+    // eslint-disable-next-line @next/next/no-img-element -- Article images come from any HTTPS origin or /api/article-images; next/image would proxy and resize them.
     return <img className="my-5 block h-auto max-w-full rounded-xl" src={src} alt={typeof alt === "string" ? alt : ""} loading="lazy" decoding="async" referrerPolicy="no-referrer" />;
   },
   articleTabs: ({ node, children }) => {
