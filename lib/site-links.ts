@@ -13,12 +13,17 @@ export function siteUrl(path: string) {
   return new URL(path, SITE_ORIGIN).href;
 }
 
-/** The University's name as the header and footer write it. Link previews name it as the publisher. */
+/**
+ * The University's name, spelled as the header and footer write it (they hard-code it). An
+ * article's structured data (lib/structured-data.ts) names it as the publisher, and the share
+ * image shows it.
+ */
 export const UNIVERSITY_NAME = "University of New Haven";
 
 /**
- * The site's name as the header shows it ("University of New Haven" over "Knowledge Base"). Link
- * previews show it as the site a shared page comes from, and the share image shows it.
+ * The site's name as the header shows it ("University of New Haven" over "Knowledge Base"; the
+ * header hard-codes its two lines). Link previews show it as the site a shared page comes from,
+ * and the share image shows it.
  */
 export const SITE_NAME = `${UNIVERSITY_NAME} Knowledge Base`;
 

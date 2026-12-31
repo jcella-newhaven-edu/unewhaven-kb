@@ -9,7 +9,7 @@ import { siteUrl } from "@/lib/site-links";
 
 /**
  * /sitemap.xml: the home page, Topics, each topic and subtopic with published guides, All guides,
- * every published guide with the day it was last updated, Getting started and each group page it
+ * every published guide with the time it was last updated, Getting started and each group page it
  * links to (not links to other sites), and the accessibility statement.
  *
  * Rendered at request time, like the pages, so the build needs no database and the sitemap never

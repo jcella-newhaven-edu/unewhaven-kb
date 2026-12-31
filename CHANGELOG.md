@@ -37,6 +37,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - Internal: the admin builds its article editor and topic edit page addresses with adminArticleHref() and adminTopicHref() from lib/admin-links.ts, in place of ten hand-written copies and the feedback report's own editorHref(), and the proxy's redirects use guideHref() and topicHref().
 - Internal: review due dates, the Activity page's date filters and the accessibility statement's review date check a YYYY-MM-DD day with one parseCalendarDate(), and review dates, Search insights' days and release dates are shown with one formatCalendarDate(), both in lib/date-format.ts (the changelog parser keeps its own check, since Node runs it without imports). An impossible review date in the Activity log, which can't be saved, would now show as stored instead of rolled into the next month.
 - Internal: the three error pages read the error's reference with one errorDigest(), the Topics page and Refine results show their guide counts with one GuideCount, and the Topics page and its tests take guideCount() from lib/browse-links.ts, so guide-groups.ts no longer passes it on.
+- Internal: the comments on UNIVERSITY_NAME and SITE_NAME say the header and footer hard-code the name and that an article's structured data, not link previews, names the University as publisher, and the sitemap's comment says each guide is listed with the time it was last updated, not the day.
 
 ### Security
 
