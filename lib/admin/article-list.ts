@@ -207,7 +207,10 @@ export type ArticleList = {
   counts: Record<ArticleStatus, number>;
   /** How many Due for review would show, with the owner and audience filters applied. */
   reviewCount: number;
-  /** Whether My reviews is offered, how many it shows, and whether it's on. */
+  /**
+   * Whether My reviews is offered, how many it would show, and whether it's on. The count applies
+   * the audience filter, which its link keeps, but not the status tab, like reviewCount.
+   */
   myReviewsShown: boolean;
   myCount: number;
   myReviews: boolean;
@@ -248,11 +251,12 @@ export function listArticles({ articles: listed, views, query, session, now }: {
     };
   });
   // My reviews is Owner = me together with Due for review. A plain visit opens on it for someone
-  // with reviews due, so every link that turns the filters off must say so.
+  // with reviews due, whatever audience they are, so every link that turns the filters off must say
+  // so. The toggle's own count (myCount, below) applies the audience filter.
   const myReviewsShown = hasMyReviews(session.role);
-  const myCount = myReviewsShown ? myReviewCount(articles, session.id) : 0;
-  const startOnMyReviews = opensOnMyReviews({ query, role: session.role, count: myCount });
-  const keepAll = myCount > 0;
+  const myTotal = myReviewsShown ? myReviewCount(articles, session.id) : 0;
+  const startOnMyReviews = opensOnMyReviews({ query, role: session.role, count: myTotal });
+  const keepAll = myTotal > 0;
 
   const status = articleStatuses.find(({ value }) => value === query.status)?.value ?? "all";
   const reviewDue = startOnMyReviews || query.review === "due";
@@ -272,9 +276,9 @@ export function listArticles({ articles: listed, views, query, session, now }: {
   const filters: ArticleFilters = { status, search, sort, reviewDue, owner, audience };
 
   const term = search.toLowerCase();
-  const owned = articles.filter((article) => (
-    (owner === "all" || (owner === "unassigned" ? !article.ownerAssigned : article.ownerId === owner))
-    && (audience === "all" || article.audience === audience)
+  const inAudience = audience === "all" ? articles : articles.filter((article) => article.audience === audience);
+  const owned = inAudience.filter((article) => (
+    owner === "all" || (owner === "unassigned" ? !article.ownerAssigned : article.ownerId === owner)
   ));
   const entries = owned.filter((article) => (
     matchesStatus(article, status) && (!reviewDue || article.reviewDue)
@@ -292,7 +296,7 @@ export function listArticles({ articles: listed, views, query, session, now }: {
     counts: statusCounts(owned),
     reviewCount: owned.filter((article) => article.reviewDue).length,
     myReviewsShown,
-    myCount,
+    myCount: myReviewsShown ? myReviewCount(inAudience, session.id) : 0,
     myReviews,
     owners,
     selectedOwner,
@@ -312,9 +316,10 @@ export function listArticles({ articles: listed, views, query, session, now }: {
 export type EmptyListAction = { label: string; href: string };
 
 /**
- * What an empty list says, and the links that clear what emptied it. A status tab can hide reviews
- * My reviews counts, so it offers every status first. Show all articles clears every filter, not
- * only My reviews; the sort only orders the list, so it stays.
+ * What an empty list says, and the links that clear what emptied it. A status tab or the audience
+ * filter can hide your reviews, so My reviews doesn't say you have none then, and offers a way out
+ * of each first. Show all articles clears every filter, not only My reviews; the sort only orders
+ * the list, so it stays.
  */
 export function emptyArticleList({ filters, myReviews, href }: Pick<ArticleList, "filters" | "myReviews" | "href">): {
   message: string;
@@ -323,13 +328,13 @@ export function emptyArticleList({ filters, myReviews, href }: Pick<ArticleList,
   const { search, status, reviewDue, owner, audience } = filters;
   if (search) return { message: "No articles match this search.", actions: [{ label: "Clear search", href: href({ search: "" }) }] };
   if (myReviews) {
-    const showAll = { label: "Show all articles", href: href({ status: "all", owner: "all", reviewDue: false }) };
-    return status === "all"
-      ? { message: "None of your articles are due for review.", actions: [showAll] }
-      : {
-        message: "None of your articles due for review match this status.",
-        actions: [{ label: "Show all statuses", href: href({ status: "all" }) }, showAll],
-      };
+    const showAll = { label: "Show all articles", href: href({ status: "all", owner: "all", reviewDue: false, audience: "all" }) };
+    const allStatuses = status === "all" ? [] : [{ label: "Show all statuses", href: href({ status: "all" }) }];
+    const allAudiences = audience === "all" ? [] : [{ label: "Clear audience filter", href: href({ audience: "all" }) }];
+    const message = audience === "all"
+      ? status === "all" ? "None of your articles are due for review." : "None of your articles due for review match this status."
+      : status === "all" ? "None of your articles due for review have this audience." : "None of your articles due for review match this status and audience.";
+    return { message, actions: [...allStatuses, ...allAudiences, showAll] };
   }
   const clearOwner = owner !== "all" ? [{ label: "Clear owner filter", href: href({ owner: "all" }) }] : [];
   const clearAudience = owner === "all" && audience !== "all" ? [{ label: "Clear audience filter", href: href({ audience: "all" }) }] : [];

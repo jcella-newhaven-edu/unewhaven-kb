@@ -32,6 +32,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **The editor's Review due date takes a four-digit year at most**, as **Mark reviewed**'s date already did. In some browsers its year could take five or six digits, which the server then refused with "Enter a valid review date."
 - **Revision history names subtopics with their parent topic**, as the editor and **Review and publish** do, such as "Students / Email". It gave only the subtopic's title, so moving an article between two subtopics with the same title, such as **Email** under **Students** and under **Faculty and staff**, looked like no change. The three now build the names with one topicLabels().
 - **The Articles list's Owner and Audience menus mark the current choice.** The menus dropped the mark meant for it, so screen readers didn't hear which choice was current and it wasn't bold; only the button above said it. The current choice is now checked, with a tick, and bold.
+- **My reviews counts only the reviews it would list.** With an **Audience** filter on, its count took in your reviews for every audience, while the list it opens kept the filter, as the **Due for review** count beside it does. When the filter hides all your reviews, the list now says so, with **Clear audience filter**, instead of saying none of your articles are due, and **Show all articles** clears the audience too.
 
 ### Changed
 

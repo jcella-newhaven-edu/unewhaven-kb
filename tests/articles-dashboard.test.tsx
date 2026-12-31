@@ -193,6 +193,32 @@ describe("the Articles dashboard's My reviews view", () => {
     expect(screen.getByRole("link", { name: "Show all articles" }).getAttribute("href")).toBe("/admin?owner=all");
   });
 
+  it("counts only the reviews in the chosen audience, as the list it opens shows", async () => {
+    data.articles[0] = { ...data.articles[0], audience: "students" };
+    await renderDashboard({ owner: "all", audience: "faculty_staff" }, pat);
+    expect(myReviews().textContent).toBe("My reviews 0");
+    expect(dueForReview().textContent).toBe("Due for review 0");
+    cleanup();
+
+    await renderDashboard({ owner: "all", audience: "students" }, pat);
+    expect(myReviews().textContent).toBe("My reviews 1");
+    expect(myReviews().getAttribute("href")).toBe("/admin?review=due&owner=pat&audience=students");
+    cleanup();
+
+    await renderDashboard({ review: "due", owner: "pat", audience: "students" }, pat);
+    expect(myReviews().textContent).toBe("My reviews 1");
+    expect(rowTitles()).toEqual(["Article mine-overdue"]);
+  });
+
+  it("says when the audience filter hides your reviews, with a way out of it", async () => {
+    await renderDashboard({ review: "due", owner: "pat", audience: "students" }, pat);
+    expect(myReviews().getAttribute("aria-current")).toBe("true");
+    expect(myReviews().textContent).toBe("My reviews 0");
+    expect(screen.getByText("None of your articles due for review have this audience.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Clear audience filter" }).getAttribute("href")).toBe("/admin?review=due&owner=pat");
+    expect(screen.getByRole("link", { name: "Show all articles" }).getAttribute("href")).toBe("/admin?owner=all");
+  });
+
   it("keeps the sort when showing all articles, since the sort hides nothing", async () => {
     await renderDashboard({ status: "working", review: "due", owner: "pat", sort: "title", dir: "asc" }, pat);
     expect(screen.getByRole("link", { name: "Show all articles" }).getAttribute("href")).toBe("/admin?sort=title&dir=asc");

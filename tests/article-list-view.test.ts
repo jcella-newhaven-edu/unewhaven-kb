@@ -103,4 +103,17 @@ describe("emptyArticleList", () => {
     expect(empty({ owner: "pat", audience: "students" })).toEqual({ message: "No articles match this owner filter.", actions: [{ label: "Clear owner filter", href: "/admin?owner=all" }] });
     expect(empty({ audience: "students" })).toEqual({ message: "No articles have this audience.", actions: [{ label: "Clear audience filter", href: "/admin?audience=all" }] });
   });
+
+  it("doesn't say none of your articles are due when the audience filter hides them, and offers a way out of each filter", () => {
+    expect(empty({ owner: "pat", reviewDue: true, audience: "students" }, true)).toEqual({
+      message: "None of your articles due for review have this audience.",
+      actions: [
+        { label: "Clear audience filter", href: "/admin?audience=all" },
+        { label: "Show all articles", href: "/admin?status=all&owner=all&reviewDue=false&audience=all" },
+      ],
+    });
+    const both = empty({ owner: "pat", reviewDue: true, audience: "students", status: "draft" }, true);
+    expect(both.message).toBe("None of your articles due for review match this status and audience.");
+    expect(both.actions.map(({ label }) => label)).toEqual(["Show all statuses", "Clear audience filter", "Show all articles"]);
+  });
 });
