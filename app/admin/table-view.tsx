@@ -40,6 +40,7 @@ import {
 } from "./table-view-state";
 import ScrollShade, { useScrollEdges } from "@/components/ScrollShade";
 import { adminStyles } from "./admin-styles";
+import { IconTooltip } from "./icon-tooltip";
 
 // Buttons that have nothing to do (a reset with nothing to reset, Wider at the widest) are
 // aria-disabled rather than disabled, so pressing one doesn't drop keyboard focus out of the panel.
@@ -434,21 +435,24 @@ export function TableViewMenu() {
                     {([["Narrower", -1, MinusIcon, column.min!], ["Wider", 1, PlusIcon, column.max!]] as const).map(([name, sign, Icon, limit]) => {
                       const width = columnWidth(column, state);
                       const atLimit = sign < 0 ? width <= limit : width >= limit;
+                      // Named in a tooltip, like the admin's other icon buttons; the accessible name
+                      // also says which column.
                       return (
-                        <Button
-                          key={name}
-                          variant="outline"
-                          size="sm"
-                          isIconOnly
-                          aria-label={`${name} ${column.label} column`}
-                          aria-disabled={atLimit || undefined}
-                          onPress={() => {
-                            if (!atLimit) update(setColumnWidth(config, state, column.id, width + sign * BUTTON_RESIZE_STEP));
-                          }}
-                          className={`${adminStyles.rowAction} ${adminStyles.rowActionIcon}`}
-                        >
-                          <Icon aria-hidden="true" />
-                        </Button>
+                        <IconTooltip key={name} label={name}>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            isIconOnly
+                            aria-label={`${name} ${column.label} column`}
+                            aria-disabled={atLimit || undefined}
+                            onPress={() => {
+                              if (!atLimit) update(setColumnWidth(config, state, column.id, width + sign * BUTTON_RESIZE_STEP));
+                            }}
+                            className={`${adminStyles.rowAction} ${adminStyles.rowActionIcon}`}
+                          >
+                            <Icon aria-hidden="true" />
+                          </Button>
+                        </IconTooltip>
                       );
                     })}
                   </li>

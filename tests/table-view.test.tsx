@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ColumnResizeHandle, forgetTableViewChoices, HiddenSortNote, TableView, TableViewMenu, TableViewScroll } from "@/app/admin/table-view";
 import { articlesView, trashView } from "@/app/admin/table-views";
 import { axeViolations } from "./axe";
+import { keyboardFocus, wait } from "./tooltip-through-scroll";
 
 const all = articlesView.columns.map(({ id }) => id);
 
@@ -234,6 +235,48 @@ describe("the Columns menu", () => {
     await user.click(within(panel).getByRole("button", { name: "Reset column widths" }));
     expect(cookie()).toBe("v1.h-views");
     expect(css(container)).toContain('[data-col="views"]{display:none}');
+  });
+
+  it("names Narrower and Wider in a tooltip on keyboard focus and hover, through a focus scroll", async () => {
+    const user = userEvent.setup();
+    render(<ArticlesTable />);
+    const panel = await openMenu(user);
+    // The popover hides the page outside it from screen readers, the tooltip's layer included,
+    // so the tooltip is found by its role without that filter. Buttons still get it as their description.
+    const tooltip = () => screen.queryByRole("tooltip", { hidden: true })?.textContent ?? null;
+    const wider = within(panel).getByRole("button", { name: "Wider Status column" });
+    const narrower = within(panel).getByRole("button", { name: "Narrower Status column" });
+
+    // The tooltip shows the button's name; the accessible name also says which column.
+    await keyboardFocus(narrower);
+    expect(tooltip()).toBe("Narrower");
+    await keyboardFocus(wider);
+    expect(tooltip()).toBe("Wider");
+    expect(wider.getAttribute("aria-label")).toBe("Wider Status column");
+    expect(wider.getAttribute("aria-describedby")).toBe(screen.getByRole("tooltip", { hidden: true }).id);
+
+    // Scrolling the panel to it closes it, and it opens again once the panel is still.
+    fireEvent.scroll(panel);
+    await wait(0);
+    expect(tooltip()).toBeNull();
+    await wait(300);
+    expect(tooltip()).toBe("Wider");
+    fireEvent.keyDown(wider, { key: "Escape" });
+    await wait(300);
+    expect(tooltip()).toBeNull();
+
+    // Hovering shows it too, and a button at its limit still says what it is.
+    const narrowest = within(panel).getByRole("button", { name: "Narrower Last edited column" });
+    await user.click(narrowest);
+    expect(narrowest.getAttribute("aria-disabled")).toBe("true");
+    await wait(300);
+    fireEvent.pointerMove(document.body, { pointerType: "mouse" });
+    fireEvent.pointerLeave(narrowest, { pointerType: "mouse" });
+    const widest = within(panel).getByRole("button", { name: "Wider Author column" });
+    fireEvent.pointerEnter(widest, { pointerType: "mouse" });
+    fireEvent.mouseEnter(widest);
+    await wait(400);
+    expect(tooltip()).toBe("Wider");
   });
 
   it("doesn't offer Author to someone without the column, nor change it for them", async () => {
