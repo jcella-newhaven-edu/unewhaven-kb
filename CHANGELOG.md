@@ -25,6 +25,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **A search miss that can't be recorded is logged.** When Search insights couldn't check or record a search that found nothing, for example after a migration failed, the search went on as it should, but nothing was logged, so the insights could stop without anyone noticing. It's now logged once a minute, without what was searched.
 - **The last small buttons are 44px tall on phones and touch screens.** **Retry search** in the search dialog, the image panel's buttons, the link panel's **Apply**, **Remove link** and **Cancel**, and **Restore revision** in Revision history were 32 to 36px, and **Withdraw submission** was 44px only at phone width, not on a wider touch screen.
 - **Reader feedback counts answers by the Connecticut day, as article views do.** Answers were counted by the UTC day, so from 7 PM (8 PM in summer) they went under the next day's date, and **Reader feedback**'s answers and views didn't quite cover the same 30 days. A browser's "already answered today" now also ends at midnight in Connecticut. Answers sent on the evening before the update stay under the next day's date.
+- **The page shown when the whole site fails follows the system's dark mode when the browser blocks site data.** After an error in the browser, it reapplied the saved theme, but when it couldn't read what was saved it gave up instead of following the system setting, as every other page does. Both now run the same code.
 
 ### Changed
 

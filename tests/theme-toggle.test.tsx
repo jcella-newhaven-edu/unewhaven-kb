@@ -1,8 +1,12 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import GlobalError from "@/app/global-error";
 import ThemeToggle from "@/components/ThemeToggle";
-import { THEME_STORAGE_KEY, themeScript } from "@/lib/theme";
+import { applySavedTheme, THEME_STORAGE_KEY, themeScript } from "@/lib/theme";
+
+// next/font only works in a Next.js build.
+vi.mock("@/app/site-font", () => ({ siteFont: { variable: "site-font-variable" } }));
 
 const root = document.documentElement;
 
@@ -50,6 +54,33 @@ describe("themeScript", () => {
       throw new DOMException("Blocked", "SecurityError");
     });
     runThemeScript();
+    expect(root.classList.contains("dark")).toBe(dark);
+  });
+});
+
+describe("applySavedTheme", () => {
+  it("is the code the inline script runs, with the storage key", () => {
+    expect(themeScript).toBe(`(${applySavedTheme.toString()})("${THEME_STORAGE_KEY}");`);
+  });
+
+  it("applies a saved theme over the system setting", () => {
+    prefersDark(true);
+    localStorage.setItem(THEME_STORAGE_KEY, "light");
+    root.classList.add("dark");
+    applySavedTheme(THEME_STORAGE_KEY);
+    expect(root.classList.contains("dark")).toBe(false);
+  });
+});
+
+describe("GlobalError", () => {
+  it.each([true, false])("reapplies the system setting (dark: %s) when storage can't be read", (dark) => {
+    prefersDark(dark);
+    root.classList.toggle("dark", !dark);
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("Blocked", "SecurityError");
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<GlobalError error={new Error("Root layout failed")} retry={() => {}} />);
     expect(root.classList.contains("dark")).toBe(dark);
   });
 });

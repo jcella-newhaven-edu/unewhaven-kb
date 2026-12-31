@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import "./globals.css";
 import { SITE_NAME } from "@/lib/site-links";
-import { THEME_STORAGE_KEY, themeScript } from "@/lib/theme";
+import { applySavedTheme, THEME_STORAGE_KEY, themeScript } from "@/lib/theme";
 import { errorPageStyles } from "./error-styles";
 import { siteFont } from "./site-font";
 
@@ -16,11 +16,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
 
   // The theme script only runs on a full page load; reapply the theme after a client-side error.
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-      document.documentElement.classList.toggle("dark", dark);
-    } catch {}
+    applySavedTheme(THEME_STORAGE_KEY);
   }, []);
 
   const digest = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
