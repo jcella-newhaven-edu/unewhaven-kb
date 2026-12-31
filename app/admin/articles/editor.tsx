@@ -266,7 +266,7 @@ export default function AdminArticleForm({
       setImageRequest(requestImage(files, position, "drop"));
       return true;
     },
-  }), [bodyLabelId]);
+  }), [bodyLabelId, setImageRequest, setImagesIgnored]);
   const editor = useEditor({
     extensions,
     content: initialBody,
