@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyPreset,
   defaultView,
+  hasChosenWidths,
   isDefaultView,
   matchingPreset,
   parseTableView,
@@ -116,6 +117,26 @@ describe("choosing columns", () => {
     expect(isDefaultView(config, { hidden: ["author"], widths: {} }, all)).toBe(false);
     expect(isDefaultView(config, { hidden: [], widths: { status: 200 } }, all)).toBe(false);
     expect(resetView(config, { hidden: ["author", "views"], widths: { status: 200 } }, all)).toEqual({ hidden: [], widths: {} });
+  });
+
+  it("keeps a width chosen for a column this person can't see, and doesn't count it as a change", () => {
+    const editor = all.filter((id) => id !== "author");
+    // An administrator widened Author on this browser; to an editor the view is the default one.
+    const adminWidth = { hidden: [], widths: { author: 200 } };
+    expect(hasChosenWidths(adminWidth, editor)).toBe(false);
+    expect(isDefaultView(config, adminWidth, editor)).toBe(true);
+    expect(resetWidths(config, adminWidth, editor)).toEqual(adminWidth);
+    expect(resetView(config, adminWidth, editor)).toEqual(adminWidth);
+    // The editor's own widths still reset, and the administrator's stays.
+    const both = { hidden: ["views"], widths: { status: 210, author: 200 } };
+    expect(hasChosenWidths(both, editor)).toBe(true);
+    expect(isDefaultView(config, both, editor)).toBe(false);
+    expect(resetWidths(config, both, editor)).toEqual({ hidden: ["views"], widths: { author: 200 } });
+    expect(resetView(config, both, editor)).toEqual({ hidden: [], widths: { author: 200 } });
+    // To the administrator, who sees Author, it's a chosen width.
+    expect(hasChosenWidths(adminWidth, all)).toBe(true);
+    expect(isDefaultView(config, adminWidth, all)).toBe(false);
+    expect(resetWidths(config, both, all)).toEqual({ hidden: ["views"], widths: {} });
   });
 
   it("says which preset is showing, among the columns this person can see", () => {

@@ -22,6 +22,7 @@ import {
   applyPreset,
   BUTTON_RESIZE_STEP,
   columnWidth,
+  hasChosenWidths,
   isDefaultView,
   isResizable,
   matchingPreset,
@@ -466,8 +467,8 @@ export function TableViewMenu() {
             <Button
               variant="secondary"
               size="sm"
-              aria-disabled={!Object.keys(state.widths).length || undefined}
-              onPress={() => update(resetWidths(config, state))}
+              aria-disabled={!hasChosenWidths(state, available) || undefined}
+              onPress={() => update(resetWidths(config, state, available))}
               className={panelButton}
             >
               Reset column widths

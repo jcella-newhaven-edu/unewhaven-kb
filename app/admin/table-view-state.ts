@@ -149,17 +149,33 @@ export function applyPreset(config: TableViewConfig, state: TableViewState, pres
   return normalizeView(config, { ...state, hidden });
 }
 
-/** Back to the default view: the first preset's columns (see applyPreset) and default widths. */
+/**
+ * The widths chosen for columns this person can't see, which a reset keeps (see applyPreset).
+ * Without `available`, none.
+ */
+function otherWidths(state: TableViewState, available?: readonly string[]): Record<string, number> {
+  return available ? Object.fromEntries(Object.entries(state.widths).filter(([id]) => !available.includes(id))) : {};
+}
+
+/** Whether this person has chosen a width for any column they can see. */
+export function hasChosenWidths(state: TableViewState, available: readonly string[]) {
+  return Object.keys(state.widths).some((id) => available.includes(id));
+}
+
+/**
+ * Back to the default view: the first preset's columns and default widths, for the columns this
+ * person sees (see applyPreset).
+ */
 export function resetView(config: TableViewConfig, state: TableViewState, available?: readonly string[]): TableViewState {
   const first = config.presets[0];
   const columns = first ? applyPreset(config, state, first.id, available) : state;
-  return normalizeView(config, { hidden: columns.hidden, widths: {} });
+  return normalizeView(config, { hidden: columns.hidden, widths: otherWidths(state, available) });
 }
 
 /** Whether the view looks like the default one to this person: the same columns showing and no widths chosen. */
 export function isDefaultView(config: TableViewConfig, state: TableViewState, available: readonly string[]) {
   const shown = (hidden: readonly string[]) => available.filter((id) => !hidden.includes(id)).join("-");
-  return !Object.keys(state.widths).length && shown(state.hidden) === shown(defaultView(config).hidden);
+  return !hasChosenWidths(state, available) && shown(state.hidden) === shown(defaultView(config).hidden);
 }
 
 /** The preset whose columns are showing, among the columns this person can see, if any. */
@@ -168,8 +184,9 @@ export function matchingPreset(config: TableViewConfig, state: TableViewState, a
   return config.presets.find((preset) => shown(normalizeView(config, { hidden: [...preset.hidden], widths: {} }).hidden) === shown(state.hidden));
 }
 
-export function resetWidths(config: TableViewConfig, state: TableViewState): TableViewState {
-  return normalizeView(config, { ...state, widths: {} });
+/** Default widths for the columns this person sees; the others keep theirs (see applyPreset). */
+export function resetWidths(config: TableViewConfig, state: TableViewState, available?: readonly string[]): TableViewState {
+  return normalizeView(config, { ...state, widths: otherWidths(state, available) });
 }
 
 /** Sets one column's width, within its limits; null goes back to its default width. */

@@ -399,6 +399,16 @@ describe("the Articles dashboard's column view", () => {
     expect(await axeViolations(panel)).toEqual([]);
   });
 
+  it("has nothing to reset for an editor when only an administrator's Author width is saved", async () => {
+    const user = userEvent.setup();
+    data.cookies.set("kb-admin-articles-view", "v1.w-author:200");
+    await renderDashboard({ owner: "all" }, pat);
+    await user.click(screen.getByRole("button", { name: "Columns" }));
+    const panel = await screen.findByRole("dialog", { name: "Columns" });
+    expect(within(panel).getByRole("button", { name: "Reset column widths" }).getAttribute("aria-disabled")).toBe("true");
+    expect(within(panel).getByRole("button", { name: "Reset to default" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("hides a column from the Columns menu at once, and keeps the sort with a note when the sorted column goes", async () => {
     const user = userEvent.setup();
     const { container } = await renderDashboard({ owner: "all", sort: "views", dir: "desc" }, alex);
