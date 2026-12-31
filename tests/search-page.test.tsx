@@ -3,7 +3,7 @@ import { renderToString } from "react-dom/server";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import SearchPage from "@/app/search/page";
+import SearchPage, { metadata } from "@/app/search/page";
 import { RefineColumn, type RefineProps } from "@/app/search/refine-results";
 import { getTopicMemberships, searchGuides, type SearchResult } from "@/lib/data/search";
 import { getAllTopics, type Topic } from "@/lib/data/topics";
@@ -103,6 +103,10 @@ const topicNav = () => within(refine()).getByRole("navigation", { name: "Topic" 
 const LIMIT = 51;
 
 describe("the search page", () => {
+  it("keeps search engines from indexing it, since its heading quotes any ?q=, but lets them follow its links", () => {
+    expect(metadata).toEqual({ title: "Search", robots: { index: false, follow: true } });
+  });
+
   it("lists each result title as an h3 under the result count's h2", async () => {
     await renderSearchPage("vpn");
     expect(count().tagName).toBe("H2");

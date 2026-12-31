@@ -14,7 +14,10 @@ import NoResults, { NoResultsInTopic } from "./no-results";
 import { FiltersDisclosure, RefineColumn, type RefineProps } from "./refine-results";
 import { ResultsHeading, SearchFormElement, SearchResultsLink } from "./search-focus";
 
-export const metadata: Metadata = { title: "Search" };
+// Not indexed: the heading quotes whatever ?q= holds, so a link to any search could otherwise put
+// its text in search engines under the site's name. Followed, so the guides it links to still count.
+// robots.txt leaves /search crawlable on purpose, or crawlers couldn't see this.
+export const metadata: Metadata = { title: "Search", robots: { index: false, follow: true } };
 
 // 44 pixels tall on phones, where it is a target of its own at the end of its line.
 const audienceLink = `rounded-sm font-bold text-link underline underline-offset-4 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center kb-focus`;
