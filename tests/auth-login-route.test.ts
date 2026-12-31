@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe("GET /api/admin/auth/login", () => {
-  it.each([
+  it.each<Record<string, string>>([
     { "sec-fetch-dest": "document", "sec-fetch-mode": "navigate" },
     // Browsers that send no fetch metadata.
     {},
@@ -22,7 +22,7 @@ describe("GET /api/admin/auth/login", () => {
     expect(startAdminSignIn).toHaveBeenCalledOnce();
   });
 
-  it.each([
+  it.each<Record<string, string>>([
     { "sec-fetch-dest": "image", "sec-fetch-mode": "no-cors" },
     { "sec-fetch-dest": "iframe", "sec-fetch-mode": "navigate" },
     { "sec-fetch-dest": "empty", "sec-fetch-mode": "cors" },
