@@ -12,7 +12,7 @@ import {
 } from "@/lib/admin/image-processing";
 import { removeImageFiles } from "@/lib/admin/image-storage";
 import { articleImageStore } from "@/lib/article-image-store";
-import { articleImageMaxBytes } from "@/lib/article-media";
+import { articleImageMaxBytes, articleImageMaxMiB } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   if (!session) return Response.json({ error: signIn, signInRequired: true }, { status: 403 });
 
   if (Number(request.headers.get("content-length")) > requestLimit) {
-    return Response.json({ error: "Upload an image up to 5 MB." }, { status: 413 });
+    return Response.json({ error: `Upload an image up to ${articleImageMaxMiB} MiB.` }, { status: 413 });
   }
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().startsWith("multipart/form-data;")) {
@@ -52,12 +52,12 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "The image upload could not be read." }, { status: 400 });
   }
-  if (!upload) return Response.json({ error: "Upload an image up to 5 MB." }, { status: 413 });
+  if (!upload) return Response.json({ error: `Upload an image up to ${articleImageMaxMiB} MiB.` }, { status: 413 });
 
   const images = upload.getAll("image");
   const [image] = images;
   if (images.length !== 1 || !(image instanceof File) || image.size === 0 || image.size > articleImageMaxBytes) {
-    return Response.json({ error: "Choose one image up to 5 MB." }, { status: 400 });
+    return Response.json({ error: `Choose one image up to ${articleImageMaxMiB} MiB.` }, { status: 400 });
   }
   const bytes = Buffer.from(await image.arrayBuffer());
   const type = detectArticleImageType(bytes);

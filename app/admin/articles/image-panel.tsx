@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/react";
 import {
   articleImageAccept,
   articleImageAltMaxLength,
+  articleImageMaxMiB,
   siteArticleImageSrc,
   validArticleImageSrc,
 } from "@/lib/article-media";
@@ -14,7 +15,6 @@ import { adminStyles as styles } from "../admin-styles";
 import {
   blockInsertPosition,
   imageFileMessage,
-  imageLimitMiB,
   validImageFile,
   type ImageRequest,
   type UploadNotice,
@@ -265,7 +265,7 @@ export default function ImagePanel({
               if (sourceError) setError(null);
             }}
           />
-          <p id={formatsId} className={styles.hint}>PNG, JPEG, GIF, or WebP. Maximum {imageLimitMiB} MiB.</p>
+          <p id={formatsId} className={styles.hint}>PNG, JPEG, GIF, or WebP. Maximum {articleImageMaxMiB} MiB.</p>
         </>
       )}
       <label htmlFor={`${formId}-alt`} className={imageFieldLabel}>Alt text</label>

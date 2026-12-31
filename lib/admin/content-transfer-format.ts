@@ -1,6 +1,6 @@
 import "server-only";
 import type { JSONContent } from "@tiptap/core";
-import { articleImageMaxBytes, isArticleImageId } from "@/lib/article-media";
+import { articleImageMaxBytes, articleImageMaxMiB, isArticleImageId } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
 import {
@@ -144,12 +144,12 @@ function parseImage(value: unknown): ValidatedTransfer["images"][number] | strin
   if (!isArticleImageId(id)) return "Use a lowercase UUID for the image ID.";
   if (typeof contentType !== "string") return "Specify an image content type.";
   if (typeof data !== "string" || data.length === 0 || data.length % 4 !== 0 || data.length > maxEncodedImageLength) {
-    return "Provide base64 image data up to 5 MiB when decoded.";
+    return `Provide base64 image data up to ${articleImageMaxMiB} MiB when decoded.`;
   }
 
   const content = Buffer.from(data, "base64");
   if (content.length === 0 || content.length > articleImageMaxBytes || content.toString("base64") !== data) {
-    return "Provide valid base64 image data up to 5 MiB when decoded.";
+    return `Provide valid base64 image data up to ${articleImageMaxMiB} MiB when decoded.`;
   }
   if (detectArticleImageType(content) !== contentType) {
     return "Use PNG, JPEG, GIF, or WebP data matching the declared content type.";

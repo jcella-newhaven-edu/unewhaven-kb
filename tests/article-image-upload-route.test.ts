@@ -44,6 +44,23 @@ describe("article image upload", () => {
     expect(mocks.getAdminSession).not.toHaveBeenCalled();
   });
 
+  it("gives the size limit in MiB, as the image panel does", async () => {
+    mocks.getAdminSession.mockResolvedValue({ accountId: "editor", role: "editor" });
+    const tooLarge = await POST(upload(new Uint8Array(5 * 1024 * 1024 + 1)));
+    expect(tooLarge.status).toBe(400);
+    expect(await tooLarge.json()).toEqual({ error: "Choose one image up to 5 MiB." });
+
+    const request = new Request("https://kb.newhaven.edu/api/admin/article-images", {
+      method: "POST",
+      headers: { "Content-Length": String(6 * 1024 * 1024), "Content-Type": "multipart/form-data; boundary=x" },
+      body: "--x--",
+    });
+    const refused = await POST(request);
+    expect(refused.status).toBe(413);
+    expect(await refused.json()).toEqual({ error: "Upload an image up to 5 MiB." });
+    expect(mocks.withTransaction).not.toHaveBeenCalled();
+  });
+
   it("refuses a file that starts like a PNG but can't be decoded, before storing anything", async () => {
     mocks.getAdminSession.mockResolvedValue({ accountId: "editor", role: "editor" });
     const response = await POST(upload(new Uint8Array([...pngSignature, ...new Array(64).fill(7)])));

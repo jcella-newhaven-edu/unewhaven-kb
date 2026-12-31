@@ -1,4 +1,5 @@
 export const articleImageMaxBytes = 5 * 1024 * 1024;
+export const articleImageMaxMiB = articleImageMaxBytes / (1024 * 1024);
 export const articleImageAltMaxLength = 250;
 export const articleImageAccept = "image/png,image/jpeg,image/gif,image/webp";
 const imagePathPrefix = "/api/article-images/";
