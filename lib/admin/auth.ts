@@ -427,9 +427,10 @@ export type AdminSignIn = {
 };
 
 /**
- * Creates or updates the account and starts its session, ending its expired sessions, the
- * browser's previous session and sessions granted under another role. A first sign-in and a role
- * change from Entra are recorded in the audit log, without the email address.
+ * Creates or updates the account and starts its session, ending every account's expired sessions
+ * (the only cleanup of admin_sessions), the browser's previous session and this account's sessions
+ * granted under another role. A first sign-in and a role change from Entra are recorded in the
+ * audit log, without the email address.
  */
 export async function saveAdminSignIn(signIn: AdminSignIn): Promise<void> {
   const { tenantId, objectId, displayName, email, role, tokenHash, previousTokenHash, expiresAt } = signIn;
