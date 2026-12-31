@@ -834,6 +834,9 @@ export async function planContentTransfer(
         await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
       } else {
         await client.query("SET LOCAL lock_timeout = '5s'");
+        // Saving images writes each file between queries, which for a file with many images can
+        // leave the transaction idle longer than the pool's 60-second idle-in-transaction limit.
+        await client.query("SET LOCAL idle_in_transaction_session_timeout = '5min'");
         // Match article editing's topic, slug namespace, then article lock order.
         await client.query("LOCK TABLE topics IN EXCLUSIVE MODE");
         // Synonym and getting started saves don't touch topics. Saves that change a group lock its

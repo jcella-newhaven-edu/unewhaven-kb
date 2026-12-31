@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { JSONContent } from "@tiptap/core";
-import { Client } from "pg";
+import { Client, Pool } from "pg";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as upload } from "@/app/api/admin/article-images/route";
@@ -20,7 +20,7 @@ import {
   removeImageFiles,
   sweepOrphanedImageFiles,
 } from "@/lib/admin/image-storage";
-import { articleImageDirectory, articleImageStore } from "@/lib/article-image-store";
+import { articleImageDirectory, articleImageStore, LocalArticleImageStore } from "@/lib/article-image-store";
 import { queryRows } from "@/lib/postgres";
 import { resetThrottledLogs } from "@/lib/throttled-log";
 import { createArticle, createEditor, createTopic, uniqueSlug } from "./fixtures";
@@ -417,6 +417,39 @@ describe("exporting and importing images", () => {
     expect(await importContent(conflicting, actor)).toMatchObject({
       issues: [expect.stringContaining(`Image “${fileImage}”`)],
     });
+  });
+
+  it("keeps an apply's transaction open while it writes slow image files", async () => {
+    const actor = await signIn();
+    const bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#0000ff" } }).png().toBuffer();
+    const id = await storedImage(bytes);
+    const topicSlug = await createTopic();
+    await createArticle({ topicSlug, published: true, body: withImages(id) });
+    const exported = await exportContentTransfer("topic", topicSlug, actor);
+    if ("error" in exported) throw new Error(exported.error);
+    // As if importing into another site, where the image doesn't exist.
+    await queryRows("DELETE FROM article_images WHERE id = $1", [id]);
+    await articleImageStore().remove([id]);
+
+    // The app's pool, with an idle-in-transaction limit shorter than one file write here takes.
+    const pools = globalThis as typeof globalThis & { knowledgeBasePool?: Pool };
+    const appPool = pools.knowledgeBasePool;
+    const impatient = new Pool({ connectionString: process.env.DATABASE_URL, idle_in_transaction_session_timeout: 300 });
+    impatient.on("error", () => undefined);
+    const put = LocalArticleImageStore.prototype.put;
+    vi.spyOn(LocalArticleImageStore.prototype, "put").mockImplementation(async function (this: LocalArticleImageStore, ...args) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      return put.apply(this, args);
+    });
+    pools.knowledgeBasePool = impatient;
+    try {
+      expect(await importContent(asNewArticle(exported.json), actor)).toMatchObject({ summary: { images: { created: 1, reused: 0 } } });
+    } finally {
+      pools.knowledgeBasePool = appPool;
+      await impatient.end();
+    }
+    expect((await articleImageStore().read(id))!.equals(bytes)).toBe(true);
+    expect(await imageRow(id)).toMatchObject({ byteSize: bytes.length, sha256: sha256(bytes) });
   });
 
   it("refuses to export an article whose image file is missing or altered", async () => {
