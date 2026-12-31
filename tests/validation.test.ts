@@ -99,9 +99,14 @@ describe("validateArticle", () => {
   });
 
   it("checks the title and summary", () => {
-    for (const title of ["", "   ", "a".repeat(161), "Tab\there", "Bell\u0007"]) {
+    for (const title of ["", "   ", "a".repeat(161)]) {
       expect(fieldErrors(validateArticle(form({ ...newArticle, title }))).title, JSON.stringify(title))
         .toBe("Enter a title between 1 and 160 characters.");
+    }
+    // A short title with a pasted tab isn't told it's the wrong length.
+    for (const title of ["Tab\there", "Bell\u0007", "Del\u007f"]) {
+      expect(fieldErrors(validateArticle(form({ ...newArticle, title }))).title, JSON.stringify(title))
+        .toBe("Remove tabs and other special characters from the title.");
     }
     expect(fieldErrors(validateArticle(form({ ...newArticle, title: "a".repeat(160) }))).title).toBeUndefined();
     // FormData stores lone surrogates as U+FFFD, so form text always arrives well-formed.
@@ -500,6 +505,8 @@ describe("parseArticleBody", () => {
     expect(() => image({})).toThrow("Use an HTTPS image URL or an uploaded image.");
     expect(() => image({ src: "https://example.com/a.png", alt: "a".repeat(251) })).toThrow("Use up to 250 characters for image descriptions.");
     expect(() => image({ src: "https://example.com/a.png", alt: 5 })).toThrow("Use up to 250 characters for image descriptions.");
+    expect(() => image({ src: "https://example.com/a.png", alt: "VPN\tsettings" }))
+      .toThrow("Remove tabs and other special characters from the alt text of image 1.");
     expect(image({ src: " https://example.com/a.png ", alt: " Router ", title: "x" }).body.content?.[0].attrs)
       .toEqual({ src: "https://example.com/a.png", alt: "Router" });
   });
@@ -556,6 +563,7 @@ describe("parseArticleBody", () => {
     expect(() => body(tabs(...Array.from({ length: 9 }, (_, index) => tab(`Tab ${index}`))))).toThrow("Use between two and eight tabs in each tab group.");
     expect(() => body(tabs(tab("One"), tab(" ")))).toThrow("Enter a tab label between 1 and 80 characters.");
     expect(() => body(tabs(tab("One"), tab("a".repeat(81))))).toThrow("Enter a tab label between 1 and 80 characters.");
+    expect(() => body(tabs(tab("One"), tab("Two\tthree")))).toThrow("Remove tabs and other special characters from the tab labels.");
     expect(() => body(tabs(tab("One"), tab("Two", [])))).toThrow("Include a paragraph or another block in each tab.");
     expect(body(tabs(tab(" One "), tab("Two"))).body.content?.[0].content?.[0].attrs).toEqual({ label: "One" });
 
@@ -565,6 +573,8 @@ describe("parseArticleBody", () => {
     expect(() => body({ type: "articleAccordion", content: Array.from({ length: 9 }, () => section("S")) }))
       .toThrow("Use between one and eight sections in each accordion.");
     expect(() => body({ type: "articleAccordion", content: [section("")] })).toThrow("Enter an accordion section title between 1 and 80 characters.");
+    expect(() => body({ type: "articleAccordion", content: [section("A\u0007")] }))
+      .toThrow("Remove tabs and other special characters from the accordion section titles.");
     expect(() => body({ type: "articleAccordion", content: [{ type: "articleAccordionItem", attrs: { title: "S" } }] }))
       .toThrow("Include a paragraph or another block in each accordion section.");
   });
@@ -577,6 +587,7 @@ describe("parseArticleBody", () => {
     expect(() => alert({ status: "toString" })).toThrow("Choose a supported alert status.");
     expect(() => alert({ title: "a".repeat(81) })).toThrow("Use up to 80 characters for the alert title.");
     expect(() => alert({ title: 5 })).toThrow("Use up to 80 characters for the alert title.");
+    expect(() => alert({ title: "Heads\tup" })).toThrow("Remove tabs and other special characters from the alert titles.");
     expect(() => alert({}, [])).toThrow("Include a paragraph or another block in each alert.");
   });
 

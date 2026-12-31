@@ -32,6 +32,13 @@ describe("toSingleLine", () => {
     expect(toSingleLine("No breaks  here")).toBe("No breaks  here");
     expect(toSingleLine("a \n \n b")).toBe("a b");
   });
+
+  it("turns tabs and other control characters into spaces, which the server refuses in a title", () => {
+    expect(toSingleLine("VPN\tsetup")).toBe("VPN setup");
+    expect(toSingleLine("A\tB\r\n")).toBe("A B ");
+    expect(toSingleLine("Bell\u0007\u001b\u007fhere")).toBe("Bell here");
+    expect(toSingleLine("Caf\u00e9 \u2014 Wi-Fi")).toBe("Caf\u00e9 \u2014 Wi-Fi");
+  });
 });
 
 describe("AutoGrowTextArea", () => {
@@ -89,6 +96,15 @@ describe("AutoGrowTextArea", () => {
     title.setSelectionRange(15, 15);
     await user.paste("campus\r\n ");
     expect(title.value).toBe("Connect to the campus VPN");
+  });
+
+  it("pastes tabs, as between two spreadsheet cells, as spaces", async () => {
+    const user = userEvent.setup();
+    render(<TitleForm onSubmit={() => {}} />);
+    const title = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Title/ });
+    await user.clear(title);
+    await user.paste("VPN\tsetup");
+    expect(title.value).toBe("VPN setup");
   });
 
   it("turns line breaks in text dropped or set another way into spaces", () => {

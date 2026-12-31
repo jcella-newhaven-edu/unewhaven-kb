@@ -292,8 +292,10 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
       fieldErrors.slug = "The slug “new” is reserved. Choose another URL.";
     }
   }
-  if (title.length === 0 || title.length > 160 || !title.isWellFormed() || hasControlCharacter(title)) {
+  if (title.length === 0 || title.length > 160 || !title.isWellFormed()) {
     fieldErrors.title = "Enter a title between 1 and 160 characters.";
+  } else if (hasControlCharacter(title)) {
+    fieldErrors.title = "Remove tabs and other special characters from the title.";
   }
   if (summary === undefined || summary.length > 500 || !summary.isWellFormed() || summary.includes("\0")) {
     fieldErrors.summary = "Use 500 characters or fewer for the summary.";
@@ -478,9 +480,10 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
         throw new Error(`Image ${imageCount} points at ${quoted(given)} on this site. Upload the image instead.`);
       }
       if (!validArticleImageSrc(src)) throw new Error("Use an HTTPS image URL or an uploaded image.");
-      if (typeof alt !== "string" || alt.length > articleImageAltMaxLength || !alt.isWellFormed() || hasControlCharacter(alt)) {
+      if (typeof alt !== "string" || alt.length > articleImageAltMaxLength || !alt.isWellFormed()) {
         throw new Error(`Use up to ${articleImageAltMaxLength} characters for image descriptions.`);
       }
+      if (hasControlCharacter(alt)) throw new Error(`Remove tabs and other special characters from the alt text of image ${imageCount}.`);
       if (!alt.trim()) throw new Error(`Enter alt text that describes image ${imageCount}.`);
       node.attrs = { src, alt: alt.trim() };
     }
@@ -494,10 +497,15 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       const tab = type === "articleTab";
       const attr = tab ? "label" : "title";
       const name = typeof attrs[attr] === "string" ? attrs[attr].trim() : "";
-      if (!name || name.length > 80 || !name.isWellFormed() || hasControlCharacter(name)) {
+      if (!name || name.length > 80 || !name.isWellFormed()) {
         throw new Error(tab
           ? "Enter a tab label between 1 and 80 characters."
           : "Enter an accordion section title between 1 and 80 characters.");
+      }
+      if (hasControlCharacter(name)) {
+        throw new Error(tab
+          ? "Remove tabs and other special characters from the tab labels."
+          : "Remove tabs and other special characters from the accordion section titles.");
       }
       if (!node.content?.length) {
         throw new Error(tab
@@ -510,10 +518,10 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       const { status = defaultArticleAlertStatus, title = "" } = attrs;
       if (!isArticleAlertStatus(status)) throw new Error("Choose a supported alert status.");
       const trimmedTitle = typeof title === "string" ? title.trim() : null;
-      if (trimmedTitle === null || trimmedTitle.length > articleAlertTitleMaxLength
-        || !trimmedTitle.isWellFormed() || hasControlCharacter(trimmedTitle)) {
+      if (trimmedTitle === null || trimmedTitle.length > articleAlertTitleMaxLength || !trimmedTitle.isWellFormed()) {
         throw new Error(`Use up to ${articleAlertTitleMaxLength} characters for the alert title.`);
       }
+      if (hasControlCharacter(trimmedTitle)) throw new Error("Remove tabs and other special characters from the alert titles.");
       if (!node.content?.length) throw new Error("Include a paragraph or another block in each alert.");
       node.attrs = { status, title: trimmedTitle };
     }

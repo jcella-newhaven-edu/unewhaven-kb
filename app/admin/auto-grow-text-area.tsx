@@ -3,9 +3,16 @@
 import { useLayoutEffect, useRef, type ClipboardEvent, type ComponentProps, type KeyboardEvent } from "react";
 import { TextArea } from "@heroui/react";
 
-/** Turns line breaks, and the spaces around them, into single spaces. */
+// Control characters (C0 and DEL) other than line breaks, such as the tab between two copied
+// spreadsheet cells. The server refuses them in single-line fields.
+const controlCharacters = /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]+/g;
+
+/**
+ * Turns line breaks and the spaces around them, and runs of other control characters such as
+ * tabs, into single spaces.
+ */
 export function toSingleLine(value: string) {
-  return value.replace(/[^\S\r\n]*[\r\n][\s]*/g, " ");
+  return value.replace(/[^\S\r\n]*[\r\n][\s]*/g, " ").replace(controlCharacters, " ");
 }
 
 // What Enter does in a text input: the browser "clicks" the form's first submit button, or does
@@ -30,7 +37,7 @@ function supportsFieldSizing() {
 type AutoGrowTextAreaProps = Omit<ComponentProps<typeof TextArea>, "rows"> & {
   /**
    * A text field whose text wraps instead of scrolling out of sight: Enter does what it does in
-   * an input instead of adding a line, and pasted line breaks become spaces. Pair it with
+   * an input instead of adding a line, and pasted line breaks and tabs become spaces. Pair it with
    * toSingleLine in the field's onChange to catch text dropped in.
    */
   singleLine?: boolean;
@@ -78,7 +85,7 @@ export default function AutoGrowTextArea({ singleLine = false, className = "", o
     onPaste?.(event);
     if (!singleLine || event.defaultPrevented) return;
     const text = event.clipboardData.getData("text/plain");
-    if (!/[\r\n]/.test(text)) return;
+    if (!/[\u0000-\u001f\u007f]/.test(text)) return;
     event.preventDefault();
     const element = event.currentTarget;
     const cleaned = toSingleLine(text);
