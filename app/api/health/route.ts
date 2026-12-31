@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { log } from "@/lib/log";
 import { queryRows, withTimeout } from "@/lib/postgres";
+import { throttledLog } from "@/lib/throttled-log";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -18,7 +18,8 @@ export async function GET() {
     await withTimeout(queryRows("SELECT 1"), timeoutMs, `PostgreSQL did not answer within ${timeoutMs} ms.`);
     return Response.json({ status: "ok" }, { headers });
   } catch (error) {
-    log("error", "Health check failed.", { error });
+    // Anyone can call this, so while PostgreSQL is down it logs once a minute, not on every call.
+    throttledLog("error", "Health check failed.", { error });
     return Response.json({ status: "unavailable" }, { status: 503, headers });
   }
 }

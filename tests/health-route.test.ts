@@ -9,8 +9,10 @@ vi.mock("@/lib/postgres", async (importOriginal) => ({
 vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
 
 const { GET } = await import("@/app/api/health/route");
+const { resetThrottledLogs } = await import("@/lib/throttled-log");
 
 beforeEach(() => {
+  resetThrottledLogs();
   mocks.queryRows.mockReset();
   vi.stubEnv("KB_VERSION", "0.2.1");
   vi.stubEnv("KB_BUILD_NUMBER", "64");
@@ -42,6 +44,13 @@ describe("GET /api/health", () => {
     expect(JSON.parse(body)).toEqual({ status: "unavailable" });
     expect(body).not.toContain("ECONNREFUSED");
     expect(JSON.parse(logged.mock.calls[0][0] as string)).toMatchObject({ level: "error", message: "Health check failed." });
+  });
+
+  it("logs a failure at most once a minute, however often it's called while PostgreSQL is down", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mocks.queryRows.mockRejectedValue(new Error("connect ECONNREFUSED 10.0.0.5:5432"));
+    for (let call = 0; call < 5; call += 1) expect((await GET()).status).toBe(503);
+    expect(logged).toHaveBeenCalledOnce();
   });
 
   it("returns 503 after 2 seconds when PostgreSQL does not answer", async () => {
