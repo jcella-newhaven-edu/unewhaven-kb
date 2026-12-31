@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button } from "@heroui/react";
 import { ArrowDownTrayIcon, ArrowUpTrayIcon } from "@heroicons/react/20/solid";
@@ -33,7 +33,8 @@ type Problem = { error: string; issues?: string[]; signInRequired?: boolean };
 type ImportPhase = "preview" | "apply";
 type ImportState =
   | { stage: "idle" }
-  | { stage: "working"; phase: ImportPhase }
+  // An apply keeps its token, so Apply import stays in the page, and keeps focus, while it is pending.
+  | { stage: "working"; phase: ImportPhase; token?: string }
   | { stage: "ready"; token: string; summary: TransferSummary }
   | { stage: "done"; summary: TransferSummary }
   | { stage: "error"; problem: Problem };
@@ -164,8 +165,20 @@ function ImportForm() {
   const [mode, setMode] = useState<TransferMode>("skip");
   const [state, setState] = useState<ImportState>({ stage: "idle" });
   const fieldId = useId();
+  const previewButton = useRef<HTMLButtonElement>(null);
+  const applyEnded = useRef(false);
   const busy = state.stage === "working";
   const ready = state.stage === "ready";
+  const previewing = state.stage === "working" && state.phase === "preview";
+  const applying = state.stage === "working" && state.phase === "apply";
+
+  // Apply import leaves the page when the import ends, so focus moves to Preview import, the next
+  // step if it failed, unless the user has moved it elsewhere meanwhile.
+  useEffect(() => {
+    if (!applyEnded.current || state.stage === "working") return;
+    applyEnded.current = false;
+    if (!document.activeElement || document.activeElement === document.body) previewButton.current?.focus();
+  }, [state]);
 
   function chooseFile(next: File | null) {
     setFile(next);
@@ -176,7 +189,8 @@ function ImportForm() {
 
   async function runImport(phase: ImportPhase, token?: string) {
     if (!file || file.size > transferMaxBytes || busy) return;
-    setState({ stage: "working", phase });
+    setState({ stage: "working", phase, token });
+    applyEnded.current = phase === "apply";
     try {
       const headers = new Headers({ "Content-Type": "application/json" });
       if (token) headers.set("X-KB-Transfer-Preview", token);
@@ -250,23 +264,24 @@ function ImportForm() {
         </p>
 
         <div className={adminStyles.formActions}>
+          {/* Pending buttons stay enabled, so they keep focus; isPending already ignores presses. */}
           <Button
+            ref={previewButton}
             type="submit"
-            variant={ready ? "secondary" : "primary"}
-            isPending={state.stage === "working" && state.phase === "preview"}
-            isDisabled={!file || file.size > transferMaxBytes || busy}
+            variant={ready || applying ? "secondary" : "primary"}
+            isPending={previewing}
+            isDisabled={!file || file.size > transferMaxBytes || applying}
           >
             <ArrowUpTrayIcon aria-hidden="true" className="size-4 shrink-0" />
-            {state.stage === "working" && state.phase === "preview" ? "Previewing…" : "Preview import"}
+            {previewing ? "Previewing…" : "Preview import"}
           </Button>
-          {ready && (
-            <Button type="button" variant="primary" onPress={() => void runImport("apply", state.token)}>
+          {(ready || applying) && (
+            <Button type="button" variant="primary" isPending={applying} onPress={() => void runImport("apply", state.token)}>
               Apply import
             </Button>
           )}
-          {state.stage === "working" && state.phase === "apply" && (
-            <p role="status" className="text-sm text-kb-muted">Applying import…</p>
-          )}
+          {/* In the page before the import starts, so screen readers announce the change. */}
+          <p role="status" className="text-sm text-kb-muted">{applying ? "Applying import…" : ""}</p>
         </div>
       </form>
     </section>
@@ -357,11 +372,12 @@ function ExportForm({ topics }: { topics: AdminTopic[] }) {
         )}
         {problem && <TransferError problem={problem} />}
         <div className={adminStyles.formActions}>
-          <Button type="submit" variant="secondary" isPending={pending} isDisabled={pending || (scope === "topic" && !topic)}>
+          <Button type="submit" variant="secondary" isPending={pending} isDisabled={scope === "topic" && !topic}>
             <ArrowDownTrayIcon aria-hidden="true" className="size-4 shrink-0" />
             {pending ? "Preparing export…" : "Export JSON"}
           </Button>
-          {started && <p role="status" className="text-sm text-kb-muted">Download started.</p>}
+          {/* In the page before the download starts, so screen readers announce the change. */}
+          <p role="status" className="text-sm text-kb-muted">{started ? "Download started." : ""}</p>
         </div>
       </form>
     </section>

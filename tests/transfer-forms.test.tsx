@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import TransferForms from "@/app/admin/content-transfer/transfer-forms";
@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("import preview", () => {
@@ -142,5 +143,81 @@ describe("an expired session", () => {
 
     expect(await screen.findByText("Choose an export scope.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Sign in again" })).toBeNull();
+  });
+});
+
+describe("focus and status while a transfer runs", () => {
+  const none = { created: 0, updated: 0, skipped: 0 };
+  const summary = {
+    topics: none,
+    articles: { created: 1, updated: 0, skipped: 0 },
+    images: { created: 0, reused: 0 },
+    redirects: none,
+    synonymGroups: none,
+    gettingStartedGroups: none,
+    publishedArticles: 1,
+    templateText: { articles: 0, slugs: [] },
+  };
+
+  /** A fetch response the test sends when it chooses. */
+  function deferredResponse() {
+    let send!: (response: Response) => void;
+    const response = new Promise<Response>((resolve) => { send = resolve; });
+    return { response, send };
+  }
+
+  it("keeps focus on Preview import and Apply import while they run, then moves it to Preview import", async () => {
+    const preview = deferredResponse();
+    const apply = deferredResponse();
+    vi.stubGlobal("fetch", vi.fn().mockReturnValueOnce(preview.response).mockReturnValueOnce(apply.response));
+    const user = userEvent.setup();
+    render(<TransferForms topics={[]} />);
+    // In the page, empty, before the import starts, so screen readers announce the change.
+    const applying = screen.getAllByRole("status").find((element) => !element.classList.contains("sr-only") && element.closest("form")?.querySelector("input[type=file]"))!;
+    expect(applying.textContent).toBe("");
+
+    await user.upload(screen.getByLabelText("Import file"), new File(["{}"], "export.json", { type: "application/json" }));
+    await user.click(screen.getByRole("button", { name: "Preview import" }));
+    const previewButton = screen.getByRole("button", { name: "Previewing…" });
+    // A disabled button loses focus in browsers (not in jsdom), so a pending one isn't disabled.
+    expect(previewButton.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(previewButton);
+    preview.send(Response.json({ summary, token: "0".repeat(64) }));
+
+    const applyButton = await screen.findByRole("button", { name: "Apply import" });
+    expect(document.activeElement).toBe(previewButton);
+    await user.click(applyButton);
+    expect(screen.getByRole("button", { name: "Apply import" })).toBe(applyButton);
+    expect(applyButton.getAttribute("aria-disabled")).toBe("true");
+    expect(applyButton.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(applyButton);
+    expect(applying.textContent).toBe("Applying import…");
+
+    apply.send(Response.json({ summary }));
+    expect(await screen.findByRole("heading", { level: 3, name: "Import complete" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Apply import" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Preview import" }));
+    expect(applying.textContent).toBe("");
+  });
+
+  it("keeps focus on Export JSON while the export is prepared, and announces the download", async () => {
+    const exported = deferredResponse();
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(exported.response));
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: vi.fn(() => "blob:export"), revokeObjectURL: vi.fn() }));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(<TransferForms topics={[]} />);
+    const status = screen.getAllByRole("status").find((element) => element.closest("form")?.querySelector("input[type=file]") === null)!;
+    expect(status.textContent).toBe("");
+
+    const button = screen.getByRole("button", { name: "Export JSON" });
+    await user.click(button);
+    expect(screen.getByRole("button", { name: "Preparing export…" })).toBe(button);
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(button);
+
+    exported.send(new Response("{}", { headers: { "Content-Disposition": 'attachment; filename="kb.json"' } }));
+    await waitFor(() => expect(status.textContent).toBe("Download started."));
+    expect(document.activeElement).toBe(button);
   });
 });
