@@ -30,9 +30,18 @@ type SearchOpenState = [isOpen: boolean, setOpen: (open: boolean) => void];
 const SearchOpenContext = createContext<SearchOpenState | null>(null);
 
 type SearchRequest = { query: string; retry?: true };
+
+/**
+ * A result as /api/search sends it. A server older than the page sent no topic icon, where the
+ * default icon shows, and no audience, since it listed every guide as for everyone.
+ */
+type SentResult = Omit<SearchResult, "topicIcon" | "audience"> & Partial<Pick<SearchResult, "topicIcon" | "audience">>;
+/** A result as the dialog shows it: with an audience, "everyone" when the server sent none. */
+type DialogResult = SentResult & Pick<SearchResult, "audience">;
+
 type SearchResponse = {
   request: SearchRequest;
-  results: SearchResult[] | null;
+  results: DialogResult[] | null;
   inferredAudience?: SearchedAudience | null;
   taggedLeftOut?: boolean;
   otherLeftOut?: boolean;
@@ -43,16 +52,14 @@ function isInferredAudience(value: unknown): value is SearchedAudience | null | 
   return value === undefined || value === null || value === "students" || value === "faculty_staff";
 }
 
-function isSearchResult(value: unknown): value is SearchResult {
+function isSentResult(value: unknown): value is SentResult {
   return typeof value === "object" && value !== null
     && "slug" in value && typeof value.slug === "string"
     && "title" in value && typeof value.title === "string"
     && "summary" in value && typeof value.summary === "string"
     && "topicSlug" in value && typeof value.topicSlug === "string"
     && "topicTitle" in value && typeof value.topicTitle === "string"
-    // Missing from a server older than the page, which sent no topic icon: the default icon shows.
     && (!("topicIcon" in value) || typeof value.topicIcon === "string")
-    // Missing from a server older than the page, which listed every guide as for everyone.
     && (!("audience" in value) || isArticleAudience(value.audience));
 }
 
@@ -172,7 +179,7 @@ function SearchDialog() {
           if (!res.ok) throw new Error("Search request failed");
           const data: unknown = await res.json();
           if (typeof data !== "object" || data === null || !("results" in data)
-            || !Array.isArray(data.results) || !data.results.every(isSearchResult)
+            || !Array.isArray(data.results) || !data.results.every(isSentResult)
             || !isInferredAudience("inferredAudience" in data ? data.inferredAudience : undefined)) {
             throw new Error("Invalid search results");
           }
@@ -180,7 +187,8 @@ function SearchDialog() {
           // Missing from a server older than the page: nothing to say was left out.
           const taggedLeftOut = "taggedLeftOut" in data && data.taggedLeftOut === true;
           const otherLeftOut = "otherLeftOut" in data && data.otherLeftOut === true;
-          if (!controller.signal.aborted) setResponse({ request, results: data.results, inferredAudience, taggedLeftOut, otherLeftOut });
+          const results = data.results.map((result) => ({ ...result, audience: result.audience ?? "everyone" }));
+          if (!controller.signal.aborted) setResponse({ request, results, inferredAudience, taggedLeftOut, otherLeftOut });
         } catch {
           if (!controller.signal.aborted) setResponse({ request, results: null });
         } finally {
