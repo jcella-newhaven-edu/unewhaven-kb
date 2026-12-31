@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { latestRelease, parseChangelog, type ChangelogRelease } from "./changelog";
 
-export type ResolvedBuildInfo = {
+type ResolvedBuildInfo = {
   version: string;
   // The number of commits in the build's history, such as "64", or "" when unknown or under `next dev`.
   number: string;

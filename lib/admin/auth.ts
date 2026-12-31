@@ -415,7 +415,7 @@ async function grantAdminSession(
   return response;
 }
 
-export type AdminSignIn = {
+type AdminSignIn = {
   tenantId: string;
   objectId: string;
   displayName: string;

@@ -3,14 +3,14 @@
 // imports.
 
 /** Roles as the database stores them, most access first. */
-export const adminRoles = ["admin", "editor", "student_worker"] as const;
+const adminRoles = ["admin", "editor", "student_worker"] as const;
 export type AdminRole = (typeof adminRoles)[number];
 
 /**
  * The app role values set up in the Entra app registration, most access first. A person assigned
  * several gets the first one they hold.
  */
-export const entraAppRoles: readonly (readonly [value: string, role: AdminRole])[] = [
+const entraAppRoles: readonly (readonly [value: string, role: AdminRole])[] = [
   ["KB.Admin", "admin"],
   ["KB.Editor", "editor"],
   ["KB.StudentWorker", "student_worker"],
