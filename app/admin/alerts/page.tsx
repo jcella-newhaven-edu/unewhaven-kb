@@ -11,16 +11,15 @@ import {
   type AlertSeverity,
   type AlertStatus,
 } from "@/lib/site-alerts";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { SavedNotice } from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import { AdminEditLink } from "../row-actions";
-import { ClearNoticeQuery } from "../clear-notice-query";
 import { DeleteAlert, EndAlert } from "./alert-controls";
 
 export const metadata: Metadata = { title: "Service alerts" };
 
-const savedMessages: Record<string, string> = {
+const savedMessages = {
   created: "Alert posted.",
   updated: "Alert saved.",
   ended: "Alert ended. It no longer shows.",
@@ -93,7 +92,6 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
         const [alerts, query] = await Promise.all([listManagedSiteAlerts(), searchParams]);
         const byStatus = alertsByStatus(alerts, new Date());
         const active = byStatus.active;
-        const saved = typeof query.saved === "string" ? savedMessages[query.saved] : undefined;
 
         return (
           <>
@@ -101,8 +99,7 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
               title="Service alerts"
               actions={<AdminCreateLink href="/admin/alerts/new" label="New alert" />}
             />
-            {saved && <AdminFeedback status="success" className="mb-5 max-w-3xl">{saved}</AdminFeedback>}
-            <ClearNoticeQuery names={["saved"]} />
+            <SavedNotice value={query.saved} messages={savedMessages} />
             <p className="mb-4 max-w-3xl text-sm text-kb-muted">
               Alerts show in a banner at the top of every page, including these admin pages, from their start time until
               their end time. At most {ALERT_MAX_SHOWN} show at once, outages first. Only administrators can post them.

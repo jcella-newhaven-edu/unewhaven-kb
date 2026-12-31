@@ -4,15 +4,14 @@ import { redirect } from "next/navigation";
 import { listManagedGettingStartedGroups } from "@/lib/admin/getting-started";
 import { canPublish } from "@/lib/admin/roles";
 import { GETTING_STARTED_GROUPS_MAX, gettingStartedHref } from "@/lib/getting-started";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { SavedNotice } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
-import { ClearNoticeQuery } from "../clear-notice-query";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
 import GroupList from "./group-list";
 
 export const metadata: Metadata = { title: "Getting started" };
 
-const savedMessages: Record<string, string> = {
+const savedMessages = {
   created: "Group added.",
   updated: "Group saved.",
   deleted: "Group deleted.",
@@ -27,7 +26,6 @@ export default function AdminGettingStarted({ searchParams }: { searchParams: Pr
       <AdminGate section="getting-started" render={async (session) => {
         if (!canPublish(session.role)) redirect("/admin");
         const [groups, query] = await Promise.all([listManagedGettingStartedGroups(), searchParams]);
-        const saved = typeof query.saved === "string" ? savedMessages[query.saved] : undefined;
         const full = groups.length >= GETTING_STARTED_GROUPS_MAX;
         const hasPage = groups.some((group) => group.externalUrl === null);
 
@@ -37,8 +35,7 @@ export default function AdminGettingStarted({ searchParams }: { searchParams: Pr
               title="Getting started"
               actions={full ? undefined : <AdminCreateLink href="/admin/getting-started/new" label="New group" />}
             />
-            {saved && <AdminFeedback status="success" className="mb-5 max-w-3xl">{saved}</AdminFeedback>}
-            <ClearNoticeQuery names={["saved"]} />
+            <SavedNotice value={query.saved} messages={savedMessages} />
             <div className="mb-4 grid max-w-3xl gap-2 text-sm text-kb-muted">
               <p>
                 Each group is a card on the public{" "}

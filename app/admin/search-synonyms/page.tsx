@@ -4,9 +4,8 @@ import { redirect } from "next/navigation";
 import { Chip } from "@heroui/react";
 import { listSynonymGroups } from "@/lib/data/search-synonyms";
 import { SYNONYM_GROUPS_MAX } from "@/lib/search-synonyms";
-import AdminFeedback from "../admin-feedback";
+import AdminFeedback, { SavedNotice } from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
-import { ClearNoticeQuery } from "../clear-notice-query";
 import { AdminEditLink } from "../row-actions";
 import SiteTime from "../site-time";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
@@ -14,7 +13,7 @@ import DeleteSynonymGroup from "./delete-group";
 
 export const metadata: Metadata = { title: "Search synonyms" };
 
-const savedMessages: Record<string, string> = {
+const savedMessages = {
   created: "Synonym group added. It applies from the next search.",
   updated: "Synonym group saved. The change applies from the next search.",
   deleted: "Synonym group deleted.",
@@ -26,7 +25,6 @@ export default function AdminSearchSynonyms({ searchParams }: { searchParams: Pr
       <AdminGate section="search-synonyms" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const [groups, query] = await Promise.all([listSynonymGroups(), searchParams]);
-        const saved = typeof query.saved === "string" ? savedMessages[query.saved] : undefined;
         const full = groups.length >= SYNONYM_GROUPS_MAX;
 
         return (
@@ -35,8 +33,7 @@ export default function AdminSearchSynonyms({ searchParams }: { searchParams: Pr
               title="Search synonyms"
               actions={full ? undefined : <AdminCreateLink href="/admin/search-synonyms/new" label="New synonym group" />}
             />
-            {saved && <AdminFeedback status="success" className="mb-5 max-w-3xl">{saved}</AdminFeedback>}
-            <ClearNoticeQuery names={["saved"]} />
+            <SavedNotice value={query.saved} messages={savedMessages} />
             <div className="mb-4 grid max-w-3xl gap-2 text-sm text-kb-muted">
               <p>
                 Each group lists words that mean the same thing to people searching. When a search finds fewer than a full

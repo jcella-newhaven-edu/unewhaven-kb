@@ -1,5 +1,6 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SavedNotice, savedNotice } from "@/app/admin/admin-feedback";
 import { ClearNoticeQuery } from "@/app/admin/clear-notice-query";
 
 // The router's view of the query string: the address as it is when the component renders.
@@ -32,5 +33,31 @@ describe("ClearNoticeQuery", () => {
     window.history.replaceState(null, "", "/admin/topics/vpn?saved=1");
     act(() => rerender(<ClearNoticeQuery names={["saved"]} />));
     expect(`${location.pathname}${location.search}`).toBe("/admin/topics/vpn");
+  });
+});
+
+describe("savedNotice and SavedNotice", () => {
+  const messages = { created: "Alert posted.", updated: "Alert saved." };
+
+  it("give the message for one of the page's own notices", () => {
+    expect(savedNotice("created", messages)).toBe("Alert posted.");
+    expect(savedNotice(undefined, messages)).toBeUndefined();
+    expect(savedNotice(["created", "updated"], messages)).toBeUndefined();
+    expect(savedNotice("unknown", messages)).toBeUndefined();
+  });
+
+  it.each(["__proto__", "toString", "constructor", "hasOwnProperty"])("ignore ?saved=%s, which an object inherits", (value) => {
+    expect(savedNotice(value, messages)).toBeUndefined();
+    window.history.replaceState(null, "", `/admin/alerts?saved=${value}`);
+    const { container } = render(<SavedNotice value={value} messages={messages} />);
+    expect(container.innerHTML).toBe("");
+    expect(location.search).toBe("");
+  });
+
+  it("show a saved notice, then take it out of the address", () => {
+    window.history.replaceState(null, "", "/admin/alerts?saved=updated");
+    const { getByRole } = render(<SavedNotice value="updated" messages={messages} />);
+    expect(getByRole("status").textContent).toContain("Alert saved.");
+    expect(location.search).toBe("");
   });
 });

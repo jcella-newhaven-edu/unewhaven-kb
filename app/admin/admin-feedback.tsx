@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Alert } from "@heroui/react";
 import { unstable_rethrow } from "next/navigation";
+import { ClearNoticeQuery } from "./clear-notice-query";
 
 type FormState = { error?: string; fieldErrors?: Record<string, string>; signInRequired?: boolean };
 
@@ -77,5 +78,27 @@ export default function AdminFeedback({
         </Alert.Description>
       </Alert.Content>
     </Alert>
+  );
+}
+
+/**
+ * The message for a ?saved= notice, such as ?saved=created after a save, or undefined for a value
+ * that isn't one of `messages`' own keys, so ?saved=__proto__ or ?saved=toString shows nothing.
+ */
+export function savedNotice(value: string | string[] | undefined, messages: Readonly<Record<string, string>>) {
+  return typeof value === "string" && Object.hasOwn(messages, value) ? messages[value] : undefined;
+}
+
+/** The success message for a list page's ?saved= notice, which then leaves the address. */
+export function SavedNotice({ value, messages }: {
+  value: string | string[] | undefined;
+  messages: Readonly<Record<string, string>>;
+}) {
+  const message = savedNotice(value, messages);
+  return (
+    <>
+      {message && <AdminFeedback status="success" className="mb-5 max-w-3xl">{message}</AdminFeedback>}
+      <ClearNoticeQuery names={["saved"]} />
+    </>
   );
 }
