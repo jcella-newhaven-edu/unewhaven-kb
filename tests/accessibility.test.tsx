@@ -312,8 +312,8 @@ describe("support, footer and static pages", () => {
 
   it("reads a review day as that UTC date, including a leap day", async () => {
     const { reviewDate } = await vi.importActual<typeof import("@/app/accessibility/last-reviewed")>("@/app/accessibility/last-reviewed");
-    expect(reviewDate("2028-02-29")?.toISOString()).toBe("2028-02-29T12:00:00.000Z");
-    expect(reviewDate("2027-12-31")?.toISOString()).toBe("2027-12-31T12:00:00.000Z");
+    expect(reviewDate("2028-02-29")?.toISOString()).toBe("2028-02-29T00:00:00.000Z");
+    expect(reviewDate("2027-12-31")?.toISOString()).toBe("2027-12-31T00:00:00.000Z");
     expect(reviewDate("2026-02-31")).toBeNull();
     expect(reviewDate(null)).toBeNull();
   });

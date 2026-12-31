@@ -7,7 +7,7 @@ import { duplicateSourceLabel } from "@/lib/admin/article-duplicate";
 import { roleLabel } from "@/lib/admin/roles";
 import { audienceName, isArticleAudience } from "@/lib/article-audience";
 import { isArticleSlug } from "@/lib/admin/validation";
-import { formatSiteTime, shortDate } from "@/lib/date-format";
+import { formatCalendarDate, formatSiteTime, parseCalendarDate } from "@/lib/date-format";
 import { GETTING_STARTED_INTRO_MAX, GETTING_STARTED_URL_MAX } from "@/lib/getting-started";
 import { isAlertSeverity, severityLabel } from "@/lib/site-alerts";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
@@ -352,7 +352,7 @@ function formatValue(key: string, value: AuditValue | undefined): string {
   if (Array.isArray(value)) return value.length ? value.map((item) => formatValue(key, item)).join(", ") : "none";
   if (titledTopic(value)) return topicName(value);
   if (typeof value === "string") {
-    if (key === "reviewDueOn" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return shortDate.format(new Date(value));
+    if (key === "reviewDueOn") return formatCalendarDate(value);
     if ((key === "startsAt" || key === "endsAt") && !Number.isNaN(Date.parse(value))) return formatSiteTime(new Date(value));
     if (key === "severity" && isAlertSeverity(value)) return severityLabel(value);
     if (key === "role") return roleLabel(value);
@@ -655,7 +655,6 @@ export type ActivityFilters = {
 type SearchValue = string | string[] | undefined;
 
 const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
-const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function single(value: SearchValue) {
   const text = typeof value === "string" ? value.trim() : "";
@@ -664,11 +663,7 @@ function single(value: SearchValue) {
 
 /** A calendar date as YYYY-MM-DD, or null. */
 function validActivityDate(value: string | null) {
-  const match = value ? datePattern.exec(value) : null;
-  if (!match) return null;
-  const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return year >= 2000 && year <= 2999 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? value : null;
+  return value && parseCalendarDate(value, { minYear: 2000, maxYear: 2999 }) ? value : null;
 }
 
 /**

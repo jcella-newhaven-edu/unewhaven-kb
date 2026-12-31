@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { shortDate } from "@/lib/date-format";
+import { formatCalendarDate } from "@/lib/date-format";
 import { listSearchMisses } from "@/lib/data/search-insights";
 import { linkedSynonymTerm } from "@/lib/search-synonyms";
 import { adminStyles, adminTable } from "../admin-styles";
@@ -44,7 +44,7 @@ export default function AdminSearchInsights() {
                         <th scope="row" className={adminTable.name}>{query}</th>
                         <td data-label="Searches" className={adminTable.cell}>{count}</td>
                         <td data-label="Last submitted" className={adminTable.cell}>
-                          <time dateTime={date}>{shortDate.format(new Date(`${date}T00:00:00Z`))}</time>
+                          <time dateTime={date}>{formatCalendarDate(date)}</time>
                         </td>
                         <td className={adminTable.actions}>
                           <div className={adminTable.actionList}>

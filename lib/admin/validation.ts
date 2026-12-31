@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import { articleAlertTitleMaxLength, defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
 import { isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { articleImageAltMaxLength, siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
+import { parseCalendarDate } from "@/lib/date-format";
 
 export type ArticleActionState = {
   error?: string;
@@ -45,7 +46,6 @@ export type ArticleInput = {
 
 const NEW_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VERSION = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
-const REVIEW_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const POSTGRES_BIGINT_MAX = "9223372036854775807";
 const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 
@@ -250,10 +250,9 @@ export function validateArticleReviewToken(form: FormData) {
   return nonnegativeBigint(formString(form, "reviewToken"));
 }
 
+/** Whether `value` is a real day as "YYYY-MM-DD", in years 1 to 9999. */
 export function validReviewDate(value: string) {
-  if (!REVIEW_DATE.test(value) || value.startsWith("0000-")) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  return parseCalendarDate(value) !== null;
 }
 
 /** The form's review due date, or null when it is empty, which clears it. */

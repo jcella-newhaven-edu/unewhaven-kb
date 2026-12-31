@@ -18,7 +18,7 @@ import { editorTableExtensions } from "./editor-extensions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { splitArticleKeywords, validHref } from "@/lib/admin/validation";
 import { defaultArticleAudience, type ArticleAudience } from "@/lib/article-audience";
-import { shortDate } from "@/lib/date-format";
+import { formatCalendarDate } from "@/lib/date-format";
 import { LastReviewedDetail } from "../last-reviewed";
 import AdminFeedback, { keepFormOnFailure, needsSignIn, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
@@ -661,7 +661,7 @@ function ReadOnlyReviewSchedule({ owner, dueOn, lastReview }: {
         <div className="grid gap-0.5">
           <dt className="font-semibold text-kb-heading">Review due date</dt>
           <dd className="text-kb-heading">
-            {dueOn ? <time dateTime={dueOn}>{shortDate.format(new Date(dueOn))}</time> : "Not set"}
+            {dueOn ? <time dateTime={dueOn}>{formatCalendarDate(dueOn)}</time> : "Not set"}
           </dd>
         </div>
         {lastReview && <LastReviewedDetail {...lastReview} />}

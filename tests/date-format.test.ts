@@ -1,5 +1,16 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { dateToWallTime, formatSiteTime, keepUnchangedTime, shortDate, SITE_TIME_ZONE, siteDate, siteDay, wallTimeToDate } from "@/lib/date-format";
+import {
+  dateToWallTime,
+  formatCalendarDate,
+  formatSiteTime,
+  keepUnchangedTime,
+  parseCalendarDate,
+  shortDate,
+  SITE_TIME_ZONE,
+  siteDate,
+  siteDay,
+  wallTimeToDate,
+} from "@/lib/date-format";
 
 // The tests run with TZ=America/New_York, which is also the site's zone, so each case names a
 // moment in UTC and checks the Connecticut text, and the formatters must name their zone
@@ -119,5 +130,40 @@ describe("keepUnchangedTime", () => {
     const stored = new Date("2026-12-24T14:31:27.412Z");
     expect(keepUnchangedTime(stored, new Date("2026-12-24T14:31:00Z"))).toBe(stored);
     expect(keepUnchangedTime(stored, new Date("2026-12-24T14:32:00Z"))).toEqual(new Date("2026-12-24T14:32:00Z"));
+  });
+});
+
+describe("parseCalendarDate and formatCalendarDate", () => {
+  it("reads a real YYYY-MM-DD day as midnight UTC, including a leap day", () => {
+    expect(parseCalendarDate("2026-12-23")?.toISOString()).toBe("2026-12-23T00:00:00.000Z");
+    expect(parseCalendarDate("2028-02-29")?.toISOString()).toBe("2028-02-29T00:00:00.000Z");
+    expect(parseCalendarDate("9999-12-31")?.toISOString()).toBe("9999-12-31T00:00:00.000Z");
+  });
+
+  it("takes years before 100 as they are, not as 19xx", () => {
+    expect(parseCalendarDate("0050-06-01")?.getUTCFullYear()).toBe(50);
+    expect(parseCalendarDate("0001-01-01")?.getUTCFullYear()).toBe(1);
+  });
+
+  it.each(["2026-02-31", "2027-02-29", "2026-13-01", "2026-00-10", "2026-04-00", "0000-01-01", "2026-1-01", "2026-12-23T00:00", " 2026-12-23", ""])(
+    "refuses %j",
+    (value) => {
+      expect(parseCalendarDate(value)).toBeNull();
+    },
+  );
+
+  it("keeps to the years given", () => {
+    const bounds = { minYear: 2000, maxYear: 2999 };
+    expect(parseCalendarDate("2000-01-01", bounds)).not.toBeNull();
+    expect(parseCalendarDate("2999-12-31", bounds)).not.toBeNull();
+    expect(parseCalendarDate("1999-12-31", bounds)).toBeNull();
+    expect(parseCalendarDate("3000-01-01", bounds)).toBeNull();
+  });
+
+  it("formats a day as that date wherever the server is, and leaves anything else as it is", () => {
+    expect(formatCalendarDate("2026-12-23")).toBe("Dec 23, 2026");
+    expect(formatCalendarDate("2026-01-01")).toBe("Jan 1, 2026");
+    expect(formatCalendarDate("2026-02-31")).toBe("2026-02-31");
+    expect(formatCalendarDate("soon")).toBe("soon");
   });
 });

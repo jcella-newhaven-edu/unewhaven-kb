@@ -65,6 +65,32 @@ const siteDayParts = new Intl.DateTimeFormat("en-US", {
   timeZone: SITE_TIME_ZONE,
 });
 
+// Calendar dates stored without a time, such as "2026-12-23" -------------------------------------
+
+const calendarDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * The day a "YYYY-MM-DD" value names, as midnight UTC, or null if it isn't a real day between
+ * `minYear` and `maxYear`, such as February 31, which Date would otherwise roll into March.
+ * lib/changelog.ts keeps its own check, since Node runs that file directly and it imports nothing.
+ */
+export function parseCalendarDate(value: string, { minYear = 1, maxYear = 9999 } = {}): Date | null {
+  const match = calendarDatePattern.exec(value);
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  if (year < minYear || year > maxYear) return null;
+  // setUTCFullYear, unlike Date.UTC, takes years before 100 as they are rather than as 19xx.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date : null;
+}
+
+/** A "YYYY-MM-DD" day as "Dec 23, 2026", or the value as it is when it isn't a real day. */
+export function formatCalendarDate(value: string) {
+  const date = parseCalendarDate(value);
+  return date ? shortDate.format(date) : value;
+}
+
 /**
  * The calendar day a moment falls on in Connecticut, as "YYYY-MM-DD", so it compares directly
  * with calendar dates stored without a time, such as review due dates. Midnight is Connecticut's,

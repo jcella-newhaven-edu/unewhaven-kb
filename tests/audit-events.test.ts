@@ -339,6 +339,8 @@ describe("describeAuditEvent", () => {
     }).detail).toBe("Changed review owner from nobody to Pat; review date from Jan 15, 2027 to none.");
     expect(describe_("article.reviewed", { reviewDueOn: { from: null, to: "2027-06-30" } }))
       .toEqual({ summary: "Marked “VPN setup” reviewed", detail: "Next review Jun 30, 2027." });
+    // An impossible day shows as stored, not rolled into the next month.
+    expect(describe_("article.reviewed", { reviewDueOn: { from: null, to: "2027-02-31" } }).detail).toBe("Next review 2027-02-31.");
     expect(describe_("alert.updated", {
       changed: ["severity", "endsAt"],
       severity: { from: "info", to: "outage" },
@@ -399,6 +401,8 @@ describe("parseActivityFilters", () => {
     expect(parseActivityFilters({
       actor: "pat", action: "toString", article: "a/b", topic: ["one", "two"], alert: "not-an-id", from: "2026-02-30", to: "yesterday", page: "-1",
     })).toEqual({ actor: null, action: null, article: null, invalidArticle: "a/b", topic: null, alert: null, from: null, to: null, page: 1 });
+    expect(parseActivityFilters({ from: "1999-12-31", to: "3000-01-01" })).toMatchObject({ from: null, to: null });
+    expect(parseActivityFilters({ from: "2000-01-01", to: "2999-12-31" })).toMatchObject({ from: "2000-01-01", to: "2999-12-31" });
     expect(parseActivityFilters({ actor: "system" }).actor).toBe("system");
   });
 

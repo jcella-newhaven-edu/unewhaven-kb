@@ -1,4 +1,4 @@
-import { formatSiteTime, shortDate } from "@/lib/date-format";
+import { formatCalendarDate, formatSiteTime } from "@/lib/date-format";
 
 // Formatting for the version and build shown on admin pages. Safe to use in client components:
 // it reads no build values itself; lib/build-info.ts does that on the server.
@@ -50,7 +50,7 @@ export function formatBuildTime(time: Date): string {
 
 // A changelog date such as 2026-12-23 as "Dec 23, 2026".
 export function formatReleaseDate(date: string): string {
-  return shortDate.format(new Date(`${date}T00:00:00Z`));
+  return formatCalendarDate(date);
 }
 
 // "v0.1.0 (build 64)"; "v0.1.0 (098fbd5)" without a build number; "v0.1.0" with neither;

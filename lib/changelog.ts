@@ -44,6 +44,7 @@ function isSemver(value: string): boolean {
   return semverPattern.test(value);
 }
 
+// parseCalendarDate in lib/date-format.ts checks the same way; this file imports nothing.
 function isIsoDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;

@@ -8,7 +8,7 @@ import { submissionState, type ReviewRequest } from "@/lib/admin/review-request"
 import { canPublish } from "@/lib/admin/roles";
 import { listArticleFeedback } from "@/lib/data/article-feedback";
 import { listArticleViews } from "@/lib/data/article-views";
-import { shortDate, siteDate } from "@/lib/date-format";
+import { formatCalendarDate, siteDate } from "@/lib/date-format";
 import { log } from "@/lib/log";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "./admin-feedback";
@@ -142,7 +142,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                                     {article.reviewDueOn && (
                                       <span className={adminStyles.rowDetail}>
                                         {article.reviewDue ? "Review due " : "Review on "}
-                                        <time dateTime={article.reviewDueOn}>{shortDate.format(new Date(article.reviewDueOn))}</time>
+                                        <time dateTime={article.reviewDueOn}>{formatCalendarDate(article.reviewDueOn)}</time>
                                       </span>
                                     )}
                                   </div>
