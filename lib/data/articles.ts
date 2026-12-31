@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { notCached } from "@/lib/data/cache";
+import { PUBLISHED_ARTICLE_BY_SLUG } from "@/lib/data/published-lookups";
 import { queryRows } from "@/lib/postgres";
 import type { JSONContent } from "@tiptap/core";
 import type { ArticleAudience } from "@/lib/article-audience";
@@ -42,8 +43,7 @@ export async function getArticle(slug: string) {
   const [article] = await queryRows<PublishedArticle>(
     `SELECT ${summaryFields}, a.body, a.body_text AS "bodyText", a.published, a.published_at AS "publishedAt"
      FROM articles a
-     WHERE a.slug = COALESCE((SELECT article_slug FROM article_slug_redirects WHERE old_slug = $1), $1)
-       AND a.published`,
+     WHERE ${PUBLISHED_ARTICLE_BY_SLUG}`,
     [slug],
   );
   if (!article) {

@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { notCached } from "@/lib/data/cache";
+import { LOCAL_GETTING_STARTED_GROUP_BY_SLUG } from "@/lib/data/published-lookups";
 import type { ArticleAudience } from "@/lib/article-audience";
 import { queryRows } from "@/lib/postgres";
 
@@ -71,7 +72,7 @@ export async function getGettingStartedPage(slug: string): Promise<GettingStarte
               WHERE i.group_id = g.id
             ), '[]'::jsonb) AS guides
      FROM getting_started_groups g
-     WHERE g.slug = $1 AND g.published AND g.external_url IS NULL`,
+     WHERE ${LOCAL_GETTING_STARTED_GROUP_BY_SLUG}`,
     [slug],
   );
   if (!page) {

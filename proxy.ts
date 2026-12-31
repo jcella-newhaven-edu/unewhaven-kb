@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { LOCAL_GETTING_STARTED_GROUP_BY_SLUG, PUBLISHED_ARTICLE_BY_SLUG } from "@/lib/data/published-lookups";
 import { LOOKUP_TIMEOUT_MS, queryLookupRows, withTimeout } from "@/lib/postgres";
 import { throttledLog } from "@/lib/throttled-log";
 
@@ -16,9 +17,7 @@ async function currentSlug(section: string, slug: string): Promise<string | null
   if (section === "articles") {
     // One lookup: the current slug, through article_slug_redirects for an old one.
     const [article] = await queryLookupRows<{ slug: string }>(
-      `SELECT a.slug FROM articles a
-       WHERE a.slug = COALESCE((SELECT article_slug FROM article_slug_redirects WHERE old_slug = $1), $1)
-         AND a.published`,
+      `SELECT a.slug FROM articles a WHERE ${PUBLISHED_ARTICLE_BY_SLUG}`,
       [slug],
     );
     return article?.slug ?? null;
@@ -26,7 +25,7 @@ async function currentSlug(section: string, slug: string): Promise<string | null
   if (section === "getting-started") {
     // Only published pages on this site have a page here; a link to another site has none.
     const [group] = await queryLookupRows<{ found: number }>(
-      "SELECT 1 AS found FROM getting_started_groups WHERE slug = $1 AND published AND external_url IS NULL",
+      `SELECT 1 AS found FROM getting_started_groups g WHERE ${LOCAL_GETTING_STARTED_GROUP_BY_SLUG}`,
       [slug],
     );
     return group ? slug : null;

@@ -1,6 +1,7 @@
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { describe, expect, it, vi } from "vitest";
+import { LOCAL_GETTING_STARTED_GROUP_BY_SLUG, PUBLISHED_ARTICLE_BY_SLUG } from "@/lib/data/published-lookups";
 import { queryLookupRows } from "@/lib/postgres";
 import { config, proxy } from "@/proxy";
 
@@ -111,6 +112,15 @@ describe("slugs no page can have", () => {
       expect(queryLookupRows).not.toHaveBeenCalled();
     },
   );
+
+  it("look pages up with the same conditions as the pages themselves", async () => {
+    vi.mocked(queryLookupRows).mockClear();
+    await visit("/articles/made-up");
+    await visit("/getting-started/made-up");
+    const [[article], [group]] = vi.mocked(queryLookupRows).mock.calls;
+    expect(article).toContain(PUBLISHED_ARTICLE_BY_SLUG);
+    expect(group).toContain(LOCAL_GETTING_STARTED_GROUP_BY_SLUG);
+  });
 
   it("still look up an ordinary slug", async () => {
     vi.mocked(queryLookupRows).mockClear();
