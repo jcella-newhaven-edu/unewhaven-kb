@@ -585,7 +585,8 @@ export default function AdminArticleForm({
                   isInvalid={!!errors.reviewDueOn}
                 >
                   <Label>Review due date</Label>
-                  <Input type="date" fullWidth />
+                  {/* As in Mark reviewed: without a max, a browser's date field takes a 5 or 6 digit year. */}
+                  <Input type="date" max="9999-12-31" fullWidth />
                   {errors.reviewDueOn && <FieldError>{errors.reviewDueOn}</FieldError>}
                 </TextField>
                 {lastReview && (

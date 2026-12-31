@@ -574,6 +574,8 @@ describe("AdminArticleForm", () => {
 
     await user.type(screen.getByRole("textbox", { name: "Title" }), " off campus");
     const dueDate = screen.getByLabelText<HTMLInputElement>("Review due date");
+    // A four-digit year at most, as the server and Mark reviewed accept.
+    expect(dueDate.max).toBe("9999-12-31");
     fireEvent.change(dueDate, { target: { value: "2027-03-01" } });
     await chooseOwner(user, "Pat Editor", "Unassigned");
     await user.click(saveButton());
