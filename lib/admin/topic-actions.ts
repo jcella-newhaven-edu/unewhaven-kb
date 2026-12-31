@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
+import { adminTopicHref } from "@/lib/admin-links";
 import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { isArticleSlug } from "@/lib/admin/validation";
@@ -201,7 +202,7 @@ export async function createTopic(_previous: TopicActionState, form: FormData): 
   }
 
   refreshTopics();
-  redirect(`/admin/topics/${encodeURIComponent(slug)}?saved=1`);
+  redirect(`${adminTopicHref(slug)}?saved=1`);
 }
 
 export async function updateTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
@@ -244,7 +245,7 @@ export async function updateTopic(_previous: TopicActionState, form: FormData): 
   }
 
   refreshTopics();
-  redirect(`/admin/topics/${encodeURIComponent(slug)}?saved=1`);
+  redirect(`${adminTopicHref(slug)}?saved=1`);
 }
 
 export async function deleteTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {

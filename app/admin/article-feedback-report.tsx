@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { adminArticleHref } from "@/lib/admin-links";
 import { feedbackReasons } from "@/lib/article-feedback";
 import {
   FEEDBACK_MIN_SAMPLE,
@@ -13,14 +14,10 @@ import { ViewCount } from "./article-views";
 /** Rows in the per-article table; the least helpful list is separate and always complete. */
 const FEEDBACK_TABLE_LIMIT = 50;
 
-function editorHref(slug: string) {
-  return `/admin/articles/${encodeURIComponent(slug)}`;
-}
-
 function ArticleLink({ article }: { article: ArticleFeedbackSummary }) {
   return (
     <div className="grid gap-1">
-      <Link href={editorHref(article.slug)} className={adminStyles.rowLink} prefetch={false}>
+      <Link href={adminArticleHref(article.slug)} className={adminStyles.rowLink} prefetch={false}>
         {article.title}
       </Link>
       {!article.published && <span className={adminStyles.rowDetail}>Not published now</span>}

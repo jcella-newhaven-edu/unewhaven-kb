@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { adminArticleHref } from "@/lib/admin-links";
 import { actionSession } from "@/lib/admin/access";
 import { refreshAdminPages } from "@/lib/admin/action-states";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
@@ -104,7 +105,7 @@ export async function restoreArticle(_previous: TrashActionState, form: FormData
 
   // The article was not public in the trash and comes back unpublished, so public pages are unchanged.
   refreshAdmin();
-  revalidatePath(`/admin/articles/${encodeURIComponent(outcome.slug)}`);
+  revalidatePath(adminArticleHref(outcome.slug));
   redirect(`/admin/trash?${new URLSearchParams({ restored: outcome.slug })}`);
 }
 

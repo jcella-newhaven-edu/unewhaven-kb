@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Chip } from "@heroui/react";
 import { ClockIcon, ExclamationTriangleIcon } from "@heroicons/react/16/solid";
+import { adminArticleHref } from "@/lib/admin-links";
 import type { TrashedArticle } from "@/lib/admin/trash";
 import { TRASH_RETENTION_DAYS, trashDaysLeft, trashDaysLeftLabel, trashPurgeDate } from "@/lib/trash";
 import AdminFeedback from "../admin-feedback";
@@ -35,7 +36,7 @@ function Notice({ notice }: { notice: TrashNotice }) {
   return (
     <AdminFeedback status="success" className="mb-5 max-w-3xl">
       Article restored as a draft. Check it, then publish it when it is ready.{" "}
-      <Link href={`/admin/articles/${encodeURIComponent(notice.slug)}`} className={adminStyles.backLink} prefetch={false}>
+      <Link href={adminArticleHref(notice.slug)} className={adminStyles.backLink} prefetch={false}>
         Open the article
       </Link>
     </AdminFeedback>

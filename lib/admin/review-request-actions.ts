@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
+import { adminArticleHref } from "@/lib/admin-links";
 import { actionSession } from "@/lib/admin/access";
 import { closeRevisionMerge } from "@/lib/admin/article-editorial";
 import { auditActor, auditPersonName, recordAudit } from "@/lib/admin/audit";
@@ -67,7 +68,7 @@ async function lockRequest(client: PoolClient, slug: string) {
 
 function finish(slug: string, notice: string): never {
   revalidatePath("/admin");
-  const editPath = `/admin/articles/${encodeURIComponent(slug)}`;
+  const editPath = adminArticleHref(slug);
   revalidatePath(editPath);
   redirect(`${editPath}?saved=${notice}`);
 }

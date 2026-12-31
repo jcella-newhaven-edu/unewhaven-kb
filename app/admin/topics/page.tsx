@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowTurnDownRightIcon } from "@heroicons/react/20/solid";
 import TopicIcon from "@/components/TopicIcon";
+import { adminTopicHref } from "@/lib/admin-links";
 import { listManagedTopics, type ManagedTopic } from "@/lib/admin/topics";
 import { topicUsedByTrash } from "@/lib/trash";
 import { AdminCreateLink, AdminGate, AdminHeader, AdminPage } from "../shell";
@@ -104,7 +105,7 @@ export default function AdminTopics({
                     </thead>
                     <tbody className={adminTable.body}>
                       {rows.map(({ topic, depth }) => {
-                        const editHref = `/admin/topics/${encodeURIComponent(topic.slug)}`;
+                        const editHref = adminTopicHref(topic.slug);
                         // Indented 1.75rem a level, at most three levels, on the whole phone card.
                         const indent = { "--topic-depth": Math.min(depth, 3) } as CSSProperties;
                         return (

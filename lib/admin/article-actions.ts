@@ -5,6 +5,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { JSONContent } from "@tiptap/core";
 import { DatabaseError, type PoolClient } from "pg";
+import { adminArticleHref } from "@/lib/admin-links";
 import { actionSession } from "@/lib/admin/access";
 import { refreshAdminPages } from "@/lib/admin/action-states";
 import {
@@ -438,7 +439,7 @@ function finishChange(change: Change) {
   if ("failure" in change) return change.failure;
   if (change.public) refreshArticle(change.slug, change.aliases ?? []);
   refreshAdminPages();
-  const editPath = `/admin/articles/${encodeURIComponent(change.slug)}`;
+  const editPath = adminArticleHref(change.slug);
   revalidatePath(editPath);
   redirect(`${editPath}?saved=${change.notice}`);
 }

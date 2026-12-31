@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { guideHref, topicHref } from "@/lib/browse-links";
 import { LOCAL_GETTING_STARTED_GROUP_BY_SLUG, PUBLISHED_ARTICLE_BY_SLUG } from "@/lib/data/published-lookups";
 import { LOOKUP_TIMEOUT_MS, queryLookupRows, withTimeout } from "@/lib/postgres";
 import { throttledLog } from "@/lib/throttled-log";
@@ -47,7 +48,7 @@ function oldTopicListRedirect(request: NextRequest) {
   // the home page, and browsers keep a 308. No topic has either slug, so it's a 404 instead.
   if (topic === "." || topic === "..") return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
   const url = request.nextUrl.clone();
-  url.pathname = `/topics/${encodeURIComponent(topic)}`;
+  url.pathname = topicHref(topic);
   url.searchParams.delete("topic");
   return NextResponse.redirect(url, 308);
 }
@@ -88,7 +89,7 @@ export async function proxy(request: NextRequest) {
   if (current === null) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
   if (current !== slug) {
     const url = request.nextUrl.clone();
-    url.pathname = `/articles/${encodeURIComponent(current)}`;
+    url.pathname = guideHref(current);
     return NextResponse.redirect(url, 308);
   }
   if (found.size >= MAX_FOUND) found.clear();

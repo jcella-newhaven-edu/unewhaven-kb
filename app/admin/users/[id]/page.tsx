@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Chip } from "@heroui/react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { adminArticleHref } from "@/lib/admin-links";
 import { getManagedUser, type ManagedUserArticle } from "@/lib/admin/users";
 import { adminStyles, adminTable } from "../../admin-styles";
 import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
@@ -31,7 +32,7 @@ function ArticleActivity({ articles }: { articles: ManagedUserArticle[] }) {
                 <tr key={article.slug} className={adminTable.row}>
                   <th scope="row" className={adminTable.name}>
                     <Link
-                      href={`/admin/articles/${encodeURIComponent(article.slug)}`}
+                      href={adminArticleHref(article.slug)}
                       className={adminStyles.rowLink}
                       prefetch={false}
                     >

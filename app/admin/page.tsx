@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
+import { adminArticleHref } from "@/lib/admin-links";
 import { latestArticleEdit, listAdminArticles } from "@/lib/admin/articles";
 import { emptyArticleList, listArticles, type ArticleListQuery } from "@/lib/admin/article-list";
 import { audienceName } from "@/lib/article-audience";
@@ -119,7 +120,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                         </thead>
                         <tbody className={adminTable.body}>
                           {entries.map((article) => {
-                            const href = `/admin/articles/${encodeURIComponent(article.slug)}`;
+                            const href = adminArticleHref(article.slug);
                             const { edited, editorName, editorId } = latestArticleEdit(article);
                             return (
                               <tr key={article.slug} className={adminTable.row}>
