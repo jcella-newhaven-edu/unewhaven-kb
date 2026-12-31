@@ -69,6 +69,21 @@ for service in unewhaven-kb-db nextjs; do
   fi
 done
 
+# Neither container can gain privileges through setuid binaries, and the app drops every
+# capability. PostgreSQL keeps its defaults, which its entrypoint needs to switch users.
+for service in unewhaven-kb-db nextjs; do
+  security_opt="$(docker inspect --format '{{json .HostConfig.SecurityOpt}}' "$(compose ps -q "$service")")"
+  if [[ "$security_opt" != *'"no-new-privileges:true"'* ]]; then
+    echo "$service should run with no-new-privileges, not: $security_opt" >&2
+    exit 1
+  fi
+done
+cap_drop="$(docker inspect --format '{{json .HostConfig.CapDrop}}' "$(compose ps -q nextjs)")"
+if [[ "$cap_drop" != *ALL* ]]; then
+  echo "The app should drop every capability, not: $cap_drop" >&2
+  exit 1
+fi
+
 # The builder stage read the build number and commit from .git. Check what it inlined, and that
 # the runner image has neither .git nor git.
 compose exec -T nextjs sh -c '! command -v git >/dev/null' || {

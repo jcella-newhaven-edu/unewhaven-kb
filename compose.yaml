@@ -15,6 +15,11 @@ services:
         POSTGRES_SEED_FILE: ${POSTGRES_SEED_FILE:-./db/dev-seed.sql}
     restart: unless-stopped
     logging: *logging
+    # No program in the container can gain privileges through setuid binaries. PostgreSQL keeps
+    # its default capabilities: its entrypoint starts as root to set up the volume, then switches
+    # to the postgres user itself.
+    security_opt:
+      - no-new-privileges:true
     # Limits for the running container; docker compose applies mem_limit and cpus without Swarm.
     mem_limit: ${DB_MEMORY_LIMIT:-1g}
     cpus: ${DB_CPUS:-1.0}
@@ -49,6 +54,13 @@ services:
     # Forward stop signals to the Node.js server.
     init: true
     logging: *logging
+    # The app runs as `node` and needs no capabilities (it listens on 3000 and writes only its
+    # cache and the image volume), and no program in it can gain privileges through setuid
+    # binaries such as su or mount.
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     # Limits for the running container, not the image build. Node.js sizes its heap to fit.
     mem_limit: ${APP_MEMORY_LIMIT:-1g}
     cpus: ${APP_CPUS:-1.0}
