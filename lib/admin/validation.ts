@@ -343,7 +343,8 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
       // Submitting for review never publishes, whatever the published field says.
       published: published === "true" && intent !== "working-draft" && intent !== "submit-review", content,
       intent: intent === "working-draft" || intent === "apply" || intent === "submit-review" ? intent : undefined,
-      ownerId: form.has("ownerId") ? owner || null : undefined,
+      // PostgreSQL writes UUIDs in lower case, so the save can tell an unchanged owner.
+      ownerId: form.has("ownerId") ? owner?.toLowerCase() || null : undefined,
       reviewDueOn: review && "data" in review ? review.data : undefined,
       reviewToken,
       keywords: keywords && "keywords" in keywords ? keywords.keywords : undefined,

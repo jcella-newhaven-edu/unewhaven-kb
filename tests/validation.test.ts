@@ -158,6 +158,9 @@ describe("validateArticle", () => {
     const ok = validateArticle(form({ ...existing, ownerId: accountId, reviewDueOn: "2027-01-31" }), "reset-password");
     expect("data" in ok && [ok.data.ownerId, ok.data.reviewDueOn, ok.data.reviewToken]).toEqual([accountId, "2027-01-31", "7"]);
 
+    const upper = validateArticle(form({ ...existing, ownerId: accountId.toUpperCase() }), "reset-password");
+    expect("data" in upper && upper.data.ownerId).toBe(accountId.toLowerCase());
+
     const cleared = validateArticle(form({ ...existing, ownerId: "", reviewDueOn: "" }), "reset-password");
     expect("data" in cleared && [cleared.data.ownerId, cleared.data.reviewDueOn]).toEqual([null, null]);
 

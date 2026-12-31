@@ -168,6 +168,27 @@ describe("updateArticle", () => {
     });
   });
 
+  it("records no review change when the form sends the current owner's ID in upper case", async () => {
+    const owner = await colleagueOf(await signInAs());
+    const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
+    await queryRows("UPDATE articles SET owner_id = $2 WHERE slug = $1", [slug, owner]);
+    const before = await articleState(slug);
+
+    expect(await save(updateArticle({}, await editForm(slug, topicSlug, {
+      intent: "apply",
+      published: "true",
+      ownerId: owner.toUpperCase(),
+      reviewToken: before.reviewToken,
+      body: JSON.stringify(paragraph("Live body, edited")),
+    })))).toEqual({ redirectedTo: `/admin/articles/${slug}?saved=published` });
+
+    const actions = await queryRows<{ action: string }>(
+      "SELECT action FROM audit_events WHERE entity_type = 'article' AND entity_id = $1 ORDER BY id", [slug],
+    );
+    expect(actions.map(({ action }) => action)).toEqual(["article.published"]);
+    expect(await articleState(slug)).toMatchObject({ ownerId: owner, reviewToken: before.reviewToken });
+  });
+
   it("changes only the review settings of an unpublished article when its content is unchanged", async () => {
     const owner = await colleagueOf(await signInAs());
     const { slug, topicSlug } = await insertArticle({ published: false, bodyText: "Draft body" });
