@@ -1,6 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
+import { requireAdminPage } from "@/lib/admin/access";
 import { clientHash } from "@/lib/client-hash";
 import { queryRows } from "@/lib/postgres";
 
@@ -59,8 +58,7 @@ export async function recordSearchMiss(rawQuery: string, forwardedFor: string | 
 }
 
 export async function listSearchMisses() {
-  const session = await getAdminSession();
-  if (session?.role !== "admin") redirect("/admin");
+  await requireAdminPage("admin");
 
   await queryRows(`DELETE FROM search_no_result_daily WHERE query_date < ${oldest}`);
   return queryRows<{ query: string; count: number; date: string }>(

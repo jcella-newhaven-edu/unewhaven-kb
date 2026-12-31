@@ -1,8 +1,7 @@
 import "server-only";
-import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
 import { topicSlugsOf } from "@/lib/admin/article-editorial";
-import { getAdminSession } from "@/lib/admin/auth";
+import { requireAdminPage } from "@/lib/admin/access";
 import { versionToken } from "@/lib/admin/version-token";
 import { log } from "@/lib/log";
 import { queryRows, withTransaction } from "@/lib/postgres";
@@ -115,8 +114,7 @@ export async function purgeExpiredTrash(): Promise<number> {
  * removes articles whose time in the trash is up.
  */
 export async function listTrashedArticles(): Promise<TrashedArticle[]> {
-  const session = await getAdminSession();
-  if (session?.role !== "admin") redirect("/admin");
+  const session = await requireAdminPage("admin");
 
   try {
     await purgeExpiredTrash();

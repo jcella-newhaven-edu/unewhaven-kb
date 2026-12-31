@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { redirect, unstable_rethrow } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
+import { unstable_rethrow } from "next/navigation";
+import { requireAdminPage } from "@/lib/admin/access";
 import { queryRows } from "@/lib/postgres";
 import type { SiteAlert } from "@/lib/site-alerts";
 import { throttledLog } from "@/lib/throttled-log";
@@ -77,18 +77,13 @@ const managedFields = `s.id::text, s.severity, s.message, s.link_url AS "linkUrl
 
 const managedFrom = `site_alerts s LEFT JOIN admin_accounts updater ON updater.id = s.updated_by`;
 
-// Only administrators manage alerts; editors and student workers can't post a site-wide banner.
-async function requireAdministrator() {
-  const session = await getAdminSession();
-  if (session?.role !== "admin") redirect("/admin");
-}
-
 /**
  * Every alert that hasn't ended, by start time, then the 20 that ended most recently, the latest
  * first. For the admin pages, which sort each status again with alertsByStatus().
  */
 export async function listManagedSiteAlerts(): Promise<ManagedSiteAlert[]> {
-  await requireAdministrator();
+  // Only administrators manage alerts; editors and student workers can't post a site-wide banner.
+  await requireAdminPage("admin");
   return queryRows<ManagedSiteAlert>(
     `(SELECT ${managedFields} FROM ${managedFrom} WHERE s.ends_at > statement_timestamp()
       ORDER BY s.starts_at, s.id)
@@ -105,7 +100,7 @@ export function isAlertId(value: unknown): value is string {
 }
 
 export async function getManagedSiteAlert(id: string): Promise<ManagedSiteAlert | null> {
-  await requireAdministrator();
+  await requireAdminPage("admin");
   if (!isAlertId(id)) return null;
   const [alert] = await queryRows<ManagedSiteAlert>(`SELECT ${managedFields} FROM ${managedFrom} WHERE s.id = $1`, [id]);
   return alert ?? null;

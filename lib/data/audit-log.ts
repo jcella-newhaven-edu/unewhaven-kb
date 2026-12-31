@@ -1,6 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
+import { requireAdminPage } from "@/lib/admin/access";
 import type { AdminRole } from "@/lib/admin/roles";
 import {
   AUDIT_DRAFT_MERGE_SPAN_MINUTES,
@@ -40,13 +39,6 @@ export type ActivityPerson = { id: string; name: string };
 
 export type ActivityPage = { events: ActivityEvent[]; hasMore: boolean; people: ActivityPerson[] };
 
-// Only administrators see the audit log. Editors, including student workers, are sent back to the
-// dashboard, whatever the navigation shows.
-async function requireAdministrator() {
-  const session = await getAdminSession();
-  if (session?.role !== "admin") redirect("/admin");
-  return session;
-}
 
 /** Deletes events past AUDIT_RETENTION_DAYS. Runs when an administrator reads the log, never on public pages. */
 async function purgeExpiredEvents() {
@@ -135,7 +127,9 @@ function linkFor(entityType: string, id: string | null) {
  * it first deletes events past the retention period.
  */
 export async function listActivity(filters: ActivityFilters): Promise<ActivityPage> {
-  const session = await requireAdministrator();
+  // Only administrators see the audit log. Editors, including student workers, are sent back to the
+  // dashboard, whatever the navigation shows.
+  const session = await requireAdminPage("admin");
   await purgeExpiredEvents();
 
   const values: unknown[] = [];

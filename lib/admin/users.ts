@@ -1,6 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
+import { requireAdminPage } from "@/lib/admin/access";
 import type { AdminRole } from "@/lib/admin/roles";
 import { isUuid } from "@/lib/admin/validation";
 import { queryRows, withTransaction } from "@/lib/postgres";
@@ -40,14 +39,8 @@ const accountsVisibleToAdministrator = `
 `;
 const lastEditor = "CASE WHEN draft.updated >= a.updated THEN draft.last_editor_id ELSE a.last_editor_id END";
 
-async function requireAdministrator() {
-  const session = await getAdminSession();
-  if (session?.role !== "admin") redirect("/admin");
-  return session;
-}
-
 export async function listManagedUsers(): Promise<ManagedUser[]> {
-  const viewer = await requireAdministrator();
+  const viewer = await requireAdminPage("admin");
   return queryRows<ManagedUser>(
     `SELECT ${accountFields},
             COALESCE(authored.total, 0) AS "authoredCount",
@@ -69,7 +62,7 @@ export async function listManagedUsers(): Promise<ManagedUser[]> {
 }
 
 export async function getManagedUser(id: string): Promise<{ user: ManagedUser; articles: ManagedUserArticle[] } | null> {
-  const viewer = await requireAdministrator();
+  const viewer = await requireAdminPage("admin");
   if (!isUuid(id)) return null;
 
   return withTransaction(async (client) => {

@@ -1,6 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
+import { requireAdminPage } from "@/lib/admin/access";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { createDailyClientCaps } from "@/lib/daily-client-caps";
 import { siteDay } from "@/lib/date-format";
@@ -130,8 +129,7 @@ export const noViews: ArticleViewCounts = { total: 0, recent: 0 };
  * views in the period are left out. Never shown on public pages.
  */
 export async function listArticleViews(now = new Date()): Promise<Map<string, ArticleViewCounts>> {
-  const session = await getAdminSession();
-  if (!session) redirect("/admin");
+  await requireAdminPage();
 
   const day = siteDay(now);
   await queryRows(retired("$1::date"), [day]);

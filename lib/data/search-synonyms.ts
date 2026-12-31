@@ -1,7 +1,6 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
+import { requireAdminPage } from "@/lib/admin/access";
 import { isPositiveBigintId } from "@/lib/form-fields";
 import { queryRows } from "@/lib/postgres";
 
@@ -34,23 +33,18 @@ const managedFields = `g.id::text, g.terms, g.xmin::text AS "updatedToken", g.up
   updater.display_name AS "updatedByName"`;
 const managedFrom = "search_synonym_groups g LEFT JOIN admin_accounts updater ON updater.id = g.updated_by";
 
-// Only administrators manage synonyms, as they do search insights.
-async function requireAdministrator() {
-  const session = await getAdminSession();
-  if (session?.role !== "admin") redirect("/admin");
-}
-
 /** A group's ID as the URL and forms carry it: a positive whole number. */
 export const isSynonymGroupId = isPositiveBigintId;
 
 /** Every group, in the order their first terms sort. For the admin page. */
 export async function listSynonymGroups(): Promise<ManagedSynonymGroup[]> {
-  await requireAdministrator();
+  // Only administrators manage synonyms, as they do search insights.
+  await requireAdminPage("admin");
   return queryRows<ManagedSynonymGroup>(`SELECT ${managedFields} FROM ${managedFrom} ORDER BY g.terms[1], g.id`);
 }
 
 export async function getSynonymGroup(id: string): Promise<ManagedSynonymGroup | null> {
-  await requireAdministrator();
+  await requireAdminPage("admin");
   if (!isSynonymGroupId(id)) return null;
   const [group] = await queryRows<ManagedSynonymGroup>(`SELECT ${managedFields} FROM ${managedFrom} WHERE g.id = $1`, [id]);
   return group ?? null;

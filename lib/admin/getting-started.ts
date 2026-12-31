@@ -1,7 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
-import { canPublish } from "@/lib/admin/roles";
+import { requireAdminPage } from "@/lib/admin/access";
 import { isGettingStartedGroupId } from "@/lib/getting-started";
 import { queryRows } from "@/lib/postgres";
 
@@ -26,21 +24,15 @@ const fields = `g.id::text, g.slug, g.title, g.intro, g.external_url AS "externa
   (SELECT count(*)::integer FROM getting_started_items i JOIN articles a ON a.slug = i.article_slug AND a.published
    WHERE i.group_id = g.id) AS "publishedGuideCount"`;
 
-// Editors and administrators manage the groups, as they do topics. Student workers don't.
-async function requirePublisher() {
-  const session = await getAdminSession();
-  if (!session || !canPublish(session.role)) redirect("/admin");
-  return session;
-}
-
 /** Every group, in the order the Getting started page lists them. */
 export async function listManagedGettingStartedGroups(): Promise<ManagedGettingStartedGroup[]> {
-  await requirePublisher();
+  // Editors and administrators manage the groups, as they do topics. Student workers don't.
+  await requireAdminPage("publisher");
   return queryRows<ManagedGettingStartedGroup>(`SELECT ${fields} FROM getting_started_groups g ORDER BY g.position, g.id`);
 }
 
 export async function getManagedGettingStartedGroup(id: string): Promise<ManagedGettingStartedGroup | null> {
-  await requirePublisher();
+  await requireAdminPage("publisher");
   if (!isGettingStartedGroupId(id)) return null;
   const [group] = await queryRows<ManagedGettingStartedGroup>(`SELECT ${fields} FROM getting_started_groups g WHERE g.id = $1`, [id]);
   return group ?? null;

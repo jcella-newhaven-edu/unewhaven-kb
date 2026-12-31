@@ -1,6 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
+import { requireAdminPage } from "@/lib/admin/access";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { feedbackReasons, isFeedbackReason, type ArticleFeedbackInput, type FeedbackReason } from "@/lib/article-feedback";
 import { createDailyClientCaps, type DailyClaim } from "@/lib/daily-client-caps";
@@ -203,8 +202,7 @@ export function summarizeArticleFeedback(rows: FeedbackRow[]) {
 
 /** The last 30 days of answers for the admin dashboard, which every role sees. */
 export async function listArticleFeedback() {
-  const session = await getAdminSession();
-  if (!session) redirect("/admin");
+  await requireAdminPage();
 
   const day = utcDay(new Date());
   await queryRows(retired("$1::date"), [day]);

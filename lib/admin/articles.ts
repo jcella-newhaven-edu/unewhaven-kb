@@ -1,6 +1,5 @@
 import "server-only";
-import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/admin/auth";
+import { requireAdminPage } from "@/lib/admin/access";
 import type { ReviewRequest } from "@/lib/admin/review-request";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { versionToken } from "@/lib/admin/version-token";
@@ -152,16 +151,12 @@ const from = `
   ) assigned ON true
 `;
 
-// Every role works on articles: student workers too, though they can't publish.
-async function requireEditorialAccess() {
-  const session = await getAdminSession();
-  if (!session) redirect("/admin");
-  return session;
-}
+// Every role works on articles, student workers too, though they can't publish: each loader
+// needs only a signed-in session.
 
 /** Every article not in the trash, most recently edited first. */
 export async function listAdminArticles(): Promise<AdminArticleSummary[]> {
-  const session = await requireEditorialAccess();
+  const session = await requireAdminPage();
   const rows = await queryRows<Omit<AdminArticleSummary, "reviewRequest"> & ReviewColumns>(
     `SELECT ${fields} ${from} WHERE a.deleted_at IS NULL ORDER BY GREATEST(draft.updated, a.updated) DESC, a.slug`,
     [session.id],
@@ -174,7 +169,7 @@ export type TrashedArticleNotice = { trashed: true; slug: string; title: string 
 
 /** The article to edit, a notice if it is in the trash, or null if there is none. */
 export async function getAdminArticle(slug: string): Promise<AdminArticle | TrashedArticleNotice | null> {
-  const session = await requireEditorialAccess();
+  const session = await requireAdminPage();
   if (!isArticleSlug(slug)) return null;
 
   const [trashed] = await queryRows<{ title: string }>(
@@ -212,7 +207,7 @@ export async function getAdminArticle(slug: string): Promise<AdminArticle | Tras
  * every account's name.
  */
 export async function listArticleOwners(slug?: string): Promise<ArticleOwner[]> {
-  const session = await requireEditorialAccess();
+  const session = await requireAdminPage();
   const current = slug && isArticleSlug(slug) ? slug : null;
   return queryRows<ArticleOwner>(
     `SELECT owner.id, owner.display_name AS name FROM admin_accounts viewer
@@ -226,7 +221,7 @@ export async function listArticleOwners(slug?: string): Promise<ArticleOwner[]> 
 }
 
 export async function listArticleRevisions(slug: string): Promise<{ revisions: ArticleRevision[]; hasOlder: boolean }> {
-  const session = await requireEditorialAccess();
+  const session = await requireAdminPage();
   if (!isArticleSlug(slug)) return { revisions: [], hasOlder: false };
   // Read one extra row to tell whether older revisions exist.
   const rows = await queryRows<ArticleRevision>(
@@ -247,7 +242,7 @@ export async function listArticleRevisions(slug: string): Promise<{ revisions: A
 }
 
 export async function listAdminTopics(): Promise<AdminTopic[]> {
-  await requireEditorialAccess();
+  await requireAdminPage();
   return queryRows<AdminTopic>(
     `SELECT slug, title, parent_slug AS "parentSlug" FROM topics ORDER BY sort_order, title, slug`,
   );
@@ -263,7 +258,7 @@ export type RelatedGuideOption = { slug: string; title: string; published: boole
  * history can name them. The article itself is left for the picker to drop.
  */
 export async function listRelatedGuideOptions(picked: string[] = []): Promise<RelatedGuideOption[]> {
-  await requireEditorialAccess();
+  await requireAdminPage();
   return queryRows<RelatedGuideOption>(
     `SELECT a.slug, a.title, a.published, a.deleted_at IS NOT NULL AS trashed FROM articles a
      WHERE a.deleted_at IS NULL OR a.slug = ANY($1::text[])
