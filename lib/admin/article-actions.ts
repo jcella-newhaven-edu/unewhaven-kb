@@ -712,7 +712,7 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
         action: "article.draft_discarded",
         entityId: slug,
         entityLabel: prior.title,
-        details: { changed: draft ? articleChanges(prior, draft, { slug: true, topics: true }).changed : [] },
+        details: { changed: articleChanges(prior, draft, { slug: true, topics: true }).changed },
       });
       return { slug, notice: "discarded-draft" };
     });
