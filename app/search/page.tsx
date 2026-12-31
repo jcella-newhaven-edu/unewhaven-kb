@@ -5,7 +5,7 @@ import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import { audienceFilterPhrase, parseChosenAudienceFilter, type AudienceFilter } from "@/lib/article-audience";
 import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery } from "@/lib/data/search";
 import { searchWithFilters } from "@/lib/data/search-page";
-import { allAudiencesSearchHref, audienceSearchNotice } from "@/lib/search-audience";
+import { audienceSearchNotice } from "@/lib/search-audience";
 import { activeFilterCount, audienceChoiceHref, parseTopicParam, topicChoiceHref } from "@/lib/search-facets";
 import { browseStyles as styles, clearButtonTouch } from "../browse-styles";
 import BrowseSidebarLayout from "../browse-sidebar";
@@ -90,7 +90,8 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
           No guides{forWhom} match “{query}”
         </ResultsHeading>
         {notice}
-        <NoResults allAudiencesHref={narrowed ? allAudiencesSearchHref(query) : undefined} />
+        {/* In every topic: the topic didn't empty the list. */}
+        <NoResults allAudiencesHref={narrowed ? audienceChoiceHref(query, "all", null) : undefined} />
       </>
     );
   }

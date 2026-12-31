@@ -137,6 +137,8 @@ describe("the choices' addresses", () => {
   it("send All to ?audience=all only when the words would pick an audience", () => {
     expect(audienceChoiceHref("vpn", "all", "network")).toBe("/search?q=vpn&topic=network");
     expect(audienceChoiceHref("student vpn", "all", null)).toBe("/search?q=student+vpn&audience=all");
+    expect(audienceChoiceHref("students vpn", "all", null)).toBe("/search?q=students+vpn&audience=all");
+    expect(audienceChoiceHref("vpn", "all", null)).toBe("/search?q=vpn");
     expect(audienceChoiceHref("vpn", "faculty-staff", null)).toBe("/search?q=vpn&audience=faculty-staff");
   });
 

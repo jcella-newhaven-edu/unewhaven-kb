@@ -231,7 +231,7 @@ function SearchDialog() {
         } catch (error) {
           unstable_rethrow(error);
           // The action couldn't run; open the results page with a plain navigation instead.
-          router.push(`/search?${new URLSearchParams({ q: value })}`);
+          router.push(searchPageHref(value, null));
         }
       });
     });

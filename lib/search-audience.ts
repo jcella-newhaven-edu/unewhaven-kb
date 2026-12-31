@@ -180,11 +180,3 @@ export function searchPageHref(query: string, audience: AudienceFilter | null) {
   if (audience) params.set("audience", audience);
   return params.size ? `/search?${params}` : "/search";
 }
-
-/**
- * The address of the same search for every audience: ?audience=all only when the search would
- * otherwise pick an audience from its words, so ordinary links stay as short as before.
- */
-export function allAudiencesSearchHref(query: string) {
-  return searchPageHref(query, inferSearchAudience(query) ? "all" : null);
-}

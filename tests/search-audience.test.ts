@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  allAudiencesSearchHref, audienceSearchNotice, inferSearchAudience, searchedAudiencePhrase, searchPageHref,
+  audienceSearchNotice, inferSearchAudience, searchedAudiencePhrase, searchPageHref,
   type AudienceSearchOutcome,
 } from "@/lib/search-audience";
 
@@ -142,11 +142,6 @@ describe("search addresses", () => {
     expect(searchPageHref("vpn", "faculty-staff")).toBe("/search?q=vpn&audience=faculty-staff");
     expect(searchPageHref("", "students")).toBe("/search?audience=students");
     expect(searchPageHref("", null)).toBe("/search");
-  });
-
-  it("asks for every audience only when the words would pick one", () => {
-    expect(allAudiencesSearchHref("students vpn")).toBe("/search?q=students+vpn&audience=all");
-    expect(allAudiencesSearchHref("vpn")).toBe("/search?q=vpn");
   });
 
   it("names each audience as the notices say it", () => {
