@@ -12,10 +12,10 @@ import { browseStyles, sidebarLink } from "../browse-styles";
 import { markSearchSubmitted, SearchResultsLink } from "./search-focus";
 
 /** An Audience choice as the page offers it: its count and the address that chooses it. */
-export type AudienceChoice = { value: AudienceFilter; label: string; count: number; href: string };
+type AudienceChoice = { value: AudienceFilter; label: string; count: number; href: string };
 
 /** A Topic choice: a top-level topic, or null for All topics. */
-export type TopicChoice = { slug: string | null; title: string; icon: string | null; count: number; href: string };
+type TopicChoice = { slug: string | null; title: string; icon: string | null; count: number; href: string };
 
 export type RefineProps = {
   audiences: AudienceChoice[];

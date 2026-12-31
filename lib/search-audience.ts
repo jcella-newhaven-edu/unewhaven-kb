@@ -43,7 +43,7 @@ const joiners = new Set(["and", "&"]);
  */
 const fillers = new Set(["a", "all", "an", "and", "&", "as", "by", "for", "of", "only", "or", "the", "to"]);
 
-export type InferredSearchAudience = {
+type InferredSearchAudience = {
   audience: SearchedAudience;
   /**
    * The search without its audience words, or "" when nothing else was typed: when what is left

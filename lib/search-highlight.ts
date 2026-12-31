@@ -6,7 +6,7 @@
 import { normalizeSearchTerm } from "@/lib/search-synonyms";
 
 /** A run of text, and whether it matches a word of the search. */
-export type HighlightPart = { text: string; match: boolean };
+type HighlightPart = { text: string; match: boolean };
 
 /**
  * The words full-text search ignores: PostgreSQL's English stop words, which the 'english'

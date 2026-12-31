@@ -51,7 +51,7 @@ type Audiences = ArticleAudience[] | null;
  * slug and its subtopics' (topicFilterSlugs() in lib/search-facets.ts). A guide listed under any of
  * them, as its primary topic or another, is searched.
  */
-export type SearchTopics = readonly string[] | null;
+type SearchTopics = readonly string[] | null;
 
 /** Where a search looks: the audiences and topics it is narrowed to, null for every one. */
 type Scope = { audiences: Audiences; topics: SearchTopics };
@@ -276,7 +276,7 @@ export async function searchGuides(
 }
 
 /** A guide's place under a topic: each topic it is listed under, its primary topic included. */
-export type TopicMembership = { articleSlug: string; topicSlug: string };
+type TopicMembership = { articleSlug: string; topicSlug: string };
 
 /**
  * Every topic the given guides are listed under, for the results page's Topic counts. One query

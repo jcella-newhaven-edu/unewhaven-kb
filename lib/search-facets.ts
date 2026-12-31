@@ -6,7 +6,7 @@ import { audienceFilters, matchesAudienceFilter, type ArticleAudience, type Audi
 import { inferSearchAudience, searchPageHref, type SearchedAudience } from "@/lib/search-audience";
 
 /** A topic as the Topic filter needs it: lib/data/topics.ts's Topic, or the part of it used here. */
-export type FacetTopic = { slug: string; title: string; icon: string; parentSlug: string | null };
+type FacetTopic = { slug: string; title: string; icon: string; parentSlug: string | null };
 
 /** The Topic filter's address value, from ?topic=: the first one given, or null for none. */
 export function parseTopicParam(raw: string | string[] | null | undefined): string | null {

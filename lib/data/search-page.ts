@@ -13,7 +13,7 @@ import {
   type TopicFacet,
 } from "@/lib/search-facets";
 
-export type SearchPageResults = Omit<GuideSearch, "results"> & {
+type SearchPageResults = Omit<GuideSearch, "results"> & {
   /** The results to list, at most FULL_SEARCH_RESULT_LIMIT. */
   shown: SearchResult[];
   /** Whether the search found more than it lists. */
