@@ -3,14 +3,12 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowLeftIcon, PlusIcon } from "@heroicons/react/20/solid";
-import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
+import { getAdminSession, isAdminAuthConfigured, type AdminSession } from "@/lib/admin/auth";
 import { AdminMenu } from "./admin-menu";
 import { readAdminMenuCollapsed } from "./admin-menu-server";
 import { navItems, type AdminSection, type EditableSection } from "./admin-nav";
 import { adminStyles } from "./admin-styles";
 import { AdminVersion } from "./version";
-
-type AdminSession = NonNullable<Awaited<ReturnType<typeof getAdminSession>>>;
 
 /**
  * An admin page's frame. data-admin-page widens the site's frame from 64rem (globals.css), for the
