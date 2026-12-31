@@ -1,11 +1,12 @@
 "use server";
 
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { parseAudienceFilter } from "@/lib/article-audience";
 import { normalizeSearchQuery, searchArticles, searchGuides } from "@/lib/data/search";
 import { recordSearchMiss, searchMissLabel } from "@/lib/data/search-insights";
 import { inferSearchAudience, searchPageHref } from "@/lib/search-audience";
+import { throttledLog } from "@/lib/throttled-log";
 
 /**
  * Whether a search found nothing for anyone. A miss is a search no guide answers: not one that only
@@ -39,8 +40,11 @@ export async function submitSearch(form: FormData) {
       if (await foundNothing(query, audience !== null)) {
         await recordSearchMiss(raw, (await headers()).get("x-forwarded-for"));
       }
-    } catch {
-      // Recording an insight is optional for completing a search.
+    } catch (error) {
+      unstable_rethrow(error);
+      // Recording an insight is optional for completing a search, but a failure is logged, so
+      // Search insights don't go quiet unnoticed. Without the query: it's what a reader typed.
+      throttledLog("error", "Search miss could not be recorded.", { error });
     }
   }
   redirect(searchPageHref(query, audience));

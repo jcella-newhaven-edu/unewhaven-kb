@@ -6,6 +6,7 @@ import { submitSearch } from "@/app/search/actions";
 import { getAllArticles, type ArticleSummary } from "@/lib/data/articles";
 import { searchArticles, searchGuides } from "@/lib/data/search";
 import { recordSearchMiss } from "@/lib/data/search-insights";
+import { throttledLog } from "@/lib/throttled-log";
 import { axeViolations } from "./axe";
 
 const REDIRECT = vi.hoisted(() => new Error("NEXT_REDIRECT (test)"));
@@ -23,6 +24,7 @@ vi.mock("@/lib/data/search", async (importOriginal) => ({
   searchGuides: vi.fn(),
 }));
 vi.mock("@/lib/data/search-insights", () => ({ recordSearchMiss: vi.fn(), searchMissLabel: (raw: string) => raw.trim() || null }));
+vi.mock("@/lib/throttled-log", () => ({ throttledLog: vi.fn() }));
 
 const updated = new Date("2026-12-01T00:00:00Z");
 const guides: ArticleSummary[] = [
@@ -37,6 +39,7 @@ beforeEach(() => {
   vi.mocked(searchArticles).mockReset().mockResolvedValue([]);
   vi.mocked(searchGuides).mockReset().mockResolvedValue({ results: [], inferredAudience: null, taggedLeftOut: false, otherLeftOut: false });
   vi.mocked(recordSearchMiss).mockReset();
+  vi.mocked(throttledLog).mockReset();
 });
 
 type Child = ReactElement<object, (props: object) => Promise<ReactElement>>;
@@ -125,6 +128,19 @@ describe("submitting a search", () => {
     ]);
     await submit({ q: "grades", audience: "students" });
     expect(recordSearchMiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("still goes to the results when a miss can't be recorded, and logs that without the query", async () => {
+    vi.mocked(recordSearchMiss).mockRejectedValue(new Error("relation \"search_no_result_daily\" does not exist"));
+    expect(await submit({ q: "zebra" })).toBe("/search?q=zebra");
+    expect(throttledLog).toHaveBeenCalledExactlyOnceWith("error", "Search miss could not be recorded.", { error: expect.any(Error) });
+    expect(JSON.stringify(vi.mocked(throttledLog).mock.calls)).not.toContain("zebra");
+
+    // A check that fails is logged the same way.
+    vi.mocked(throttledLog).mockClear();
+    vi.mocked(searchArticles).mockRejectedValue(new Error("connection terminated"));
+    expect(await submit({ q: "zebra" })).toBe("/search?q=zebra");
+    expect(throttledLog).toHaveBeenCalledTimes(1);
   });
 
   it("starts a new search in every topic and never lets a topic decide a miss", async () => {
