@@ -8,7 +8,7 @@ import {
   type ArticleActionState,
   validateArticleReviewToken,
   validateArticleVersion,
-  validReviewDate,
+  validateReviewDueOn,
 } from "@/lib/admin/validation";
 import { versionToken } from "@/lib/admin/version-token";
 import { log } from "@/lib/log";
@@ -34,11 +34,8 @@ export async function markArticleReviewed(
     return { error: "Reload this page before marking the article reviewed." };
   }
 
-  const dates = form.getAll("reviewDueOn");
-  const [dueOn] = dates;
-  if (dates.length !== 1 || typeof dueOn !== "string" || (dueOn !== "" && !validReviewDate(dueOn))) {
-    return { fieldErrors: { reviewDueOn: "Enter a valid review date." } };
-  }
+  const dueOn = validateReviewDueOn(form);
+  if ("fieldErrors" in dueOn) return dueOn;
 
   const { slug, updatedToken } = version.data;
   try {
@@ -62,14 +59,14 @@ export async function markArticleReviewed(
          FROM admin_accounts reviewer
          WHERE a.slug = $1 AND ${versionToken("a.updated")} = $2
            AND a.review_version = $3::bigint AND reviewer.id = $5 AND reviewer.role = $6`,
-        [slug, updatedToken, reviewToken, dueOn || null, session.id, session.role],
+        [slug, updatedToken, reviewToken, dueOn.data, session.id, session.role],
       );
       if (rowCount !== 1) return false;
       await recordAudit(client, auditActor(session), {
         action: "article.reviewed",
         entityId: slug,
         entityLabel: before.title,
-        details: { reviewDueOn: { from: before.reviewDueOn, to: dueOn || null } },
+        details: { reviewDueOn: { from: before.reviewDueOn, to: dueOn.data } },
       });
       return true;
     });

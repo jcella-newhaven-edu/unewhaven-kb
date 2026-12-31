@@ -236,9 +236,14 @@ function nonnegativeBigint(value: string | null) {
     && (value.length < 19 || value <= POSTGRES_BIGINT_MAX) ? value : null;
 }
 
-export function validateArticleRevisionId(form: FormData) {
-  const id = nonnegativeBigint(formString(form, "revisionId"));
+/** A revision ID, which is a positive PostgreSQL bigint, or null if `value` isn't one. */
+export function validRevisionId(value: unknown): string | null {
+  const id = typeof value === "string" ? nonnegativeBigint(value) : null;
   return id === "0" ? null : id;
+}
+
+export function validateArticleRevisionId(form: FormData) {
+  return validRevisionId(formString(form, "revisionId"));
 }
 
 export function validateArticleReviewToken(form: FormData) {
@@ -249,6 +254,14 @@ export function validReviewDate(value: string) {
   if (!REVIEW_DATE.test(value) || value.startsWith("0000-")) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** The form's review due date, or null when it is empty, which clears it. */
+export function validateReviewDueOn(form: FormData): Validation<string | null> {
+  const value = formString(form, "reviewDueOn");
+  return value === null || (value !== "" && !validReviewDate(value))
+    ? { fieldErrors: { reviewDueOn: "Enter a valid review date." } }
+    : { data: value || null };
 }
 
 export function validateArticle(form: FormData, originalSlug?: string): Validation<ArticleInput> {
@@ -263,7 +276,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   const intent = formString(form, "intent");
   const published = form.has("published") ? formString(form, "published") : String(intent === "apply");
   const owner = formString(form, "ownerId");
-  const review = formString(form, "reviewDueOn");
+  const review = form.has("reviewDueOn") ? validateReviewDueOn(form) : undefined;
   const changesReview = originalSlug !== undefined && (form.has("ownerId") || form.has("reviewDueOn"));
   const reviewToken = changesReview ? validateArticleReviewToken(form) : null;
   const rawKeywords = form.has("keywords") ? formString(form, "keywords") : undefined;
@@ -303,9 +316,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   if (form.has("ownerId") && (owner === null || (owner !== "" && !isUuid(owner)))) {
     fieldErrors.ownerId = "Choose a valid editorial account.";
   }
-  if (form.has("reviewDueOn") && (review === null || (review !== "" && !validReviewDate(review)))) {
-    fieldErrors.reviewDueOn = "Enter a valid review date.";
-  }
+  if (review && "fieldErrors" in review) Object.assign(fieldErrors, review.fieldErrors);
   if (changesReview && reviewToken === null) {
     fieldErrors.reviewToken = "Undo your review changes, then save again.";
   }
@@ -333,7 +344,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
       published: published === "true" && intent !== "working-draft" && intent !== "submit-review", content,
       intent: intent === "working-draft" || intent === "apply" || intent === "submit-review" ? intent : undefined,
       ownerId: form.has("ownerId") ? owner || null : undefined,
-      reviewDueOn: form.has("reviewDueOn") ? review || null : undefined,
+      reviewDueOn: review && "data" in review ? review.data : undefined,
       reviewToken,
       keywords: keywords && "keywords" in keywords ? keywords.keywords : undefined,
       relatedSlugs: related && "relatedSlugs" in related ? related.relatedSlugs : undefined,

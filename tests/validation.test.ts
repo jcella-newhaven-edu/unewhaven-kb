@@ -10,11 +10,13 @@ import {
   validateArticleReviewToken,
   validateArticleRevisionId,
   validateArticleVersion,
+  validateReviewDueOn,
   validateReviewNote,
   validateRelatedSlugs,
   validateReviewRequestToken,
   validHref,
   validReviewDate,
+  validRevisionId,
 } from "@/lib/admin/validation";
 
 type Node = { type: string; [key: string]: unknown };
@@ -301,9 +303,25 @@ describe("article versions and tokens", () => {
       expect(revision(value), value).toBeNull();
     }
     expect(validateArticleRevisionId(new FormData())).toBeNull();
+    // The history panel's text lookup gets the ID as an argument, not a form field.
+    expect(validRevisionId("9223372036854775807")).toBe("9223372036854775807");
+    for (const value of ["0", "9223372036854775808", "01", "", 7, null, undefined]) {
+      expect(validRevisionId(value), String(value)).toBeNull();
+    }
 
     expect(validateArticleReviewToken(form({ reviewToken: "0" }))).toBe("0");
     expect(validateArticleReviewToken(form({ reviewToken: "9223372036854775808" }))).toBeNull();
+  });
+});
+
+describe("validateReviewDueOn", () => {
+  it("reads one review date, or an empty one that clears it", () => {
+    expect(validateReviewDueOn(form({ reviewDueOn: "2027-01-31" }))).toEqual({ data: "2027-01-31" });
+    expect(validateReviewDueOn(form({ reviewDueOn: "" }))).toEqual({ data: null });
+    const invalid = { fieldErrors: { reviewDueOn: "Enter a valid review date." } };
+    expect(validateReviewDueOn(form({ reviewDueOn: "2027-02-30" }))).toEqual(invalid);
+    expect(validateReviewDueOn(form({ reviewDueOn: ["2027-01-31", "2027-01-31"] }))).toEqual(invalid);
+    expect(validateReviewDueOn(new FormData())).toEqual(invalid);
   });
 });
 
