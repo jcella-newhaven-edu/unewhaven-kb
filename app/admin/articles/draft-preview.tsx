@@ -8,6 +8,7 @@ import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleHeader, ArticleText, MobileOutline } from "@/components/ArticlePresentation";
 import type { ArticleAudience } from "@/lib/article-audience";
 import { adminStyles } from "../admin-styles";
+import { IconTooltip } from "../icon-tooltip";
 
 type PreviewArticle = { title: string; summary: string; body: JSONContent; audience?: ArticleAudience };
 
@@ -52,7 +53,9 @@ export default function DraftPreview({
           <Modal.Dialog className="max-w-[54rem] border border-kb-line bg-background">
             <Modal.Header className="border-b border-kb-line">
               <Modal.Heading className={adminStyles.dialogHeading}>Draft preview</Modal.Heading>
-              <Modal.CloseTrigger aria-label="Close draft preview" />
+              <IconTooltip label="Close">
+                <Modal.CloseTrigger aria-label="Close draft preview" />
+              </IconTooltip>
             </Modal.Header>
             <Modal.Body className="min-w-0">
               <DraftPreviewContent title={title} summary={summary} body={body} audience={audience} />

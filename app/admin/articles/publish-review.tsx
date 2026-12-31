@@ -7,6 +7,7 @@ import { useId, useState } from "react";
 import { audienceName, type ArticleAudience } from "@/lib/article-audience";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
+import { IconTooltip } from "../icon-tooltip";
 import { DraftPreviewContent } from "./draft-preview";
 import { relatedGuideTitles } from "./related-guides";
 import { ReturnReviewForm } from "./review-request";
@@ -185,7 +186,9 @@ export default function PublishReview({
           <Modal.Dialog className="max-w-[54rem] border border-kb-line bg-background" aria-busy={busy}>
             <Modal.Header className="border-b border-kb-line">
               <Modal.Heading className={adminStyles.dialogHeading}>{showReturn ? "Return with note" : reviewButtonLabel(mode)}</Modal.Heading>
-              <Modal.CloseTrigger aria-label={submits ? "Close review" : "Close publication review"} isDisabled={busy} />
+              <IconTooltip label="Close">
+                <Modal.CloseTrigger aria-label={submits ? "Close review" : "Close publication review"} isDisabled={busy} />
+              </IconTooltip>
             </Modal.Header>
             <Modal.Body className="grid min-w-0 gap-5">
               {showReturn ? (

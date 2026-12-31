@@ -249,7 +249,11 @@ export default function GuidePicker({
               onKeyDown={keepFormFromSubmitting}
               className="max-table:min-h-11 max-table:pe-11 touch:min-h-11 touch:pe-11"
             />
-            <ComboBox.Trigger aria-label="Show guides" className="max-table:w-11 max-table:pe-0 touch:w-11 touch:pe-0" />
+            {/* Named in a tooltip on hover, like the admin's other icon buttons (it's out of the Tab
+                order, as the down arrow opens the list from the box). */}
+            <IconTooltip label="Show guides">
+              <ComboBox.Trigger aria-label="Show guides" className="max-table:w-11 max-table:pe-0 touch:w-11 touch:pe-0" />
+            </IconTooltip>
           </ComboBox.InputGroup>
           <Description>Published guides and drafts. Drafts are listed once they’re published.</Description>
           {/* As wide as the field, like the editor's other lists, so it stays inside the window. */}

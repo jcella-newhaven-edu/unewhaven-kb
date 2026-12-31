@@ -5,6 +5,7 @@ import { articleStatuses, audienceOptions, isDefaultSort, type ArticleList } fro
 import { FiltersSummary, SidebarPicker } from "../browse-sidebar";
 import { clearButtonTouch } from "../browse-styles";
 import FilterDropdown from "./filter-dropdown";
+import { IconTooltip } from "./icon-tooltip";
 import StatusTabs from "./status-tabs";
 import { SortMenu } from "./table-sort";
 import { TableViewMenu } from "./table-view";
@@ -96,7 +97,9 @@ export default function ArticlesToolbar({ list, sessionId, hasEntries }: {
           <SearchField.Group>
             <SearchField.SearchIcon />
             <SearchField.Input placeholder="Search title, topic or keyword" maxLength={120} />
-            <SearchField.ClearButton aria-label="Clear search" className={clearButtonTouch} />
+            <IconTooltip label="Clear search">
+              <SearchField.ClearButton aria-label="Clear search" className={clearButtonTouch} />
+            </IconTooltip>
           </SearchField.Group>
         </SearchField>
         <Button type="submit" variant="secondary" size="sm" className="touch:min-h-11">Search</Button>

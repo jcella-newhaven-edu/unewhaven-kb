@@ -16,6 +16,7 @@ import {
   type BuildInfo,
 } from "@/lib/build-label";
 import { adminStyles } from "./admin-styles";
+import { IconTooltip } from "./icon-tooltip";
 
 // The dialog's links that stand on their own (the commit, the release notes, Earlier versions) are
 // 44px tall on phones and touch screens. HeroUI's Link is already inline-flex and centred.
@@ -79,7 +80,9 @@ export function VersionControl({
           <Modal.Dialog className="border border-kb-line bg-background">
             <Modal.Header className="border-b border-kb-line">
               <Modal.Heading className={adminStyles.dialogHeading}>What&apos;s new in {version}</Modal.Heading>
-              <Modal.CloseTrigger aria-label="Close what's new" />
+              <IconTooltip label="Close">
+                <Modal.CloseTrigger aria-label="Close what's new" />
+              </IconTooltip>
             </Modal.Header>
             <Modal.Body className="grid min-w-0 gap-6">
               {unreleased && (

@@ -3,10 +3,12 @@ import { Button } from "@heroui/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IconTooltip } from "@/app/admin/icon-tooltip";
 import { ArticleRowActions } from "@/app/admin/article-row-actions";
+import DraftPreview from "@/app/admin/articles/draft-preview";
 import RelatedGuidesPicker from "@/app/admin/articles/related-guides";
 import GroupList, { type GroupRow } from "@/app/admin/getting-started/group-list";
 import { AdminEditLink } from "@/app/admin/row-actions";
 import { DeleteTopic } from "@/app/admin/topics/delete";
+import { VersionControl } from "@/app/admin/version-dialog";
 import { expectTooltipThroughScroll, keyboardFocus, wait } from "./tooltip-through-scroll";
 
 vi.mock("@/lib/admin/article-actions", () => ({ trashArticle: vi.fn(), duplicateArticle: vi.fn() }));
@@ -185,5 +187,56 @@ describe("the admin tables' icon controls", () => {
     await expectTooltipThroughScroll(screen.getByRole("button", { name: "Move “Set up Duo” down" }), "Move down");
     await expectTooltipThroughScroll(screen.getByRole("button", { name: "Move “Connect to Wi-Fi” up" }), "Move up");
     await expectTooltipThroughScroll(screen.getByRole("button", { name: "Remove “Set up Duo”" }), "Remove");
+  });
+});
+
+describe("the admin's dialog close buttons and field buttons", () => {
+  // A modal hides the page outside it from screen readers, the tooltip's layer included, so the
+  // tooltip is found by its role without that filter.
+  const shown = () => screen.queryByRole("tooltip", { hidden: true })?.textContent ?? null;
+
+  function hover(control: HTMLElement) {
+    fireEvent.pointerMove(document.body, { pointerType: "mouse" });
+    fireEvent.pointerEnter(control, { pointerType: "mouse" });
+    fireEvent.mouseEnter(control);
+  }
+
+  it("names a dialog's close button in a tooltip on keyboard focus, not as the dialog opens", async () => {
+    render(<VersionControl details={{ version: "0.2.0", number: 64, time: null, commit: null }} release={null} unreleased={null} />);
+    await keyboardFocus(screen.getByRole("button", { name: /^v0\.2\.0/ }));
+    fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+    fireEvent.keyUp(document.activeElement!, { key: "Enter" });
+    const dialog = await screen.findByRole("dialog", { name: "What's new in 0.2.0" });
+    await wait(400);
+    expect(shown()).toBeNull();
+    const close = within(dialog).getByRole("button", { name: "Close what's new" });
+    await keyboardFocus(close);
+    expect(shown()).toBe("Close");
+    expect(close.getAttribute("aria-describedby")).toBe(screen.getByRole("tooltip", { hidden: true }).id);
+  });
+
+  it("names the draft preview's close button in a tooltip on hover", async () => {
+    render(<DraftPreview title="Connect to the VPN" summary="" body={{ type: "doc", content: [] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+    const close = within(await screen.findByRole("dialog")).getByRole("button", { name: "Close draft preview" });
+    hover(close);
+    await wait(400);
+    expect(shown()).toBe("Close");
+  });
+
+  it("names a guide picker's list button in a tooltip on hover, and it still opens the list", async () => {
+    const guide = (slug: string, title: string) => ({ slug, title, published: true, trashed: false });
+    render(<RelatedGuidesPicker options={[guide("duo", "Set up Duo"), guide("wifi", "Connect to Wi-Fi")]} selfSlug="vpn" value={[]} onChange={() => {}} />);
+    // Its accessible name goes on to name the field, as React Aria labels it.
+    const show = screen.getByRole("button", { name: /^Show guides/ });
+    hover(show);
+    await wait(400);
+    expect(shown()).toBe("Show guides");
+    fireEvent.pointerDown(show, { pointerType: "mouse", button: 0 });
+    fireEvent.pointerUp(show, { pointerType: "mouse", button: 0 });
+    fireEvent.click(show);
+    expect(await screen.findByRole("option", { name: "Set up Duo" })).toBeTruthy();
+    await wait(300);
+    expect(shown()).toBeNull();
   });
 });

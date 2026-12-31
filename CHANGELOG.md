@@ -13,7 +13,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Fixed
 
 - **The page shown when the whole site fails uses the site's font.** It's the page that replaces every other when the site's own frame can't load, and it left out the preview font that stands in for Avenir, so its text fell back to the browser's default font, even on a Mac with Avenir. It now has the same fonts as every other page. The font is set up in one place for both, and the font list no longer breaks if a page leaves the preview font out.
-- **The Narrower and Wider buttons in Columns name themselves in a tooltip**, on hover and keyboard focus, like the admin's other icon buttons. They were just a − and a +. As with the others, the tooltip stays showing when Tab scrolls the panel to the button. Screen readers still hear which column, such as "Wider Status column".
+- **The admin's last icon buttons without a tooltip now have one**, like the admin's other icon buttons.
+  - **Narrower** and **Wider** in **Columns**, which were just a − and a +, name themselves on hover and keyboard focus. As with the others, the tooltip stays showing when Tab scrolls the panel to the button. Screen readers still hear which column, such as "Wider Status column".
+  - The × that closes **What's new**, **Draft preview** and the review dialog says **Close**, on hover and keyboard focus. It doesn't show as the dialog opens, since focus starts on the dialog, not the button.
+  - The **Articles** search box's × says **Clear search**, and a guide picker's down arrow says **Show guides**, on hover. Neither is in the Tab order: Escape clears the box, and the down arrow key opens the list.
 
 ## [0.11.2] - 2026-12-30
 
