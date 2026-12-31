@@ -50,7 +50,8 @@ import { purgeExpiredTrash } from "@/lib/admin/trash";
 
 export type { ArticleActionState } from "@/lib/admin/validation";
 
-type Change = { slug: string; notice: string; publicTopics?: string[]; aliases?: string[] } | { failure: ArticleActionState };
+/** A finished change: `public` when readers' pages show it, so the public pages and their cache refresh. */
+type Change = { slug: string; notice: string; public?: boolean; aliases?: string[] } | { failure: ArticleActionState };
 
 const staleArticle = "This article changed or was removed. Reload the page before trying again.";
 const staleReview = {
@@ -408,33 +409,20 @@ async function saveTopicMemberships(client: PoolClient, slug: string, selected: 
   );
 }
 
-async function affectedTopicRoutes(client: PoolClient, slugs: string[]) {
-  const { rows } = await client.query<{ parentSlug: string }>(
-    `SELECT DISTINCT parent_slug AS "parentSlug" FROM topics
-     WHERE slug = ANY($1::text[]) AND parent_slug IS NOT NULL`,
-    [slugs],
-  );
-  return [...slugs, ...rows.map(({ parentSlug }) => parentSlug)];
-}
-
-function refreshArticle(slug: string, affectedTopics: string[], aliases: string[]) {
+// Every cached article and topic query is tagged "articles" or "topics", so these refresh them all.
+function refreshArticle(slug: string, aliases: string[]) {
   updateTag("articles");
   updateTag("topics");
   for (const articleSlug of new Set([slug, ...aliases])) {
-    updateTag(`article:${articleSlug}`);
     const path = guideHref(articleSlug);
     if (path.length <= 1024) revalidatePath(path);
     else revalidatePath("/articles/[slug]", "page");
-  }
-  for (const topic of new Set(affectedTopics)) {
-    const tag = `topic:${topic}`;
-    if (tag.length <= 256) updateTag(tag);
   }
 
   revalidatePath("/");
   // The All guides page (A to Z).
   revalidatePath("/articles");
-  // Every topic's page lists the topics with their guide counts, so all of them change, not only affectedTopics'.
+  // Every topic's page lists the topics with their guide counts, so all of them change, not only the article's.
   revalidatePath("/topics");
   revalidatePath("/topics/[topic]", "page");
   // Getting started pages list guides by title and summary and leave out unpublished ones.
@@ -447,7 +435,7 @@ function refreshArticle(slug: string, affectedTopics: string[], aliases: string[
 
 function finishChange(change: Change) {
   if ("failure" in change) return change.failure;
-  if (change.publicTopics) refreshArticle(change.slug, change.publicTopics, change.aliases ?? []);
+  if (change.public) refreshArticle(change.slug, change.aliases ?? []);
   revalidatePath("/admin");
   revalidatePath("/admin/topics");
   revalidatePath("/admin/users");
@@ -519,8 +507,7 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
         await requestReview(client, session, slug, title, false);
         return { slug, notice: "submitted" };
       }
-      const publicTopics = published ? await affectedTopicRoutes(client, topicSlugs) : undefined;
-      return { slug, notice: published ? "published" : "1", publicTopics };
+      return { slug, notice: published ? "published" : "1", public: published };
     });
   } catch (error) {
     if (isSlugConflict(error)) return slugConflict;
@@ -659,7 +646,7 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
         slug,
         notice: "published",
         aliases: [originalSlug, ...await articleAliases(client, slug)],
-        publicTopics: await affectedTopicRoutes(client, [...prior.topicSlugs, ...topicSlugs]),
+        public: true,
       };
     });
   } catch (error) {
@@ -703,7 +690,7 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
         slug,
         notice: "unpublished",
         aliases: await articleAliases(client, slug),
-        publicTopics: await affectedTopicRoutes(client, prior.topicSlugs),
+        public: true,
       };
     });
   } catch (error) {
@@ -953,7 +940,7 @@ export async function trashArticle(_previous: ArticleActionState, form: FormData
         entityLabel: prior.title,
         details: { wasPublished: prior.published, topics: articleTopicList(prior), workingDraft: draft !== null },
       });
-      return { slug, notice: "trashed", aliases, publicTopics: await affectedTopicRoutes(client, prior.topicSlugs) };
+      return { slug, notice: "trashed", aliases, public: true };
     });
   } catch (error) {
     log("error", "Moving the article to the trash failed.", { error });
@@ -969,7 +956,7 @@ export async function trashArticle(_previous: ArticleActionState, form: FormData
     log("error", "Expired articles in the trash could not be deleted.", { error });
   }
 
-  if (change.publicTopics) refreshArticle(slug, change.publicTopics, change.aliases ?? []);
+  if (change.public) refreshArticle(slug, change.aliases ?? []);
   revalidatePath("/admin");
   revalidatePath("/admin/topics");
   revalidatePath("/admin/users");

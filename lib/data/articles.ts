@@ -51,7 +51,7 @@ export async function getArticle(slug: string) {
     return null;
   }
   cacheLife("days");
-  cacheTag("articles", `article:${slug}`);
+  cacheTag("articles");
   return article;
 }
 
@@ -118,7 +118,7 @@ const relatedGuidesShown = 5;
 export async function getRelatedGuides(slug: string) {
   "use cache";
   cacheLife("days");
-  cacheTag("articles", "topics", `article:${slug}`);
+  cacheTag("articles", "topics");
 
   return queryRows<RelatedGuide>(
     `WITH source AS (

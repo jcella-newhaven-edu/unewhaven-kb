@@ -36,7 +36,7 @@ export async function getTopic(slug: string) {
     return null;
   }
   cacheLife("days");
-  cacheTag("topics", `topic:${slug}`);
+  cacheTag("topics");
   return topic;
 }
 

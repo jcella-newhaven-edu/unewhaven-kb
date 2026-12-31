@@ -151,14 +151,10 @@ function topicChanges(before: TopicValues, after: TopicValues) {
   return { changed, ...details };
 }
 
-function refreshTopics(...slugs: (string | null)[]) {
+// Every cached topic and article query is tagged "topics" or "articles", so these refresh them all.
+function refreshTopics() {
   updateTag("topics");
   updateTag("articles");
-  for (const slug of new Set(slugs)) {
-    if (!slug) continue;
-    const tag = `topic:${slug}`;
-    if (tag.length <= 256) updateTag(tag);
-  }
 
   revalidatePath("/");
   revalidatePath("/topics");
@@ -203,7 +199,7 @@ export async function createTopic(_previous: TopicActionState, form: FormData): 
     return { error: "The topic could not be saved. Try again." };
   }
 
-  refreshTopics(slug, parentSlug);
+  refreshTopics();
   redirect(`/admin/topics/${encodeURIComponent(slug)}?saved=1`);
 }
 
@@ -220,9 +216,8 @@ export async function updateTopic(_previous: TopicActionState, form: FormData): 
   const { slug, updatedToken } = version;
   const { title, icon, description, sortOrder, parentSlug } = parsed.data;
 
-  let priorParent: string | null;
   try {
-    const outcome = await withLockedTopics(async (client) => {
+    const failure = await withLockedTopics(async (client) => {
       const current = await currentTopic(client, slug);
       if (current?.updatedToken !== updatedToken) return staleTopic;
       if (parentSlug && current.hasChildren) {
@@ -241,16 +236,14 @@ export async function updateTopic(_previous: TopicActionState, form: FormData): 
         entityLabel: title,
         details: topicChanges(current, { title, description, sortOrder, parentSlug, icon: icon ?? current.icon }),
       });
-      return { priorParent: current.parentSlug };
     });
-    if (!("priorParent" in outcome)) return outcome;
-    priorParent = outcome.priorParent;
+    if (failure) return failure;
   } catch (error) {
     log("error", "Topic update failed.", { error });
     return { error: "The topic could not be saved. Try again." };
   }
 
-  refreshTopics(slug, parentSlug, priorParent);
+  refreshTopics();
   redirect(`/admin/topics/${encodeURIComponent(slug)}?saved=1`);
 }
 
@@ -264,9 +257,8 @@ export async function deleteTopic(_previous: TopicActionState, form: FormData): 
   if (!version) return staleTopic;
   const { slug, updatedToken } = version;
 
-  let parent: string | null;
   try {
-    const outcome = await withLockedTopics(async (client) => {
+    const failure = await withLockedTopics(async (client) => {
       const current = await currentTopic(client, slug);
       if (current?.updatedToken !== updatedToken) return staleTopic;
       if (current.hasArticles) return { error: "Move this topic’s articles before deleting the topic." };
@@ -288,15 +280,13 @@ export async function deleteTopic(_previous: TopicActionState, form: FormData): 
           icon: current.icon,
         },
       });
-      return { parent: current.parentSlug };
     });
-    if (!("parent" in outcome)) return outcome;
-    parent = outcome.parent;
+    if (failure) return failure;
   } catch (error) {
     log("error", "Topic deletion failed.", { error });
     return { error: "The topic could not be deleted. Try again." };
   }
 
-  refreshTopics(slug, parent);
+  refreshTopics();
   redirect("/admin/topics?deleted=1");
 }

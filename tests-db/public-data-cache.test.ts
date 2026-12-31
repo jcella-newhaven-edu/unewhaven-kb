@@ -22,7 +22,7 @@ describe("getArticle", () => {
     const { slug } = await createArticle({ published: true });
     expect(await getArticle(slug)).toMatchObject({ slug, published: true });
     expect(cacheLife.mock.calls).toEqual([["days"]]);
-    expect(cacheTag).toHaveBeenCalledWith("articles", `article:${slug}`);
+    expect(cacheTag.mock.calls).toEqual([["articles"]]);
   });
 
   it("returns when the article was first published, for its structured data, or null when unknown", async () => {
@@ -60,7 +60,7 @@ describe("getTopic", () => {
     const slug = await createTopic();
     expect(await getTopic(slug)).toMatchObject({ slug });
     expect(cacheLife.mock.calls).toEqual([["days"]]);
-    expect(cacheTag).toHaveBeenCalledWith("topics", `topic:${slug}`);
+    expect(cacheTag.mock.calls).toEqual([["topics"]]);
   });
 
   it("does not cache a missing or invalid slug", async () => {

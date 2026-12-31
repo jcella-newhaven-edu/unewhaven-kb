@@ -291,7 +291,7 @@ describe("the Related guides list", () => {
     );
     expect(await listed(slug)).toEqual([later, live]);
     expect(cacheLife).toHaveBeenCalledWith("days");
-    expect(cacheTag).toHaveBeenCalledWith("articles", "topics", `article:${slug}`);
+    expect(cacheTag).toHaveBeenCalledWith("articles", "topics");
 
     // Publishing a picked draft adds it in its place.
     await queryRows("UPDATE articles SET published = true WHERE slug = $1", [unpublished]);

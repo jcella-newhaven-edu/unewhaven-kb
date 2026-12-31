@@ -12,6 +12,7 @@ import {
   updateArticle,
 } from "@/lib/admin/article-actions";
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { queryRows } from "@/lib/postgres";
 import { createArticle as insertArticle, createEditor, createTopic, paragraph, revisions, uniqueSlug } from "./fixtures";
@@ -415,5 +416,40 @@ describe("the version check every change to an existing article makes", () => {
     expect(await articleState(slug)).toEqual(article);
     expect(await workingDraft(slug)).toEqual(draft);
     expect(await revisions(slug)).toHaveLength(2);
+  });
+});
+
+describe("refreshing the public pages", () => {
+  beforeEach(() => {
+    vi.mocked(updateTag).mockClear();
+    vi.mocked(revalidatePath).mockClear();
+  });
+
+  it("refreshes every cached article and topic query only when readers would see the change", async () => {
+    await signInAs("admin");
+    const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
+
+    // A working draft isn't public.
+    expect(await save(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Draft")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    expect(updateTag).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalledWith(`/articles/${slug}`);
+
+    expect(await save(updateArticle({}, await editForm(slug, topicSlug, {
+      intent: "apply", published: "true", body: JSON.stringify(paragraph("Published")),
+    })))).toEqual({ redirectedTo: `/admin/articles/${slug}?saved=published` });
+    expect(vi.mocked(updateTag).mock.calls).toEqual([["articles"], ["topics"]]);
+    expect(revalidatePath).toHaveBeenCalledWith(`/articles/${slug}`);
+    expect(revalidatePath).toHaveBeenCalledWith("/topics/[topic]", "page");
+
+    vi.mocked(updateTag).mockClear();
+    const form = new FormData();
+    const state = await articleState(slug);
+    form.set("slug", slug);
+    form.set("updatedToken", state.updatedToken);
+    form.set("draftToken", "");
+    await trashArticle({}, form);
+    expect(redirect).toHaveBeenLastCalledWith("/admin?trashed=1");
+    expect(vi.mocked(updateTag).mock.calls).toEqual([["articles"], ["topics"]]);
   });
 });
