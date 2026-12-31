@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { refreshAdminPages, sessionUnavailable } from "@/lib/admin/action-states";
+import { actionSession } from "@/lib/admin/access";
+import { refreshAdminPages } from "@/lib/admin/action-states";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
-import { readAdminSession } from "@/lib/admin/auth";
 import { lockTrashedArticles, purgeLockedArticles } from "@/lib/admin/trash";
 import { validateTrashVersion } from "@/lib/admin/validation";
 import { log } from "@/lib/log";
@@ -16,7 +16,7 @@ export type TrashActionState = {
   signInRequired?: boolean;
 };
 
-const signIn = { error: "Sign in with an editorial account to manage the trash.", signInRequired: true };
+const signIn = "Sign in with an administrator account to manage the trash.";
 const staleTrash = { error: "This article was restored, deleted or changed. Reload the page before trying again." };
 
 type Outcome = { failure: TrashActionState } | { slug: string };
@@ -31,10 +31,9 @@ function refreshAdmin() {
  * editor or administrator can check it before publishing it again. Administrators only.
  */
 export async function restoreArticle(_previous: TrashActionState, form: FormData): Promise<TrashActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (session === null) return signIn;
-  if (session.role !== "admin") return { error: "Only administrators can restore articles from the trash." };
+  const access = await actionSession({ need: "admin", signIn, forbidden: "Only administrators can restore articles from the trash." });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = validateTrashVersion(form);
   if (!version) return staleTrash;
@@ -114,10 +113,9 @@ export async function restoreArticle(_previous: TrashActionState, form: FormData
  * memberships and feedback. Administrators only.
  */
 export async function purgeArticle(_previous: TrashActionState, form: FormData): Promise<TrashActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (session === null) return signIn;
-  if (session.role !== "admin") return { error: "Only administrators can delete articles permanently." };
+  const access = await actionSession({ need: "admin", signIn, forbidden: "Only administrators can delete articles permanently." });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = validateTrashVersion(form);
   if (!version) return staleTrash;

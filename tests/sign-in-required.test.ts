@@ -43,10 +43,20 @@ beforeEach(() => {
 });
 
 describe("an expired or missing session", () => {
-  it.each(Object.entries(formActions))("asks %s's form to sign in again", async (_name, action) => {
+  // Each names the accounts that can use it: the trash is for administrators, topics for editors and administrators.
+  const signInAccount: Partial<Record<keyof typeof formActions, string>> = {
+    restoreArticle: "Sign in with an administrator account to manage the trash.",
+    purgeArticle: "Sign in with an administrator account to manage the trash.",
+    createTopic: "Sign in with an editor or administrator account to change topics.",
+    updateTopic: "Sign in with an editor or administrator account to change topics.",
+    deleteTopic: "Sign in with an editor or administrator account to change topics.",
+  };
+
+  it.each(Object.entries(formActions))("asks %s's form to sign in again", async (name, action) => {
     vi.mocked(readAdminSession).mockResolvedValue(null);
     const result = await action({}, new FormData());
-    expect(result).toEqual({ error: expect.stringMatching(/^Sign in with an editorial account/), signInRequired: true });
+    const message = signInAccount[name as keyof typeof formActions] ?? expect.stringMatching(/^Sign in with an editorial account/);
+    expect(result).toEqual({ error: message, signInRequired: true });
     expect(queryRows).not.toHaveBeenCalled();
     expect(withTransaction).not.toHaveBeenCalled();
   });

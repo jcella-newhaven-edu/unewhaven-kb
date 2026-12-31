@@ -5,7 +5,8 @@ import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { JSONContent } from "@tiptap/core";
 import { DatabaseError, type PoolClient } from "pg";
-import { refreshAdminPages, sessionUnavailable } from "@/lib/admin/action-states";
+import { actionSession } from "@/lib/admin/access";
+import { refreshAdminPages } from "@/lib/admin/action-states";
 import {
   articleAliases,
   closeRevisionMerge,
@@ -30,7 +31,7 @@ import {
   topicsDiffer,
   type AuditActor,
 } from "@/lib/admin/audit";
-import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import type { AdminSession } from "@/lib/admin/auth";
 import { duplicateSlugCandidates, duplicateSource, duplicateTitle } from "@/lib/admin/article-duplicate";
 import { canPublish } from "@/lib/admin/roles";
 import { defaultArticleAudience } from "@/lib/article-audience";
@@ -62,7 +63,7 @@ const staleReview = {
 const slugConflict = { fieldErrors: { slug: "An article or its URL redirect already uses this slug." } };
 const slugTrashConflict = { fieldErrors: { slug: slugInTrash } };
 const inTrash = { error: articleInTrash };
-const signIn = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
+const signIn = "Sign in with an editorial account to change articles.";
 const saveFailed = { error: "The article could not be saved. Try again." };
 const missingImage = { fieldErrors: { body: missingImageError } };
 const relatedGuideGone = "A related guide was deleted or renamed after this page was opened. Remove it and save, then reload the page to see the current guides.";
@@ -443,9 +444,9 @@ function finishChange(change: Change) {
 }
 
 export async function createArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
+  const access = await actionSession({ need: "any", signIn });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const parsed = validateArticle(form);
   if ("fieldErrors" in parsed) return parsed;
@@ -516,9 +517,9 @@ export async function createArticle(_previous: ArticleActionState, form: FormDat
 }
 
 export async function updateArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
+  const access = await actionSession({ need: "any", signIn });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = editVersion(form);
   if ("error" in version) return version;
@@ -656,10 +657,9 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
 }
 
 export async function unpublishArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
-  if (!canPublish(session.role)) return { error: "Only editors and administrators can unpublish articles." };
+  const access = await actionSession({ need: "publisher", signIn, forbidden: "Only editors and administrators can unpublish articles." });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = editVersion(form);
   if ("error" in version) return version;
@@ -699,9 +699,9 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
 }
 
 export async function discardWorkingDraft(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
+  const access = await actionSession({ need: "any", signIn });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = editVersion(form);
   if ("error" in version) return version;
@@ -741,9 +741,9 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
 }
 
 export async function restoreArticleRevision(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
+  const access = await actionSession({ need: "any", signIn });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
   const version = editVersion(form);
   if ("error" in version) return version;
   const revisionId = validateArticleRevisionId(form);
@@ -815,9 +815,9 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
  * since the copy is never published.
  */
 export async function duplicateArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
+  const access = await actionSession({ need: "any", signIn });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = editVersion(form, "slug");
   if ("error" in version) return version;
@@ -908,10 +908,9 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
  * restore it for TRASH_RETENTION_DAYS days. Administrators only.
  */
 export async function trashArticle(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (session === null) return signIn;
-  if (session.role !== "admin") return { error: "Only administrators can move articles to the trash." };
+  const access = await actionSession({ need: "admin", signIn, forbidden: "Only administrators can move articles to the trash." });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = editVersion(form, "slug");
   if ("error" in version) return version;

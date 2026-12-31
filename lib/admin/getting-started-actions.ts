@@ -3,10 +3,8 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
-import { sessionUnavailable } from "@/lib/admin/action-states";
+import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
-import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
-import { canPublish } from "@/lib/admin/roles";
 import { GETTING_STARTED_TAG } from "@/lib/data/getting-started";
 import {
   GETTING_STARTED_GROUPS_MAX,
@@ -33,22 +31,13 @@ export type MoveGettingStartedResult = {
   count?: number;
 };
 
-const signIn = { error: "Sign in with an editor or administrator account to change getting started groups.", signInRequired: true };
-const publishersOnly = { error: "Only editors and administrators can change getting started groups." };
+const signIn = "Sign in with an editor or administrator account to change getting started groups.";
+const publisherAccess = { need: "publisher", signIn, forbidden: "Only editors and administrators can change getting started groups." } as const;
+const adminAccess = { need: "admin", signIn, forbidden: "Only administrators can delete getting started groups." } as const;
 const staleGroup = { error: "This group changed or was removed. Reload the page before trying again." };
 const missingGuide = {
   fieldErrors: { guideSlugs: "A chosen guide was deleted, or renamed before it was published. Remove it, or reload the page." },
 };
-
-/** The session of an editor or administrator (only an administrator when `adminOnly`), or the state to return instead. */
-async function publisher(adminOnly = false): Promise<{ session: AdminSession } | { failure: GettingStartedActionState }> {
-  const session = await readAdminSession();
-  if (session === undefined) return { failure: sessionUnavailable };
-  if (session === null) return { failure: signIn };
-  if (adminOnly && session.role !== "admin") return { failure: { error: "Only administrators can delete getting started groups." } };
-  if (!canPublish(session.role)) return { failure: publishersOnly };
-  return { session };
-}
 
 function formValue(form: FormData, name: string) {
   const value = form.get(name);
@@ -105,7 +94,7 @@ export async function createGettingStartedGroup(
   _previous: GettingStartedActionState,
   form: FormData,
 ): Promise<GettingStartedActionState> {
-  const access = await publisher();
+  const access = await actionSession(publisherAccess);
   if ("failure" in access) return access.failure;
   const parsed = parseGettingStartedForm(form, true);
   if ("fieldErrors" in parsed) return parsed;
@@ -180,7 +169,7 @@ export async function updateGettingStartedGroup(
   _previous: GettingStartedActionState,
   form: FormData,
 ): Promise<GettingStartedActionState> {
-  const access = await publisher();
+  const access = await actionSession(publisherAccess);
   if ("failure" in access) return access.failure;
   const id = formValue(form, "id");
   const updatedToken = formValue(form, "updatedToken");
@@ -235,7 +224,7 @@ export async function deleteGettingStartedGroup(
   _previous: GettingStartedActionState,
   form: FormData,
 ): Promise<GettingStartedActionState> {
-  const access = await publisher(true);
+  const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
   const id = formValue(form, "id");
   if (!isGettingStartedGroupId(id)) return staleGroup;
@@ -287,7 +276,7 @@ export async function deleteGettingStartedGroup(
  * changes nothing.
  */
 export async function moveGettingStartedGroup(id: unknown, direction: unknown): Promise<MoveGettingStartedResult> {
-  const access = await publisher();
+  const access = await actionSession(publisherAccess);
   if ("failure" in access) return access.failure;
   if (!isGettingStartedGroupId(id) || (direction !== "up" && direction !== "down")) return staleGroup;
 

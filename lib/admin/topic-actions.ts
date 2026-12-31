@@ -3,10 +3,8 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
-import { sessionUnavailable } from "@/lib/admin/action-states";
+import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
-import { readAdminSession } from "@/lib/admin/auth";
-import { canPublish } from "@/lib/admin/roles";
 import { isArticleSlug } from "@/lib/admin/validation";
 import {
   isTopicDescription,
@@ -51,10 +49,10 @@ type TopicVersion = {
   trashedCount: number;
 };
 
-const signIn = { error: "Sign in with an editorial account to change topics.", signInRequired: true };
+const signIn = "Sign in with an editor or administrator account to change topics.";
 const staleTopic = { error: "This topic changed or was removed. Reload the page before trying again." };
 const missingParent = { fieldErrors: { parentSlug: "Choose an existing top-level topic." } };
-const topicsForbidden = { error: "Only editors and administrators can change topics." };
+const topicsForbidden = "Only editors and administrators can change topics.";
 
 function field(form: FormData, name: string, optional = false) {
   const values = form.getAll(name);
@@ -172,10 +170,9 @@ function refreshTopics() {
 }
 
 export async function createTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
-  if (!canPublish(session.role)) return topicsForbidden;
+  const access = await actionSession({ need: "publisher", signIn, forbidden: topicsForbidden });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const parsed = topicFields(form, true);
   if ("fieldErrors" in parsed) return parsed;
@@ -208,10 +205,9 @@ export async function createTopic(_previous: TopicActionState, form: FormData): 
 }
 
 export async function updateTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
-  if (!canPublish(session.role)) return topicsForbidden;
+  const access = await actionSession({ need: "publisher", signIn, forbidden: topicsForbidden });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = topicVersion(form);
   if (!version) return staleTopic;
@@ -252,10 +248,9 @@ export async function updateTopic(_previous: TopicActionState, form: FormData): 
 }
 
 export async function deleteTopic(_previous: TopicActionState, form: FormData): Promise<TopicActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (session === null) return signIn;
-  if (session.role !== "admin") return { error: "Only administrators can delete topics." };
+  const access = await actionSession({ need: "admin", signIn, forbidden: "Only administrators can delete topics." });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = topicVersion(form);
   if (!version) return staleTopic;

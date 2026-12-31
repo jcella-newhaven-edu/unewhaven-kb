@@ -2,9 +2,8 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { sessionUnavailable } from "@/lib/admin/action-states";
+import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
-import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { isAlertId, SITE_ALERTS_TAG } from "@/lib/data/site-alerts";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
@@ -18,18 +17,12 @@ export type AlertActionState = {
   signInRequired?: boolean;
 };
 
-const signIn = { error: "Sign in with an administrator account to manage service alerts.", signInRequired: true };
-const adminOnly = { error: "Only administrators can manage service alerts." };
+const adminAccess = {
+  need: "admin",
+  signIn: "Sign in with an administrator account to manage service alerts.",
+  forbidden: "Only administrators can manage service alerts.",
+} as const;
 const staleAlert = { error: "This alert changed or was removed. Reload the page before trying again." };
-
-/** The administrator's session, or the state to return instead. */
-async function administrator(): Promise<{ session: AdminSession } | { failure: AlertActionState }> {
-  const session = await readAdminSession();
-  if (session === undefined) return { failure: sessionUnavailable };
-  if (session === null) return { failure: signIn };
-  if (session.role !== "admin") return { failure: adminOnly };
-  return { session };
-}
 
 function formValue(form: FormData, name: string) {
   const value = form.get(name);
@@ -65,7 +58,7 @@ function refreshBanner() {
 }
 
 export async function createSiteAlert(_previous: AlertActionState, form: FormData): Promise<AlertActionState> {
-  const access = await administrator();
+  const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
   const parsed = parseSiteAlertForm(form, new Date());
   if ("fieldErrors" in parsed) return parsed;
@@ -95,7 +88,7 @@ export async function createSiteAlert(_previous: AlertActionState, form: FormDat
 }
 
 export async function updateSiteAlert(_previous: AlertActionState, form: FormData): Promise<AlertActionState> {
-  const access = await administrator();
+  const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
   const id = formValue(form, "id");
   const updatedToken = formValue(form, "updatedToken");
@@ -144,7 +137,7 @@ export async function updateSiteAlert(_previous: AlertActionState, form: FormDat
 
 /** Takes an active alert down now by moving its end time to now. */
 export async function endSiteAlert(_previous: AlertActionState, form: FormData): Promise<AlertActionState> {
-  const access = await administrator();
+  const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
   const id = formValue(form, "id");
   if (!isAlertId(id)) return staleAlert;
@@ -184,7 +177,7 @@ export async function endSiteAlert(_previous: AlertActionState, form: FormData):
 }
 
 export async function deleteSiteAlert(_previous: AlertActionState, form: FormData): Promise<AlertActionState> {
-  const access = await administrator();
+  const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
   const id = formValue(form, "id");
   if (!isAlertId(id)) return staleAlert;

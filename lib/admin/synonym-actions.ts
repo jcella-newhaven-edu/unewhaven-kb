@@ -2,9 +2,8 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { sessionUnavailable } from "@/lib/admin/action-states";
+import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
-import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { isSynonymGroupId, SEARCH_SYNONYMS_TAG } from "@/lib/data/search-synonyms";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
@@ -17,18 +16,12 @@ export type SynonymActionState = {
   signInRequired?: boolean;
 };
 
-const signIn = { error: "Sign in with an administrator account to manage search synonyms.", signInRequired: true };
-const adminOnly = { error: "Only administrators can manage search synonyms." };
+const adminAccess = {
+  need: "admin",
+  signIn: "Sign in with an administrator account to manage search synonyms.",
+  forbidden: "Only administrators can manage search synonyms.",
+} as const;
 const staleGroup = { error: "This synonym group changed or was removed. Reload the page before trying again." };
-
-/** The administrator's session, or the state to return instead. */
-async function administrator(): Promise<{ session: AdminSession } | { failure: SynonymActionState }> {
-  const session = await readAdminSession();
-  if (session === undefined) return { failure: sessionUnavailable };
-  if (session === null) return { failure: signIn };
-  if (session.role !== "admin") return { failure: adminOnly };
-  return { session };
-}
 
 function formValue(form: FormData, name: string) {
   const value = form.get(name);
@@ -52,7 +45,7 @@ function refreshSearch() {
 }
 
 export async function createSynonymGroup(_previous: SynonymActionState, form: FormData): Promise<SynonymActionState> {
-  const access = await administrator();
+  const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
   const parsed = parseTerms(form);
   if ("failure" in parsed) return parsed.failure;
@@ -90,7 +83,7 @@ export async function createSynonymGroup(_previous: SynonymActionState, form: Fo
 }
 
 export async function updateSynonymGroup(_previous: SynonymActionState, form: FormData): Promise<SynonymActionState> {
-  const access = await administrator();
+  const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
   const id = formValue(form, "id");
   const updatedToken = formValue(form, "updatedToken");
@@ -133,7 +126,7 @@ export async function updateSynonymGroup(_previous: SynonymActionState, form: Fo
 }
 
 export async function deleteSynonymGroup(_previous: SynonymActionState, form: FormData): Promise<SynonymActionState> {
-  const access = await administrator();
+  const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
   const id = formValue(form, "id");
   if (!isSynonymGroupId(id)) return staleGroup;

@@ -3,11 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
-import { sessionUnavailable } from "@/lib/admin/action-states";
+import { actionSession } from "@/lib/admin/access";
 import { closeRevisionMerge } from "@/lib/admin/article-editorial";
 import { auditActor, auditPersonName, recordAudit } from "@/lib/admin/audit";
-import { readAdminSession } from "@/lib/admin/auth";
-import { canPublish } from "@/lib/admin/roles";
 import {
   type ArticleActionState,
   isArticleSlug,
@@ -23,7 +21,7 @@ import { articleInTrash } from "@/lib/trash";
 // and editors and administrators approve them by publishing. These are the other two steps:
 // withdrawing a submission, and returning it with a note.
 
-const signIn = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
+const signIn = "Sign in with an editorial account to change articles.";
 const staleRequest = { error: "This submission changed or was withdrawn. Reload the page before trying again." };
 
 type RequestRow = {
@@ -79,9 +77,9 @@ function finish(slug: string, notice: string): never {
  * the student worker who submitted it can; editors and administrators return it instead.
  */
 export async function withdrawReviewRequest(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
+  const access = await actionSession({ need: "any", signIn });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
   const fields = requestForm(form);
   if (!fields) return staleRequest;
 
@@ -116,10 +114,9 @@ export async function withdrawReviewRequest(_previous: ArticleActionState, form:
  * or the working draft is discarded. The audit log records the note's length, not its text.
  */
 export async function returnReviewRequest(_previous: ArticleActionState, form: FormData): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
-  if (!canPublish(session.role)) return { error: "Only editors and administrators can return submissions." };
+  const access = await actionSession({ need: "publisher", signIn, forbidden: "Only editors and administrators can return submissions." });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
   const fields = requestForm(form);
   if (!fields) return staleRequest;
   const note = validateReviewNote(form);

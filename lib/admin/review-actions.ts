@@ -1,11 +1,9 @@
 "use server";
 
 import { redirect, RedirectType } from "next/navigation";
-import { sessionUnavailable } from "@/lib/admin/action-states";
+import { actionSession } from "@/lib/admin/access";
 import { articleFilterParams } from "@/lib/admin/article-list";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
-import { readAdminSession } from "@/lib/admin/auth";
-import { canPublish } from "@/lib/admin/roles";
 import {
   type ArticleActionState,
   validateArticleReviewToken,
@@ -17,16 +15,15 @@ import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { articleInTrash } from "@/lib/trash";
 
-const signIn = { error: "Sign in with an editorial account to review articles.", signInRequired: true };
+const signIn = "Sign in with an editorial account to review articles.";
 
 export async function markArticleReviewed(
   _previous: ArticleActionState,
   form: FormData,
 ): Promise<ArticleActionState> {
-  const session = await readAdminSession();
-  if (session === undefined) return sessionUnavailable;
-  if (!session) return signIn;
-  if (!canPublish(session.role)) return { error: "Only editors and administrators can mark articles reviewed." };
+  const access = await actionSession({ need: "publisher", signIn, forbidden: "Only editors and administrators can mark articles reviewed." });
+  if ("failure" in access) return access.failure;
+  const { session } = access;
 
   const version = validateArticleVersion(form);
   const reviewToken = validateArticleReviewToken(form);
