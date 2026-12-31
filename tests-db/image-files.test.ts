@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { JSONContent } from "@tiptap/core";
 import { Client, Pool } from "pg";
 import sharp from "sharp";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as upload } from "@/app/api/admin/article-images/route";
 import { GET as serve } from "@/app/api/article-images/[id]/route";
 import { getAdminSession, type AdminSession } from "@/lib/admin/auth";
@@ -145,6 +145,12 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+// This file's image directory goes when the file ends, so rows for its files would point at
+// nothing. Without them, other files' all-content exports find the images missing and fill them in.
+afterAll(async () => {
+  await queryRows("TRUNCATE article_images");
 });
 
 describe("uploading an image", () => {
