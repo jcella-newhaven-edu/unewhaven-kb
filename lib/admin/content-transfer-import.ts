@@ -691,12 +691,13 @@ async function saveRelatedGuides(client: PoolClient, articles: Article[]) {
   );
 }
 
+/** Each article's slug and every topic it is in, its main topic first. */
+function topicMemberships(articles: Article[]) {
+  return articles.map(({ slug, topicSlug, additionalTopicSlugs }) => ({ slug, topicSlugs: [topicSlug, ...additionalTopicSlugs] }));
+}
+
 /** Records each imported article as a revision, keeping any separate working draft. */
 async function recordImportedRevisions(client: PoolClient, articles: Article[], actorId: string) {
-  const memberships = articles.map(({ slug, topicSlug, additionalTopicSlugs }) => ({
-    slug,
-    topicSlugs: [topicSlug, ...additionalTopicSlugs],
-  }));
   await client.query(
     `INSERT INTO article_revisions (
        article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, audience, published, kind, editor_id
@@ -706,7 +707,7 @@ async function recordImportedRevisions(client: PoolClient, articles: Article[], 
             a.audience, a.published, CASE WHEN a.published THEN 'published' ELSE 'draft' END, $2::uuid
      FROM articles a
      JOIN jsonb_to_recordset($1::jsonb) AS incoming(slug text, "topicSlugs" text[]) ON incoming.slug = a.slug`,
-    [JSON.stringify(memberships), actorId],
+    [JSON.stringify(topicMemberships(articles)), actorId],
   );
 }
 
@@ -802,21 +803,13 @@ async function saveArticles(client: PoolClient, articles: Article[], actorId: st
 
   await endReplacedReviewRequests(client, articles.map(({ slug }) => slug), actorId);
 
-  const memberships = articles.map(({ slug, topicSlug, additionalTopicSlugs }) => ({
-    slug,
-    topicSlugs: [topicSlug, ...additionalTopicSlugs],
-  }));
-  const membershipJson = JSON.stringify(memberships);
-  await client.query(
-    "DELETE FROM article_topics WHERE article_slug = ANY($1::text[])",
-    [memberships.map(({ slug }) => slug)],
-  );
+  await client.query("DELETE FROM article_topics WHERE article_slug = ANY($1::text[])", [articles.map(({ slug }) => slug)]);
   await client.query(
     `INSERT INTO article_topics (article_slug, topic_slug)
      SELECT incoming.slug, chosen.topic_slug
      FROM jsonb_to_recordset($1::jsonb) AS incoming(slug text, "topicSlugs" text[])
      CROSS JOIN LATERAL unnest(incoming."topicSlugs") AS chosen(topic_slug)`,
-    [membershipJson],
+    [JSON.stringify(topicMemberships(articles))],
   );
 }
 
