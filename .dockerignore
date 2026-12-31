@@ -20,4 +20,5 @@ tests
 tests-db
 vitest.config.mts
 vitest.db.config.mts
+vitest.shared.mts
 *.tsbuildinfo
