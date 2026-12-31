@@ -390,6 +390,8 @@ export default function FormattingToolbar({
                   aria-label="Text style"
                   selectionMode="single"
                   selectedKeys={[textStyle.id]}
+                  // Table cells hold paragraphs only.
+                  disabledKeys={active.insideTable ? ["heading-2", "heading-3"] : []}
                   onAction={changeTextStyle}
                 >
                   {textStyles.map(({ id, label }) => (

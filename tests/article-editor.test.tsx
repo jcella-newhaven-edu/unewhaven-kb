@@ -1039,6 +1039,15 @@ describe("AdminArticleForm", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(3);
     // Blocks can't go in a cell, so the whole menu is turned off.
     expect(insert.hasAttribute("disabled") || insert.getAttribute("aria-disabled") === "true").toBe(true);
+    // Nor can headings, so the text style menu offers only Paragraph.
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "Insert" })).toBeNull(), { timeout: 3000 });
+    await user.click(screen.getByRole("button", { name: "Text style: Paragraph" }));
+    // React Aria names the menu by its button.
+    const styles = await screen.findByRole("menu", { name: "Text style: Paragraph" });
+    expect(within(styles).getAllByRole("menuitemradio").map((item) => [item.textContent, item.getAttribute("aria-disabled")]))
+      .toEqual([["Paragraph", null], ["Heading 2", "true"], ["Heading 3", "true"]]);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu", { name: "Text style: Paragraph" })).toBeNull(), { timeout: 3000 });
 
     // Wait for the previous menu to finish closing before reopening it; under
     // full-suite load the exit transition can outlast the default 1 s timeout.

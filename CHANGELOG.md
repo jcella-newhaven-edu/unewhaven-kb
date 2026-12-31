@@ -27,6 +27,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **Reader feedback counts answers by the Connecticut day, as article views do.** Answers were counted by the UTC day, so from 7 PM (8 PM in summer) they went under the next day's date, and **Reader feedback**'s answers and views didn't quite cover the same 30 days. A browser's "already answered today" now also ends at midnight in Connecticut. Answers sent on the evening before the update stay under the next day's date.
 - **The page shown when the whole site fails follows the system's dark mode when the browser blocks site data.** After an error in the browser, it reapplied the saved theme, but when it couldn't read what was saved it gave up instead of following the system setting, as every other page does. Both now run the same code.
 - **A pasted table stays whole when its cells hold headings, quotes, code or horizontal rules.** The editor split it into two tables around that block, and the second had no header row, so the article couldn't be saved until the table was rebuilt by hand. Those cells now hold paragraphs, as cells with lists already did: headings, quotes and code become text (code keeps its line breaks), and horizontal rules are left out.
+- **In a table, the editor's Text style menu offers only Paragraph.** Choosing **Heading 2** or **Heading 3** in a cell did nothing, since cells hold paragraphs only, but the menu didn't say so. Both are now disabled there, as the lists, quote and code block already were.
 
 ### Changed
 
