@@ -19,7 +19,7 @@ import type { ArticleImageType } from "@/lib/article-media-server";
 /** Images wider than this are scaled down to it (PNG and GIF only when that makes them smaller). */
 export const maxImageWidth = 1600;
 /** Images (or animation frames) taller than this are scaled down to it, such as long scrolling screenshots. */
-export const maxImageHeight = 6400;
+const maxImageHeight = 6400;
 /**
  * Larger images are refused before they are decoded. 50 megapixels covers phone and camera photos
  * (a 48-megapixel phone photo is 8064 × 6048) while bounding memory: a decoded 50-megapixel image
