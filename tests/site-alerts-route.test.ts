@@ -23,7 +23,7 @@ function row(fields: Partial<SiteAlert> & Pick<SiteAlert, "id">) {
     startsAt: new Date(Date.now() - minute),
     endsAt: new Date(Date.now() + minute),
     createdBy: "admin-account-id",
-    createdByName: "Pat Admin",
+    updatedByName: "Pat Admin",
     ...fields,
   } as SiteAlert;
 }

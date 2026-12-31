@@ -138,7 +138,7 @@ describe("alert actions", () => {
       message: "Email is down.",
       linkUrl: "https://status.example.edu/",
       linkText: "Status page",
-      createdByName: "Alert Admin",
+      updatedByName: "Alert Admin",
     });
 
     const inTwoHours = dateToWallTime(new Date(Date.now() + 7_200_000));

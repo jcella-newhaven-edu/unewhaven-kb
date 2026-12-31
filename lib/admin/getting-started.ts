@@ -13,17 +13,15 @@ export type ManagedGettingStartedGroup = {
   intro: string;
   externalUrl: string | null;
   published: boolean;
-  position: number;
   updatedToken: string;
-  updatedAt: Date;
   /** A page's chosen guides, in order, whatever their state. */
   guideSlugs: string[];
   /** How many of them readers see: published ones. */
   publishedGuideCount: number;
 };
 
-const fields = `g.id::text, g.slug, g.title, g.intro, g.external_url AS "externalUrl", g.published, g.position,
-  g.xmin::text AS "updatedToken", g.updated_at AS "updatedAt",
+const fields = `g.id::text, g.slug, g.title, g.intro, g.external_url AS "externalUrl", g.published,
+  g.xmin::text AS "updatedToken",
   ARRAY(SELECT i.article_slug FROM getting_started_items i WHERE i.group_id = g.id ORDER BY i.position) AS "guideSlugs",
   (SELECT count(*)::integer FROM getting_started_items i JOIN articles a ON a.slug = i.article_slug AND a.published
    WHERE i.group_id = g.id) AS "publishedGuideCount"`;

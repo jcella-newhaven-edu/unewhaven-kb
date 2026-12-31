@@ -13,7 +13,7 @@ const fields = `id::text, severity, message, link_url AS "linkUrl", link_text AS
   starts_at AS "startsAt", ends_at AS "endsAt"`;
 
 /** What getUpcomingSiteAlerts() returns: the alerts, or that they couldn't be read. */
-export type UpcomingSiteAlerts = { ok: true; alerts: SiteAlert[] } | { ok: false };
+type UpcomingSiteAlerts = { ok: true; alerts: SiteAlert[] } | { ok: false };
 
 /** How long a failed read is cached, in seconds, so an outage doesn't send every page to the database. */
 export const SITE_ALERTS_FAILURE_SECONDS = 5;
@@ -69,18 +69,13 @@ export function resetLastSiteAlerts() {
 
 export type ManagedSiteAlert = SiteAlert & {
   updatedToken: string;
-  createdByName: string | null;
   updatedByName: string | null;
-  updatedAt: Date;
 };
 
 const managedFields = `s.id::text, s.severity, s.message, s.link_url AS "linkUrl", s.link_text AS "linkText",
-  s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.xmin::text AS "updatedToken", s.updated_at AS "updatedAt",
-  creator.display_name AS "createdByName", updater.display_name AS "updatedByName"`;
+  s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.xmin::text AS "updatedToken", updater.display_name AS "updatedByName"`;
 
-const managedFrom = `site_alerts s
-  LEFT JOIN admin_accounts creator ON creator.id = s.created_by
-  LEFT JOIN admin_accounts updater ON updater.id = s.updated_by`;
+const managedFrom = `site_alerts s LEFT JOIN admin_accounts updater ON updater.id = s.updated_by`;
 
 // Only administrators manage alerts; editors and student workers can't post a site-wide banner.
 async function requireAdministrator() {

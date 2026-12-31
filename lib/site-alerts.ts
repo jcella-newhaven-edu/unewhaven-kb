@@ -118,7 +118,7 @@ export function alertsByStatus<Alert extends Pick<SiteAlert, "id" | "startsAt" |
 
 // Form validation ------------------------------------------------------------------------------------
 
-export type SiteAlertFields = Omit<SiteAlert, "id">;
+type SiteAlertFields = Omit<SiteAlert, "id">;
 export type SiteAlertFieldErrors = Partial<Record<"severity" | "message" | "linkUrl" | "linkText" | "startsAt" | "endsAt", string>>;
 
 function formText(form: FormData, name: string) {
