@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Chip, Disclosure } from "@heroui/react";
 import { AdjustmentsHorizontalIcon } from "@heroicons/react/20/solid";
+import { guideCount } from "@/lib/browse-links";
+import { browseStyles } from "./browse-styles";
 
 /**
  * The Topics page's and Search's layout: a side column beside the page's list from the tablet width
@@ -97,5 +99,18 @@ export function FiltersSummary({ activeCount, summary }: { activeCount: number; 
         <span className="text-sm leading-snug text-kb-muted wrap-anywhere">{summary}</span>
       </span>
     </>
+  );
+}
+
+/**
+ * A guide count shown as a bare number, by default at the end of a side column choice; screen
+ * readers hear "17 guides" instead, after `prefix`.
+ */
+export function GuideCount({ n, className = browseStyles.sidebarCount, prefix = "" }: { n: number; className?: string; prefix?: string }) {
+  return (
+    <span className={className}>
+      <span aria-hidden="true">{n}</span>
+      <span className="sr-only">{prefix}{guideCount(n)}</span>
+    </span>
   );
 }

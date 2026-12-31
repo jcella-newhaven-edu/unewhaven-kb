@@ -2,7 +2,6 @@
 // chosen by /topics/<slug>. Pure functions with no server imports, so they can be tested directly.
 import { guideHref, type GuideLink } from "@/lib/browse-links";
 
-export { guideCount } from "@/lib/browse-links";
 export type { GuideLink };
 
 export type SubtopicGroup = { slug: string; title: string; icon: string; description: string; guides: GuideLink[] };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { groupGuides, guideCount, selectionTrail, selectTopic, visibleTopics } from "@/app/topics/guide-groups";
-import { guideHref, topicHref } from "@/lib/browse-links";
+import { groupGuides, selectionTrail, selectTopic, visibleTopics } from "@/app/topics/guide-groups";
+import { guideCount, guideHref, topicHref } from "@/lib/browse-links";
 
 const sub = (slug: string) => ({ slug, title: slug.toUpperCase(), icon: "key", description: slug === "mfa" ? "Approve sign-ins." : "" });
 const tree = [

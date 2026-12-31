@@ -7,7 +7,7 @@ import { AcademicCapIcon, BriefcaseIcon, Squares2X2Icon, UserGroupIcon } from "@
 import TopicIcon from "@/components/TopicIcon";
 import type { AudienceFilter } from "@/lib/article-audience";
 import { guideCount } from "@/lib/browse-links";
-import { FiltersSummary, SidebarPicker } from "../browse-sidebar";
+import { FiltersSummary, GuideCount, SidebarPicker } from "../browse-sidebar";
 import { browseStyles, sidebarLink } from "../browse-styles";
 import { markSearchSubmitted, SearchResultsLink } from "./search-focus";
 
@@ -33,16 +33,6 @@ const row = sidebarLink();
 const groupHeading = "mb-1 ps-2.5 text-xs leading-snug font-bold tracking-wide text-kb-muted uppercase";
 
 const audienceIcons = { all: UserGroupIcon, students: AcademicCapIcon, "faculty-staff": BriefcaseIcon } as const;
-
-/** A bare number on screen; screen readers hear ", 17 guides" after the choice's name. */
-function Count({ n }: { n: number }) {
-  return (
-    <span className={browseStyles.sidebarCount}>
-      <span aria-hidden="true">{n}</span>
-      <span className="sr-only">, {guideCount(n)}</span>
-    </span>
-  );
-}
 
 const noSubscribe = () => () => {};
 
@@ -74,7 +64,7 @@ function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; 
       <>
         <Icon aria-hidden="true" className="size-4 flex-none text-link" />
         <span className="min-w-0 wrap-anywhere">{label}</span>
-        <Count n={count} />
+        <GuideCount n={count} prefix=", " />
       </>
     );
   };
@@ -156,7 +146,7 @@ function TopicChoices({ idPrefix, topics, selected }: { idPrefix: string; topics
                 ? <Squares2X2Icon aria-hidden="true" className="size-4 flex-none text-link" />
                 : <TopicIcon icon={icon} drawing="micro" className="size-4 flex-none text-link" />}
               <span className="min-w-0 wrap-anywhere">{title}</span>
-              <Count n={count} />
+              <GuideCount n={count} prefix=", " />
             </SearchResultsLink>
           </li>
         ))}

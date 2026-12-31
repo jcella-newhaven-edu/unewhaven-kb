@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
 import { SITE_NAME } from "@/lib/site-links";
+import { errorDigest } from "./error-digest";
 import { errorPageStyles } from "./error-styles";
 
 // Shown when a public page fails to render (for example, the database is unreachable).
@@ -13,7 +14,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
     console.error(error);
   }, [error]);
 
-  const digest = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
+  const digest = errorDigest(error);
 
   return (
     <main className={errorPageStyles.shell}>

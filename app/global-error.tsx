@@ -5,6 +5,7 @@ import Link from "next/link";
 import "./globals.css";
 import { SITE_NAME } from "@/lib/site-links";
 import { applySavedTheme, THEME_STORAGE_KEY, themeScript } from "@/lib/theme";
+import { errorDigest } from "./error-digest";
 import { errorPageStyles } from "./error-styles";
 import { siteFont } from "./site-font";
 
@@ -19,7 +20,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
     applySavedTheme(THEME_STORAGE_KEY);
   }, []);
 
-  const digest = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
+  const digest = errorDigest(error);
 
   return (
     // suppressHydrationWarning: the theme script adds the "dark" class before React loads.

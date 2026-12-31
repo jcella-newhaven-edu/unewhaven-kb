@@ -2,12 +2,11 @@ import Link from "next/link";
 import { ChevronRightIcon, Squares2X2Icon } from "@heroicons/react/20/solid";
 import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords, withLastWord } from "@/components/text-wrap";
-import { topicHref } from "@/lib/browse-links";
-import BrowseSidebarLayout, { SidebarPicker } from "../browse-sidebar";
+import { guideCount, topicHref } from "@/lib/browse-links";
+import BrowseSidebarLayout, { GuideCount, SidebarPicker } from "../browse-sidebar";
 import { browseStyles, sidebarLink } from "../browse-styles";
 import GuideColumns from "../guide-columns";
 import {
-  guideCount,
   selectTopic,
   visibleTopics,
   type GuideGroups,
@@ -117,7 +116,7 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
         <Link href={topicHref()} aria-current={ariaCurrent(undefined)} className={sidebarLink()}>
           <Squares2X2Icon aria-hidden="true" className="size-4 flex-none text-link" />
           <span className="min-w-0 wrap-anywhere">All topics</span>
-          <Count n={total} className={browseStyles.sidebarCount} />
+          <GuideCount n={total} />
         </Link>
       </li>
       {topics.map((topic) => (
@@ -125,7 +124,7 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
           <Link href={topicHref(topic.slug)} aria-current={ariaCurrent(topic.slug)} className={sidebarLink()}>
             <TopicIcon icon={topic.icon} drawing="micro" className="size-4 flex-none text-link" />
             <span className="min-w-0 wrap-anywhere">{keepHyphenatedWords(topic.title)}</span>
-            <Count n={topic.allGuides.length} className={browseStyles.sidebarCount} />
+            <GuideCount n={topic.allGuides.length} />
           </Link>
           {topic.subtopics.length > 0 && (openTopic === undefined || openTopic === topic.slug) && (
             <ul role="list" aria-label={`${topic.title} subtopics`} className="ms-4.5 mt-0.5 mb-1 grid gap-0.5 border-s border-kb-line ps-1.5">
@@ -137,7 +136,7 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
                     className={sidebarLink({ muted: true })}
                   >
                     <span className="min-w-0 wrap-anywhere">{keepHyphenatedWords(s.title)}</span>
-                    <Count n={s.guides.length} className={browseStyles.sidebarCount} />
+                    <GuideCount n={s.guides.length} />
                   </Link>
                 </li>
               ))}
@@ -146,16 +145,6 @@ function TopicNavList({ topics, total, currentSlug, parentSlug, openTopic }: {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A bare number on screen; screen readers hear "17 guides" rather than "17". */
-function Count({ n, className }: { n: number; className: string }) {
-  return (
-    <span className={className}>
-      <span aria-hidden="true">{n}</span>
-      <span className="sr-only">{guideCount(n)}</span>
-    </span>
   );
 }
 
@@ -238,7 +227,7 @@ function TopicGuides({ topic, subheading: Subheading, linkSubtopics = false }: {
             ) : (
               keepHyphenatedWords(s.title)
             )}
-            <Count n={s.guides.length} className="ms-2 text-sm font-normal whitespace-nowrap text-kb-muted" />
+            <GuideCount n={s.guides.length} className="ms-2 text-sm font-normal whitespace-nowrap text-kb-muted" />
           </Subheading>
           <GuideColumns guides={s.guides} />
         </div>

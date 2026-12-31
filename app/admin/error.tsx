@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@heroui/react";
 import { SITE_NAME } from "@/lib/site-links";
+import { errorDigest } from "../error-digest";
 import { adminStyles } from "./admin-styles";
 
 // Keeps the site chrome when an admin page fails to render, and offers a retry.
@@ -12,7 +13,7 @@ export default function AdminError({ error, retry }: { error: unknown; retry: ()
     console.error(error);
   }, [error]);
 
-  const digest = error instanceof Error && "digest" in error && typeof error.digest === "string" ? error.digest : undefined;
+  const digest = errorDigest(error);
 
   return (
     <main className="kb-shell flex-1 pt-7 pb-16 max-sm:pt-6">
