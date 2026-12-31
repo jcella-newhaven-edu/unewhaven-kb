@@ -45,9 +45,15 @@ export type ArticleInput = {
 
 const NEW_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VERSION = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
-const ACCOUNT_ID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const REVIEW_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const POSTGRES_BIGINT_MAX = "9223372036854775807";
+const UUID = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+
+/** A UUID or GUID in its usual 8-4-4-4-12 form, in either case: account IDs and Entra's IDs. */
+export function isUuid(value: string): boolean {
+  return UUID.test(value);
+}
+
 const BLOCKS = [
   "paragraph", "heading", "bulletList", "orderedList", "blockquote", "codeBlock", "horizontalRule",
   "image", "articleTabs", "articleAccordion", "articleAlert", "table",
@@ -294,7 +300,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   if (form.has("intent") && intent !== "working-draft" && intent !== "apply" && intent !== "submit-review") {
     fieldErrors.intent = "Choose how to save the article.";
   }
-  if (form.has("ownerId") && (owner === null || (owner !== "" && !ACCOUNT_ID.test(owner)))) {
+  if (form.has("ownerId") && (owner === null || (owner !== "" && !isUuid(owner)))) {
     fieldErrors.ownerId = "Choose a valid editorial account.";
   }
   if (form.has("reviewDueOn") && (review === null || (review !== "" && !validReviewDate(review)))) {

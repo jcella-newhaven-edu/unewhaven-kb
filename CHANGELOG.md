@@ -10,7 +10,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ### Changed
 
-- Internal: tests now cover Microsoft sign-in and admin sessions: the callback's state, ID token and role checks, the session lookup's expiry, role and tenant checks against PostgreSQL, the sessions a sign-in ends, the sign-out Origin check and the sign-in route's top-level navigation check. An admin page looks up the signed-in session once per page, instead of once per check (four times on the dashboard).
+- Internal: tests now cover Microsoft sign-in and admin sessions: the callback's state, ID token and role checks, the session lookup's expiry, role and tenant checks against PostgreSQL, the sessions a sign-in ends, the sign-out Origin check and the sign-in route's top-level navigation check. An admin page looks up the signed-in session once per page, instead of once per check (four times on the dashboard). The UUID check that sign-in, the Users pages and article owners each wrote out is one isUuid().
 
 ## [0.11.3] - 2026-12-31
 

@@ -6,6 +6,7 @@ import * as oidc from "openid-client";
 import { cache } from "react";
 import { recordAudit } from "@/lib/admin/audit";
 import { roleFromClaims, type AdminRole } from "@/lib/admin/roles";
+import { isUuid } from "@/lib/admin/validation";
 import { log, type LogFields } from "@/lib/log";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { throttledLog } from "@/lib/throttled-log";
@@ -34,7 +35,6 @@ type SignInTransaction = {
   expiresAt: number;
 };
 
-const idPattern = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const transactionLifetime = 10 * 60;
 const transactionContext = Buffer.from("kb-admin-sign-in");
@@ -65,8 +65,8 @@ function readSettings(): AdminAuthSettings | null {
     if (missing.length === Object.keys(settings).length) return null;
     return rejectSettings(`${missing.join(", ")} ${missing.length > 1 ? "are" : "is"} not set.`);
   }
-  if (!idPattern.test(tenantId)) return rejectSettings("ENTRA_TENANT_ID is not a GUID.");
-  if (!idPattern.test(clientId)) return rejectSettings("ENTRA_CLIENT_ID is not a GUID.");
+  if (!isUuid(tenantId)) return rejectSettings("ENTRA_TENANT_ID is not a GUID.");
+  if (!isUuid(clientId)) return rejectSettings("ENTRA_CLIENT_ID is not a GUID.");
 
   let url: URL;
   try {
@@ -240,8 +240,8 @@ export function signInErrorFields(error: unknown): LogFields {
     // Entra's token endpoint error body. Pick the identifiers; leave the rest.
     const { error_codes: codes, trace_id: traceId, correlation_id: correlationId } = error.cause;
     if (Array.isArray(codes)) fields.entraErrorCodes = codes.filter((code) => typeof code === "number").slice(0, 10);
-    if (typeof traceId === "string" && idPattern.test(traceId)) fields.traceId = traceId;
-    if (typeof correlationId === "string" && idPattern.test(correlationId)) fields.correlationId = correlationId;
+    if (typeof traceId === "string" && isUuid(traceId)) fields.traceId = traceId;
+    if (typeof correlationId === "string" && isUuid(correlationId)) fields.correlationId = correlationId;
   } else if (!(error instanceof oidc.AuthorizationResponseError)) {
     // Other failures, such as discovery that could not reach Microsoft or an ID token check.
     // An AuthorizationResponseError's message says nothing more than its error and description.
@@ -357,7 +357,7 @@ async function grantAdminSession(
     claims.aud !== settings.clientId ||
     claims.tid !== settings.tenantId ||
     typeof claims.oid !== "string" ||
-    !idPattern.test(claims.oid)
+    !isUuid(claims.oid)
   ) {
     log("warn", "Could not finish admin sign-in.", {
       reason: "The ID token's issuer, audience, tenant or object ID does not match this app.",

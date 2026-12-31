@@ -2,6 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
 import type { AdminRole } from "@/lib/admin/roles";
+import { isUuid } from "@/lib/admin/validation";
 import { queryRows, withTransaction } from "@/lib/postgres";
 
 type UserAccount = {
@@ -37,7 +38,6 @@ const accountsVisibleToAdministrator = `
   JOIN admin_accounts viewer
     ON viewer.id = $1 AND viewer.role = 'admin' AND viewer.tenant_id = account.tenant_id
 `;
-const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const lastEditor = "CASE WHEN draft.updated >= a.updated THEN draft.last_editor_id ELSE a.last_editor_id END";
 
 async function requireAdministrator() {
@@ -70,7 +70,7 @@ export async function listManagedUsers(): Promise<ManagedUser[]> {
 
 export async function getManagedUser(id: string): Promise<{ user: ManagedUser; articles: ManagedUserArticle[] } | null> {
   const viewer = await requireAdministrator();
-  if (!uuidPattern.test(id)) return null;
+  if (!isUuid(id)) return null;
 
   return withTransaction(async (client) => {
     await client.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");

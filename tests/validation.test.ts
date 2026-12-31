@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isArticleSlug,
+  isUuid,
   parseArticleBody,
   splitArticleKeywords,
   validateArticle,
@@ -675,5 +676,28 @@ describe("review requests", () => {
     expect(validateReviewRequestToken(form({ requestToken: version }))).toBe(version);
     expect(validateReviewRequestToken(form({ requestToken: "yesterday" }))).toBeNull();
     expect(validateReviewRequestToken(form({}))).toBeNull();
+  });
+});
+
+describe("isUuid", () => {
+  it("accepts a UUID in the 8-4-4-4-12 form, in either case", () => {
+    expect(isUuid("0b5f2a7c-1d2e-4f30-9a8b-112233445566")).toBe(true);
+    expect(isUuid("0B5F2A7C-1D2E-4F30-9A8B-112233445566")).toBe(true);
+  });
+
+  it("refuses anything else", () => {
+    for (const value of [
+      "",
+      "not-a-guid",
+      "0b5f2a7c1d2e4f309a8b112233445566",
+      "{0b5f2a7c-1d2e-4f30-9a8b-112233445566}",
+      " 0b5f2a7c-1d2e-4f30-9a8b-112233445566",
+      "0b5f2a7c-1d2e-4f30-9a8b-11223344556",
+      "0b5f2a7c-1d2e-4f30-9a8b-1122334455667",
+      "0b5f2a7g-1d2e-4f30-9a8b-112233445566",
+      "0b5f2a7c-1d2e-4f30-9a8b-112233445566\n",
+    ]) {
+      expect(isUuid(value), JSON.stringify(value)).toBe(false);
+    }
   });
 });
