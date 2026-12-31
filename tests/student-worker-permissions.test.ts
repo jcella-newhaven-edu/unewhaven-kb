@@ -26,6 +26,9 @@ import { listManagedSiteAlerts } from "@/lib/data/site-alerts";
 import { parseActivityFilters } from "@/lib/audit-events";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { redirect } from "next/navigation";
+import type { ReactElement } from "react";
+import ContentTransferPage from "@/app/admin/content-transfer/page";
+import AdminUsers from "@/app/admin/users/page";
 
 vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn(), getAdminSession: vi.fn() }));
 vi.mock("@/lib/postgres", () => ({ queryRows: vi.fn(), withTransaction: vi.fn() }));
@@ -92,6 +95,28 @@ describe("a signed-out visitor", () => {
     vi.mocked(getAdminSession).mockResolvedValue(null);
     await expect(load()).rejects.toThrow("redirected");
     expect(redirect).toHaveBeenCalledWith("/admin");
+    expect(queryRows).not.toHaveBeenCalled();
+  });
+});
+
+describe("the administrator-only pages", () => {
+  // Each page renders through AdminGate, which signs the visitor in; its render prop then checks the role.
+  type Gate = ReactElement<{ render: (session: typeof studentWorker | typeof editor) => Promise<unknown> }>;
+  const gateOf = (page: ReactElement<{ children: Gate }>) => page.props.children;
+  const editor = { ...studentWorker, id: "e", displayName: "Pat Editor", role: "editor" } as const;
+
+  it.each([
+    ["Import and export", ContentTransferPage],
+    ["Users", AdminUsers],
+  ])("send editors and student workers from %s back to the dashboard", async (_name, Page) => {
+    // The page's own check, not its loader's: the loaders would let an administrator through.
+    vi.mocked(getAdminSession).mockResolvedValue({ ...studentWorker, role: "admin" });
+    vi.mocked(queryRows).mockResolvedValue([]);
+    for (const session of [editor, studentWorker]) {
+      vi.mocked(redirect).mockClear();
+      await expect(gateOf(Page() as ReactElement<{ children: Gate }>).props.render(session), session.role).rejects.toThrow("redirected");
+      expect(redirect).toHaveBeenCalledWith("/admin");
+    }
     expect(queryRows).not.toHaveBeenCalled();
   });
 });
