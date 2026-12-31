@@ -98,6 +98,24 @@ export function alertStatus({ startsAt, endsAt }: Pick<SiteAlert, "startsAt" | "
   return startsAt.getTime() > now.getTime() ? "scheduled" : "active";
 }
 
+/**
+ * The alerts by their status at `now`, in the order the admin list shows them: active and
+ * scheduled alerts by start time, ended ones the most recently ended first, ties by ID.
+ */
+export function alertsByStatus<Alert extends Pick<SiteAlert, "id" | "startsAt" | "endsAt">>(
+  alerts: Alert[],
+  now: Date,
+): Record<AlertStatus, Alert[]> {
+  const byStatus: Record<AlertStatus, Alert[]> = { active: [], scheduled: [], ended: [] };
+  for (const alert of alerts) byStatus[alertStatus(alert, now)].push(alert);
+  const byId = (left: Alert, right: Alert) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
+  const byStart = (left: Alert, right: Alert) => left.startsAt.getTime() - right.startsAt.getTime() || byId(left, right);
+  byStatus.active.sort(byStart);
+  byStatus.scheduled.sort(byStart);
+  byStatus.ended.sort((left, right) => right.endsAt.getTime() - left.endsAt.getTime() || byId(left, right));
+  return byStatus;
+}
+
 // Form validation ------------------------------------------------------------------------------------
 
 export type SiteAlertFields = Omit<SiteAlert, "id">;

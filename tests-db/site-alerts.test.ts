@@ -103,6 +103,15 @@ describe("listManagedSiteAlerts and getManagedSiteAlert", () => {
     expect(await getManagedSiteAlert("7f0c2a52-4d9b-4f39-8f5e-6f3bb0f0b0a1")).toBeNull();
   });
 
+  it("list alerts that haven't ended by start time, even after an edit", async () => {
+    const later = await insertAlert({ message: "Later", starts: "3 hours", ends: "4 hours" });
+    const sooner = await insertAlert({ message: "Sooner", starts: "1 hour", ends: "4 hours" });
+    const active = await insertAlert({ message: "Active", starts: "-1 hour", ends: "4 hours" });
+    // An edit writes a new row version, which a scan without an order returns after the others.
+    await queryRows("UPDATE site_alerts SET message = 'Sooner, edited' WHERE id = $1", [sooner]);
+    expect((await listManagedSiteAlerts()).map(({ id }) => id)).toEqual([active, sooner, later]);
+  });
+
   it("send editors back to the dashboard", async () => {
     vi.mocked(getAdminSession).mockResolvedValue({ id: adminId, displayName: "Editor", email: null, role: "editor" });
     await expect(listManagedSiteAlerts()).rejects.toThrow("redirect /admin");

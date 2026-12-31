@@ -88,11 +88,15 @@ async function requireAdministrator() {
   if (session?.role !== "admin") redirect("/admin");
 }
 
-/** Every alert that hasn't ended, plus the 20 that ended most recently. For the admin pages. */
+/**
+ * Every alert that hasn't ended, by start time, then the 20 that ended most recently, the latest
+ * first. For the admin pages, which sort each status again with alertsByStatus().
+ */
 export async function listManagedSiteAlerts(): Promise<ManagedSiteAlert[]> {
   await requireAdministrator();
   return queryRows<ManagedSiteAlert>(
-    `(SELECT ${managedFields} FROM ${managedFrom} WHERE s.ends_at > statement_timestamp())
+    `(SELECT ${managedFields} FROM ${managedFrom} WHERE s.ends_at > statement_timestamp()
+      ORDER BY s.starts_at, s.id)
      UNION ALL
      (SELECT ${managedFields} FROM ${managedFrom} WHERE s.ends_at <= statement_timestamp()
       ORDER BY s.ends_at DESC LIMIT 20)`,

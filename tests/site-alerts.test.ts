@@ -6,6 +6,7 @@ import { queryRows, withTransaction } from "@/lib/postgres";
 import {
   activeSiteAlerts,
   ALERT_MAX_DAYS_AHEAD,
+  alertsByStatus,
   alertStatus,
   parseSiteAlertForm,
   validAlertLink,
@@ -149,6 +150,28 @@ describe("activeSiteAlerts", () => {
       alert("outage", "outage", "2026-12-24T09:00:00Z", "2026-12-25T00:00:00Z"),
     ];
     expect(activeSiteAlerts(alerts, now).map(({ id }) => id)).toEqual(["outage", "warning", "new-info"]);
+  });
+});
+
+describe("alertsByStatus", () => {
+  const alert = (id: string, startsAt: string, endsAt: string) => ({ id, startsAt: new Date(startsAt), endsAt: new Date(endsAt) });
+
+  it("lists active and scheduled alerts by start time and ended ones the latest first, whatever order they come in", () => {
+    const alerts = [
+      alert("scheduled-late", "2026-12-24T18:00:00Z", "2026-12-24T19:00:00Z"),
+      alert("ended-early", "2026-12-24T08:00:00Z", "2026-12-24T09:00:00Z"),
+      alert("active-late", "2026-12-24T14:00:00Z", "2026-12-24T19:00:00Z"),
+      alert("scheduled-b", "2026-12-24T16:00:00Z", "2026-12-24T19:00:00Z"),
+      alert("ended-late", "2026-12-24T08:00:00Z", "2026-12-24T12:00:00Z"),
+      alert("active-early", "2026-12-24T10:00:00Z", "2026-12-24T19:00:00Z"),
+      alert("scheduled-a", "2026-12-24T16:00:00Z", "2026-12-24T20:00:00Z"),
+    ];
+    const ids = (list: { id: string }[]) => list.map(({ id }) => id);
+    const byStatus = alertsByStatus(alerts, now);
+    expect(ids(byStatus.active)).toEqual(["active-early", "active-late"]);
+    expect(ids(byStatus.scheduled)).toEqual(["scheduled-a", "scheduled-b", "scheduled-late"]);
+    expect(ids(byStatus.ended)).toEqual(["ended-late", "ended-early"]);
+    expect(alertsByStatus([], now)).toEqual({ active: [], scheduled: [], ended: [] });
   });
 });
 

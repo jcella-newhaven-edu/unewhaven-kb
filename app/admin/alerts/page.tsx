@@ -6,7 +6,7 @@ import { listManagedSiteAlerts, type ManagedSiteAlert } from "@/lib/data/site-al
 import {
   ALERT_DEFAULT_LINK_TEXT,
   ALERT_MAX_SHOWN,
-  alertStatus,
+  alertsByStatus,
   severityLabel,
   type AlertSeverity,
   type AlertStatus,
@@ -91,9 +91,8 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
       <AdminGate section="alerts" render={async (session) => {
         if (session.role !== "admin") redirect("/admin");
         const [alerts, query] = await Promise.all([listManagedSiteAlerts(), searchParams]);
-        const now = new Date();
-        const byStatus = Object.groupBy(alerts, (alert) => alertStatus(alert, now));
-        const active = byStatus.active ?? [];
+        const byStatus = alertsByStatus(alerts, new Date());
+        const active = byStatus.active;
         const saved = typeof query.saved === "string" ? savedMessages[query.saved] : undefined;
 
         return (
@@ -115,7 +114,7 @@ export default function AdminAlerts({ searchParams }: { searchParams: Promise<{ 
             )}
             <div className="grid gap-6">
               {groups.map(({ status, title, empty }) => {
-                const entries = byStatus[status] ?? [];
+                const entries = byStatus[status];
                 return (
                   <section key={status} aria-labelledby={`alerts-${status}`} className={adminStyles.directory}>
                     <h2 id={`alerts-${status}`} className={adminStyles.tableHeading}>
