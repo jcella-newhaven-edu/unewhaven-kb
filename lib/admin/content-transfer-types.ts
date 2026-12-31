@@ -6,6 +6,8 @@ export const transferVersion = 1;
 export const transferMaxMiB = 32;
 export const transferMaxBytes = transferMaxMiB * 1024 * 1024;
 export const transferMaxRecords = 10_000;
+/** How many problems a refused file or import lists, in the format check and the import plan alike. */
+export const transferIssueLimit = 20;
 
 export type TransferMode = "skip" | "update";
 export type ExportScope = "all" | "topics" | "topic";

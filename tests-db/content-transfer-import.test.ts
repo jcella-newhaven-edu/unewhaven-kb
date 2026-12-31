@@ -3,7 +3,7 @@ import { articleTemplate } from "@/lib/admin/article-templates";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer, type ValidatedTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
-import type { TransferMode } from "@/lib/admin/content-transfer-types";
+import { transferIssueLimit, type TransferMode } from "@/lib/admin/content-transfer-types";
 import { queryRows } from "@/lib/postgres";
 import { createArticle, createEditor, createTopic, revisions, uniqueSlug } from "./fixtures";
 
@@ -179,6 +179,36 @@ describe("content import", () => {
       transfer([{ slug, title: "Clash", topicSlug, bodyText: "Body" }]), "update", actor, "0".repeat(64),
     );
     expect(preview).toMatchObject({ issues: [expect.stringContaining(`reserved by a redirect to “${renamed}”`)] });
+  });
+
+  it("lists at most transferIssueLimit problems, as the file check does", async () => {
+    const actor = await createEditor("Importer", "admin");
+    const topicSlug = await createTopic();
+    const trashed = await Promise.all(Array.from({ length: 15 }, () => createArticle({ topicSlug })));
+    await queryRows("UPDATE articles SET published = false, deleted_at = now(), was_published = true WHERE slug = ANY($1::text[])", [trashed.map(({ slug }) => slug)]);
+    const missingTopic = uniqueSlug("missing");
+    const data = transfer([
+      ...trashed.map(({ slug }) => ({ slug, title: "Trashed", topicSlug, bodyText: "Body" })),
+      ...Array.from({ length: 15 }, () => ({ slug: uniqueSlug("new"), title: "New", topicSlug: missingTopic, bodyText: "Body" })),
+    ]);
+    const preview = await planContentTransfer(data, "update", actor, "0".repeat(64));
+    if (!("issues" in preview) || !preview.issues) throw new Error(`Expected issues: ${JSON.stringify(preview)}`);
+    expect(preview.issues).toHaveLength(transferIssueLimit);
+    expect(preview.issues.slice(0, 15)).toEqual(trashed.map(() => expect.stringContaining("is in the trash here")));
+    expect(preview.issues.slice(15)).toEqual(Array.from({ length: 5 }, () => expect.stringContaining(`missing topic “${missingTopic}”`)));
+
+    // Old URLs from the file that are still articles here.
+    const renamed = await Promise.all(Array.from({ length: 25 }, () => createArticle({ topicSlug })));
+    const target = uniqueSlug("target");
+    const redirects = transfer(
+      [{ slug: target, title: "Target", topicSlug, bodyText: "Body" }],
+      [],
+      renamed.map(({ slug }) => ({ oldSlug: slug, articleSlug: target })),
+    );
+    const refused = await planContentTransfer(redirects, "update", actor, "0".repeat(64));
+    if (!("issues" in refused) || !refused.issues) throw new Error(`Expected issues: ${JSON.stringify(refused)}`);
+    expect(refused.issues).toHaveLength(transferIssueLimit);
+    expect(refused.issues.every((issue) => issue.includes("but an article here still uses"))).toBe(true);
   });
 
   it("skips articles and topics that already match in update mode, keeping their Updated date", async () => {

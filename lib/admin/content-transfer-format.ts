@@ -8,6 +8,7 @@ import { GETTING_STARTED_GUIDES_MAX, parseGettingStartedForm } from "@/lib/getti
 import { parseSynonymTerms, splitSynonymTerms, SYNONYM_TERMS_MAX, SYNONYM_TERMS_MIN } from "@/lib/search-synonyms";
 import {
   transferFormat,
+  transferIssueLimit,
   transferMaxBytes,
   transferMaxMiB,
   transferMaxRecords,
@@ -29,7 +30,6 @@ export type ValidatedTransfer = {
   gettingStartedGroups: TransferGettingStartedGroup[];
 };
 
-const issueLimit = 20;
 const maxEncodedImageLength = Math.ceil(articleImageMaxBytes / 3) * 4;
 const slugError = "Use a valid URL slug without #, ?, or %. The slug “new” is reserved.";
 
@@ -220,7 +220,7 @@ function parseGettingStartedGroup(value: unknown): TransferGettingStartedGroup |
 function checkRedirects(redirects: TransferRedirect[], articles: { slug: string }[], issues: string[]) {
   const articleSlugs = new Set(articles.map(({ slug }) => slug));
   for (const [index, { oldSlug, articleSlug }] of redirects.entries()) {
-    if (issues.length >= issueLimit) return;
+    if (issues.length >= transferIssueLimit) return;
     if (!articleSlugs.has(articleSlug)) {
       issues.push(`Redirect ${index + 1}. Article “${articleSlug}” is not in this file.`);
     } else if (articleSlugs.has(oldSlug)) {
@@ -239,7 +239,7 @@ function parseEntries<Entry extends object>(
   const entries: Entry[] = [];
   const identifiers = new Set<string>();
   for (const [index, value] of values.entries()) {
-    if (issues.length >= issueLimit) break;
+    if (issues.length >= transferIssueLimit) break;
     const parsed = parse(value);
     if (typeof parsed === "string") {
       issues.push(`${kind} ${index + 1}. ${parsed}`);

@@ -11,7 +11,13 @@ import { recordBaselines } from "./article-editorial";
 import { auditActorById, auditPersonName, recordAudit } from "./audit";
 import { imageDimensions } from "./image-processing";
 import type { ValidatedTransfer } from "./content-transfer-format";
-import { templateTextSlugsListed, type TransferMode, type TransferResponse, type TransferSummary } from "./content-transfer-types";
+import {
+  templateTextSlugsListed,
+  transferIssueLimit,
+  type TransferMode,
+  type TransferResponse,
+  type TransferSummary,
+} from "./content-transfer-types";
 import { findTemplateText } from "./template-text";
 
 type Topic = ValidatedTransfer["topics"][number];
@@ -51,10 +57,8 @@ type TransferPlan = {
   ];
 };
 
-const issueLimit = 20;
-
 function report(issues: string[], issue: string) {
-  if (issues.length < issueLimit) issues.push(issue);
+  if (issues.length < transferIssueLimit) issues.push(issue);
 }
 
 /**
@@ -187,23 +191,19 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
     mode,
     update && storedArticles.length ? await unchangedArticles(client, data.articles) : new Set(),
   );
-  const issues = redirects.slice(0, 20).map(({ oldSlug, articleSlug, trashed }) => (trashed
+  const issues = redirects.slice(0, transferIssueLimit).map(({ oldSlug, articleSlug, trashed }) => (trashed
     ? `Article slug “${oldSlug}” is reserved by a redirect to “${articleSlug}”, which is in the trash. `
       + "Restore that article and rename it, or delete it permanently, then import again."
     : `Article slug “${oldSlug}” is reserved by a redirect to “${articleSlug}”. Choose another slug.`
   ));
   // An article in the trash is never overwritten or brought back by an import, in either mode.
   for (const { slug, trashed } of storedArticles) {
-    if (issues.length >= 20) break;
-    if (trashed) {
-      issues.push(`Article “${slug}” is in the trash here. Restore it or delete it permanently, then import again.`);
-    }
+    if (trashed) report(issues, `Article “${slug}” is in the trash here. Restore it or delete it permanently, then import again.`);
   }
   const drafted = new Set(storedArticles.filter(({ draftRevision }) => draftRevision !== null).map(({ slug }) => slug));
   for (const { slug, published } of articles.changes) {
-    if (issues.length >= 20) break;
     if (!published && drafted.has(slug)) {
-      issues.push(`Article “${slug}” has a working draft. Publish or discard that draft before importing it as unpublished.`);
+      report(issues, `Article “${slug}” has a working draft. Publish or discard that draft before importing it as unpublished.`);
     }
   }
   validateReferences(storedTopics, topics.changes, articles.changes, issues);
@@ -465,25 +465,22 @@ async function resolveRedirects(client: PoolClient, redirects: Redirect[], mode:
     const { oldSlug, articleSlug } = redirect;
     const use = existing.get(oldSlug);
     if (use?.revision) {
-      if (issues.length < 20) {
-        issues.push(use.trashed
-          ? `The file redirects “${oldSlug}” to “${articleSlug}”, but an article in the trash here still uses “${oldSlug}”. `
-            + "Restore it and rename it, or delete it permanently, then import again."
-          : `The file redirects “${oldSlug}” to “${articleSlug}”, but an article here still uses “${oldSlug}”. `
-            + `Rename that article to “${articleSlug}”, or delete it and then delete it permanently from the trash, then import again.`);
-      }
+      report(issues, use.trashed
+        ? `The file redirects “${oldSlug}” to “${articleSlug}”, but an article in the trash here still uses “${oldSlug}”. `
+          + "Restore it and rename it, or delete it permanently, then import again."
+        : `The file redirects “${oldSlug}” to “${articleSlug}”, but an article here still uses “${oldSlug}”. `
+          + `Rename that article to “${articleSlug}”, or delete it and then delete it permanently from the trash, then import again.`);
     } else if (!use) {
       changes.push(redirect);
       counts.created += 1;
     } else if (use.articleSlug !== articleSlug && mode === "update") {
       if (use.targetTrashed) {
         // Moving the redirect would take an old URL away from the trashed article for good.
-        if (issues.length < 20) {
-          issues.push(
-            `The file redirects “${oldSlug}” to “${articleSlug}”, but “${oldSlug}” redirects to “${use.articleSlug}”, which is in the trash here. `
-            + "Restore that article or delete it permanently, then import again.",
-          );
-        }
+        report(
+          issues,
+          `The file redirects “${oldSlug}” to “${articleSlug}”, but “${oldSlug}” redirects to “${use.articleSlug}”, which is in the trash here. `
+          + "Restore that article or delete it permanently, then import again.",
+        );
         continue;
       }
       changes.push(redirect);
@@ -501,7 +498,7 @@ function validateReferences(stored: StoredTopic[], changes: Topic[], articles: A
   for (const { slug, parentSlug } of changes) parents.set(slug, parentSlug);
 
   for (const [slug, parentSlug] of parents) {
-    if (issues.length >= 20) return;
+    if (issues.length >= transferIssueLimit) return;
     if (parentSlug === null || (!changed.has(slug) && !changed.has(parentSlug))) continue;
     if (!parents.has(parentSlug)) {
       issues.push(`Topic “${slug}” refers to missing parent “${parentSlug}”.`);
@@ -510,10 +507,10 @@ function validateReferences(stored: StoredTopic[], changes: Topic[], articles: A
     }
   }
   for (const { slug, topicSlug, additionalTopicSlugs } of articles) {
-    if (issues.length >= 20) return;
+    if (issues.length >= transferIssueLimit) return;
     for (const assigned of [topicSlug, ...additionalTopicSlugs]) {
       if (!parents.has(assigned)) issues.push(`Article “${slug}” refers to missing topic “${assigned}”.`);
-      if (issues.length >= 20) return;
+      if (issues.length >= transferIssueLimit) return;
     }
   }
 }
@@ -536,7 +533,7 @@ async function resolveImages(client: PoolClient, articles: Article[], images: Im
   let reused = 0;
 
   for (const [id, article] of imageArticles) {
-    if (issues.length >= 20) break;
+    if (issues.length >= transferIssueLimit) break;
     const supplied = incoming.get(id);
     const original = existing.get(id);
     if (original) {
