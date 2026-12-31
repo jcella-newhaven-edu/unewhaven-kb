@@ -3,6 +3,7 @@ import { Table, TableCell, TableHeader, TableRow, TableView } from "@tiptap/exte
 import { articleProse } from "@/components/article-prose";
 import { defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
 import { siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
+import { articleAccordionSectionsMin, articlePanelsMax, articleTabsMin } from "@/lib/admin/validation";
 
 // Copied pages and "Copy image address" give an uploaded image's full address; store its path, as the server does.
 function pastedImageSrc(element: HTMLElement) {
@@ -35,7 +36,7 @@ export const ArticleImage = Node.create({
 export const ArticleTabs = Node.create({
   name: "articleTabs",
   group: "block",
-  content: "articleTab{2,8}",
+  content: `articleTab{${articleTabsMin},${articlePanelsMax}}`,
   isolating: true,
 
   parseHTML() {
@@ -74,7 +75,7 @@ export const ArticleTab = Node.create({
 export const ArticleAccordion = Node.create({
   name: "articleAccordion",
   group: "block",
-  content: "articleAccordionItem{1,8}",
+  content: `articleAccordionItem{${articleAccordionSectionsMin},${articlePanelsMax}}`,
   isolating: true,
 
   parseHTML() {

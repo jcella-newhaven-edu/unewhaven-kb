@@ -1,5 +1,11 @@
+import { getSchema } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ArticleAccordion, ArticleAccordionItem, ArticleTab, ArticleTabs } from "@/app/admin/articles/editor-extensions";
 import {
+  articleAccordionSectionsMin,
+  articlePanelsMax,
+  articleTabsMin,
   isArticleSlug,
   isUuid,
   parseArticleBody,
@@ -577,6 +583,37 @@ describe("parseArticleBody", () => {
       .toThrow("Remove tabs and other special characters from the accordion section titles.");
     expect(() => body({ type: "articleAccordion", content: [{ type: "articleAccordionItem", attrs: { title: "S" } }] }))
       .toThrow("Include a paragraph or another block in each accordion section.");
+  });
+
+  it("allows as many tabs and sections as the editor does", () => {
+    // The messages spell these numbers out.
+    expect([articleTabsMin, articleAccordionSectionsMin, articlePanelsMax]).toEqual([2, 1, 8]);
+    const schema = getSchema([StarterKit, ArticleTabs, ArticleTab, ArticleAccordion, ArticleAccordionItem]);
+    const groups = [
+      ["articleTabs", "articleTab", "label"],
+      ["articleAccordion", "articleAccordionItem", "title"],
+    ] as const;
+    for (const [group, panel, attr] of groups) {
+      for (let count = 0; count <= articlePanelsMax + 1; count += 1) {
+        const node = {
+          type: group,
+          content: Array.from({ length: count }, (_, index) => ({ type: panel, attrs: { [attr]: `P${index}` }, content: [paragraph(text("a"))] })),
+        };
+        let editorAccepts = true;
+        try {
+          schema.nodeFromJSON({ type: "doc", content: [node] }).check();
+        } catch {
+          editorAccepts = false;
+        }
+        let serverAccepts = true;
+        try {
+          body(node);
+        } catch {
+          serverAccepts = false;
+        }
+        expect(serverAccepts, `${group} with ${count}`).toBe(editorAccepts);
+      }
+    }
   });
 
   it("checks alerts", () => {

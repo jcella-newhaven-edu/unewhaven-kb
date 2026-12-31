@@ -27,6 +27,7 @@ import {
   isArticleAlertStatus,
 } from "@/lib/article-alert";
 import { articleImageAltMaxLength, validArticleImageSrc } from "@/lib/article-media";
+import { articleAccordionSectionsMin, articlePanelTitleMaxLength, articlePanelsMax, articleTabsMin } from "@/lib/admin/validation";
 import { minWidthQuery } from "@/lib/breakpoints";
 import AdminSelect from "../admin-select";
 import { adminStyles } from "../admin-styles";
@@ -47,8 +48,6 @@ const addText = "max-sm:sr-only";
 // label sits over the field, so the field and its 44px Remove button keep one row between them;
 // from sm, all three share one row. A hint or error under it takes the whole width.
 const nodeField = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 px-2.5 py-2 text-sm text-kb-heading sm:grid-cols-[auto_minmax(0,1fr)_auto] [&>input]:w-full [&>input]:min-w-0 [&>label]:col-span-full [&>label]:font-bold sm:[&>label]:col-span-1 [&>p]:col-span-full";
-const maxPanels = 8;
-const maxTitleLength = 80;
 const alertTypes = Object.entries(articleAlertStatuses).map(([value, label]) => ({ value, label }));
 
 const groups = {
@@ -58,7 +57,7 @@ const groups = {
     titleAttribute: "label",
     panelLabel: "Tab",
     deleteLabel: "Remove tab group",
-    minPanels: 2,
+    minPanels: articleTabsMin,
   },
   articleAccordion: {
     heading: "Accordion",
@@ -66,7 +65,7 @@ const groups = {
     titleAttribute: "title",
     panelLabel: "Section",
     deleteLabel: "Remove accordion",
-    minPanels: 1,
+    minPanels: articleAccordionSectionsMin,
   },
 } as const;
 
@@ -183,7 +182,7 @@ function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
 
   function addPanel() {
     const position = getPos();
-    if (position === undefined || node.childCount >= maxPanels) return;
+    if (position === undefined || node.childCount >= articlePanelsMax) return;
     editor.commands.insertContentAt(
       position + node.nodeSize - 1,
       articlePanel(type, node.childCount + 1),
@@ -203,7 +202,7 @@ function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
               variant="ghost"
               size="sm"
               className={addButton}
-              isDisabled={node.childCount >= maxPanels}
+              isDisabled={node.childCount >= articlePanelsMax}
               onPress={addPanel}
             >
               <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -239,7 +238,7 @@ function PanelView({ editor, node, getPos, updateAttributes, deleteNode }: NodeV
         <Input
           id={labelId}
           value={typeof title === "string" ? title : ""}
-          maxLength={maxTitleLength}
+          maxLength={articlePanelTitleMaxLength}
           onChange={(event) => updateAttributes({ [titleAttribute]: event.target.value })}
           onKeyDown={preventFormSubmit}
         />

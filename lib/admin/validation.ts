@@ -90,6 +90,16 @@ const TEXT_BLOCKS = new Set([
   "table", "tableRow", "tableHeader", "tableCell",
 ]);
 export const articleTableMaxColumns = 12;
+/** The fewest tabs in a tab group. */
+export const articleTabsMin = 2;
+/** The fewest sections in an accordion. */
+export const articleAccordionSectionsMin = 1;
+/** The most tabs in a tab group, and the most sections in an accordion. */
+export const articlePanelsMax = 8;
+/** The longest tab label or accordion section title. */
+export const articlePanelTitleMaxLength = 80;
+/** The most additional topics an article can be listed under. */
+export const articleAdditionalTopicsMax = 99;
 
 function formString(form: FormData, name: string): string | null {
   const fields = form.getAll(name);
@@ -303,8 +313,8 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   if (!validTopicSlug(topicSlug)) {
     fieldErrors.topicSlug = "Choose an existing topic.";
   }
-  if (additional.length > 99 || additional.length !== additionalTopics.length) {
-    fieldErrors.additionalTopicSlug = "Choose up to 99 existing additional topics.";
+  if (additional.length > articleAdditionalTopicsMax || additional.length !== additionalTopics.length) {
+    fieldErrors.additionalTopicSlug = `Choose up to ${articleAdditionalTopicsMax} existing additional topics.`;
   } else if (additionalTopics.includes(topicSlug) || new Set(additionalTopics).size !== additionalTopics.length) {
     fieldErrors.additionalTopicSlug = "Choose each topic only once.";
   }
@@ -487,20 +497,23 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       if (!alt.trim()) throw new Error(`Enter alt text that describes image ${imageCount}.`);
       node.attrs = { src, alt: alt.trim() };
     }
-    if (type === "articleTabs" && (!node.content || node.content.length < 2 || node.content.length > 8)) {
+    // These messages spell out articleTabsMin, articleAccordionSectionsMin and articlePanelsMax.
+    if (type === "articleTabs"
+      && (!node.content || node.content.length < articleTabsMin || node.content.length > articlePanelsMax)) {
       throw new Error("Use between two and eight tabs in each tab group.");
     }
-    if (type === "articleAccordion" && (!node.content?.length || node.content.length > 8)) {
+    if (type === "articleAccordion"
+      && (!node.content || node.content.length < articleAccordionSectionsMin || node.content.length > articlePanelsMax)) {
       throw new Error("Use between one and eight sections in each accordion.");
     }
     if (type === "articleTab" || type === "articleAccordionItem") {
       const tab = type === "articleTab";
       const attr = tab ? "label" : "title";
       const name = typeof attrs[attr] === "string" ? attrs[attr].trim() : "";
-      if (!name || name.length > 80 || !name.isWellFormed()) {
+      if (!name || name.length > articlePanelTitleMaxLength || !name.isWellFormed()) {
         throw new Error(tab
-          ? "Enter a tab label between 1 and 80 characters."
-          : "Enter an accordion section title between 1 and 80 characters.");
+          ? `Enter a tab label between 1 and ${articlePanelTitleMaxLength} characters.`
+          : `Enter an accordion section title between 1 and ${articlePanelTitleMaxLength} characters.`);
       }
       if (hasControlCharacter(name)) {
         throw new Error(tab

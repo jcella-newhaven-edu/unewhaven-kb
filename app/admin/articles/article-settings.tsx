@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { Checkbox, CheckboxGroup, Description, FieldError, InputGroup, Label, Radio, RadioGroup, TextField } from "@heroui/react";
 import type { AdminTopic, RelatedGuideOption } from "@/lib/admin/articles";
-import { articleKeywordMaxLength, articleKeywordsMax } from "@/lib/admin/validation";
+import { articleAdditionalTopicsMax, articleKeywordMaxLength, articleKeywordsMax } from "@/lib/admin/validation";
 import { audienceChoices, type ArticleAudience } from "@/lib/article-audience";
 import AdminFeedback from "../admin-feedback";
 import AdminSelect from "../admin-select";
@@ -14,7 +14,6 @@ import RelatedGuidesPicker from "./related-guides";
 // Additional topics: HeroUI's checkbox, its whole row the label to tap.
 const topicRow = "mt-0 w-full";
 const topicLabelRow = `w-full ${styles.choice}`;
-const maxAdditionalTopics = 99;
 
 type FieldErrors = Partial<Record<"topicSlug" | "additionalTopicSlug" | "slug" | "keywords" | "audience" | "relatedSlugs", string>>;
 
@@ -107,7 +106,7 @@ export default function ArticleSettings({
               <Checkbox
                 key={item.slug}
                 value={item.slug}
-                isDisabled={item.slug === topic || (extraTopics.length >= maxAdditionalTopics && !extraTopics.includes(item.slug))}
+                isDisabled={item.slug === topic || (extraTopics.length >= articleAdditionalTopicsMax && !extraTopics.includes(item.slug))}
                 className={topicRow}
               >
                 <Checkbox.Content className={topicLabelRow}>
