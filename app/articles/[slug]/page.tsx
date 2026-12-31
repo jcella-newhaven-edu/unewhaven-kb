@@ -36,7 +36,8 @@ export async function generateMetadata({ params }: PageProps<"/articles/[slug]">
   const published = publishedDate(article);
   return {
     title: article.title,
-    description: article.summary,
+    // Without a summary, the site's description from the root layout applies.
+    ...(article.summary && { description: article.summary }),
     ...await pagePreview(parent, {
       type: "article",
       url: guideHref(article.slug),

@@ -98,7 +98,10 @@ describe("an article page's metadata", () => {
 
   it("leaves out the description and published time when there are none", async () => {
     vi.mocked(getArticle).mockResolvedValue({ ...article, summary: "", publishedAt: null });
-    const { openGraph } = await metadataFor("reset-your-password");
+    const metadata = await metadataFor("reset-your-password");
+    // An empty description would replace the site's, which the layout gives pages without their own.
+    expect(metadata).not.toHaveProperty("description");
+    const { openGraph } = metadata;
     expect(openGraph).toMatchObject({ type: "article", modifiedTime: "2026-12-20T15:30:00.000Z" });
     expect(openGraph).not.toHaveProperty("description");
     expect(openGraph).not.toHaveProperty("publishedTime");

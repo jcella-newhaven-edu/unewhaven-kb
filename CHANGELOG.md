@@ -12,6 +12,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - **A guide, topic or getting started address with an encoded null character (%00) in it is a real 404.** It showed the not-found page with a 200 status, which search engines can take for a page that exists.
 - **A discarded working draft stays in Revision history when you start a new one.** Draft saves by the same editor within 10 minutes are merged into one revision, and a save soon after **Discard working draft** merged into the discarded draft's revision, replacing it, so it could no longer be restored. The same happened to a submission returned with a note when the student worker saved again. Now the next save after a discard or a return starts a new revision.
 - **Mark reviewed keeps the Articles list's Audience filter.** After marking an article reviewed, the list came back with its other filters and sort but not **Audience**, and when Audience was the only filter, an editor with reviews due landed on **My reviews** instead of the list they were on.
+- **A guide without a summary has the site's description for search engines.** Its page had no description at all, since the empty summary replaced the site's, which pages without a description of their own use, as topic pages already did.
 
 ### Changed
 
