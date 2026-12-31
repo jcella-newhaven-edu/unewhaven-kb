@@ -12,6 +12,7 @@ import ArticleBody from "@/components/ArticleBody";
 import type { ArticleActionState } from "@/lib/admin/article-actions";
 import type { AdminRole } from "@/lib/admin/roles";
 import { axeViolations } from "./axe";
+import { expectTooltipThroughScroll } from "./tooltip-through-scroll";
 
 type ArticleAction = (previous: ArticleActionState, form: FormData) => Promise<ArticleActionState>;
 const actions = vi.hoisted(() => ({
@@ -973,6 +974,17 @@ describe("AdminArticleForm", () => {
     act(() => toolbar.querySelectorAll("button")[2].focus());
     act(() => ninth.focus());
     expect(toolbar.scrollLeft).toBe(32);
+  });
+
+  it("keeps a toolbar button's tooltip showing after the toolbar or the page scrolls it into view for the keyboard", async () => {
+    renderForm(vpnArticle);
+    await bodyEditor();
+    const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
+
+    // On a phone the row scrolls sideways to show a button reached with the keyboard.
+    await expectTooltipThroughScroll(within(toolbar).getByRole("button", { name: "Bold" }), "Bold", toolbar);
+    await expectTooltipThroughScroll(within(toolbar).getByRole("button", { name: "Bulleted list" }), "Bulleted list", toolbar);
+    await expectTooltipThroughScroll(within(toolbar).getByRole("button", { name: "Add link" }), "Add link");
   });
 
   it("opens the link and image panels inside the sticky toolbar area, so they open next to its buttons", async () => {

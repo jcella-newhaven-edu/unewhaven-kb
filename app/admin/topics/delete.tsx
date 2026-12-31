@@ -6,7 +6,7 @@ import { TrashIcon } from "@heroicons/react/20/solid";
 import { deleteTopic } from "@/lib/admin/topic-actions";
 import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
-import { RowActionTooltip } from "../row-actions";
+import { IconTooltip } from "../icon-tooltip";
 
 const removeTopic = keepFormOnFailure(deleteTopic);
 
@@ -32,7 +32,7 @@ export function DeleteTopic({
   if (compact && blockedReason) {
     return (
       <Popover>
-        <RowActionTooltip label="Can’t delete yet">
+        <IconTooltip label="Can’t delete yet">
           <Button
             type="button"
             variant="outline"
@@ -46,7 +46,7 @@ export function DeleteTopic({
           >
             <TrashIcon aria-hidden="true" />
           </Button>
-        </RowActionTooltip>
+        </IconTooltip>
         <Popover.Content placement="bottom end" className="max-w-72 rounded-xl border border-kb-line bg-background">
           <Popover.Dialog aria-label={`Why ${title} can’t be deleted`} className="grid gap-1 p-3 text-sm text-kb-heading">
             <p className="font-semibold">{title} can’t be deleted yet.</p>
@@ -78,7 +78,7 @@ export function DeleteTopic({
   return (
     <div className={compact ? undefined : "mt-3.5 border-t border-kb-line pt-3.5"}>
       <AlertDialog>
-        {compact ? <RowActionTooltip label="Delete topic">{trigger}</RowActionTooltip> : trigger}
+        {compact ? <IconTooltip label="Delete topic">{trigger}</IconTooltip> : trigger}
         <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>
           <AlertDialog.Container>
             <AlertDialog.Dialog className={adminStyles.deleteDialog}>

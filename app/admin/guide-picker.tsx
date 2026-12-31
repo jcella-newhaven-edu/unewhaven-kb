@@ -6,7 +6,7 @@ import { ArrowDownIcon, ArrowUpIcon, XMarkIcon } from "@heroicons/react/20/solid
 import type { RelatedGuideOption } from "@/lib/admin/articles";
 import AdminFeedback from "./admin-feedback";
 import { adminStyles as styles } from "./admin-styles";
-import { RowActionTooltip } from "./row-actions";
+import { IconTooltip } from "./icon-tooltip";
 
 /** An article the picker offers, or one already picked: published, a draft, or in the trash. */
 export type GuideOption = RelatedGuideOption;
@@ -165,7 +165,7 @@ export default function GuidePicker({
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 ps-5">
-                  <RowActionTooltip label="Move up">
+                  <IconTooltip label="Move up">
                     <Button
                       type="button"
                       size="sm"
@@ -179,8 +179,8 @@ export default function GuidePicker({
                     >
                       <ArrowUpIcon aria-hidden="true" />
                     </Button>
-                  </RowActionTooltip>
-                  <RowActionTooltip label="Move down">
+                  </IconTooltip>
+                  <IconTooltip label="Move down">
                     <Button
                       type="button"
                       size="sm"
@@ -194,8 +194,8 @@ export default function GuidePicker({
                     >
                       <ArrowDownIcon aria-hidden="true" />
                     </Button>
-                  </RowActionTooltip>
-                  <RowActionTooltip label="Remove">
+                  </IconTooltip>
+                  <IconTooltip label="Remove">
                     <Button
                       type="button"
                       size="sm"
@@ -209,7 +209,7 @@ export default function GuidePicker({
                     >
                       <XMarkIcon aria-hidden="true" />
                     </Button>
-                  </RowActionTooltip>
+                  </IconTooltip>
                 </div>
               </li>
             );

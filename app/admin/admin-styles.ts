@@ -94,7 +94,7 @@ export const adminStyles = {
   // tint and the table header, in both themes), heading-coloured icon and text (at least 12:1), no
   // fill and a tint on hover. 32px tall; 44px on phone cards (below the table layout) and on touch
   // screens. Add rowActionIcon for the frequent icon-only actions (Edit, Mark reviewed, Duplicate,
-  // Move to trash, Delete topic), which also need a RowActionTooltip so the name shows on hover, or
+  // Move to trash, Delete topic), which also need an IconTooltip (icon-tooltip.tsx) so the name shows on hover, or
   // rowActionText for the rarer ones with a label (End now, Delete alert, Restore, Delete
   // permanently). Pair with a HeroUI outline Button or with rowActionLinkFocus on a link. Danger
   // actions add rowActionDanger (globals.css), which turns them red only on hover and keyboard focus

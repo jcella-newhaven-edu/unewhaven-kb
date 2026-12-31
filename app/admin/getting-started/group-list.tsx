@@ -9,7 +9,8 @@ import { guideCount } from "@/lib/browse-links";
 import { externalSite, gettingStartedHref } from "@/lib/getting-started";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { adminStyles, adminTable } from "../admin-styles";
-import { AdminEditLink, RowActionTooltip } from "../row-actions";
+import { IconTooltip } from "../icon-tooltip";
+import { AdminEditLink } from "../row-actions";
 import DeleteGettingStartedGroup from "./delete-group";
 
 /** What the list needs of a group. */
@@ -150,7 +151,7 @@ export default function GroupList({ groups, canDelete }: { groups: GroupRow[]; c
                     </td>
                     <td className={adminTable.actions}>
                       <div className={adminTable.actionList}>
-                        <RowActionTooltip label="Move up">
+                        <IconTooltip label="Move up">
                           <Button
                             type="button"
                             size="sm"
@@ -164,8 +165,8 @@ export default function GroupList({ groups, canDelete }: { groups: GroupRow[]; c
                           >
                             <ArrowUpIcon aria-hidden="true" />
                           </Button>
-                        </RowActionTooltip>
-                        <RowActionTooltip label="Move down">
+                        </IconTooltip>
+                        <IconTooltip label="Move down">
                           <Button
                             type="button"
                             size="sm"
@@ -179,7 +180,7 @@ export default function GroupList({ groups, canDelete }: { groups: GroupRow[]; c
                           >
                             <ArrowDownIcon aria-hidden="true" />
                           </Button>
-                        </RowActionTooltip>
+                        </IconTooltip>
                         <AdminEditLink href={editHref} title={group.title} />
                         {canDelete && <DeleteGettingStartedGroup id={group.id} label={group.title} isPage={isPage} />}
                       </div>

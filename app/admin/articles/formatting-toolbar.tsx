@@ -20,12 +20,13 @@ import {
   TableCellsIcon,
   UnderlineIcon,
 } from "@heroicons/react/20/solid";
-import { Button, Dropdown, Input, Label, ToggleButton, Toolbar, Tooltip } from "@heroui/react";
+import { Button, Dropdown, Input, Label, ToggleButton, Toolbar } from "@heroui/react";
 import type { JSONContent } from "@tiptap/core";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { articleTableMaxColumns, validHref } from "@/lib/admin/validation";
 import AdminFeedback from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
+import { IconTooltip } from "../icon-tooltip";
 import { articlePanel, type ArticlePanelGroup } from "./editor-nodes";
 import type { ImageRequest, UploadNotice } from "./image-files";
 import ImagePanel from "./image-panel";
@@ -349,7 +350,7 @@ export default function FormattingToolbar({
           {/* First, as in most editors, so on a narrow screen the end of the row that scrolls out of
               view is the Table menu, which is only used inside a table. */}
           <div className={toolbarGroup} role="group" aria-label="History">
-            <Tooltip delay={300}>
+            <IconTooltip label="Undo">
               <Button
                 variant="ghost"
                 size="sm"
@@ -362,9 +363,8 @@ export default function FormattingToolbar({
               >
                 <ArrowUturnLeftIcon aria-hidden="true" className="size-4 shrink-0" />
               </Button>
-              <Tooltip.Content>Undo</Tooltip.Content>
-            </Tooltip>
-            <Tooltip delay={300}>
+            </IconTooltip>
+            <IconTooltip label="Redo">
               <Button
                 variant="ghost"
                 size="sm"
@@ -377,8 +377,7 @@ export default function FormattingToolbar({
               >
                 <ArrowUturnRightIcon aria-hidden="true" className="size-4 shrink-0" />
               </Button>
-              <Tooltip.Content>Redo</Tooltip.Content>
-            </Tooltip>
+            </IconTooltip>
           </div>
           <div className={toolbarGroup}>
             <Dropdown>
@@ -410,7 +409,7 @@ export default function FormattingToolbar({
           {/* Link stays a button of its own: it marks text and opens the link panel. The blocks are
               one menu, so the toolbar fits on one row on a laptop. */}
           <div className={toolbarGroup} role="group" aria-label="Insert content">
-            <Tooltip delay={300}>
+            <IconTooltip label={linkLabel}>
               <Button
                 variant="ghost"
                 size="sm"
@@ -431,8 +430,7 @@ export default function FormattingToolbar({
               >
                 <LinkIcon aria-hidden="true" className="size-4 shrink-0" />
               </Button>
-              <Tooltip.Content>{linkLabel}</Tooltip.Content>
-            </Tooltip>
+            </IconTooltip>
             <Dropdown>
               <Button variant="ghost" size="sm" type="button" className={menuButton} isDisabled={blockInsertDisabled}>
                 Insert
@@ -535,7 +533,7 @@ function ToggleGroup({ label, commands }: { label: string; commands: FormatComma
   return (
     <div className={toolbarGroup} role="group" aria-label={label}>
       {commands.map(({ label, icon: Icon, pressed, disabled = false, run }) => (
-        <Tooltip key={label} delay={300}>
+        <IconTooltip key={label} label={label}>
           <ToggleButton
             size="sm"
             isIconOnly
@@ -548,8 +546,7 @@ function ToggleGroup({ label, commands }: { label: string; commands: FormatComma
           >
             <Icon aria-hidden="true" className="size-4 shrink-0" />
           </ToggleButton>
-          <Tooltip.Content>{label}</Tooltip.Content>
-        </Tooltip>
+        </IconTooltip>
       ))}
     </div>
   );

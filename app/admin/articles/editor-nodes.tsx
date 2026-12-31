@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useSyncExternalStore } from "react";
 import { PlusIcon, TrashIcon } from "@heroicons/react/20/solid";
-import { Button, Input, Tooltip } from "@heroui/react";
+import { Button, Input } from "@heroui/react";
 import type { JSONContent } from "@tiptap/core";
 import {
   NodeViewContent,
@@ -30,6 +30,7 @@ import { articleImageAltMaxLength, validArticleImageSrc } from "@/lib/article-me
 import { minWidthQuery } from "@/lib/breakpoints";
 import AdminSelect from "../admin-select";
 import { adminStyles } from "../admin-styles";
+import { IconTooltip } from "../icon-tooltip";
 
 const nodePanel = "my-3 overflow-hidden rounded-xl border border-kb-line bg-kb-panel";
 // A block's header: its name, then its buttons, always on one row. The buttons stay together at the
@@ -174,76 +175,11 @@ function useBelowSm() {
   return useSyncExternalStore(subscribeSm, () => !window.matchMedia(smQuery).matches, () => false);
 }
 
-// How long the page must be still before a tooltip closed by its scrolling opens again.
-const scrollSettleMs = 100;
-
-/**
- * Props for an icon button's Tooltip and the Button inside it. React Aria closes a tooltip whenever
- * the page scrolls, including the scroll that brings a button reached with Tab into view, which
- * would leave a keyboard user looking at a bare icon. So when a scroll closes the tooltip while
- * the button still has keyboard focus, it opens again once the page is still. Escape, a press,
- * leaving the button and a pointer hover's scroll close it as before.
- */
-function useTooltipThroughScroll(isDisabled = false) {
-  const [isOpen, setOpen] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-  const lastScroll = useRef(-Infinity);
-  const pressed = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    const onScroll = () => {
-      lastScroll.current = performance.now();
-    };
-    // Capture, since the page and any scrolling box around the button close the tooltip.
-    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll, { capture: true });
-      window.clearTimeout(timer.current);
-    };
-  }, []);
-
-  function onOpenChange(open: boolean) {
-    window.clearTimeout(timer.current);
-    setOpen(open);
-    if (open) {
-      pressed.current = false;
-      return;
-    }
-    const closedAt = performance.now();
-    const reopen = () => {
-      if (performance.now() - lastScroll.current < scrollSettleMs) {
-        timer.current = window.setTimeout(reopen, scrollSettleMs);
-        return;
-      }
-      const button = ref.current;
-      // Only a close that came with a scroll: Escape closes it without one.
-      const closedByScroll = lastScroll.current >= closedAt - scrollSettleMs;
-      if (closedByScroll && !pressed.current && button && document.activeElement === button && button.hasAttribute("data-focus-visible")) {
-        setOpen(true);
-      }
-    };
-    timer.current = window.setTimeout(reopen, scrollSettleMs);
-  }
-
-  return {
-    tooltip: { isOpen: isOpen && !isDisabled, onOpenChange, isDisabled },
-    button: {
-      ref,
-      onPressStart: () => {
-        pressed.current = true;
-      },
-    },
-  };
-}
-
 function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
   const type = node.type.name === "articleAccordion" ? "articleAccordion" : "articleTabs";
   const { heading, panelLabel, deleteLabel } = groups[type];
   const addLabel = `Add ${panelLabel.toLowerCase()}`;
   const iconOnly = useBelowSm();
-  // The tooltip only names the button while its label is hidden.
-  const addTooltip = useTooltipThroughScroll(!iconOnly);
 
   function addPanel() {
     const position = getPos();
@@ -260,9 +196,9 @@ function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
       <div className={nodeToolbar} contentEditable={false}>
         <span className="font-bold">{heading}</span>
         <div className={nodeButtons}>
-          <Tooltip delay={300} {...addTooltip.tooltip}>
+          {/* The tooltip only names the button while its label is hidden. */}
+          <IconTooltip label={addLabel} isDisabled={!iconOnly}>
             <Button
-              {...addTooltip.button}
               type="button"
               variant="ghost"
               size="sm"
@@ -273,8 +209,7 @@ function GroupView({ editor, node, getPos, deleteNode }: NodeViewProps) {
               <PlusIcon aria-hidden="true" className="size-4 shrink-0" />
               <span className={addText}>{addLabel}</span>
             </Button>
-            <Tooltip.Content>{addLabel}</Tooltip.Content>
-          </Tooltip>
+          </IconTooltip>
           <RemoveNodeButton label={deleteLabel} remove={deleteNode} />
         </div>
       </div>
@@ -328,13 +263,11 @@ function RemoveNodeButton({
   remove: () => void;
   disabled?: boolean;
 }) {
-  const tooltip = useTooltipThroughScroll();
   return (
     // 44px on phones and touch screens, where a mis-tap on Remove costs the most. An icon alone, so
     // its name also shows in a tooltip on hover and keyboard focus, as on the admin tables' buttons.
-    <Tooltip delay={300} {...tooltip.tooltip}>
+    <IconTooltip label={label}>
       <Button
-        {...tooltip.button}
         type="button"
         variant="ghost"
         size="sm"
@@ -346,8 +279,7 @@ function RemoveNodeButton({
       >
         <TrashIcon aria-hidden="true" className="size-4 shrink-0" />
       </Button>
-      <Tooltip.Content>{label}</Tooltip.Content>
-    </Tooltip>
+    </IconTooltip>
   );
 }
 

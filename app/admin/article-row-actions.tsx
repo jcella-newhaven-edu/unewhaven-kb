@@ -8,7 +8,7 @@ import { adminStyles, adminTable } from "./admin-styles";
 import DuplicateArticle from "./articles/duplicate-article";
 import MarkReviewed from "./articles/mark-reviewed";
 import { MoveToTrash } from "./articles/move-to-trash";
-import { RowActionTooltip } from "./row-actions";
+import { IconTooltip } from "./icon-tooltip";
 
 type Dialog = "review" | "duplicate" | "trash";
 
@@ -104,7 +104,7 @@ export function ArticleRowActions({
         Edit
       </Link>
       <Dropdown>
-        <RowActionTooltip label="More actions">
+        <IconTooltip label="More actions">
           <Button
             ref={trigger}
             type="button"
@@ -116,7 +116,7 @@ export function ArticleRowActions({
           >
             <EllipsisHorizontalIcon aria-hidden="true" />
           </Button>
-        </RowActionTooltip>
+        </IconTooltip>
         <Dropdown.Popover placement="bottom end" className="min-w-48">
           {/* Named by its button: "More actions for …". */}
           <Dropdown.Menu onAction={onAction}>

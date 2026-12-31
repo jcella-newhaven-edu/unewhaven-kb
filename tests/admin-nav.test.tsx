@@ -10,6 +10,7 @@ import { navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin
 import { AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { axeViolations } from "./axe";
+import { expectTooltipThroughScroll } from "./tooltip-through-scroll";
 
 // The browser's cookies, as the server reads them.
 const requestCookies = vi.hoisted(() => new Map<string, string>());
@@ -416,6 +417,20 @@ describe("collapsing the menu", () => {
     await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Articles"));
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  });
+
+  it("keeps a rail item's tooltip showing after a scroll of the page or the rail while it has keyboard focus", async () => {
+    wideWindow();
+    renderFrame(admin, "articles", true);
+    // The sticky rail's own box, which scrolls when the window is too short for it.
+    const rail = document.querySelector("[data-admin-menu] > div")!;
+    expect(classes(rail)).toContain("lg:kb-rail");
+
+    await expectTooltipThroughScroll(toggle(), "Expand menu");
+    await expectTooltipThroughScroll(within(menu()).getByRole("link", { name: "Articles" }), "Articles", rail);
+    await expectTooltipThroughScroll(within(menu()).getByRole("link", { name: "Import / Export" }), "Import / Export");
+    await expectTooltipThroughScroll(screen.getByRole("img", { name: "Signed in as Jordan Rivera, Administrator" }), "Jordan Rivera, Administrator");
+    await expectTooltipThroughScroll(screen.getByRole("button", { name: "Sign out" }), "Sign out", rail);
   });
 
   it("names a rail item in a tooltip on hover", async () => {

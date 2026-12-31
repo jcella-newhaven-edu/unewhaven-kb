@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
-import { Button, Tooltip } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/20/solid";
 import { ArrowRightStartOnRectangleIcon, Bars3Icon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, UserIcon } from "@heroicons/react/24/outline";
 import { Button as AriaButton } from "react-aria-components/Button";
@@ -11,6 +11,7 @@ import type { AdminRole } from "@/lib/admin/roles";
 import { roleLabel } from "@/lib/admin/roles";
 import { ADMIN_MENU_COOKIE, initialsOf, parseAdminMenuCookie, serializeAdminMenuCookie } from "./admin-menu-state";
 import { navItems, sectionLabel, visibleNavGroups, type AdminSection, type NavSection } from "./admin-nav";
+import { IconTooltip } from "./icon-tooltip";
 import { minWidthQuery } from "@/lib/breakpoints";
 import { ADMIN_PAGE_ID } from "@/components/SkipLink";
 
@@ -91,15 +92,12 @@ function useWide() {
 
 /**
  * A rail item's name, shown beside it on hover and keyboard focus, only while the menu is collapsed
- * to its icons. Escape hides it. The item keeps its own accessible name.
+ * to its icons. Escape hides it. The item keeps its own accessible name. The rail sticks under the
+ * site header, but a page scroll still closes a tooltip (React Aria closes it on any scroll around
+ * its trigger), so IconTooltip opens it again while the item keeps keyboard focus.
  */
 function RailTooltip({ label, enabled, children }: { label: string; enabled: boolean; children: ReactElement }) {
-  return (
-    <Tooltip delay={300} isDisabled={!enabled}>
-      {children}
-      <Tooltip.Content placement="end">{label}</Tooltip.Content>
-    </Tooltip>
-  );
+  return <IconTooltip label={label} placement="end" isDisabled={!enabled}>{children}</IconTooltip>;
 }
 
 type AdminMenuProps = {

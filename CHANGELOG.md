@@ -4,6 +4,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Fixed
+
+- **An admin icon button's tooltip stays showing when Tab scrolls the page to it.** The page scrolling closed a tooltip, so a keyboard user who tabbed to a button below the fold saw only its icon. Now, once the page stops, the tooltip opens again while the button still has keyboard focus, as the editor's **Add** and **Remove** buttons did from 0.11.1. This covers the admin tables' icon buttons (**Edit**, **More actions**, **Delete topic**, and **Getting started**'s **Move up** and **Move down**), the guide pickers' **Move up**, **Move down** and **Remove**, the formatting toolbar's buttons, which also kept losing their tooltip when the toolbar's row scrolled sideways on a phone, and the collapsed admin menu's icons. Escape, pressing the button, or moving on still closes it, and a tooltip opened by hovering still closes when you scroll.
+
 ## [0.11.1] - 2026-12-29
 
 ### Added
