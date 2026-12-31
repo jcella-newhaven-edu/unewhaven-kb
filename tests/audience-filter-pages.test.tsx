@@ -117,7 +117,8 @@ describe("submitting a search", () => {
 
   it("records a miss only when no guide matches at all, whatever the filter", async () => {
     await submit({ q: "grades", audience: "students" });
-    expect(searchArticles).toHaveBeenCalledWith("grades", expect.any(Number));
+    // Whether any guide matches needs only one.
+    expect(searchArticles).toHaveBeenCalledExactlyOnceWith("grades", 1);
     expect(recordSearchMiss).toHaveBeenCalledTimes(1);
     vi.mocked(searchArticles).mockResolvedValue([
       { slug: "grades", title: "Post final grades", summary: "", topicSlug: "courses", topicTitle: "Courses", topicIcon: "book-open", audience: "faculty_staff" },

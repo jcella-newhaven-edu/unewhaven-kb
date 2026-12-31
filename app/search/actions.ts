@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseAudienceFilter } from "@/lib/article-audience";
-import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery, searchArticles, searchGuides } from "@/lib/data/search";
+import { normalizeSearchQuery, searchArticles, searchGuides } from "@/lib/data/search";
 import { recordSearchMiss, searchMissLabel } from "@/lib/data/search-insights";
 import { inferSearchAudience, searchPageHref } from "@/lib/search-audience";
 
@@ -13,9 +13,12 @@ import { inferSearchAudience, searchPageHref } from "@/lib/search-audience";
  * words, must find nothing. A search that picks an audience must also find nothing, or a bare
  * "student" with no guide that says "student" would count as a miss while it lists the guides
  * tagged for students.
+ *
+ * Each search asks for one guide: whether any matches is all this needs, and a search for more runs
+ * the synonym lookup whenever it finds fewer than it asks for.
  */
 async function foundNothing(query: string, filterChosen: boolean) {
-  if ((await searchArticles(query, FULL_SEARCH_RESULT_LIMIT + 1)).length > 0) return false;
+  if ((await searchArticles(query, 1)).length > 0) return false;
   return filterChosen || !inferSearchAudience(query) || (await searchGuides(query, 1)).results.length === 0;
 }
 
