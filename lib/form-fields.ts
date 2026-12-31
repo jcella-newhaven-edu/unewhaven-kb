@@ -1,4 +1,4 @@
-// Checks that several admin forms share: links, plain text and row IDs. Used by the public pages,
+// Checks that several admin forms share: links, plain text and row IDs, and reading a text field. Used by the public pages,
 // the admin forms and their server actions, so it must stay free of server-only imports.
 
 /** An https:// address of up to `max` characters, with a host and no user name or password, in normalized form, or null. */
@@ -25,4 +25,10 @@ export function hasControlCharacter(value: string) {
 /** An ID as URLs and forms carry a bigint key: a positive whole number. */
 export function isPositiveBigintId(value: unknown): value is string {
   return typeof value === "string" && /^[1-9]\d{0,17}$/.test(value);
+}
+
+/** A form's text field, or "" when it's missing or a file. */
+export function formValue(form: FormData, name: string) {
+  const value = form.get(name);
+  return typeof value === "string" ? value : "";
 }

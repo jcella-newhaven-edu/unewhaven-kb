@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { isSynonymGroupId, SEARCH_SYNONYMS_TAG } from "@/lib/data/search-synonyms";
+import { formValue } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { parseSynonymTerms, SYNONYM_GROUPS_MAX } from "@/lib/search-synonyms";
@@ -22,11 +23,6 @@ const adminAccess = {
   forbidden: "Only administrators can manage search synonyms.",
 } as const;
 const staleGroup = { error: "This synonym group changed or was removed. Reload the page before trying again." };
-
-function formValue(form: FormData, name: string) {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
-}
 
 function parseTerms(form: FormData): { terms: string[] } | { failure: SynonymActionState } {
   const parsed = parseSynonymTerms(formValue(form, "terms"));

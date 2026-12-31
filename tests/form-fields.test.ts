@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
+import { formValue, hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
 import { isSynonymGroupId } from "@/lib/data/search-synonyms";
 import { isGettingStartedGroupId, validGettingStartedUrl } from "@/lib/getting-started";
 import { validAlertLink } from "@/lib/site-alerts";
@@ -45,5 +45,16 @@ describe("isPositiveBigintId", () => {
         expect(check(value), String(value)).toBe(false);
       }
     }
+  });
+});
+
+describe("formValue", () => {
+  it("reads a text field, and gives \"\" for a missing field or a file", () => {
+    const form = new FormData();
+    form.set("terms", " vpn, anyconnect ");
+    form.set("upload", new File(["x"], "x.txt"));
+    expect(formValue(form, "terms")).toBe(" vpn, anyconnect ");
+    expect(formValue(form, "upload")).toBe("");
+    expect(formValue(form, "missing")).toBe("");
   });
 });

@@ -13,6 +13,7 @@ import {
   type GettingStartedFieldErrors,
   type GettingStartedFields,
 } from "@/lib/getting-started";
+import { formValue } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 
@@ -38,11 +39,6 @@ const staleGroup = { error: "This group changed or was removed. Reload the page 
 const missingGuide = {
   fieldErrors: { guideSlugs: "A chosen guide was deleted, or renamed before it was published. Remove it, or reload the page." },
 };
-
-function formValue(form: FormData, name: string) {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
-}
 
 // The public pages and sitemap read the groups through caches under this tag. Guides' own changes
 // refresh them through the "articles" tag (lib/admin/article-actions.ts).

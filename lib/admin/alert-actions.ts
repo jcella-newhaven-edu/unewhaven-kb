@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { isAlertId, SITE_ALERTS_TAG } from "@/lib/data/site-alerts";
+import { formValue } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { keepUnchangedTime } from "@/lib/date-format";
@@ -23,11 +24,6 @@ const adminAccess = {
   forbidden: "Only administrators can manage service alerts.",
 } as const;
 const staleAlert = { error: "This alert changed or was removed. Reload the page before trying again." };
-
-function formValue(form: FormData, name: string) {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
-}
 
 type StoredAlert = Omit<SiteAlert, "id">;
 
