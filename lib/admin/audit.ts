@@ -1,9 +1,8 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
-import type { JSONContent } from "@tiptap/core";
 import type { PoolClient } from "pg";
+import type { ArticleSnapshot } from "@/lib/admin/article-editorial";
 import type { AdminRole } from "@/lib/admin/roles";
-import type { ArticleAudience } from "@/lib/article-audience";
 import {
   AUDIT_DRAFT_MERGE_SPAN_MINUTES,
   auditActions,
@@ -164,21 +163,9 @@ export async function auditActorById(client: PoolClient, id: string): Promise<Au
 
 // Article changes ---------------------------------------------------------------------------------
 
-type ArticleFields = {
-  slug: string;
-  title: string;
-  summary: string;
-  topicSlug: string;
-  topicSlugs: string[];
-  body: JSONContent | null;
-  bodyText: string;
-  keywords: string[];
-  relatedSlugs: string[];
-  audience: ArticleAudience;
-};
 
 /** The primary topic, then the additional topics in name order. */
-export function articleTopicList({ topicSlug, topicSlugs }: Pick<ArticleFields, "topicSlug" | "topicSlugs">) {
+export function articleTopicList({ topicSlug, topicSlugs }: Pick<ArticleSnapshot, "topicSlug" | "topicSlugs">) {
   return [topicSlug, ...[...new Set(topicSlugs.filter((slug) => slug !== topicSlug))].sort()];
 }
 
@@ -189,8 +176,8 @@ export function articleTopicList({ topicSlug, topicSlugs }: Pick<ArticleFields, 
  * "content".
  */
 export function articleChanges(
-  before: ArticleFields,
-  after: ArticleFields,
+  before: ArticleSnapshot,
+  after: ArticleSnapshot,
   { slug = false, topics = false }: { slug?: boolean; topics?: boolean } = {},
 ) {
   const changed: string[] = [];
@@ -227,6 +214,6 @@ export function articleChanges(
 }
 
 /** Whether the primary or additional topics differ. */
-export function topicsDiffer(before: ArticleFields, after: ArticleFields) {
+export function topicsDiffer(before: ArticleSnapshot, after: ArticleSnapshot) {
   return !isDeepStrictEqual(articleTopicList(before), articleTopicList(after));
 }
