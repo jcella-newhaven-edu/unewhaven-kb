@@ -4,6 +4,7 @@ import { articleImageMaxBytes, articleImageMaxMiB, isArticleImageId } from "@/li
 import { detectArticleImageType } from "@/lib/article-media-server";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
 import {
+  isTopicDescription,
   isTopicSortOrder,
   isTopicTitle,
   topicDescriptionMax,
@@ -57,7 +58,9 @@ function parseTopic(value: unknown): TransferTopic | string {
   if (!validTransferSlug(slug)) return slugError;
   // As the Topics form checks them (see topic-validation.ts).
   if (typeof title !== "string" || !textField(title.trim(), topicTitleMax) || !isTopicTitle(title.trim())) return topicTitleMessage;
-  if (typeof description !== "string" || !textField(description.trim(), topicDescriptionMax)) return topicDescriptionMessage;
+  if (typeof description !== "string" || !textField(description.trim(), topicDescriptionMax) || !isTopicDescription(description.trim())) {
+    return topicDescriptionMessage;
+  }
   if (typeof sortOrder !== "number" || !isTopicSortOrder(sortOrder)) {
     return "Enter a whole-number sort order between -2,147,483,648 and 2,147,483,647.";
   }

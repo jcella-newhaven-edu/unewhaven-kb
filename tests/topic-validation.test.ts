@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
 import { readAdminSession } from "@/lib/admin/auth";
 import { createTopic } from "@/lib/admin/topic-actions";
-import { isTopicSortOrder, isTopicTitle, topicDescriptionMessage, topicTitleMessage } from "@/lib/admin/topic-validation";
+import {
+  isTopicDescription,
+  isTopicSortOrder,
+  isTopicTitle,
+  topicDescriptionMessage,
+  topicTitleMessage,
+} from "@/lib/admin/topic-validation";
 import { withTransaction } from "@/lib/postgres";
 
 vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn() }));
@@ -16,7 +22,16 @@ describe("topic field rules", () => {
   it("allow a single-line title of 1 to 160 characters", () => {
     expect(isTopicTitle("Accounts")).toBe(true);
     expect(isTopicTitle("a".repeat(160))).toBe(true);
-    for (const title of ["", "a".repeat(161), "Two\nlines", "Tab\there", "Return\rhere"]) expect(isTopicTitle(title), title).toBe(false);
+    for (const title of ["", "a".repeat(161), "Two\nlines", "Tab\there", "Return\rhere", "Wi\u0007Fi", "A\u0085B", "Esc\u001bhere", "V\u000btab"]) {
+      expect(isTopicTitle(title), JSON.stringify(title)).toBe(false);
+    }
+  });
+
+  it("allow a plain-text description of up to 500 characters, on several lines", () => {
+    for (const description of ["", "a".repeat(500), "Two\nlines\r\nwith\ta tab"]) expect(isTopicDescription(description)).toBe(true);
+    for (const description of ["a".repeat(501), "Bell\u0007", "Next\u0085line", "Del\u007f"]) {
+      expect(isTopicDescription(description), JSON.stringify(description)).toBe(false);
+    }
   });
 
   it("allow a sort order that fits a PostgreSQL integer", () => {
@@ -44,12 +59,14 @@ describe("the Topics form and imports", () => {
 
   it("refuse the same titles and descriptions with the same messages", async () => {
     const valid = { title: "Accounts", description: "", sortOrder: "0" };
-    for (const title of ["", "a".repeat(161), "Two\nlines"]) {
+    for (const title of ["", "a".repeat(161), "Two\nlines", "Wi\u0007Fi", "A\u0085B"]) {
       expect((await formErrors({ ...valid, title })).title, JSON.stringify(title)).toBe(topicTitleMessage);
       expect(importIssues({ title }), JSON.stringify(title)).toEqual([`Topic 1. ${topicTitleMessage}`]);
     }
-    expect((await formErrors({ ...valid, description: "a".repeat(501) })).description).toBe(topicDescriptionMessage);
-    expect(importIssues({ title: "Accounts", description: "a".repeat(501) })).toEqual([`Topic 1. ${topicDescriptionMessage}`]);
+    for (const description of ["a".repeat(501), "Bell\u0007"]) {
+      expect((await formErrors({ ...valid, description })).description, JSON.stringify(description)).toBe(topicDescriptionMessage);
+      expect(importIssues({ title: "Accounts", description }), JSON.stringify(description)).toEqual([`Topic 1. ${topicDescriptionMessage}`]);
+    }
     expect(await formErrors({ ...valid, title: "a".repeat(160), description: "a".repeat(500) })).toEqual({});
     expect(importIssues({ title: "a".repeat(160), description: "a".repeat(500) })).toEqual([]);
     expect(withTransaction).toHaveBeenCalled();

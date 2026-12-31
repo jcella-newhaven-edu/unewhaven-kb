@@ -9,9 +9,9 @@ import { readAdminSession } from "@/lib/admin/auth";
 import { canPublish } from "@/lib/admin/roles";
 import { isArticleSlug } from "@/lib/admin/validation";
 import {
+  isTopicDescription,
   isTopicSortOrder,
   isTopicTitle,
-  topicDescriptionMax,
   topicDescriptionMessage,
   topicTitleMessage,
 } from "@/lib/admin/topic-validation";
@@ -82,7 +82,7 @@ function topicFields(form: FormData, creating: boolean): { data: TopicFields } |
   if (form.has("icon") && (icon === null || !isTopicIcon(icon))) {
     fieldErrors.icon = "Choose an icon from the catalog.";
   }
-  if (description === undefined || description.length > topicDescriptionMax) fieldErrors.description = topicDescriptionMessage;
+  if (description === undefined || !isTopicDescription(description)) fieldErrors.description = topicDescriptionMessage;
   if (parent === null || (parent !== "" && (!isArticleSlug(parent) || parent === slug))) {
     fieldErrors.parentSlug = parent === slug ? "A topic cannot be its own parent." : "Choose an existing top-level topic.";
   }
