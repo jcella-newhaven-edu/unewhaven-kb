@@ -120,8 +120,9 @@ CREATE INDEX IF NOT EXISTS articles_published_updated
 CREATE INDEX IF NOT EXISTS articles_trash
     ON articles (deleted_at) WHERE deleted_at IS NOT NULL;
 
--- No index on topic_slug: topic pages find their articles through article_topic_memberships, which
--- an index on articles can't serve.
+-- No index on topic_slug: topic pages load every published article and group them in code, and
+-- the search Topic filter's lookup through article_topic_memberships scans articles, which is
+-- cheap at this size. Add one if that filter shows up as slow.
 
 -- Image cleanup and the public image route check every body that could still show an uploaded
 -- image. The app's queries use this exact expression, so each check is an index probe.
