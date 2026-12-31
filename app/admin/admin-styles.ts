@@ -94,10 +94,12 @@ export const adminStyles = {
   // circle for an icon alone), a 1px edge in --kb-control-line (at least 3:1 on the row, the hover
   // tint and the table header, in both themes), heading-coloured icon and text (at least 12:1), no
   // fill and a tint on hover. 32px tall; 44px on phone cards (below the table layout) and on touch
-  // screens. Add rowActionIcon for the frequent icon-only actions (Edit, Mark reviewed, Duplicate,
-  // Move to trash, Delete topic), which also need an IconTooltip (icon-tooltip.tsx) so the name shows on hover, or
-  // rowActionText for the rarer ones with a label (End now, Delete alert, Restore, Delete
-  // permanently). Pair with a HeroUI outline Button or with rowActionLinkFocus on a link. Danger
+  // screens. Add rowActionIcon for the icon-only ones (More actions on Articles, Edit and Delete
+  // topic on Topics, the getting started and guide pickers' Move up, Move down and Remove, and the
+  // Columns menu's Narrower and Wider), which also need an IconTooltip (icon-tooltip.tsx) so the
+  // name shows on hover, or rowActionText for the ones with a label (Edit on Articles, End now,
+  // Delete, Restore, Delete permanently). Pair with a HeroUI outline Button or with
+  // rowActionLinkFocus on a link. Danger
   // actions add rowActionDanger (globals.css), which turns them red only on hover and keyboard focus
   // (red text on the row would pass, but a table full of red buttons shouts); their icon or label
   // says what they do, so colour is never the only cue.

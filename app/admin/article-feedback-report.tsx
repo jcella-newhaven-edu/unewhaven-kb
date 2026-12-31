@@ -11,7 +11,7 @@ import { noViews, VIEW_REPORT_DAYS, type ArticleViewCounts } from "@/lib/data/ar
 import { adminStyles, adminTable } from "./admin-styles";
 import { ViewCount } from "./article-views";
 
-/** Rows in the per-article table; the least helpful list is separate and always complete. */
+/** Rows in the per-article table; the least helpful list is separate (its worst 10, LEAST_HELPFUL_LIMIT in lib/data/article-feedback.ts). */
 const FEEDBACK_TABLE_LIMIT = 50;
 
 function ArticleLink({ article }: { article: ArticleFeedbackSummary }) {

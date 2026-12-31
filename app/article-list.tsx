@@ -18,8 +18,8 @@ type ArticleRow = {
 };
 
 /**
- * Guides as one column of divided rows: read top to bottom in the order given (A to Z, or
- * search rank), with no uneven card heights. Each row
+ * Guides as one column of divided rows: read top to bottom in the order given (a getting started
+ * page's chosen order, or related guides' order), with no uneven card heights. Each row
  * is one link holding the title, with its audience label when it isn't for everyone, and the
  * summary. The label sits in the heading, so it's heard with the title when
  * moving by headings too. `ordered` makes it a numbered

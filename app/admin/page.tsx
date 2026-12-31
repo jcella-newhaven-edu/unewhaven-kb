@@ -33,7 +33,7 @@ type AdminSearch = ArticleListQuery & {
   reviewed?: string | string[];
 };
 
-/** "Submitted 27 Dec 2026 by Sam" or "Returned … by Alex", under the article's title. */
+/** "Submitted for review Dec 27, 2026 by Sam" or "Returned … by Alex", under the article's title. */
 function SubmissionDetail({ request }: { request: ReviewRequest }) {
   const date = request.returnedAt ?? request.submittedAt;
   const name = request.returnedAt ? request.returnerName : request.submitterName;
