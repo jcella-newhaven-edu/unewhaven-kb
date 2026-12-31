@@ -134,8 +134,7 @@ describe("SearchDialog", () => {
   it("makes the clear button a 44px target on phones and touch screens", async () => {
     const { dialog } = await openWithSuggestions();
     const clear = dialog.querySelector("[data-slot='search-field-clear-button'], [slot='clear']")!;
-    expect(clear.className).toContain("max-sm:size-11");
-    expect(clear.className).toContain("pointer-coarse:size-11");
+    for (const c of ["touch:size-11", "touch:-my-3", "touch:rounded-full"]) expect(clear.className).toContain(c);
   });
 
   it("keeps the previous results on screen while a new query is pending", async () => {

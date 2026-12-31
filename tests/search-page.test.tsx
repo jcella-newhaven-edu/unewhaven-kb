@@ -165,7 +165,7 @@ describe("the search page", () => {
   it("makes the search box's clear button a 44px target on phones and touch screens", async () => {
     await renderSearchPage("vpn");
     const clear = screen.getByRole("button", { name: "Clear search", hidden: true });
-    for (const c of ["max-sm:size-11", "pointer-coarse:size-11", "pointer-coarse:-my-3"]) expect(clear.className).toContain(c);
+    for (const c of ["touch:size-11", "touch:-my-3", "touch:rounded-full"]) expect(clear.className).toContain(c);
   });
 
   it("lays the results out in the Topics page's layout: a Refine column from the tablet width, no box, thin lines, readable lines", async () => {

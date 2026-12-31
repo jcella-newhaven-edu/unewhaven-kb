@@ -4,10 +4,7 @@
  * larger target is round and unfilled, so it doesn't show as a grey block against the field's edge.
  * Used by the search page's field and the search dialog's.
  */
-export const clearButtonTouch = [
-  "max-sm:-my-3 max-sm:me-0 max-sm:size-11 max-sm:rounded-full max-sm:bg-transparent",
-  "pointer-coarse:-my-3 pointer-coarse:me-0 pointer-coarse:size-11 pointer-coarse:rounded-full pointer-coarse:bg-transparent",
-].join(" ");
+export const clearButtonTouch = "touch:-my-3 touch:me-0 touch:size-11 touch:rounded-full touch:bg-transparent";
 
 /** The page title type (text-title in globals.css), without the space above it: the browse pages', the admin pages' and the error pages'. */
 const headingText = "text-title text-kb-heading wrap-anywhere";
