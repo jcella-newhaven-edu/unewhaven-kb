@@ -16,13 +16,12 @@ export function DeleteTopic({
   updatedToken,
   compact = false,
   blockedReason,
-}: {
-  slug: string;
-  title: string;
-  updatedToken: string;
-  compact?: boolean;
-  blockedReason?: string;
-}) {
+}: { slug: string; title: string; updatedToken: string } & (
+  // Why the topic can't be deleted yet is for the list's compact button only. The edit page shows
+  // its own disabled button and reasons instead, and renders this only for a topic it can delete.
+  | { compact: true; blockedReason?: string }
+  | { compact?: false; blockedReason?: never }
+)) {
   const [result, remove, pending] = useActionState(removeTopic, {});
 
   // A topic still in use can't be deleted. In the list, its trash can stays in place and can take
@@ -69,11 +68,8 @@ export function DeleteTopic({
       <TrashIcon aria-hidden="true" />
     </Button>
   ) : (
-    // The edit page says why above the button, so here it's simply disabled.
-    <Button type="button" variant="danger-soft" className="touch:h-11" isDisabled={!!blockedReason}>Delete topic</Button>
+    <Button type="button" variant="danger-soft" className="touch:h-11">Delete topic</Button>
   );
-
-  if (blockedReason) return trigger;
 
   return (
     <div className={compact ? undefined : "mt-3.5 border-t border-kb-line pt-3.5"}>
