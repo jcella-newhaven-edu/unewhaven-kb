@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { Alert, Button, Description, FieldError, Form, Label, TextField } from "@heroui/react";
+import { Button, Description, FieldError, Form, Label, TextField } from "@heroui/react";
 import { createSynonymGroup, updateSynonymGroup } from "@/lib/admin/synonym-actions";
 import {
   splitSynonymTerms,
@@ -10,7 +10,7 @@ import {
   SYNONYM_TERMS_MAX,
   SYNONYM_TERMS_MIN,
 } from "@/lib/search-synonyms";
-import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
 import AutoGrowTextArea from "../auto-grow-text-area";
 import UnsavedChangesWarning from "../unsaved-changes";
@@ -41,17 +41,7 @@ export default function SynonymForm({ group, initialText }: { group?: SynonymFor
       validationBehavior="aria"
       render={(props) => <form {...props} onResetCapture={(event) => event.preventDefault()} />}
     >
-      {result.error && (
-        <Alert status="danger" role="alert">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>
-              {result.error}
-              <SignInAgain state={result} />
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
+      <ActionError state={result} />
       {group && (
         <>
           <input type="hidden" name="id" value={group.id} />

@@ -82,6 +82,25 @@ export default function AdminFeedback({
 }
 
 /**
+ * A failed action's error, with a link to sign in again when the session expired. `retry` and
+ * `keepsChanges` go to SignInAgain: a form keeps its changes; a button in a list or dialog doesn't
+ * have any.
+ */
+export function ActionError({ state, retry, keepsChanges }: {
+  state: { error?: string; signInRequired?: boolean };
+  retry?: string;
+  keepsChanges?: boolean;
+}) {
+  if (!state.error) return null;
+  return (
+    <AdminFeedback status="danger">
+      {state.error}
+      <SignInAgain state={state} retry={retry} keepsChanges={keepsChanges} />
+    </AdminFeedback>
+  );
+}
+
+/**
  * The message for a ?saved= notice, such as ?saved=created after a save, or undefined for a value
  * that isn't one of `messages`' own keys, so ?saved=__proto__ or ?saved=toString shows nothing.
  */

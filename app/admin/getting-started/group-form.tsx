@@ -2,7 +2,7 @@
 
 import { useActionState, useId, useState } from "react";
 import Link from "next/link";
-import { Alert, Button, Checkbox, Description, FieldError, Form, Input, InputGroup, Label, Radio, RadioGroup, TextArea, TextField } from "@heroui/react";
+import { Button, Checkbox, Description, FieldError, Form, Input, InputGroup, Label, Radio, RadioGroup, TextArea, TextField } from "@heroui/react";
 import type { RelatedGuideOption } from "@/lib/admin/articles";
 import { createGettingStartedGroup, updateGettingStartedGroup } from "@/lib/admin/getting-started-actions";
 import { slugFromTitle } from "@/lib/admin/slug";
@@ -15,7 +15,7 @@ import {
   gettingStartedHref,
   type GettingStartedKind,
 } from "@/lib/getting-started";
-import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import AdminFeedback, { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
 import GuidePicker, { type GuidePickerText } from "../guide-picker";
 import UnsavedChangesWarning from "../unsaved-changes";
@@ -106,17 +106,7 @@ export default function GroupForm({
       validationBehavior="aria"
       render={(props) => <form {...props} onResetCapture={(event) => event.preventDefault()} />}
     >
-      {result.error && (
-        <Alert status="danger" role="alert">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>
-              {result.error}
-              <SignInAgain state={result} />
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
+      <ActionError state={result} />
       {Object.keys(errors).length > 0 && !result.error && (
         <p className={styles.error} role="alert">Review the fields marked below.</p>
       )}

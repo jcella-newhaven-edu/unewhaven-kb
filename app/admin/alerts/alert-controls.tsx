@@ -1,27 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert, AlertDialog, Button } from "@heroui/react";
+import { AlertDialog, Button } from "@heroui/react";
 import { deleteSiteAlert, endSiteAlert } from "@/lib/admin/alert-actions";
-import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 
 const takeDown = keepFormOnFailure(endSiteAlert);
 const remove = keepFormOnFailure(deleteSiteAlert);
-
-function ActionError({ state, retry }: { state: { error?: string }; retry: string }) {
-  if (!state.error) return null;
-  return (
-    <Alert status="danger" role="alert">
-      <Alert.Content>
-        <Alert.Description>
-          {state.error}
-          <SignInAgain state={state} retry={retry} keepsChanges={false} />
-        </Alert.Description>
-      </Alert.Content>
-    </Alert>
-  );
-}
 
 /**
  * Ends an active alert now. New page loads stop showing it at once. A page already open drops it
@@ -37,7 +23,7 @@ export function EndAlert({ id, message }: { id: string; message: string }) {
       <Button type="submit" variant="outline" size="sm" isPending={pending} isDisabled={pending} aria-label={`End now: ${message}`} className={`${adminStyles.rowAction} ${adminStyles.rowActionText}`}>
         {pending ? "Ending…" : "End now"}
       </Button>
-      <ActionError state={result} retry="end it again" />
+      <ActionError state={result} retry="end it again" keepsChanges={false} />
     </form>
   );
 }
@@ -61,7 +47,7 @@ export function DeleteAlert({ id, message }: { id: string; message: string }) {
                   <input type="hidden" name="id" value={id} />
                   <AlertDialog.Body>
                     <p><strong>{message}</strong> will be permanently deleted. If it is showing, new page loads stop showing it at once. Pages already open drop it the next time the visitor moves to another page, changes a search or returns to the tab, at most 30 seconds after that.</p>
-                    <ActionError state={result} retry="delete again" />
+                    <ActionError state={result} retry="delete again" keepsChanges={false} />
                   </AlertDialog.Body>
                   <AlertDialog.Footer>
                     <Button type="button" autoFocus variant="secondary" onPress={close} isDisabled={pending}>Cancel</Button>

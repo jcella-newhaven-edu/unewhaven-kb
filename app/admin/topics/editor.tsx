@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Alert, Button, Description, FieldError, Form, Input, Label, ListBox, Select, TextArea, TextField } from "@heroui/react";
+import { Button, Description, FieldError, Form, Input, Label, ListBox, Select, TextArea, TextField } from "@heroui/react";
 import Link from "next/link";
 import TopicIcon from "@/components/TopicIcon";
 import type { ManagedTopic } from "@/lib/admin/topics";
@@ -10,7 +10,7 @@ import { createTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { topicDescriptionMax, topicSlugMax, topicTitleMax } from "@/lib/admin/topic-validation";
 import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-icons";
-import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
 import UnsavedChangesWarning from "../unsaved-changes";
@@ -57,17 +57,7 @@ export default function TopicForm({
       validationBehavior="aria"
       render={(props) => <form {...props} onResetCapture={(event) => event.preventDefault()} />}
     >
-      {result.error && (
-        <Alert status="danger" role="alert">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>
-              {result.error}
-              <SignInAgain state={result} />
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
+      <ActionError state={result} />
       {Object.keys(errors).length > 0 && !result.error && (
         <p className={styles.error} role="alert">Review the fields marked below.</p>
       )}

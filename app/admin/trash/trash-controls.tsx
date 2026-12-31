@@ -1,29 +1,15 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert, AlertDialog, Button } from "@heroui/react";
+import { AlertDialog, Button } from "@heroui/react";
 import { purgeArticle, restoreArticle } from "@/lib/admin/trash-actions";
-import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 
 const restore = keepFormOnFailure(restoreArticle);
 const purge = keepFormOnFailure(purgeArticle);
 
 type Target = { slug: string; title: string; deletedToken: string };
-
-function ActionError({ state, retry }: { state: { error?: string }; retry: string }) {
-  if (!state.error) return null;
-  return (
-    <Alert status="danger" role="alert">
-      <Alert.Content>
-        <Alert.Description>
-          {state.error}
-          <SignInAgain state={state} retry={retry} keepsChanges={false} />
-        </Alert.Description>
-      </Alert.Content>
-    </Alert>
-  );
-}
 
 function TokenFields({ slug, deletedToken }: Target) {
   return (
@@ -43,7 +29,7 @@ export function RestoreArticle(target: Target) {
       <Button type="submit" variant="outline" size="sm" isPending={pending} isDisabled={pending} aria-label={`Restore ${target.title}`} className={`${adminStyles.rowAction} ${adminStyles.rowActionText}`}>
         {pending ? "Restoring…" : "Restore"}
       </Button>
-      <ActionError state={result} retry="restore it again" />
+      <ActionError state={result} retry="restore it again" keepsChanges={false} />
     </form>
   );
 }
@@ -71,7 +57,7 @@ export function PurgeArticle(target: Target) {
                       <strong>{target.title}</strong> will be deleted with its history, working draft, old URLs and reader
                       feedback. This can’t be undone. Its URL slug becomes free for a new article.
                     </p>
-                    <ActionError state={result} retry="delete again" />
+                    <ActionError state={result} retry="delete again" keepsChanges={false} />
                   </AlertDialog.Body>
                   <AlertDialog.Footer>
                     <Button type="button" autoFocus variant="secondary" onPress={close} isDisabled={pending}>Cancel</Button>

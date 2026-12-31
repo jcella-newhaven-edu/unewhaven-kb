@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { Alert, Button, Description, FieldError, Form, Input, Label, TextArea, TextField } from "@heroui/react";
+import { Button, Description, FieldError, Form, Input, Label, TextArea, TextField } from "@heroui/react";
 import { createSiteAlert, updateSiteAlert } from "@/lib/admin/alert-actions";
 import {
   ALERT_DEFAULT_LINK_TEXT,
@@ -12,7 +12,7 @@ import {
   alertSeverities,
   type AlertSeverity,
 } from "@/lib/site-alerts";
-import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
 import UnsavedChangesWarning from "../unsaved-changes";
@@ -58,17 +58,7 @@ export default function AlertForm({ alert }: { alert?: AlertFormValues }) {
       validationBehavior="aria"
       render={(props) => <form {...props} onResetCapture={(event) => event.preventDefault()} />}
     >
-      {result.error && (
-        <Alert status="danger" role="alert">
-          <Alert.Indicator />
-          <Alert.Content>
-            <Alert.Description>
-              {result.error}
-              <SignInAgain state={result} />
-            </Alert.Description>
-          </Alert.Content>
-        </Alert>
-      )}
+      <ActionError state={result} />
       {Object.keys(errors).length > 0 && !result.error && (
         <p className={styles.error} role="alert">Review the fields marked below.</p>
       )}
