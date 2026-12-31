@@ -5,7 +5,8 @@ import { VersionHistory } from "./version-history";
 
 export const metadata: Metadata = { title: "Version history" };
 
-// Every version in CHANGELOG.md, newest first. Any signed-in editor or administrator can view it.
+// Every version in CHANGELOG.md, newest first. Any signed-in admin role (administrator, editor or
+// student worker) can view it.
 export default function AdminVersions() {
   return (
     <AdminPage>

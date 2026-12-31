@@ -37,8 +37,8 @@ async function currentSlug(section: string, slug: string): Promise<string | null
 /**
  * /articles?topic=<slug> was a topic's list on the All guides page in 0.4.0; it is now the topic's
  * own page, /topics/<slug>. The topic parameter is dropped and any other query kept. An empty
- * ?topic= is left on /articles, the All guides page. next.config.js redirects can't do this: they
- * pass the whole query on, so the new address would keep ?topic=.
+ * ?topic= is left on /articles, the All guides page. Redirects in next.config.ts can't do this:
+ * they pass the whole query on, so the new address would keep ?topic=.
  */
 function oldTopicListRedirect(request: NextRequest) {
   const topic = request.nextUrl.searchParams.get("topic");

@@ -1,10 +1,10 @@
 import "server-only";
 import { createHmac, randomBytes } from "node:crypto";
 
-// Anonymous per-client counting for search insights and article feedback. A client is the
-// address the reverse proxy reports, hashed with a key that never leaves this process, so a
-// stored or remembered hash can't be matched back to an address. A restart picks a new key,
-// which at most lets a client count again that day.
+// Anonymous per-client counting for search insights, article feedback and article view counts. A
+// client is the address the reverse proxy reports, hashed with a key that never leaves this
+// process, so a stored or remembered hash can't be matched back to an address. A restart picks a
+// new key, which at most lets a client count again that day.
 let clientHashKey: Buffer | undefined;
 
 // Uses the last X-Forwarded-For entry, which the reverse proxy appends, or the socket address
