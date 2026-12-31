@@ -164,14 +164,19 @@ const ArticleTable = Table.extend({
 
 const ArticleTableRow = TableRow;
 
-// Cells hold paragraphs only. In a pasted table, list items become paragraphs and images are left
-// out, so the table stays whole instead of being split around them.
+// Cells hold paragraphs only. In a pasted table, list items, headings, quotes and code blocks become
+// paragraphs, and images and horizontal rules are left out, so the table stays whole instead of
+// being split around them. Code keeps its lines, as line breaks in the paragraph.
 const insideCell = "tableCell//|tableHeader//";
 const cellContentRules = [
   { tag: "ul", context: insideCell, skip: true, priority: 60 },
   { tag: "ol", context: insideCell, skip: true, priority: 60 },
+  { tag: "blockquote", context: insideCell, skip: true, priority: 60 },
   { tag: "li", context: insideCell, node: "paragraph", priority: 60 },
+  { tag: "h1, h2, h3, h4, h5, h6", context: insideCell, node: "paragraph", priority: 60 },
+  { tag: "pre", context: insideCell, node: "paragraph", priority: 60 },
   { tag: "img", context: insideCell, ignore: true, priority: 60 },
+  { tag: "hr", context: insideCell, ignore: true, priority: 60 },
 ] as const;
 
 const ArticleTableHeader = TableHeader.extend({

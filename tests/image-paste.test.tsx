@@ -45,6 +45,51 @@ describe("images pasted from this site", () => {
   });
 });
 
+describe("tables pasted from elsewhere", () => {
+  function pasteTable(cell: string, otherCell: string) {
+    const editor = new Editor({
+      element: document.createElement("div"),
+      extensions: [StarterKit.configure({ heading: { levels: [2, 3] } }), ArticleImage, ...editorTableExtensions],
+      content: "<p></p>",
+    });
+    editors.push(editor);
+    const html = `<table><tr><th>A</th><th>B</th></tr><tr><td>${cell}</td><td>Z</td></tr><tr><td>1</td><td>${otherCell}</td></tr></table>`;
+    // Runs ProseMirror's paste handling, as a clipboard paste would. jsdom has no ClipboardEvent.
+    editor.view.pasteHTML(html, new Event("paste") as ClipboardEvent);
+    const blocks: string[] = [];
+    editor.state.doc.forEach((node) => blocks.push(node.type.name));
+    const types = new Set<string>();
+    editor.state.doc.descendants((node) => { types.add(node.type.name); });
+    const table = editor.state.doc.firstChild!;
+    return { blocks, types, table };
+  }
+
+  it("stays whole when its cells hold headings, quotes, code, rules, lists or images", () => {
+    const { blocks, types, table } = pasteTable(
+      "<h3>Step</h3><hr><pre><code>ipconfig\n/all</code></pre>",
+      "<blockquote><p>Quote</p></blockquote><h2>Two</h2><ul><li>Item</li></ul><img src=\"https://example.com/a.png\" alt=\"\">",
+    );
+    expect(blocks).toEqual(["table", "paragraph"]);
+    expect(table.childCount).toBe(3);
+    for (const type of ["heading", "horizontalRule", "blockquote", "codeBlock", "bulletList", "listItem", "image"]) {
+      expect(types.has(type), type).toBe(false);
+    }
+    const cells: string[][] = [];
+    table.forEach((row) => {
+      const texts: string[] = [];
+      row.forEach((cell) => {
+        const paragraphs: string[] = [];
+        // A hard break reads as "\n".
+        cell.forEach((paragraph) => paragraphs.push(paragraph.textBetween(0, paragraph.content.size, undefined, "\n")));
+        texts.push(paragraphs.join("|"));
+      });
+      cells.push(texts);
+    });
+    // Code keeps its lines, as line breaks in the cell's paragraph.
+    expect(cells).toEqual([["A", "B"], ["Step|ipconfig\n/all", "Z"], ["1", "Quote|Two|Item"]]);
+  });
+});
+
 describe("ImagePanel", () => {
   function renderPanel(editor: Editor) {
     const onClose = vi.fn();
