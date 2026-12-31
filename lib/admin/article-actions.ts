@@ -15,6 +15,7 @@ import {
   recordRevision,
   sameSnapshot,
   saveWorkingDraft,
+  topicSlugsOf,
   type ArticleSnapshot,
   type LockedArticle,
   type WorkingDraft,
@@ -841,10 +842,7 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
       // Topics lock before the slug namespace and the article, as in every other article change, so
       // read which topics the copy needs first. The token checks below catch a save in between.
       const { rows: [peek] } = await client.query<{ topicSlugs: string[] }>(
-        `SELECT COALESCE(d.topic_slugs, ARRAY(
-                  SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
-                  ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug
-                )) AS "topicSlugs"
+        `SELECT COALESCE(d.topic_slugs, ${topicSlugsOf("a")}) AS "topicSlugs"
          FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
         [sourceSlug],
       );
@@ -856,7 +854,10 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
       if ("failure" in locked) return locked;
       const { prior, draft } = locked;
       const source = draft ?? prior;
-      if (!isDeepStrictEqual(source.topicSlugs, peek.topicSlugs)) return { failure: { error: staleArticle } };
+      // The peek only chose which topics to lock, so their order doesn't matter here.
+      if (!isDeepStrictEqual([...source.topicSlugs].sort(), [...peek.topicSlugs].sort())) {
+        return { failure: { error: staleArticle } };
+      }
       if (await hasMissingImage(client, source.body)) {
         return { failure: { error: "This article uses an uploaded image that is no longer available. Remove it from the article, then duplicate it again." } };
       }

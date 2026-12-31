@@ -39,6 +39,17 @@ const liveRelatedSlugs = `ARRAY(SELECT g.related_slug FROM article_related_guide
 const updatedVersion = versionToken("updated");
 
 /**
+ * SQL for the topics of the article row `alias`, a trusted table alias: its primary topic first,
+ * then its additional topics by slug, the order snapshots and revisions keep them in.
+ */
+export function topicSlugsOf(alias: string) {
+  return `ARRAY(
+    SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = ${alias}.slug
+    ORDER BY (m.topic_slug = ${alias}.topic_slug) DESC, m.topic_slug
+  )`;
+}
+
+/**
  * Locks an article for a change and returns it, or null if it is gone or `updatedToken` is out of
  * date, or "trashed" if it is in the trash: every change refuses a trashed article, whatever the
  * token, so the editor learns why.
@@ -59,12 +70,12 @@ export async function readLockedArticle(
   if (trashed) return "trashed";
   if (locked.updatedToken !== updatedToken) return null;
 
-  const { rows } = await client.query<{ topicSlug: string }>(
-    `SELECT topic_slug AS "topicSlug" FROM article_topic_memberships WHERE article_slug = $1
-     ORDER BY (topic_slug = $2) DESC, topic_slug`,
-    [slug, locked.topicSlug],
+  // Read after the row lock, so a save this one waited for has its topics in the list.
+  const { rows: [{ topicSlugs }] } = await client.query<{ topicSlugs: string[] }>(
+    `SELECT ${topicSlugsOf("a")} AS "topicSlugs" FROM articles a WHERE a.slug = $1`,
+    [slug],
   );
-  return { ...locked, topicSlugs: rows.map(({ topicSlug }) => topicSlug) };
+  return { ...locked, topicSlugs };
 }
 
 /** Read after locking the canonical row so the draft check sees any prior save. */
@@ -203,11 +214,7 @@ export async function recordBaselines(client: PoolClient, slugs: string[]) {
     `INSERT INTO article_revisions
        (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, keywords, related_slugs, audience,
         kind, published, editor_id, created_at)
-     SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug,
-            ARRAY(
-              SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
-              ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug
-            ),
+     SELECT a.slug, a.slug, a.title, a.summary, a.topic_slug, ${topicSlugsOf("a")},
             a.body, a.body_text, a.keywords,
             ARRAY(SELECT g.related_slug FROM article_related_guides g WHERE g.article_slug = a.slug ORDER BY g.position),
             a.audience, 'baseline', a.published, a.last_editor_id, a.updated

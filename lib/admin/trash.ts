@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
+import { topicSlugsOf } from "@/lib/admin/article-editorial";
 import { getAdminSession } from "@/lib/admin/auth";
 import { versionToken } from "@/lib/admin/version-token";
 import { log } from "@/lib/log";
@@ -34,10 +35,7 @@ type PurgeSnapshot = {
 
 const snapshotFields = `a.slug, a.title, a.was_published AS "wasPublished", a.deleted_at AS "deletedAt",
   ${deletedToken} AS "deletedToken", deleter.display_name AS "deletedBy",
-  ARRAY(
-    SELECT m.topic_slug FROM article_topic_memberships m WHERE m.article_slug = a.slug
-    ORDER BY (m.topic_slug = a.topic_slug) DESC, m.topic_slug
-  ) AS topics`;
+  ${topicSlugsOf("a")} AS topics`;
 
 /**
  * Locks trashed articles matching `condition` and returns what their purge events keep. Call after
