@@ -2,7 +2,6 @@ import "server-only";
 import type { JSONContent } from "@tiptap/core";
 import type { ClientBase } from "pg";
 import { articleImageDirectory, articleImageStore } from "@/lib/article-image-store";
-import { isArticleImageId } from "@/lib/article-media";
 import { articleImageIds } from "@/lib/article-media-server";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
@@ -26,7 +25,7 @@ export async function lockArticleImages(client: ClientBase, body: JSONContent): 
   if (!ids.length) return [];
   const { rows } = await client.query<{ id: string }>(
     "SELECT id::text FROM article_images WHERE id = ANY($1::uuid[]) ORDER BY id FOR KEY SHARE",
-    [ids.filter(isArticleImageId)],
+    [ids],
   );
   const found = new Set(rows.map(({ id }) => id));
   return ids.filter((id) => !found.has(id));
