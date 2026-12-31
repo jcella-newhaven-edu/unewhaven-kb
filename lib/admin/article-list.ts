@@ -90,13 +90,14 @@ export function isDefaultSort(sort: SortState<ArticleSortKey>) {
 type ReviewFields = Pick<AdminArticleSummary, "ownerId"> & { reviewDue: boolean };
 
 // The query parameters that filter or sort the list. Notices such as ?reviewed=1 aren't filters.
-const filterParams = ["status", "q", "review", "owner", "audience", "sort", "dir"] as const;
+// Mark reviewed keeps these when it sends the editor back to the list.
+export const articleFilterParams = ["status", "q", "review", "owner", "audience", "sort", "dir"] as const;
 
-export type ArticleListQuery = Partial<Record<(typeof filterParams)[number], string | string[]>>;
+export type ArticleListQuery = Partial<Record<(typeof articleFilterParams)[number], string | string[]>>;
 
 /** Whether the dashboard was opened with no filter or sort in its address. */
 export function isPlainVisit(query: ArticleListQuery) {
-  return filterParams.every((name) => query[name] === undefined);
+  return articleFilterParams.every((name) => query[name] === undefined);
 }
 
 /** An article whose review is due (today or overdue) and whose review owner is this account. */

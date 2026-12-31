@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect, RedirectType } from "next/navigation";
+import { articleFilterParams } from "@/lib/admin/article-list";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { canPublish } from "@/lib/admin/roles";
@@ -15,7 +16,6 @@ import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { articleInTrash } from "@/lib/trash";
 
-const filters = ["status", "q", "review", "owner", "sort", "dir"];
 const sessionUnavailable = { error: "Your sign-in could not be checked. Try again." };
 const signIn = { error: "Sign in with an editorial account to review articles.", signInRequired: true };
 
@@ -80,7 +80,7 @@ export async function markArticleReviewed(
   const returnQuery = form.get("returnQuery");
   const current = new URLSearchParams(typeof returnQuery === "string" ? returnQuery.slice(0, 2048) : "");
   const next = new URLSearchParams({ reviewed: "1" });
-  for (const filter of filters) {
+  for (const filter of articleFilterParams) {
     const value = current.get(filter);
     if (value) next.set(filter, value);
   }

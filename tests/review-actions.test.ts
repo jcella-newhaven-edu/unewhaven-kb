@@ -60,6 +60,18 @@ describe("markArticleReviewed", () => {
     await markArticleReviewed({}, reviewForm({ reviewDueOn: "" }));
     expect(cleared.mock.calls[1][1]).toEqual(["vpn-setup", version, "3", null, "e", "editor"]);
   });
+
+  it.each([
+    ["every filter and the sort", "status=published&q=vpn&review=due&owner=me&audience=students&sort=title&dir=desc&page=2",
+      "/admin?reviewed=1&status=published&q=vpn&review=due&owner=me&audience=students&sort=title&dir=desc"],
+    // Losing the only filter would make the address a plain visit, which opens My reviews instead.
+    ["the audience filter alone", "audience=students", "/admin?reviewed=1&audience=students"],
+    ["nothing", "", "/admin?reviewed=1"],
+  ])("goes back to the list with %s from the list's address", async (_name, returnQuery, address) => {
+    currentArticle();
+    await markArticleReviewed({}, reviewForm({ returnQuery }));
+    expect(redirect).toHaveBeenCalledExactlyOnceWith(address, "replace");
+  });
 });
 
 describe("readArticleRevisionText", () => {
