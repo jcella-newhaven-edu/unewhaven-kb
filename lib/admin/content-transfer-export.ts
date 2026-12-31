@@ -185,8 +185,8 @@ async function readExport(
         budget,
       );
       if ("error" in results) return results;
-      // Trashed guides are left out above, as trashed articles are. A slug import couldn't route
-      // is left out too: import refuses such an article, so the pick could never be restored.
+      // A related guide slug import couldn't route is left out: import refuses such an article, so
+      // the pick could never be restored. Picks in the trash stay (see articleFields).
       articles = results.rows.map((article) => ({
         ...article,
         relatedSlugs: (article.relatedSlugs ?? []).filter((related) => validTransferSlug(related)),
