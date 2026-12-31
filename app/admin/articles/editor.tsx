@@ -12,6 +12,7 @@ import { createArticle, updateArticle } from "@/lib/admin/article-actions";
 import type { AdminArticle, AdminTopic, ArticleOwner, RelatedGuideOption } from "@/lib/admin/articles";
 import { articleTemplate, articleTemplates, type ArticleTemplateId } from "@/lib/admin/article-templates";
 import { isAwaitingReview } from "@/lib/admin/review-request";
+import { topicLabels } from "@/lib/admin/topic-labels";
 import { canPublish, type AdminRole } from "@/lib/admin/roles";
 import { articleProse } from "@/components/article-prose";
 import { editorTableExtensions } from "./editor-extensions";
@@ -315,7 +316,7 @@ export default function AdminArticleForm({
   const savedMessage = saved === "restored" && article?.workingDraft
     ? "Revision restored as a working draft."
     : saved ? saveMessages.get(saved) : undefined;
-  const topicsBySlug = new Map(topics.map((item) => [item.slug, item.title]));
+  const labelsBySlug = topicLabels(topics);
   const slug = slugOverride ?? editable?.slug ?? slugFromTitle(title);
   const live = article?.published ? article : undefined;
   const liveDocument = useMemo(() => {
@@ -346,9 +347,8 @@ export default function AdminArticleForm({
     || extraTopics.length !== initialExtraTopics.length
     || extraTopics.some((candidate) => !initialExtraTopics.includes(candidate));
 
-  function topicLabel({ title, parentSlug }: AdminTopic) {
-    const parent = parentSlug ? topicsBySlug.get(parentSlug) : undefined;
-    return parent ? `${parent} / ${title}` : title;
+  function topicLabel({ slug, title }: AdminTopic) {
+    return labelsBySlug.get(slug) ?? title;
   }
 
   const topicOptions = topics.map((item) => ({ value: item.slug, label: topicLabel(item) }));

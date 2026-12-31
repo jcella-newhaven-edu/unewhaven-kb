@@ -223,9 +223,30 @@ describe("ArticleRevisions", () => {
     expect(readArticleRevisionText).not.toHaveBeenCalled();
     expect(screen.getAllByRole("heading", { level: 5 }).map((heading) => heading.textContent)).toEqual(["Title", "Additional topics"]);
     const additional = screen.getByRole("heading", { name: "Additional topics" }).parentElement!;
-    expect([...within(additional).getAllByRole("definition")].map((dd) => dd.textContent)).toEqual(["Remote Work", "Network"]);
+    // A subtopic is named with its parent, as in the editor.
+    expect([...within(additional).getAllByRole("definition")].map((dd) => dd.textContent)).toEqual(["Remote Work", "IT Services / Network"]);
     expect(screen.getByText("Formatting, links, or media differ from the current saved version.")).toBeTruthy();
     expect(screen.getByText("Editor not recorded")).toBeTruthy();
+  });
+
+  it("tells apart subtopics with the same title under different parents", async () => {
+    const user = userEvent.setup();
+    render(<ArticleRevisions {...props({
+      current: { ...current, topicSlug: "student-email", topicSlugs: ["student-email"] },
+      revisions: [revision({ bodyTextChanged: false, topicSlug: "staff-email", topicSlugs: ["staff-email"] })],
+      topics: [
+        { slug: "students", title: "Students", parentSlug: null },
+        { slug: "staff", title: "Faculty and staff", parentSlug: null },
+        { slug: "student-email", title: "Email", parentSlug: "students" },
+        { slug: "staff-email", title: "Email", parentSlug: "staff" },
+      ],
+    })} />);
+    await openHistory(user);
+
+    await user.click(screen.getByRole("button", { name: draftLabel }));
+
+    const primary = screen.getByRole("heading", { name: "Primary topic" }).parentElement!;
+    expect([...within(primary).getAllByRole("definition")].map((dd) => dd.textContent)).toEqual(["Students / Email", "Faculty and staff / Email"]);
   });
 
   it("compares related guides by title, in order", async () => {

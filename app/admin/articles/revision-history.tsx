@@ -6,6 +6,7 @@ import type { AdminTopic, ArticleRevision } from "@/lib/admin/articles";
 import { audienceName } from "@/lib/article-audience";
 import SiteTime from "../site-time";
 import { readArticleRevisionText } from "@/lib/admin/revision-actions";
+import { topicLabels } from "@/lib/admin/topic-labels";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { relatedGuideTitles } from "./related-guides";
 import RestoreArticleRevision from "./restore-revision";
@@ -30,14 +31,14 @@ const revisionLabels = new Map([
 
 const comparisonValue = "rounded-md border border-kb-line bg-kb-panel px-2 py-1.5 text-sm whitespace-pre-wrap wrap-anywhere";
 
-function RevisionComparison({ current, revision, topicsBySlug, guideTitles }: {
+function RevisionComparison({ current, revision, topicLabelsBySlug, guideTitles }: {
   current: ComparisonVersion;
   revision: ComparisonVersion & Pick<ArticleRevision, "bodyChanged" | "bodyTextChanged">;
-  topicsBySlug: Map<string, string>;
+  topicLabelsBySlug: Map<string, string>;
   guideTitles: ReadonlyMap<string, string>;
 }) {
   function topicName(slug: string) {
-    return topicsBySlug.get(slug) ?? slug;
+    return topicLabelsBySlug.get(slug) ?? slug;
   }
 
   function otherTopics(version: ComparisonVersion) {
@@ -99,19 +100,19 @@ function RevisionComparison({ current, revision, topicsBySlug, guideTitles }: {
   );
 }
 
-function RevisionDetails({ current, revision, text, topicsBySlug, guideTitles, onRetry }: {
+function RevisionDetails({ current, revision, text, topicLabelsBySlug, guideTitles, onRetry }: {
   current: ComparisonVersion;
   revision: ArticleRevision;
   text: RevisionText | undefined;
-  topicsBySlug: Map<string, string>;
+  topicLabelsBySlug: Map<string, string>;
   guideTitles: ReadonlyMap<string, string>;
   onRetry: () => void;
 }) {
   if (!revision.bodyTextChanged) {
-    return <RevisionComparison current={current} revision={{ ...revision, bodyText: current.bodyText }} topicsBySlug={topicsBySlug} guideTitles={guideTitles} />;
+    return <RevisionComparison current={current} revision={{ ...revision, bodyText: current.bodyText }} topicLabelsBySlug={topicLabelsBySlug} guideTitles={guideTitles} />;
   }
   if (text?.status === "ready") {
-    return <RevisionComparison current={current} revision={{ ...revision, bodyText: text.bodyText }} topicsBySlug={topicsBySlug} guideTitles={guideTitles} />;
+    return <RevisionComparison current={current} revision={{ ...revision, bodyText: text.bodyText }} topicLabelsBySlug={topicLabelsBySlug} guideTitles={guideTitles} />;
   }
   if (text?.status === "error") {
     return (
@@ -145,7 +146,7 @@ export default function ArticleRevisions({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [texts, setTexts] = useState<Record<string, RevisionText>>({});
-  const topicsBySlug = new Map(topics.map(({ slug, title }) => [slug, title]));
+  const topicLabelsBySlug = topicLabels(topics);
 
   // Merging a draft save rewrites a revision under the same id and moves its time forward.
   function textKey(revision: ArticleRevision) {
@@ -222,7 +223,7 @@ export default function ArticleRevisions({
                         current={current}
                         revision={revision}
                         text={texts[textKey(revision)]}
-                        topicsBySlug={topicsBySlug}
+                        topicLabelsBySlug={topicLabelsBySlug}
                         guideTitles={guideTitles}
                         onRetry={() => void loadText(revision)}
                       />
