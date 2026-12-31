@@ -11,6 +11,18 @@ const globalForPostgres = globalThis as typeof globalThis & {
 /** proxy.ts gives up on its slug lookup after this long, and so does PostgreSQL. */
 export const LOOKUP_TIMEOUT_MS = 400;
 
+/**
+ * Rejects with `message` if the promise hasn't settled after `ms`. Only the wait stops: a query
+ * keeps running until its pool's statement_timeout ends it.
+ */
+export function withTimeout<T>(promise: Promise<T>, ms: number, message = `timed out after ${ms} ms`): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 function connectionString() {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set. Add it to .env.local.");

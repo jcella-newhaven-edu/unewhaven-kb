@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { LOOKUP_TIMEOUT_MS, queryLookupRows } from "@/lib/postgres";
+import { LOOKUP_TIMEOUT_MS, queryLookupRows, withTimeout } from "@/lib/postgres";
 import { throttledLog } from "@/lib/throttled-log";
 
 // Matches no route, so a rewrite here renders app/not-found.tsx with a real 404 status.
@@ -33,16 +33,6 @@ async function currentSlug(section: string, slug: string): Promise<string | null
   }
   const [topic] = await queryLookupRows<{ found: number }>("SELECT 1 AS found FROM topics WHERE slug = $1", [slug]);
   return topic ? slug : null;
-}
-
-// The page does the same checks, so a slow lookup gives up early rather than delay the page.
-// The lookup pool stops the abandoned query too (see lib/postgres.ts).
-function withTimeout<T>(promise: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timed out after ${LOOKUP_TIMEOUT_MS} ms`)), LOOKUP_TIMEOUT_MS);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -86,7 +76,9 @@ export async function proxy(request: NextRequest) {
 
   let current: string | null;
   try {
-    current = await withTimeout(currentSlug(section, slug));
+    // The page does the same checks, so a slow lookup gives up early rather than delay the page.
+    // The lookup pool stops the abandoned query too (see lib/postgres.ts).
+    current = await withTimeout(currentSlug(section, slug), LOOKUP_TIMEOUT_MS);
   } catch (error) {
     throttledLog("error", "Slug lookup in proxy failed.", { error });
     return NextResponse.next();

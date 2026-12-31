@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ queryRows: vi.fn() }));
 
-vi.mock("@/lib/postgres", () => ({ queryRows: mocks.queryRows }));
+vi.mock("@/lib/postgres", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/postgres")>(),
+  queryRows: mocks.queryRows,
+}));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
 
 const { GET } = await import("@/app/api/health/route");
