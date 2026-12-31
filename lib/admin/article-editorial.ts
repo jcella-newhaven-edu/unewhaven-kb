@@ -175,6 +175,15 @@ export async function recordRevision(
   return inserted.id;
 }
 
+/**
+ * Stops the article's next draft save from merging into its latest revision, so a draft that was
+ * just discarded, or returned with a note, stays in Revision history as it was. Call with the
+ * article row locked.
+ */
+export async function closeRevisionMerge(client: PoolClient, articleSlug: string) {
+  await client.query("UPDATE article_revisions SET mergeable = false WHERE article_slug = $1 AND mergeable", [articleSlug]);
+}
+
 /** Seed files and other SQL loads add articles with no revision; capture one before the first change. */
 export async function recordBaseline(client: PoolClient, article: LockedArticle) {
   await client.query(

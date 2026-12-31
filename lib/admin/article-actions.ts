@@ -7,6 +7,7 @@ import type { JSONContent } from "@tiptap/core";
 import { DatabaseError, type PoolClient } from "pg";
 import {
   articleAliases,
+  closeRevisionMerge,
   readLockedArticle,
   readRevisionSnapshot,
   readWorkingDraft,
@@ -703,6 +704,8 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
       }
 
       await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
+      // Revision history is the only way back to a discarded draft, so the next save starts a new revision.
+      await closeRevisionMerge(client, slug);
       // A submission or returned note was about the draft, so it goes too.
       await clearReviewRequest(client, slug);
       await recordAudit(client, auditActor(session), {

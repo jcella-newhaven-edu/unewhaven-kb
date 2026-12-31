@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
+import { closeRevisionMerge } from "@/lib/admin/article-editorial";
 import { auditActor, auditPersonName, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { canPublish } from "@/lib/admin/roles";
@@ -136,6 +137,8 @@ export async function returnReviewRequest(_previous: ArticleActionState, form: F
          WHERE article_slug = $1`,
         [fields.slug, session.id, note.data],
       );
+      // Keep the version returned in Revision history as it was: the student worker's next save starts a new revision.
+      await closeRevisionMerge(client, fields.slug);
       await recordAudit(client, auditActor(session), {
         action: "article.review_returned",
         entityId: fields.slug,

@@ -285,6 +285,49 @@ describe("returning with a note", () => {
     expect(resubmitted.token > returned.token).toBe(true);
     expect((await events(slug)).at(-1)).toMatchObject({ action: "article.review_requested", details: { resubmitted: true } });
   });
+
+  it("keeps the returned version in Revision history when the student worker saves again", async () => {
+    const student = await account("Sam Student", "student_worker");
+    const { slug, topicSlug } = await liveArticleSubmittedBy(student, "Returned version");
+    const editor = await account("Pat Editor", "editor");
+    signIn(editor);
+    expect(await run(returnReviewRequest({}, requestForm(slug, (await request(slug))!.token, "Add a screenshot."))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=returned` });
+
+    // Within the 10 minutes that would merge two of the student worker's saves.
+    signIn(student);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Student retry")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    expect((await revisions(slug)).map(({ bodyText }) => bodyText)).toEqual(["Live body", "Returned version", "Student retry"]);
+  });
+});
+
+describe("discarding a working draft", () => {
+  it("keeps the discarded draft in Revision history when the same editor starts a new one", async () => {
+    const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
+    const editor = await account("Pat Editor", "editor");
+    signIn(editor);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Discarded draft text")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    const current = await tokens(slug);
+    const form = new FormData();
+    form.set("originalSlug", slug);
+    form.set("updatedToken", current.updatedToken);
+    form.set("draftToken", current.draftToken ?? "");
+    expect(await run(discardWorkingDraft({}, form))).toEqual({ redirectedTo: `/admin/articles/${slug}?saved=discarded-draft` });
+
+    // Within the 10 minutes that would merge two of the editor's saves.
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("New draft text")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    const rows = await revisions(slug);
+    expect(rows.map(({ bodyText }) => bodyText)).toEqual(["Live body", "Discarded draft text", "New draft text"]);
+    // The new draft's later saves still merge into its own revision.
+    expect(rows.at(-1)?.mergeable).toBe(true);
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("New draft text, edited")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    expect((await revisions(slug)).map(({ bodyText }) => bodyText))
+      .toEqual(["Live body", "Discarded draft text", "New draft text, edited"]);
+  });
 });
 
 describe("approving", () => {
