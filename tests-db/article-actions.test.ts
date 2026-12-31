@@ -2,7 +2,15 @@
 import { randomUUID } from "node:crypto";
 import type { JSONContent } from "@tiptap/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createArticle, restoreArticleRevision, updateArticle } from "@/lib/admin/article-actions";
+import {
+  createArticle,
+  discardWorkingDraft,
+  duplicateArticle,
+  restoreArticleRevision,
+  trashArticle,
+  unpublishArticle,
+  updateArticle,
+} from "@/lib/admin/article-actions";
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import { redirect } from "next/navigation";
 import { queryRows } from "@/lib/postgres";
@@ -334,5 +342,57 @@ describe("restoreArticleRevision", () => {
       error: "This revision uses an uploaded image that is no longer available.",
     });
     expect(await articleState(slug)).toEqual(before);
+  });
+});
+
+describe("the version check every change to an existing article makes", () => {
+  const staleArticle = { error: "This article changed or was removed. Reload the page before trying again." };
+  const oldToken = "2000-01-01T00:00:00.000000Z";
+
+  it("refuses an out-of-date article or working draft token and changes nothing", async () => {
+    await signInAs("admin");
+    const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
+    expect(await save(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Draft body")) }))))
+      .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
+    const [revision] = await revisions(slug);
+    const article = await articleState(slug);
+    const draft = (await workingDraft(slug))!;
+    const actions = (tokens: { updatedToken: string; draftToken: string }) => {
+      const form = (fields: Record<string, string>) => {
+        const data = new FormData();
+        for (const [name, value] of Object.entries(fields)) data.set(name, value);
+        return data;
+      };
+      const edit = { originalSlug: slug, ...tokens };
+      const bySlug = { slug, ...tokens };
+      return [
+        ["save", () => updateArticle({}, form({
+          ...edit, slug, title: `Title ${slug}`, summary: "", topicSlug, intent: "working-draft",
+          body: JSON.stringify(paragraph("Changed")),
+        }))],
+        ["unpublish", () => unpublishArticle({}, form(edit))],
+        ["discard", () => discardWorkingDraft({}, form(edit))],
+        ["restore", () => restoreArticleRevision({}, form({ ...edit, revisionId: revision.id }))],
+        ["duplicate", () => duplicateArticle({}, form(bySlug))],
+        ["trash", () => trashArticle({}, form(bySlug))],
+      ] as const;
+    };
+
+    for (const tokens of [
+      { updatedToken: oldToken, draftToken: draft.updatedToken },
+      { updatedToken: article.updatedToken, draftToken: oldToken },
+    ]) {
+      for (const [name, action] of actions(tokens)) {
+        expect(await save(action()), `${name} ${JSON.stringify(tokens)}`).toEqual(staleArticle);
+      }
+    }
+    // A form from before the working draft was saved names no draft.
+    for (const [name, action] of actions({ updatedToken: article.updatedToken, draftToken: "" })) {
+      if (name === "discard") continue;
+      expect(await save(action()), `${name} without a draft token`).toEqual(staleArticle);
+    }
+    expect(await articleState(slug)).toEqual(article);
+    expect(await workingDraft(slug)).toEqual(draft);
+    expect(await revisions(slug)).toHaveLength(2);
   });
 });

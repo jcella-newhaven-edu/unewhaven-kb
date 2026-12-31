@@ -16,6 +16,8 @@ import {
   sameSnapshot,
   saveWorkingDraft,
   type ArticleSnapshot,
+  type LockedArticle,
+  type WorkingDraft,
 } from "@/lib/admin/article-editorial";
 import {
   articleChanges,
@@ -136,6 +138,44 @@ async function clearReviewRequest(client: PoolClient, slug: string): Promise<str
     [slug],
   );
   return request?.pending ? auditPersonName(request.submitter) : null;
+}
+
+type ArticleLock<Draft> = { prior: LockedArticle; draft: Draft } | { failure: ArticleActionState };
+
+/**
+ * Locks an article for a change and checks the form's tokens: the slug namespace lock, which bulk
+ * imports also take before the article table, then the article row. Refuses an article in the
+ * trash with `trashed`, and a gone article, an out-of-date `updatedToken`, or a working draft that
+ * isn't the one `draftToken` names (or exists when it is null) as stale. Call after any topic
+ * locks, the order every article change takes its locks in. A `draftToken` that is set only
+ * matches an existing working draft, so then the draft is never null.
+ */
+async function lockArticleForChange(
+  client: PoolClient, slug: string, updatedToken: string, draftToken: string, options?: { trashed?: ArticleActionState },
+): Promise<ArticleLock<WorkingDraft>>;
+async function lockArticleForChange(
+  client: PoolClient, slug: string, updatedToken: string, draftToken: string | null, options?: { trashed?: ArticleActionState },
+): Promise<ArticleLock<WorkingDraft | null>>;
+async function lockArticleForChange(
+  client: PoolClient,
+  slug: string,
+  updatedToken: string,
+  draftToken: string | null,
+  { trashed = inTrash }: { trashed?: ArticleActionState } = {},
+): Promise<ArticleLock<WorkingDraft | null>> {
+  await client.query("SELECT lock_article_slug_namespace()");
+  const prior = await readLockedArticle(client, slug, updatedToken);
+  if (prior === "trashed") return { failure: trashed };
+  if (!prior) return { failure: { error: staleArticle } };
+  const draft = await readWorkingDraft(client, slug);
+  if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+  return { prior, draft };
+}
+
+/** The form's article and version tokens, or the error to show when they are missing or malformed. */
+function editVersion(form: FormData, slugField?: "slug" | "originalSlug") {
+  const version = validateArticleEditVersion(form, slugField);
+  return "fieldErrors" in version ? { error: Object.values(version.fieldErrors)[0] } : version.data;
 }
 
 async function lockSelectedTopics(client: PoolClient, topicSlugs: string[]): Promise<ArticleActionState | null> {
@@ -493,10 +533,10 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
   if (session === undefined) return sessionUnavailable;
   if (!session) return signIn;
 
-  const version = validateArticleEditVersion(form);
-  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
+  const version = editVersion(form);
+  if ("error" in version) return version;
 
-  const { slug: originalSlug, updatedToken, draftToken } = version.data;
+  const { slug: originalSlug, updatedToken, draftToken } = version;
   const parsed = validateArticle(form, originalSlug);
   if ("fieldErrors" in parsed) return { ...parsed, error: parsed.fieldErrors.reviewToken };
 
@@ -509,12 +549,9 @@ export async function updateArticle(_previous: ArticleActionState, form: FormDat
     change = await withTransaction(async (client) => {
       const failure = await lockSelectedTopics(client, topicSlugs);
       if (failure) return { failure };
-      await client.query("SELECT lock_article_slug_namespace()");
-      const prior = await readLockedArticle(client, originalSlug, updatedToken);
-      if (prior === "trashed") return { failure: inTrash };
-      if (!prior) return { failure: { error: staleArticle } };
-      const draft = await readWorkingDraft(client, originalSlug);
-      if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+      const locked = await lockArticleForChange(client, originalSlug, updatedToken, draftToken);
+      if ("failure" in locked) return locked;
+      const { prior, draft } = locked;
       if (reviewToken !== null && prior.reviewToken !== reviewToken) return { failure: staleReview };
       if (prior.published && intent === "apply" && !published) {
         return { failure: { error: "Use Unpublish to remove this article from the public knowledge base." } };
@@ -637,19 +674,15 @@ export async function unpublishArticle(_previous: ArticleActionState, form: Form
   if (!session) return signIn;
   if (!canPublish(session.role)) return { error: "Only editors and administrators can unpublish articles." };
 
-  const version = validateArticleEditVersion(form);
-  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
-  const { slug, updatedToken, draftToken } = version.data;
+  const version = editVersion(form);
+  if ("error" in version) return version;
+  const { slug, updatedToken, draftToken } = version;
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
-      // Take the same lock as bulk imports before locking the article row.
-      await client.query("SELECT lock_article_slug_namespace()");
-      const prior = await readLockedArticle(client, slug, updatedToken);
-      if (prior === "trashed") return { failure: inTrash };
-      if (!prior) return { failure: { error: staleArticle } };
-      const draft = await readWorkingDraft(client, slug);
-      if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+      const locked = await lockArticleForChange(client, slug, updatedToken, draftToken);
+      if ("failure" in locked) return locked;
+      const { prior } = locked;
       if (!prior.published) return { failure: { error: "This article is already a draft." } };
 
       await recordBaseline(client, prior);
@@ -683,20 +716,17 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
   if (session === undefined) return sessionUnavailable;
   if (!session) return signIn;
 
-  const version = validateArticleEditVersion(form);
-  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
-  const { slug, updatedToken, draftToken } = version.data;
+  const version = editVersion(form);
+  if ("error" in version) return version;
+  const { slug, updatedToken, draftToken } = version;
   if (!draftToken) return { error: "Reload this page before changing the working draft." };
 
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
-      await client.query("SELECT lock_article_slug_namespace()");
-      const prior = await readLockedArticle(client, slug, updatedToken);
-      if (prior === "trashed") return { failure: inTrash };
-      if (!prior) return { failure: { error: staleArticle } };
-      const draft = await readWorkingDraft(client, slug);
-      if (draft?.updatedToken !== draftToken) return { failure: { error: staleArticle } };
+      const locked = await lockArticleForChange(client, slug, updatedToken, draftToken);
+      if ("failure" in locked) return locked;
+      const { prior, draft } = locked;
       // Who alone has saved the draft, not who saved it last: anyone may save a draft, so saving
       // someone else's mustn't let a student worker throw it away.
       if (!canPublish(session.role) && draft.soleEditorId !== session.id) {
@@ -727,11 +757,11 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
   const session = await readAdminSession();
   if (session === undefined) return sessionUnavailable;
   if (!session) return signIn;
-  const version = validateArticleEditVersion(form);
-  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
+  const version = editVersion(form);
+  if ("error" in version) return version;
   const revisionId = validateArticleRevisionId(form);
   if (!revisionId) return { error: "Choose an existing article revision." };
-  const { slug, updatedToken, draftToken } = version.data;
+  const { slug, updatedToken, draftToken } = version;
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
@@ -739,12 +769,9 @@ export async function restoreArticleRevision(_previous: ArticleActionState, form
       if (!revision) return { failure: { error: "This revision is no longer available." } };
       const failure = await lockSelectedTopics(client, revision.topicSlugs);
       if (failure) return { failure: { error: "This revision refers to a topic that has been removed." } };
-      await client.query("SELECT lock_article_slug_namespace()");
-      const prior = await readLockedArticle(client, slug, updatedToken);
-      if (prior === "trashed") return { failure: inTrash };
-      if (!prior) return { failure: { error: staleArticle } };
-      const draft = await readWorkingDraft(client, slug);
-      if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+      const locked = await lockArticleForChange(client, slug, updatedToken, draftToken);
+      if ("failure" in locked) return locked;
+      const { prior, draft } = locked;
 
       if (await hasMissingImage(client, revision.body)) {
         return { failure: { error: "This revision uses an uploaded image that is no longer available." } };
@@ -805,9 +832,9 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
   if (session === undefined) return sessionUnavailable;
   if (!session) return signIn;
 
-  const version = validateArticleEditVersion(form, "slug");
-  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
-  const { slug: sourceSlug, updatedToken, draftToken } = version.data;
+  const version = editVersion(form, "slug");
+  if ("error" in version) return version;
+  const { slug: sourceSlug, updatedToken, draftToken } = version;
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
@@ -825,12 +852,9 @@ export async function duplicateArticle(_previous: ArticleActionState, form: Form
       if (await lockSelectedTopics(client, peek.topicSlugs)) {
         return { failure: { error: "This article refers to a topic that has been removed. Reload the page before trying again." } };
       }
-      await client.query("SELECT lock_article_slug_namespace()");
-      const prior = await readLockedArticle(client, sourceSlug, updatedToken);
-      if (prior === "trashed") return { failure: inTrash };
-      if (!prior) return { failure: { error: staleArticle } };
-      const draft = await readWorkingDraft(client, sourceSlug);
-      if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+      const locked = await lockArticleForChange(client, sourceSlug, updatedToken, draftToken);
+      if ("failure" in locked) return locked;
+      const { prior, draft } = locked;
       const source = draft ?? prior;
       if (!isDeepStrictEqual(source.topicSlugs, peek.topicSlugs)) return { failure: { error: staleArticle } };
       if (await hasMissingImage(client, source.body)) {
@@ -902,20 +926,18 @@ export async function trashArticle(_previous: ArticleActionState, form: FormData
   if (session === null) return signIn;
   if (session.role !== "admin") return { error: "Only administrators can move articles to the trash." };
 
-  const version = validateArticleEditVersion(form, "slug");
-  if ("fieldErrors" in version) return { error: Object.values(version.fieldErrors)[0] };
+  const version = editVersion(form, "slug");
+  if ("error" in version) return version;
 
-  const { slug, updatedToken, draftToken } = version.data;
+  const { slug, updatedToken, draftToken } = version;
   let change: Change;
   try {
     change = await withTransaction(async (client) => {
-      // Bulk imports take the namespace lock before locking the article table.
-      await client.query("SELECT lock_article_slug_namespace()");
-      const prior = await readLockedArticle(client, slug, updatedToken);
-      if (prior === "trashed") return { failure: { error: "This article is already in the trash." } };
-      if (!prior) return { failure: { error: staleArticle } };
-      const draft = await readWorkingDraft(client, slug);
-      if ((draft?.updatedToken ?? null) !== draftToken) return { failure: { error: staleArticle } };
+      const locked = await lockArticleForChange(client, slug, updatedToken, draftToken, {
+        trashed: { error: "This article is already in the trash." },
+      });
+      if ("failure" in locked) return locked;
+      const { prior, draft } = locked;
       const aliases = await articleAliases(client, slug);
       await client.query(
         `UPDATE articles

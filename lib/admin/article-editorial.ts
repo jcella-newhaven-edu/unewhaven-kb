@@ -27,7 +27,7 @@ export type LockedArticle = ArticleSnapshot & {
   lastEditorId: string | null;
 };
 
-type WorkingDraft = ArticleSnapshot & { updatedToken: string; soleEditorId: string | null };
+export type WorkingDraft = ArticleSnapshot & { updatedToken: string; soleEditorId: string | null };
 
 const snapshotFields = 'slug, title, summary, topic_slug AS "topicSlug", body, body_text AS "bodyText", keywords, audience';
 const topicSlugsField = 'topic_slugs AS "topicSlugs"';
