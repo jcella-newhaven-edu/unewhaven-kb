@@ -10,6 +10,7 @@ import { Link } from "react-aria-components/Link";
 import type { AdminRole } from "@/lib/admin/roles";
 import { roleLabel } from "@/lib/admin/roles";
 import { ADMIN_MENU_COOKIE, initialsOf, parseAdminMenuCookie, serializeAdminMenuCookie } from "./admin-menu-state";
+import { readPreferenceCookie } from "./preference-cookie";
 import { navItems, sectionLabel, visibleNavGroups, type AdminSection, type NavSection } from "./admin-nav";
 import { IconTooltip } from "./icon-tooltip";
 import { minWidthQuery } from "@/lib/breakpoints";
@@ -34,14 +35,6 @@ const railLabel = (collapsed: boolean) => `min-w-0 truncate ${collapsed ? "lg:sr
 // page, and on pages the router shows from its cache, if the browser refuses the cookie.
 let chosen: boolean | null = null;
 const listeners = new Set<() => void>();
-
-function readCookie() {
-  for (const part of document.cookie.split(";")) {
-    const [key, ...value] = part.trim().split("=");
-    if (key === ADMIN_MENU_COOKIE) return value.join("=");
-  }
-  return null;
-}
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -69,7 +62,7 @@ export function forgetAdminMenuChoice() {
 function useCollapsed(initial: boolean) {
   const collapsed = useSyncExternalStore(subscribe, () => {
     if (chosen !== null) return chosen;
-    const cookie = readCookie();
+    const cookie = readPreferenceCookie(ADMIN_MENU_COOKIE);
     return cookie === null ? initial : parseAdminMenuCookie(cookie);
   }, () => initial);
   const toggle = useCallback(() => writeCollapsed(!collapsed), [collapsed]);

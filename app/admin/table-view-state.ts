@@ -57,8 +57,6 @@ export type TableViewState = {
 };
 
 const VIEW_VERSION = "v1";
-/** A year: the view is a preference, not a secret. */
-export const VIEW_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 /** How far an arrow key moves a column edge, and how far the Narrower and Wider buttons do. */
 const RESIZE_STEP = 16;
 export const BUTTON_RESIZE_STEP = 32;

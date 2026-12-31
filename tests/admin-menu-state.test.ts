@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_MENU_COOKIE, ADMIN_MENU_COOKIE_MAX_AGE, initialsOf, parseAdminMenuCookie, serializeAdminMenuCookie } from "@/app/admin/admin-menu-state";
+import { ADMIN_MENU_COOKIE, initialsOf, parseAdminMenuCookie, serializeAdminMenuCookie } from "@/app/admin/admin-menu-state";
+import { PREFERENCE_COOKIE_MAX_AGE } from "@/app/admin/preference-cookie";
 
 describe("the admin menu cookie", () => {
   it("is named kb-admin-menu and kept for a year", () => {
     expect(ADMIN_MENU_COOKIE).toBe("kb-admin-menu");
-    expect(ADMIN_MENU_COOKIE_MAX_AGE).toBe(31_536_000);
+    expect(PREFERENCE_COOKIE_MAX_AGE).toBe(31_536_000);
   });
 
   it("reads only `collapsed` as the collapsed menu, and anything else as the expanded default", () => {

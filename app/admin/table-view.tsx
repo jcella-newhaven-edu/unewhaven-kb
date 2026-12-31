@@ -35,13 +35,13 @@ import {
   tableViewCss,
   tableViewVars,
   toggleColumn,
-  VIEW_COOKIE_MAX_AGE,
   type TableViewConfig,
   type TableViewState,
 } from "./table-view-state";
 import ScrollShade, { useScrollEdges } from "@/components/ScrollShade";
 import { adminStyles } from "./admin-styles";
 import { IconTooltip } from "./icon-tooltip";
+import { preferenceCookie, readPreferenceCookie } from "./preference-cookie";
 
 // Buttons that have nothing to do (a reset with nothing to reset, Wider at the widest) are
 // aria-disabled rather than disabled, so pressing one doesn't drop keyboard focus out of the panel.
@@ -72,21 +72,6 @@ function useTableView() {
 const chosen = new Map<string, string>();
 const listeners = new Map<string, Set<() => void>>();
 
-/** The cookie's value, or null when the browser has none (or won't show it to scripts). */
-function readCookie(name: string) {
-  for (const part of document.cookie.split(";")) {
-    const [key, ...value] = part.trim().split("=");
-    if (key === name) {
-      try {
-        return decodeURIComponent(value.join("="));
-      } catch {
-        return "";
-      }
-    }
-  }
-  return null;
-}
-
 /** Forgets this page's choices, as a new page load would. For tests. */
 export function forgetTableViewChoices() {
   chosen.clear();
@@ -94,11 +79,7 @@ export function forgetTableViewChoices() {
 
 function writeView(name: string, value: string) {
   chosen.set(name, value);
-  // Only the admin pages need it. Lax, like the session cookie; Secure whenever the site is.
-  const secure = location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = value
-    ? `${name}=${value}; Path=/admin; Max-Age=${VIEW_COOKIE_MAX_AGE}; SameSite=Lax${secure}`
-    : `${name}=; Path=/admin; Max-Age=0; SameSite=Lax${secure}`;
+  document.cookie = preferenceCookie(name, value, location.protocol === "https:");
   for (const listener of listeners.get(name) ?? []) listener();
 }
 
@@ -131,7 +112,7 @@ export function TableView({
   }, [name]);
   // While hydrating this is the server's value; afterwards the browser's, which differs only if the
   // view changed since the page was rendered (for example a page restored from history).
-  const raw = useSyncExternalStore(subscribe, () => chosen.get(name) ?? readCookie(name) ?? initial, () => initial);
+  const raw = useSyncExternalStore(subscribe, () => chosen.get(name) ?? readPreferenceCookie(name) ?? initial, () => initial);
   const state = useMemo(() => parseTableView(config, raw), [config, raw]);
   const update = useCallback((next: TableViewState) => writeView(name, serializeTableView(config, next)), [config, name]);
   const value = useMemo(() => ({ config, available, state, update }), [config, available, state, update]);

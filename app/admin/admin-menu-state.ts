@@ -6,10 +6,10 @@
 // and kept for a year. It holds no personal data. Expanded is the default and has no cookie, and any
 // other value is read as expanded.
 
+import { preferenceCookie } from "./preference-cookie";
+
 export const ADMIN_MENU_COOKIE = "kb-admin-menu";
 const COLLAPSED = "collapsed";
-/** A year: it's a preference, not a secret. */
-export const ADMIN_MENU_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
 /** True only for the collapsed value; anything else, missing or unknown, is the expanded menu. */
 export function parseAdminMenuCookie(value: string | null | undefined) {
@@ -21,8 +21,7 @@ export function parseAdminMenuCookie(value: string | null | undefined) {
  * removes the cookie. Lax like the session cookie, and Secure whenever the site is served over HTTPS.
  */
 export function serializeAdminMenuCookie(collapsed: boolean, secure: boolean) {
-  const attributes = `; Path=/admin; Max-Age=${collapsed ? ADMIN_MENU_COOKIE_MAX_AGE : 0}; SameSite=Lax${secure ? "; Secure" : ""}`;
-  return `${ADMIN_MENU_COOKIE}=${collapsed ? COLLAPSED : ""}${attributes}`;
+  return preferenceCookie(ADMIN_MENU_COOKIE, collapsed ? COLLAPSED : "", secure);
 }
 
 /** Initials for the collapsed menu's account badge: the first letters of the first and last words. */
