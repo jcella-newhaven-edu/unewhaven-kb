@@ -2,6 +2,7 @@
 // admin form and its server actions. It must stay free of server-only imports.
 
 import { isArticleSlug } from "@/lib/admin/validation";
+import { hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
 
 export const GETTING_STARTED_TITLE_MAX = 120;
 export const GETTING_STARTED_SLUG_MAX = 96;
@@ -21,21 +22,11 @@ export function gettingStartedHref(slug?: string) {
 }
 
 /** A group's ID as URLs and forms carry it: a positive whole number. */
-export function isGettingStartedGroupId(value: unknown): value is string {
-  return typeof value === "string" && /^[1-9]\d{0,17}$/.test(value);
-}
+export const isGettingStartedGroupId = isPositiveBigintId;
 
 /** An https:// address with a host and no user name or password, in normalized form, or null. */
 export function validGettingStartedUrl(value: string) {
-  if (!/^https:\/\//i.test(value) || value.length > GETTING_STARTED_URL_MAX || /\s/.test(value)) return null;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
-  return url.href.length <= GETTING_STARTED_URL_MAX ? url.href : null;
+  return validHttpsUrl(value, GETTING_STARTED_URL_MAX);
 }
 
 /** The site a link goes to, such as "example.edu", shown on its card so readers know where it leads. */
@@ -74,9 +65,6 @@ function formText(form: FormData, name: string) {
     : null;
 }
 
-// Control characters other than tab, line feed and carriage return.
-const controlCharacter = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
-
 function parseGuideSlugs(raw: string | null): string[] | null {
   if (raw === null) return null;
   let value: unknown;
@@ -104,7 +92,7 @@ export function parseGettingStartedForm(form: FormData, creating: boolean):
   const rawUrl = (formText(form, "externalUrl") ?? "").trim();
   const published = formText(form, "published") === "on";
 
-  if (!title || title.length > GETTING_STARTED_TITLE_MAX || controlCharacter.test(title)) {
+  if (!title || title.length > GETTING_STARTED_TITLE_MAX || hasControlCharacter(title)) {
     fieldErrors.title = `Enter a title of up to ${GETTING_STARTED_TITLE_MAX} characters.`;
   }
   if (creating) {
@@ -113,7 +101,7 @@ export function parseGettingStartedForm(form: FormData, creating: boolean):
     }
   }
   if (kind !== "page" && kind !== "link") fieldErrors.kind = "Choose a page on this site or a link to another site.";
-  if (intro.length > GETTING_STARTED_INTRO_MAX || controlCharacter.test(intro)) {
+  if (intro.length > GETTING_STARTED_INTRO_MAX || hasControlCharacter(intro)) {
     fieldErrors.intro = `Use ${GETTING_STARTED_INTRO_MAX.toLocaleString("en-US")} characters or fewer, as plain text.`;
   }
 

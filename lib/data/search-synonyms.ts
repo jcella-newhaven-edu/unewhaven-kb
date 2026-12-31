@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/admin/auth";
+import { isPositiveBigintId } from "@/lib/form-fields";
 import { queryRows } from "@/lib/postgres";
 
 /** The cache tag the admin synonym actions update. */
@@ -40,9 +41,7 @@ async function requireAdministrator() {
 }
 
 /** A group's ID as the URL and forms carry it: a positive whole number. */
-export function isSynonymGroupId(value: unknown): value is string {
-  return typeof value === "string" && /^[1-9]\d{0,17}$/.test(value);
-}
+export const isSynonymGroupId = isPositiveBigintId;
 
 /** Every group, in the order their first terms sort. For the admin page. */
 export async function listSynonymGroups(): Promise<ManagedSynonymGroup[]> {

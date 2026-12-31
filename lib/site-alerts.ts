@@ -2,6 +2,7 @@
 // banner, the admin pages and their server actions, so it must stay free of server-only imports.
 
 import { wallTimeToDate } from "@/lib/date-format";
+import { hasControlCharacter, validHttpsUrl } from "@/lib/form-fields";
 
 export const alertSeverities = [
   { id: "outage", label: "Outage" },
@@ -127,9 +128,6 @@ function formText(form: FormData, name: string) {
   return values.length === 1 && typeof values[0] === "string" && values[0].isWellFormed() ? values[0] : null;
 }
 
-// Control characters other than tab, line feed and carriage return, which become spaces.
-const controlCharacter = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
-
 /** Plain text on one line: runs of whitespace, line breaks included, become one space. */
 function singleLine(value: string) {
   return value.replace(/\s+/g, " ").trim();
@@ -137,15 +135,7 @@ function singleLine(value: string) {
 
 /** An https:// address with a host and no user name or password, in normalized form, or null. */
 export function validAlertLink(value: string) {
-  if (!/^https:\/\//i.test(value) || value.length > ALERT_LINK_URL_MAX || /\s/.test(value)) return null;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
-  return url.href.length <= ALERT_LINK_URL_MAX ? url.href : null;
+  return validHttpsUrl(value, ALERT_LINK_URL_MAX);
 }
 
 /**
@@ -165,7 +155,7 @@ export function parseSiteAlertForm(form: FormData, now: Date):
   if (!isAlertSeverity(severity)) fieldErrors.severity = "Choose outage, warning or notice.";
 
   const message = rawMessage === null ? null : singleLine(rawMessage);
-  if (!message || controlCharacter.test(message) || message.length > ALERT_MESSAGE_MAX) {
+  if (!message || hasControlCharacter(message) || message.length > ALERT_MESSAGE_MAX) {
     fieldErrors.message = `Enter a message of 1 to ${ALERT_MESSAGE_MAX} characters.`;
   }
 
@@ -176,7 +166,7 @@ export function parseSiteAlertForm(form: FormData, now: Date):
   }
 
   const linkText = rawLinkText === null ? null : singleLine(rawLinkText);
-  if (linkText === null || controlCharacter.test(linkText) || linkText.length > ALERT_LINK_TEXT_MAX) {
+  if (linkText === null || hasControlCharacter(linkText) || linkText.length > ALERT_LINK_TEXT_MAX) {
     fieldErrors.linkText = `Use ${ALERT_LINK_TEXT_MAX} characters or fewer for the link text.`;
   } else if (linkText && !linkInput) {
     fieldErrors.linkText = "Add a link address for this text, or leave the text empty.";
