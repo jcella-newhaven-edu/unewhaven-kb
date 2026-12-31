@@ -7,7 +7,7 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { forgetAdminMenuChoice } from "@/app/admin/admin-menu";
 import { navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin/admin-nav";
-import { AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
+import { AdminBackLink, AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { axeViolations } from "./axe";
 import { expectTooltipThroughScroll } from "./tooltip-through-scroll";
@@ -589,6 +589,18 @@ describe("AdminHeader", () => {
     expect(heading.previousElementSibling!.textContent).toBe("Back");
     expect(screen.getByRole("button", { name: "Act" })).toBeTruthy();
     expect(screen.queryByRole("navigation")).toBeNull();
+  });
+});
+
+describe("AdminBackLink", () => {
+  it("links back to a section's list in the same style on every details page, the user details page included", () => {
+    render(<><AdminBackLink section="users" /><AdminBackLink section="alerts" /></>);
+    const users = screen.getByRole("link", { name: "Back to users" });
+    const alerts = screen.getByRole("link", { name: "Back to service alerts" });
+    expect(users.getAttribute("href")).toBe("/admin/users");
+    expect(users.className).toBe(alerts.className);
+    // Underlined only on hover, like a back link, not always, like a text action.
+    expect(users.className).toContain("hover:underline");
   });
 });
 

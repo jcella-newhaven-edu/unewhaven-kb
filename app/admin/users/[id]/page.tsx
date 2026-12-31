@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { Chip } from "@heroui/react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getManagedUser, type ManagedUserArticle } from "@/lib/admin/users";
 import { adminStyles, adminTable } from "../../admin-styles";
-import { AdminGate, AdminHeader, AdminPage } from "../../shell";
+import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
 import { UserDate, UserRole } from "../account-display";
 
 export const metadata: Metadata = { title: "User details" };
@@ -79,10 +78,7 @@ export default function AdminUserDetails({ params }: { params: Promise<{ id: str
         return (
           <>
             <AdminHeader title={user.displayName}>
-              <Link href="/admin/users" className={`${adminStyles.textAction} gap-1.5`} prefetch={false}>
-                <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
-                Back to users
-              </Link>
+              <AdminBackLink section="users" />
             </AdminHeader>
 
             <div className="grid gap-5">

@@ -6,7 +6,7 @@ import { ArrowLeftIcon, PlusIcon } from "@heroicons/react/20/solid";
 import { getAdminSession, isAdminAuthConfigured, type AdminSession } from "@/lib/admin/auth";
 import { AdminMenu } from "./admin-menu";
 import { readAdminMenuCollapsed } from "./admin-menu-server";
-import { navItems, type AdminSection, type EditableSection } from "./admin-nav";
+import { navItems, type AdminSection, type NavSection } from "./admin-nav";
 import { adminStyles } from "./admin-styles";
 import { AdminVersion } from "./version";
 
@@ -132,7 +132,7 @@ export function AdminHeader({
   );
 }
 
-export function AdminBackLink({ section }: { section: EditableSection | "getting-started" | "alerts" | "search-synonyms" }) {
+export function AdminBackLink({ section }: { section: NavSection }) {
   const { href, label } = navItems[section];
   return (
     <Link href={href} className="inline-flex items-center justify-self-start gap-1.5 text-sm font-semibold text-link hover:underline hover:underline-offset-2 touch:min-h-11 kb-focus" prefetch={false}>
