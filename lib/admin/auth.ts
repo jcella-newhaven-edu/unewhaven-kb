@@ -3,6 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } f
 import { cookies } from "next/headers";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import * as oidc from "openid-client";
+import { cache } from "react";
 import { recordAudit } from "@/lib/admin/audit";
 import { roleFromClaims, type AdminRole } from "@/lib/admin/roles";
 import { log, type LogFields } from "@/lib/log";
@@ -157,7 +158,12 @@ export function openTransaction(settings: AdminAuthSettings, value: string | und
   }
 }
 
-export async function getAdminSession(): Promise<AdminSession | null> {
+/**
+ * The signed-in admin session for this request's cookie, or null. React's cache() runs the lookup
+ * once per server render, however many checks on the page ask for it. Server actions and route
+ * handlers are not a render, so there each call looks the session up again.
+ */
+export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const cookieStore = await cookies();
   const settings = readSettings();
   if (!settings) return null;
@@ -172,7 +178,7 @@ export async function getAdminSession(): Promise<AdminSession | null> {
     [digest(token), settings.tenantId],
   );
   return session ?? null;
-}
+});
 
 /**
  * For server actions: a failed session lookup (e.g. the database is down) returns undefined,
