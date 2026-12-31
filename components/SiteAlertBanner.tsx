@@ -15,8 +15,8 @@ const styles: Record<AlertSeverity, { box: string; icon: string; Icon: typeof In
     Icon: ExclamationTriangleIcon,
   },
   info: {
-    box: "border-unh-tertiary bg-kb-highlight dark:border-unh-tertiary-light",
-    icon: "text-unh-tertiary dark:text-unh-tertiary-light",
+    box: "border-link bg-kb-highlight",
+    icon: "text-link",
     Icon: InformationCircleIcon,
   },
 };

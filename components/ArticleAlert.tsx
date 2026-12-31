@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { Alert } from "@heroui/react";
 import { articleAlertStatuses, type ArticleAlertStatus } from "@/lib/article-alert";
 
-// The callout's edge, tint and icon come from currentColor: the theme's status colours (globals.css),
-// which switch with it.
+// The callout's edge, tint and icon come from currentColor: the theme's link blue or status colours
+// (globals.css), which switch with it.
 const statusColors: Record<ArticleAlertStatus, string> = {
-  accent: "text-unh-tertiary dark:text-unh-tertiary-light",
+  accent: "text-link",
   success: "text-kb-success",
   warning: "text-kb-warning-edge",
   danger: "text-kb-danger",
