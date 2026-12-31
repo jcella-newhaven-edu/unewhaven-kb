@@ -8,6 +8,13 @@ import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { readAdminSession } from "@/lib/admin/auth";
 import { canPublish } from "@/lib/admin/roles";
 import { isArticleSlug } from "@/lib/admin/validation";
+import {
+  isTopicSortOrder,
+  isTopicTitle,
+  topicDescriptionMax,
+  topicDescriptionMessage,
+  topicTitleMessage,
+} from "@/lib/admin/topic-validation";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { topicUsedByTrash } from "@/lib/trash";
@@ -71,19 +78,15 @@ function topicFields(form: FormData, creating: boolean): { data: TopicFields } |
   } else if (creating && slug === "new") {
     fieldErrors.slug = "Choose a URL slug other than new.";
   }
-  if (!title || title.length > 160 || /[\r\n\t]/.test(title)) {
-    fieldErrors.title = "Enter a single-line title between 1 and 160 characters.";
-  }
+  if (!isTopicTitle(title)) fieldErrors.title = topicTitleMessage;
   if (form.has("icon") && (icon === null || !isTopicIcon(icon))) {
     fieldErrors.icon = "Choose an icon from the catalog.";
   }
-  if (description === undefined || description.length > 500) {
-    fieldErrors.description = "Use 500 characters or fewer for the description.";
-  }
+  if (description === undefined || description.length > topicDescriptionMax) fieldErrors.description = topicDescriptionMessage;
   if (parent === null || (parent !== "" && (!isArticleSlug(parent) || parent === slug))) {
     fieldErrors.parentSlug = parent === slug ? "A topic cannot be its own parent." : "Choose an existing top-level topic.";
   }
-  if (!/^-?\d{1,10}$/.test(order) || sortOrder < -2147483648 || sortOrder > 2147483647) {
+  if (!/^-?\d{1,10}$/.test(order) || !isTopicSortOrder(sortOrder)) {
     fieldErrors.sortOrder = "Enter a whole number between -2,147,483,648 and 2,147,483,647.";
   }
 

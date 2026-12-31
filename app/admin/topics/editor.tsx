@@ -8,6 +8,7 @@ import type { ManagedTopic } from "@/lib/admin/topics";
 import { topicHref } from "@/lib/browse-links";
 import { createTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { slugFromTitle } from "@/lib/admin/slug";
+import { topicDescriptionMax, topicTitleMax } from "@/lib/admin/topic-validation";
 import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-icons";
 import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
@@ -80,7 +81,7 @@ export default function TopicForm({
       <fieldset className={styles.fields} disabled={saving}>
         <TextField className={styles.field} name="title" value={title} onChange={setTitle} isRequired isInvalid={!!errors.title}>
           <Label>Title</Label>
-          <Input fullWidth maxLength={160} />
+          <Input fullWidth maxLength={topicTitleMax} />
           {errors.title && <FieldError>{errors.title}</FieldError>}
         </TextField>
 
@@ -112,7 +113,7 @@ export default function TopicForm({
           isInvalid={!!errors.description}
         >
           <Label>Description</Label>
-          <TextArea fullWidth rows={3} maxLength={500} />
+          <TextArea fullWidth rows={3} maxLength={topicDescriptionMax} />
           {errors.description && <FieldError>{errors.description}</FieldError>}
         </TextField>
 

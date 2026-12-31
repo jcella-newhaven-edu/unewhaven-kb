@@ -3,6 +3,14 @@ import type { JSONContent } from "@tiptap/core";
 import { articleImageMaxBytes, isArticleImageId } from "@/lib/article-media";
 import { detectArticleImageType } from "@/lib/article-media-server";
 import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
+import {
+  isTopicSortOrder,
+  isTopicTitle,
+  topicDescriptionMax,
+  topicDescriptionMessage,
+  topicTitleMax,
+  topicTitleMessage,
+} from "./topic-validation";
 import { articleAudiences, defaultArticleAudience, isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { GETTING_STARTED_GUIDES_MAX, parseGettingStartedForm } from "@/lib/getting-started";
 import { parseSynonymTerms, splitSynonymTerms, SYNONYM_TERMS_MAX, SYNONYM_TERMS_MIN } from "@/lib/search-synonyms";
@@ -47,13 +55,10 @@ function parseTopic(value: unknown): TransferTopic | string {
 
   const { slug, title, description = "", sortOrder = 0, parentSlug = null, icon = defaultTopicIcon } = value;
   if (!validTransferSlug(slug)) return slugError;
-  if (typeof title !== "string" || !textField(title.trim(), 160) || !title.trim() || /[\r\n\t]/.test(title.trim())) {
-    return "Enter a single-line title between 1 and 160 characters.";
-  }
-  if (typeof description !== "string" || !textField(description.trim(), 500)) {
-    return "Use 500 characters or fewer for the description.";
-  }
-  if (typeof sortOrder !== "number" || !Number.isInteger(sortOrder) || sortOrder < -2147483648 || sortOrder > 2147483647) {
+  // As the Topics form checks them (see topic-validation.ts).
+  if (typeof title !== "string" || !textField(title.trim(), topicTitleMax) || !isTopicTitle(title.trim())) return topicTitleMessage;
+  if (typeof description !== "string" || !textField(description.trim(), topicDescriptionMax)) return topicDescriptionMessage;
+  if (typeof sortOrder !== "number" || !isTopicSortOrder(sortOrder)) {
     return "Enter a whole-number sort order between -2,147,483,648 and 2,147,483,647.";
   }
   if (parentSlug !== null && !validTransferSlug(parentSlug)) return "Use a valid parent topic slug or null.";

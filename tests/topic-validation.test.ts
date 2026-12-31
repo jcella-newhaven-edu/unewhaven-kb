@@ -1,0 +1,65 @@
+// The topic field rules the Topics form and content imports share, so an import can't store a
+// topic a save would refuse.
+import { describe, expect, it, vi } from "vitest";
+import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
+import { readAdminSession } from "@/lib/admin/auth";
+import { createTopic } from "@/lib/admin/topic-actions";
+import { isTopicSortOrder, isTopicTitle, topicDescriptionMessage, topicTitleMessage } from "@/lib/admin/topic-validation";
+import { withTransaction } from "@/lib/postgres";
+
+vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn() }));
+vi.mock("@/lib/postgres", () => ({ withTransaction: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
+
+describe("topic field rules", () => {
+  it("allow a single-line title of 1 to 160 characters", () => {
+    expect(isTopicTitle("Accounts")).toBe(true);
+    expect(isTopicTitle("a".repeat(160))).toBe(true);
+    for (const title of ["", "a".repeat(161), "Two\nlines", "Tab\there", "Return\rhere"]) expect(isTopicTitle(title), title).toBe(false);
+  });
+
+  it("allow a sort order that fits a PostgreSQL integer", () => {
+    for (const sortOrder of [0, -2147483648, 2147483647]) expect(isTopicSortOrder(sortOrder)).toBe(true);
+    for (const sortOrder of [1.5, 2147483648, -2147483649, Number.NaN]) expect(isTopicSortOrder(sortOrder)).toBe(false);
+  });
+});
+
+describe("the Topics form and imports", () => {
+  async function formErrors(fields: { title: string; description: string; sortOrder: string }) {
+    vi.mocked(readAdminSession).mockResolvedValue({ id: "e", displayName: "Editor", email: null, role: "editor" });
+    const form = new FormData();
+    form.set("slug", "accounts");
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    form.set("parentSlug", "");
+    // A valid form goes on to save, which the mocked transaction skips, and returns nothing.
+    const state: { fieldErrors?: Record<string, string> } | undefined = await createTopic({}, form);
+    return state?.fieldErrors ?? {};
+  }
+
+  function importIssues(topic: Record<string, unknown>) {
+    const parsed = parseContentTransfer(JSON.stringify({ format: "unewhaven-kb", version: 1, topics: [{ slug: "accounts", ...topic }], articles: [] }));
+    return "issues" in parsed ? parsed.issues : [];
+  }
+
+  it("refuse the same titles and descriptions with the same messages", async () => {
+    const valid = { title: "Accounts", description: "", sortOrder: "0" };
+    for (const title of ["", "a".repeat(161), "Two\nlines"]) {
+      expect((await formErrors({ ...valid, title })).title, JSON.stringify(title)).toBe(topicTitleMessage);
+      expect(importIssues({ title }), JSON.stringify(title)).toEqual([`Topic 1. ${topicTitleMessage}`]);
+    }
+    expect((await formErrors({ ...valid, description: "a".repeat(501) })).description).toBe(topicDescriptionMessage);
+    expect(importIssues({ title: "Accounts", description: "a".repeat(501) })).toEqual([`Topic 1. ${topicDescriptionMessage}`]);
+    expect(await formErrors({ ...valid, title: "a".repeat(160), description: "a".repeat(500) })).toEqual({});
+    expect(importIssues({ title: "a".repeat(160), description: "a".repeat(500) })).toEqual([]);
+    expect(withTransaction).toHaveBeenCalled();
+  });
+
+  it("refuse a sort order outside a PostgreSQL integer", async () => {
+    const valid = { title: "Accounts", description: "" };
+    expect((await formErrors({ ...valid, sortOrder: "2147483648" })).sortOrder).toBeDefined();
+    expect(importIssues({ title: "Accounts", sortOrder: 2147483648 })).toHaveLength(1);
+    expect(await formErrors({ ...valid, sortOrder: "-2147483648" })).toEqual({});
+    expect(importIssues({ title: "Accounts", sortOrder: -2147483648 })).toEqual([]);
+  });
+});
