@@ -4,6 +4,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-30
+
 ### Changed
 
 - **The runbook says production uses its own Nginx Proxy Manager instance**, separate from dev's, instead of saying the production proxy isn't decided. Its proxy step keeps what the proxy must do (HTTPS with HSTS, the forwarded host and protocol, and the rate limits before content is loaded) and now also gives the request sizes imports and image uploads need (32 MiB and 6 MiB) and the read timeout for large imports, which were under Open items. The README and the monitoring guide say the same.
@@ -505,7 +507,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.11.2...HEAD
+[0.11.2]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.2
 [0.11.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.1
 [0.11.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.0
 [0.10.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.10.0
