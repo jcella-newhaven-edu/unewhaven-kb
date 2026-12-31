@@ -741,6 +741,23 @@ describe("AdminArticleForm", () => {
     expect([...body.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["mailto:help@newhaven.edu"]);
   });
 
+  it("doesn't set the editor's options again on every keystroke", async () => {
+    const user = userEvent.setup();
+    renderForm(withBody([{ type: "paragraph" }]));
+    const body = await bodyEditor();
+    const editor = (body as HTMLElement & { editor: Editor }).editor;
+    await user.click(body);
+    const setProps = vi.spyOn(editor.view, "setProps");
+
+    await user.keyboard("VPN");
+
+    // Each keystroke re-renders the form; TipTap re-applies its options only when one changed.
+    await waitFor(() => expect(body.textContent).toBe("VPN"));
+    expect(setProps).not.toHaveBeenCalled();
+    // The paste handler is the one the editor started with, and still works.
+    expect(editor.view.someProp("handlePaste")).toBeTypeOf("function");
+  });
+
   it("links typed and pasted email addresses and domains", async () => {
     const user = userEvent.setup();
     renderForm(withBody([{ type: "paragraph" }]));

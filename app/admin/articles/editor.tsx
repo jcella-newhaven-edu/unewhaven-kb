@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import type { JSONContent } from "@tiptap/core";
+import type { EditorOptions, JSONContent } from "@tiptap/core";
 import { StarterKit } from "@tiptap/starter-kit";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
@@ -204,7 +204,7 @@ export default function AdminArticleForm({
   const [slugOverride, setSlugOverride] = useState<string>();
   const [reviewOpen, setReviewOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
-  // The paste and drop handlers below are kept from the editor's first render, so they read this.
+  // The paste and drop handlers below are made once, with the editor, so they read this.
   const uploadingNow = useRef(false);
   const publicationActions = useRef<HTMLDivElement>(null);
   // Whether the Publication card's Save button is wholly on screen. Until the observer below
@@ -226,48 +226,51 @@ export default function AdminArticleForm({
   // The template a new article's body was last set to. Choosing one replaces the body, so it's
   // offered only while the body is untouched since then, or empty.
   const [templateId, setTemplateId] = useState<ArticleTemplateId>("blank");
+  // TipTap sets the editor's options again whenever one of them is a new object, so editorProps is
+  // made once: everything it reads is stable (an ID, a ref, state setters and module functions).
+  const editorProps = useMemo<EditorOptions["editorProps"]>(() => ({
+    attributes: {
+      "aria-labelledby": bodyLabelId,
+      "aria-multiline": "true",
+      role: "textbox",
+      spellcheck: "true",
+    },
+    transformPastedHTML: withoutRejectedLinks,
+    // Keep the cursor clear of the sticky site header, formatting toolbar and any link or image
+    // panel open under it above, and the action bar below, when typing scrolls the page.
+    scrollThreshold: { top: 192, right: 0, bottom: 112, left: 0 },
+    scrollMargin: { top: 192, right: 5, bottom: 112, left: 5 },
+    // A pasted or dropped image file opens the image panel, which asks for alt text before it
+    // uploads the image and inserts it where it was pasted or dropped. While an image is
+    // uploading, another one is ignored with a message: opening it would replace the panel and
+    // cancel the upload.
+    handlePaste: (view, event) => {
+      const files = transferredFiles(event.clipboardData);
+      if (!files) return false;
+      if (uploadingNow.current) {
+        setImagesIgnored((count) => count + 1);
+        return true;
+      }
+      setImageRequest(requestImage(files, view.state.selection.to, "paste"));
+      return true;
+    },
+    handleDrop: (view, event, _slice, moved) => {
+      const files = moved ? null : transferredFiles(event.dataTransfer);
+      if (!files) return false;
+      if (uploadingNow.current) {
+        setImagesIgnored((count) => count + 1);
+        return true;
+      }
+      const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.to;
+      setImageRequest(requestImage(files, position, "drop"));
+      return true;
+    },
+  }), [bodyLabelId]);
   const editor = useEditor({
     extensions,
     content: initialBody,
     immediatelyRender: false,
-    editorProps: {
-      attributes: {
-        "aria-labelledby": bodyLabelId,
-        "aria-multiline": "true",
-        role: "textbox",
-        spellcheck: "true",
-      },
-      transformPastedHTML: withoutRejectedLinks,
-      // Keep the cursor clear of the sticky site header, formatting toolbar and any link or image
-      // panel open under it above, and the action bar below, when typing scrolls the page.
-      scrollThreshold: { top: 192, right: 0, bottom: 112, left: 0 },
-      scrollMargin: { top: 192, right: 5, bottom: 112, left: 5 },
-      // A pasted or dropped image file opens the image panel, which asks for alt text before it
-      // uploads the image and inserts it where it was pasted or dropped. While an image is
-      // uploading, another one is ignored with a message: opening it would replace the panel and
-      // cancel the upload.
-      handlePaste: (view, event) => {
-        const files = transferredFiles(event.clipboardData);
-        if (!files) return false;
-        if (uploadingNow.current) {
-          setImagesIgnored((count) => count + 1);
-          return true;
-        }
-        setImageRequest(requestImage(files, view.state.selection.to, "paste"));
-        return true;
-      },
-      handleDrop: (view, event, _slice, moved) => {
-        const files = moved ? null : transferredFiles(event.dataTransfer);
-        if (!files) return false;
-        if (uploadingNow.current) {
-          setImagesIgnored((count) => count + 1);
-          return true;
-        }
-        const position = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? view.state.selection.to;
-        setImageRequest(requestImage(files, position, "drop"));
-        return true;
-      },
-    },
+    editorProps,
     onCreate: ({ editor }) => {
       originalDocument.current = editor.state.doc;
     },
