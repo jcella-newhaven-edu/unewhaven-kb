@@ -2,6 +2,7 @@ import { Children } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { renderJSONContentToReactElement } from "@tiptap/static-renderer/json/react";
 import { Accordion, Tabs } from "@heroui/react";
+import { validHref } from "@/lib/admin/validation";
 import { defaultArticleAlertStatus, isArticleAlertStatus } from "@/lib/article-alert";
 import { validArticleImageSrc } from "@/lib/article-media";
 import ArticleAlert from "./ArticleAlert";
@@ -15,10 +16,11 @@ type RendererOptions = Parameters<typeof renderJSONContentToReactElement<Article
 
 export type ArticleHeading = { id: string; title: string; level: 2 | 3 };
 
-function safeHref(value: unknown) {
+/** A link mark's address, by the rule every save and import checks it with, or undefined. */
+function safeLinkHref(value: unknown) {
   if (typeof value !== "string") return undefined;
   const href = value.trim();
-  return /^(https?:\/\/|mailto:|#|\/(?![/\\]))/i.test(href) ? href : undefined;
+  return validHref(href) ? href : undefined;
 }
 
 /**
@@ -223,7 +225,7 @@ const markMapping = {
   strike: ({ children }) => <s>{children}</s>,
   code: ({ children }) => <code className={articleProse.code}>{children}</code>,
   link: ({ mark, node, children }) => {
-    const href = safeHref(mark.attrs?.href);
+    const href = safeLinkHref(mark.attrs?.href);
     if (!href) return <>{children}</>;
     // Each text node is rendered on its own, so node.text is this <a>'s text.
     const printsAddress = !mark.attrs?.continues && !showsOwnAddress(href, node?.text);

@@ -38,6 +38,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Security
 
 - **Search results pages are kept out of search engines.** The results heading quotes what was searched, so a link to /search with any text in ?q= could get that text indexed under the site's address. The page now asks search engines not to index it, while still following its links to guides. robots.txt still lets them fetch it, so they see that.
+- **Guides show a link only if it passes the same check as when it was saved.** The page drew links with a looser check of its own, which let through, for example, a link starting with a slash and a tab, which browsers read as a link to another site. Every save and import already refuses such links, so no guide has one; this keeps the page safe even if one got into the database some other way.
 
 ## [0.11.3] - 2026-12-31
 

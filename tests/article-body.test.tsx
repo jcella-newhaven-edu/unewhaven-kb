@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/core";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { prepareArticleBody } from "@/components/ArticleBody";
+import ArticleBody, { prepareArticleBody } from "@/components/ArticleBody";
 
 const paragraph = (text: string): JSONContent => ({ type: "paragraph", content: [{ type: "text", text }] });
 
@@ -24,4 +25,27 @@ describe("prepareArticleBody", () => {
   ])("returns nothing to show for %s", (_name, body) => {
     expect(prepareArticleBody(body)).toEqual({ content: { type: "doc", content: [] }, headings: [] });
   });
+});
+
+describe("ArticleBody links", () => {
+  function linked(href: string) {
+    const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Open it", marks: [{ type: "link", attrs: { href } }] }] }] };
+    const page = document.createElement("div");
+    page.innerHTML = renderToStaticMarkup(<ArticleBody body={body} />);
+    return page.querySelector("a")?.getAttribute("href") ?? null;
+  }
+
+  it.each(["/articles/vpn", "https://a.example/", "mailto:help@example.edu", "#section-steps", " /articles/vpn "])(
+    "links %j, as saves and imports allow",
+    (href) => {
+      expect(linked(href)).toBe(href.trim());
+    },
+  );
+
+  it.each(["/\t/evil.example", "/\n/evil.example", "//evil.example", "/\\evil.example", " javascript:alert(1)", "https://user:pw@a.example/", "https://"])(
+    "renders %j as plain text, as saves and imports refuse it",
+    (href) => {
+      expect(linked(href)).toBeNull();
+    },
+  );
 });
