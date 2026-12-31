@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { Label, TextField } from "@heroui/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import AutoGrowTextArea, { toSingleLine } from "@/app/admin/auto-grow-text-area";
 import { axeViolations } from "./axe";
 
@@ -112,5 +112,36 @@ describe("AutoGrowTextArea", () => {
     const title = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Title/ });
     fireEvent.change(title, { target: { value: "Connect\nto the VPN" } });
     expect(title.value).toBe("Connect to the VPN");
+  });
+
+  describe("without CSS field-sizing", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it("fits its height when the value changes, not on every render", () => {
+      vi.stubGlobal("CSS", { supports: () => false });
+      const scrollHeight = vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(48);
+      const { rerender } = render(<TitleForm onSubmit={() => {}} />);
+      const title = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Title/ });
+      expect(scrollHeight).toHaveBeenCalledOnce();
+      expect(title.style.height).toBe("48px");
+
+      // A parent re-rendering with the same value, as the article form does on every keystroke
+      // in the body, doesn't force a layout.
+      rerender(<TitleForm onSubmit={() => {}} />);
+      rerender(<TitleForm onSubmit={() => {}} />);
+      expect(scrollHeight).toHaveBeenCalledOnce();
+
+      // A value set without an input event, here cleaned by toSingleLine, is fitted.
+      scrollHeight.mockReturnValue(72);
+      fireEvent.change(title, { target: { value: "Connect\nto the VPN off campus" } });
+      expect(title.value).toBe("Connect to the VPN off campus");
+      expect(title.style.height).toBe("72px");
+      const fits = scrollHeight.mock.calls.length;
+      rerender(<TitleForm onSubmit={() => {}} />);
+      expect(scrollHeight).toHaveBeenCalledTimes(fits);
+    });
   });
 });

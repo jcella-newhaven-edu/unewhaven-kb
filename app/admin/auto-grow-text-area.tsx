@@ -51,27 +51,38 @@ export default function AutoGrowTextArea({ singleLine = false, className = "", o
   const ref = useRef<HTMLTextAreaElement>(null);
 
   // Browsers without field-sizing (Firefox and older Safari at the time of writing) get their
-  // height set from scrollHeight after every render and when the width changes the wrapping.
+  // height set from scrollHeight on input, when the width changes the wrapping, and after a render
+  // that changed the value (a reset after saving, or text cleaned in onChange). Each fit forces a
+  // layout, so a render with the same value, as when a parent form re-renders on every keystroke
+  // elsewhere, doesn't fit again.
+  const fit = useRef<(() => void) | null>(null);
+  const fittedValue = useRef<string | null>(null);
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || supportsFieldSizing()) return;
-    const fit = () => {
+    const fitHeight = () => {
+      fittedValue.current = element.value;
       element.style.height = "auto";
       element.style.height = `${element.scrollHeight + element.offsetHeight - element.clientHeight}px`;
     };
-    fit();
-    element.addEventListener("input", fit);
+    fit.current = fitHeight;
+    fitHeight();
+    element.addEventListener("input", fitHeight);
     let width = element.clientWidth;
     const observer = new ResizeObserver(() => {
       if (element.clientWidth === width) return;
       width = element.clientWidth;
-      fit();
+      fitHeight();
     });
     observer.observe(element);
     return () => {
-      element.removeEventListener("input", fit);
+      fit.current = null;
+      element.removeEventListener("input", fitHeight);
       observer.disconnect();
     };
+  }, []);
+  useLayoutEffect(() => {
+    if (ref.current && ref.current.value !== fittedValue.current) fit.current?.();
   });
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
