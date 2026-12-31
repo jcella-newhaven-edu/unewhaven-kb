@@ -14,13 +14,13 @@ import { adminStyles as styles } from "../admin-styles";
  * column is wide enough for both and one to a row in the narrow side column and on phones, then
  * Cancel as a link. Each is 44px tall on phones and touch screens.
  */
-export const publicationActions = "@container grid max-w-sm gap-2 touch:*:min-h-11 [&>button]:w-full";
-export const publicationPair = "grid gap-2 @sm:grid-cols-2 touch:*:min-h-11 *:w-full";
+const publicationActions = "@container grid max-w-sm gap-2 touch:*:min-h-11 [&>button]:w-full";
+const publicationPair = "grid gap-2 @sm:grid-cols-2 touch:*:min-h-11 *:w-full";
 /**
  * Duplicate, Unpublish and Discard working draft: as many to a row as fit, each growing to fill
  * its row, so the rows end evenly.
  */
-export const articleActions = "flex max-w-sm flex-wrap gap-2 border-t border-kb-line pt-3 *:grow *:basis-32 touch:*:min-h-11";
+const articleActions = "flex max-w-sm flex-wrap gap-2 border-t border-kb-line pt-3 *:grow *:basis-32 touch:*:min-h-11";
 
 /**
  * The editor's Publication card: whether the article is live, what is being edited, the result of

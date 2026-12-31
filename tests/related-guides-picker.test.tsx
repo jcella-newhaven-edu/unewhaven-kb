@@ -2,7 +2,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import RelatedGuidesPicker, { relatedGuideStatus, relatedGuideTitles } from "@/app/admin/articles/related-guides";
+import RelatedGuidesPicker, { relatedGuideTitles } from "@/app/admin/articles/related-guides";
+import { guideStatus } from "@/app/admin/guide-picker";
 import type { RelatedGuideOption } from "@/lib/admin/articles";
 import { axeViolations } from "./axe";
 
@@ -138,7 +139,7 @@ describe("the related guides picker", () => {
       "2.An old guideIn the trash: not listed",
       "3.Set up Duo",
     ]);
-    expect(relatedGuideStatus(undefined)).toBe("Deleted: not listed");
+    expect(guideStatus(undefined)).toBe("Deleted: not listed");
   });
 
   it("gives the search box and its list button 44px touch targets on phones", () => {

@@ -9,7 +9,7 @@ import { adminStyles as styles } from "./admin-styles";
 import { IconTooltip } from "./icon-tooltip";
 
 /** An article the picker offers, or one already picked: published, a draft, or in the trash. */
-export type GuideOption = RelatedGuideOption;
+type GuideOption = RelatedGuideOption;
 
 // A long list would be slow to open and no easier to scan: typing narrows it.
 const shownMatches = 50;

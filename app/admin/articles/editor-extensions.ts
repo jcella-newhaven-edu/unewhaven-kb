@@ -207,7 +207,7 @@ const tableScrollStep = 40;
  * either end; those keys and the others (except Tab, to move on) stay with it, so the editor
  * doesn't act on them at a cursor somewhere else. Clicking into a cell edits it as before.
  */
-export class EditorTableView extends TableView {
+class EditorTableView extends TableView {
   constructor(...args: ConstructorParameters<typeof TableView>) {
     super(...args);
     const wrapper = this.dom;

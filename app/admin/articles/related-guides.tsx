@@ -2,10 +2,7 @@
 
 import type { RelatedGuideOption } from "@/lib/admin/articles";
 import { relatedGuidesMax } from "@/lib/admin/validation";
-import GuidePicker, { guideStatus, type GuidePickerText } from "../guide-picker";
-
-/** What readers will see of a picked guide, for the editor: only published guides are listed. */
-export const relatedGuideStatus = guideStatus;
+import GuidePicker, { type GuidePickerText } from "../guide-picker";
 
 /**
  * The picked guides' titles, in order, for the publication review and revision history. With none
