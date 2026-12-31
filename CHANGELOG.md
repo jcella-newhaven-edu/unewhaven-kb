@@ -4,6 +4,10 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Fixed
+
+- **The page shown when the whole site fails uses the site's font.** It's the page that replaces every other when the site's own frame can't load, and it left out the preview font that stands in for Avenir, so its text fell back to the browser's default font, even on a Mac with Avenir. It now has the same fonts as every other page. The font is set up in one place for both, and the font list no longer breaks if a page leaves the preview font out.
+
 ## [0.11.2] - 2026-12-30
 
 ### Changed

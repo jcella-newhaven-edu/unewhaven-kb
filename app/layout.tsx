@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import localFont from "next/font/local";
 import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -12,13 +11,7 @@ import { SITE_OPEN_GRAPH, SITE_TWITTER } from "@/lib/link-previews";
 import { SITE_DESCRIPTION, SITE_ORIGIN } from "@/lib/site-links";
 import { themeScript } from "@/lib/theme";
 import SkipLink from "@/components/SkipLink";
-
-const geist = localFont({
-  src: "./fonts/geist-latin.woff2",
-  weight: "400 800",
-  variable: "--font-kb-geist",
-  display: "swap",
-});
+import { siteFont } from "./site-font";
 
 export const metadata: Metadata = {
   // Relative metadata URLs resolve against the production site, on dev too (see SITE_ORIGIN).
@@ -41,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // suppressHydrationWarning: the theme script adds the "dark" class before React loads.
     <html
       lang="en"
-      className={`h-full scroll-pt-[calc(var(--kb-header-height)+1rem)] antialiased scheme-light dark:scheme-dark motion-safe:data-[theme-transition]:transition-(--kb-theme-transition) motion-safe:data-[theme-transition]:duration-[260ms] motion-safe:data-[theme-transition]:ease-in-out ${geist.variable}`}
+      className={`h-full scroll-pt-[calc(var(--kb-header-height)+1rem)] antialiased scheme-light dark:scheme-dark motion-safe:data-[theme-transition]:transition-(--kb-theme-transition) motion-safe:data-[theme-transition]:duration-[260ms] motion-safe:data-[theme-transition]:ease-in-out ${siteFont.variable}`}
       suppressHydrationWarning
     >
       <head>

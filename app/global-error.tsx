@@ -5,6 +5,7 @@ import Link from "next/link";
 import "./globals.css";
 import { THEME_STORAGE_KEY, themeScript } from "@/lib/theme";
 import { errorPageStyles } from "./error-styles";
+import { siteFont } from "./site-font";
 
 // Replaces the root layout when it fails, so it brings its own document, styles and theme.
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
@@ -25,7 +26,8 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
 
   return (
     // suppressHydrationWarning: the theme script adds the "dark" class before React loads.
-    <html lang="en" className="h-full antialiased scheme-light dark:scheme-dark" suppressHydrationWarning>
+    // The font class, as on the root layout's <html>, so font-sans has its preview font.
+    <html lang="en" className={`h-full antialiased scheme-light dark:scheme-dark ${siteFont.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

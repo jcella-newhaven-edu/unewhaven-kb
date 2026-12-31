@@ -311,9 +311,12 @@
   initial-value: #233b60;
 }
 
-/* Use UNH's Avenir when installed and the locally served preview font otherwise. */
+/* Use UNH's Avenir when installed and the locally served preview font otherwise. The preview
+   font's variable comes from the class app/site-font.ts gives <html>; its fallback keeps the stack
+   valid on a page without that class, where an unset variable would make the whole stack invalid
+   and leave the browser's default font. */
 @theme inline {
-  --font-sans: "Avenir Next", Avenir, var(--font-kb-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Avenir Next", Avenir, var(--font-kb-geist, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   --color-kb-heading: var(--kb-heading);
   --color-kb-muted: var(--kb-muted);
   --color-kb-line: var(--kb-line);
