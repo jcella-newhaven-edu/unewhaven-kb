@@ -13,7 +13,7 @@ export default function AudienceSelect({ id, value }: { id: string; value: Audie
   return (
     <div className="flex min-w-0 items-center gap-2.5">
       <label htmlFor={id} className="text-sm font-bold text-kb-heading">Audience</label>
-      {/* Keyed by the value, so after a filtered search or a link the select shows that filter. */}
+      {/* Keyed by the value, so after a filtered list or a link the select shows that filter. */}
       <select
         key={value}
         id={id}
