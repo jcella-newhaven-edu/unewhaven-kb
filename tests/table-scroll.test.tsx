@@ -74,7 +74,7 @@ describe("article tables", () => {
 
   it("keep the first column in view with an opaque background", () => {
     render(<ArticleText body={body} />);
-    const grid = within(screen.getByRole("region", { name: "Article table 1" })).getByRole("table");
+    const grid = within(screen.getByRole("region", { name: "Guide table 1" })).getByRole("table");
     for (const row of within(grid).getAllByRole("row")) {
       const first = row.firstElementChild as HTMLElement;
       expect(first.className).toContain("first:sticky");

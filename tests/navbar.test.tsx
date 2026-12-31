@@ -104,7 +104,7 @@ describe("Navbar", () => {
 
   it("keeps the shortcut out of the search button's name, which starts with its visible text", () => {
     renderNavbar("/");
-    const search = within(screen.getByRole("banner")).getByRole("button", { name: "Search articles" });
+    const search = within(screen.getByRole("banner")).getByRole("button", { name: "Search guides" });
     // The hint is CSS content, so the button's only text is "Search".
     const kbd = search.querySelector("kbd")!;
     expect(kbd.getAttribute("data-keys")).toMatch(/^(⌘K|Ctrl K)$/);
@@ -129,7 +129,7 @@ describe("Navbar", () => {
   it("gives phones 44px header buttons and moves the theme switch into the menu", () => {
     renderNavbar("/");
     const header = screen.getByRole("banner");
-    expect(within(header).getByRole("button", { name: "Search articles" }).className).toMatch(/(^| )size-11( |$)/);
+    expect(within(header).getByRole("button", { name: "Search guides" }).className).toMatch(/(^| )size-11( |$)/);
     expect(within(header).getByRole("button", { name: "Navigation menu" }).className).toMatch(/(^| )size-11( |$)/);
     expect(within(header).getByRole("switch", { name: "Dark mode" }).className).toContain("max-sm:hidden");
   });

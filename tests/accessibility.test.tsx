@@ -117,7 +117,7 @@ describe("article bodies", () => {
       node.content?.forEach(walk);
     };
     walk(content);
-    expect(labels).toEqual(["Article tabs 1", "Install the app tabs", "Install the app tabs 2", "Inside a section tabs"]);
+    expect(labels).toEqual(["Guide tabs 1", "Install the app tabs", "Install the app tabs 2", "Inside a section tabs"]);
 
     // The tab set in the closed accordion section is hidden from screen readers until it opens.
     render(<ArticleText body={content} />);
@@ -132,7 +132,7 @@ describe("article bodies", () => {
         tabs("Later", "Set"),
       ],
     });
-    expect(content.content?.map((node) => node.attrs?.accessibleLabel)).toEqual(["Article tabs 1", "Article tabs 2"]);
+    expect(content.content?.map((node) => node.attrs?.accessibleLabel)).toEqual(["Guide tabs 1", "Guide tabs 2"]);
   });
 
   it("show tables with a header row in a named region that scrolls by keyboard", () => {
@@ -141,7 +141,7 @@ describe("article bodies", () => {
       content: [table([["A"], ["1"]]), heading(2, "Compare plans"), table([["Plan", "Storage"], ["Basic", "5 GB"]]), table([["B"], ["2"]])],
     });
     expect(content.content?.filter((node) => node.type === "table").map((node) => node.attrs?.accessibleLabel))
-      .toEqual(["Article table 1", "Compare plans table", "Compare plans table 2"]);
+      .toEqual(["Guide table 1", "Compare plans table", "Compare plans table 2"]);
 
     render(<ArticleText body={prepareArticleBody(article).content} />);
     const region = screen.getByRole("region", { name: "Install the app table" });
@@ -336,14 +336,14 @@ describe("support, footer and static pages", () => {
 
 describe("search results focus", () => {
   it("leaves focus alone when the results page is opened directly", () => {
-    render(<ResultsHeading>3 articles match “vpn”</ResultsHeading>);
+    render(<ResultsHeading>3 guides match “vpn”</ResultsHeading>);
     expect(document.activeElement).toBe(document.body);
   });
 
   it("moves focus to the result count after a search is submitted", () => {
     markSearchSubmitted();
-    render(<ResultsHeading>3 articles match “vpn”</ResultsHeading>);
-    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: "3 articles match “vpn”" }));
+    render(<ResultsHeading>3 guides match “vpn”</ResultsHeading>);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: "3 guides match “vpn”" }));
   });
 
   it("moves focus only once per submitted search", () => {
@@ -355,17 +355,17 @@ describe("search results focus", () => {
   });
 
   it("uses up a search for the query already shown, so a results link opened later keeps focus where it is", () => {
-    const { rerender, unmount } = render(<ResultsHeading key="vpn">3 articles match “vpn”</ResultsHeading>);
+    const { rerender, unmount } = render(<ResultsHeading key="vpn">3 guides match “vpn”</ResultsHeading>);
     expect(document.activeElement).toBe(document.body);
 
     // Searching for "vpn" again renders the same heading again instead of mounting a new one.
     markSearchSubmitted();
-    rerender(<ResultsHeading key="vpn">3 articles match “vpn”</ResultsHeading>);
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "3 articles match “vpn”" }));
+    rerender(<ResultsHeading key="vpn">3 guides match “vpn”</ResultsHeading>);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "3 guides match “vpn”" }));
     unmount();
 
     // A results page opened from a link moments later.
-    render(<ResultsHeading key="wifi">2 articles match “wifi”</ResultsHeading>);
+    render(<ResultsHeading key="wifi">2 guides match “wifi”</ResultsHeading>);
     expect(document.activeElement).toBe(document.body);
   });
 

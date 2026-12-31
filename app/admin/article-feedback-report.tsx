@@ -52,7 +52,7 @@ function ReasonBreakdown({ article }: { article: ArticleFeedbackSummary }) {
 }
 
 /**
- * "Was this article helpful?" answers on the admin dashboard, for every admin role, with each
+ * "Was this guide helpful?" answers on the admin dashboard, for every admin role, with each
  * article's anonymous views over the same period beside them, so a few answers can be read against
  * how many people saw the page. `feedback` or `views` is null when its counts couldn't be loaded.
  */
@@ -71,7 +71,7 @@ export default function ArticleFeedbackReport({
       <div className="grid gap-1">
         <h2 id="article-feedback-report" className="text-xl font-extrabold tracking-tight text-kb-heading">Reader feedback</h2>
         <p className="max-w-3xl text-sm text-kb-muted">
-          Answers to “Was this article helpful?” in the last {FEEDBACK_REPORT_DAYS} days. Each browser can answer once per
+          Answers to “Was this guide helpful?” in the last {FEEDBACK_REPORT_DAYS} days. Each browser can answer once per
           article per day. Reader-days are the network addresses that answered each day, added up over the period:
           people who share a campus address count once a day, the same address answering on three days counts three
           times, and one address can add up to {FEEDBACK_PER_ADDRESS_PER_ARTICLE} answers a day. The least helpful list

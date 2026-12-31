@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import "./globals.css";
+import { SITE_NAME } from "@/lib/site-links";
 import { THEME_STORAGE_KEY, themeScript } from "@/lib/theme";
 import { errorPageStyles } from "./error-styles";
 import { siteFont } from "./site-font";
@@ -32,7 +33,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
-        <title>Something went wrong | IT Knowledge Base</title>
+        <title>{`Something went wrong | ${SITE_NAME}`}</title>
         <main className={errorPageStyles.shell}>
           <p className={errorPageStyles.eyebrow}>
             Error
@@ -41,7 +42,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
             Something went wrong
           </h1>
           <p className={errorPageStyles.lead}>
-            The IT Knowledge Base couldn’t be loaded right now. Try again in a moment.
+            The {SITE_NAME} couldn’t be loaded right now. Try again in a moment.
           </p>
           {digest && <p className={errorPageStyles.reference}>Reference: {digest}</p>}
 

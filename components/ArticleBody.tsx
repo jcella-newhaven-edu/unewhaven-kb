@@ -113,7 +113,7 @@ const nodeMapping = {
     // prepareArticleBody names each tab set after the heading before it.
     const label = typeof node.attrs?.accessibleLabel === "string" && node.attrs.accessibleLabel.trim()
       ? node.attrs.accessibleLabel
-      : "Article tabs";
+      : "Guide tabs";
     // HeroUI's flat (secondary) tabs, with a line under the strip, but without its sliding
     // indicator: the selected tab is marked by a shaded background and bold text only, like the
     // site's other selected items, never by a bar under it.
@@ -259,7 +259,7 @@ function headingId(title: string, ids: Set<string>, prefix: string) {
 /**
  * Prepare a renderable document and use its heading IDs for both outlines. Each tab set and table
  * gets an accessible name from the heading before it, such as "Install the app tabs" or "Install
- * the app table", or "Article tabs 1" and "Article table 1" when no heading comes before it, so
+ * the app table", or "Guide tabs 1" and "Guide table 1" when no heading comes before it, so
  * screen reader users can tell them apart.
  */
 export function prepareArticleBody(body: JSONContent, headingPrefix = "section") {
@@ -272,7 +272,7 @@ export function prepareArticleBody(body: JSONContent, headingPrefix = "section")
 
   function regionLabel(kind: keyof typeof unnamed) {
     if (!previousHeading) unnamed[kind] += 1;
-    const base = previousHeading ? `${previousHeading} ${kind}` : `Article ${kind} ${unnamed[kind]}`;
+    const base = previousHeading ? `${previousHeading} ${kind}` : `Guide ${kind} ${unnamed[kind]}`;
     let label = base;
     for (let suffix = 2; regionLabels.has(label); suffix += 1) label = `${base} ${suffix}`;
     regionLabels.add(label);

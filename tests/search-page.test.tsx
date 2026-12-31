@@ -83,7 +83,7 @@ async function renderSearchPage(q: string | string[] | undefined, more: Record<s
   return render(<main><h1>Search</h1>{box}{content}</main>);
 }
 
-const searchBox = () => screen.getByRole("searchbox", { name: "Search articles" }) as HTMLInputElement;
+const searchBox = () => screen.getByRole("searchbox", { name: "Search guides" }) as HTMLInputElement;
 const count = () => document.getElementById("search-results-heading")!;
 const spoken = (element: Element) => element.textContent?.replace(/\s+/g, " ").trim();
 /** What a screen reader names it. */
@@ -106,7 +106,7 @@ describe("the search page", () => {
   it("lists each result title as an h3 under the result count's h2", async () => {
     await renderSearchPage("vpn");
     expect(count().tagName).toBe("H2");
-    expect(count().textContent).toBe("2 articles match “vpn”");
+    expect(count().textContent).toBe("2 guides match “vpn”");
     expect(screen.getAllByRole("heading", { level: 3 }).map(spoken).slice(-2)).toEqual([
       "Connect to the VPN",
       "VPN error messages",
@@ -118,14 +118,14 @@ describe("the search page", () => {
     const searched = `${"wifi ".repeat(20)}printer ${"a".repeat(200)}`.slice(0, 100).trimEnd();
     await renderSearchPage(long);
     expect(searchGuides).toHaveBeenCalledWith(searched, LIMIT, null, null);
-    expect(count().textContent).toBe(`2 articles match “${searched}”`);
+    expect(count().textContent).toBe(`2 guides match “${searched}”`);
     expect(searchBox().value).toBe(searched);
   });
 
   it("treats a query that normalizes to nothing as no query", async () => {
     await renderSearchPage("\0 \0");
     expect(searchGuides).not.toHaveBeenCalled();
-    expect(screen.getByText("Type a word or two above to search every article.")).toBeTruthy();
+    expect(screen.getByText("Type a word or two above to search every guide.")).toBeTruthy();
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     expect(searchBox().value).toBe("");
   });
@@ -269,7 +269,7 @@ describe("the search page's Audience choices", () => {
     // The Audience counts come from the same search for every audience.
     expect(searchGuides).toHaveBeenCalledWith("vpn", LIMIT, "all", null);
     expect(within(audienceGrid()).getByRole("row", { selected: true }).textContent).toMatch(/^Students/);
-    expect(count().textContent).toBe("2 articles for students match “vpn”");
+    expect(count().textContent).toBe("2 guides for students match “vpn”");
     expect(screen.getByText(/Guides for everyone are included/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Show all audiences" }).getAttribute("href")).toBe("/search?q=vpn");
     // A new search from the form keeps the filter.
@@ -285,7 +285,7 @@ describe("the search page's Audience choices", () => {
   it("offers the same search for every audience when the narrowed one finds nothing", async () => {
     found([]);
     await renderSearchPage("grades", { audience: "faculty-staff" });
-    expect(count().textContent).toBe("No articles for faculty and staff match “grades”");
+    expect(count().textContent).toBe("No guides for faculty and staff match “grades”");
     expect(screen.getByRole("link", { name: "Search all audiences" }).getAttribute("href")).toBe("/search?q=grades");
     // Nothing to refine.
     expect(screen.queryByRole("region", { name: "Refine results" })).toBeNull();
@@ -321,7 +321,7 @@ describe("the search page's Topic choices", () => {
     expect(searchGuides).toHaveBeenCalledWith("vpn", LIMIT, "students", ["network", "vpn"]);
     expect(searchGuides).toHaveBeenCalledWith("vpn", LIMIT, "students", null);
     expect(searchGuides).toHaveBeenCalledWith("vpn", LIMIT, "all", ["network", "vpn"]);
-    expect(count().textContent).toBe("2 articles for students in Wi-Fi and network match “vpn”");
+    expect(count().textContent).toBe("2 guides for students in Wi-Fi and network match “vpn”");
     const current = within(topicNav()).getByRole("link", { current: "page" });
     expect(spoken(current)).toMatch(/^Wi-Fi and network/);
     expect(within(topicNav()).getByRole("link", { name: /^All topics/ }).getAttribute("href")).toBe("/search?q=vpn&audience=students");
@@ -361,18 +361,18 @@ describe("the search page's Topic choices", () => {
       results: topicSlugs ? [] : results, inferredAudience: null, taggedLeftOut: false, otherLeftOut: false,
     }));
     const { container } = await renderSearchPage("vpn", { topic: "email" });
-    expect(count().textContent).toBe("No articles in Email and calendar match “vpn”");
+    expect(count().textContent).toBe("No guides in Email and calendar match “vpn”");
     expect(named(within(topicNav()).getByRole("link", { current: "page" }))).toBe("Email and calendar, 0 guides");
     expect(screen.getByRole("link", { name: "Search all topics" }).getAttribute("href")).toBe("/search?q=vpn");
     expect(screen.queryByRole("link", { name: "Search all audiences" })).toBeNull();
     // The words were fine: it says the other topics match, with no spelling advice, and no
     // unrelated suggestions or Help Desk panel whose headings would outweigh the result count.
-    expect(screen.getByText("Nothing in Email and calendar matches your search, but 2 articles in other topics do.")).toBeTruthy();
+    expect(screen.getByText("Nothing in Email and calendar matches your search, but 2 guides in other topics do.")).toBeTruthy();
     expect(screen.queryByText(/Check the spelling/)).toBeNull();
     expect(screen.queryByRole("region", { name: "Contact the Help Desk" })).toBeNull();
     expect(screen.getAllByRole("heading", { level: 2 }).map(spoken).filter((h) => !h?.startsWith("Filters"))).toEqual([
       "Refine results",
-      "No articles in Email and calendar match “vpn”",
+      "No guides in Email and calendar match “vpn”",
     ]);
     expect(await axeViolations(container)).toEqual([]);
   });
@@ -387,7 +387,7 @@ describe("the search page's Topic choices", () => {
       results: topicSlugs ? inAccounts : many, inferredAudience: null, taggedLeftOut: false, otherLeftOut: false,
     }));
     await renderSearchPage("guide", { topic: "accounts" });
-    expect(count().textContent).toBe("3 articles in Accounts and passwords match “guide”");
+    expect(count().textContent).toBe("3 guides in Accounts and passwords match “guide”");
     expect(named(within(topicNav()).getByRole("link", { current: "page" }))).toBe("Accounts and passwords, 3 guides");
     expect(within(refine()).getByText("Counts are of the first 50 matches.")).toBeTruthy();
   });
@@ -440,7 +440,7 @@ describe("the search page's audience from the search's words", () => {
     const { container } = await renderSearchPage("student");
     expect(searchGuides).toHaveBeenCalledWith("student", LIMIT, null, null);
     const heading = count();
-    expect(heading.textContent).toBe("2 articles match “student”");
+    expect(heading.textContent).toBe("2 guides match “student”");
     const notice = screen.getByRole("status");
     expect(notice.textContent?.replace(/\s+/g, " ")).toBe(
       "Showing guides for students first, then guides for everyone, because your search mentions students. Search all audiences",
@@ -482,7 +482,7 @@ describe("the search page's audience from the search's words", () => {
   it("says which guides were left out when the search finds nothing, and offers every audience", async () => {
     found([], "students", { otherLeftOut: true });
     await renderSearchPage("student zebra");
-    expect(count().textContent).toBe("No articles match “student zebra”");
+    expect(count().textContent).toBe("No guides match “student zebra”");
     expect(screen.getByRole("status").textContent).toBe(
       "Guides only for faculty and staff were left out, because your search mentions students.",
     );

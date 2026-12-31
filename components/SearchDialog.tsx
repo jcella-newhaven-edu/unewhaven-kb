@@ -95,14 +95,14 @@ export function NavbarSearchTrigger() {
   const mac = useSyncExternalStore(noSubscribe, isMac, () => true);
   return (
     <SearchTrigger
-      aria-label="Search articles"
+      aria-label="Search guides"
       aria-keyshortcuts="Control+K Meta+K"
       size="sm"
       className="size-11 min-w-11 gap-2 border border-kb-line bg-kb-panel px-0 font-semibold text-kb-heading data-[hovered=true]:bg-kb-hover sm:h-9 sm:w-auto sm:min-w-9 sm:px-2.5 pointer-coarse:h-11"
     >
       <MagnifyingGlassIcon aria-hidden="true" className="size-5 shrink-0 sm:size-4" />
       <span className="hidden sm:inline">Search</span>
-      {/* The shortcut hint is CSS content, so it isn't text inside the button: the name, "Search articles",
+      {/* The shortcut hint is CSS content, so it isn't text inside the button: the name, "Search guides",
           starts with the visible label (WCAG 2.5.3), and aria-keyshortcuts gives screen readers the shortcut.
           HeroUI's "kbd" class styles it like its Kbd component, which needs text children. That class also sets
           word-spacing: -0.25rem, which would close the gap in "Ctrl K", so it's reset here. */}
@@ -256,14 +256,14 @@ function SearchDialog() {
     taggedLeftOut: shown?.taggedLeftOut ?? false,
     otherLeftOut: shown?.otherLeftOut ?? false,
   }, true);
-  const heading = shownQuery ? "Articles" : "Recently updated";
+  const heading = shownQuery ? "Guides" : "Recently updated";
   const emptyMessage = !shown ? "Searching…"
     : failed ? "Could not load search results."
-      : shownQuery ? `No articles match “${shownQuery}”.` : "No articles yet.";
+      : shownQuery ? `No guides match “${shownQuery}”.` : "No guides yet.";
   // One polite live region; its text only changes when a response arrives.
   const announcement = [
     results.length
-      ? `${results.length} ${shownQuery ? "matching" : "recently updated"} ${results.length === 1 ? "article" : "articles"}.`
+      ? `${results.length} ${shownQuery ? "matching" : "recently updated"} ${results.length === 1 ? "guide" : "guides"}.`
       : emptyMessage,
     audienceNote,
   ].filter(Boolean).join(" ");
@@ -294,10 +294,10 @@ function SearchDialog() {
           </Modal.Header>
           <Autocomplete inputValue={request.query} onInputChange={changeQuery}>
             <div className="border-b border-border p-3">
-              <SearchField aria-label="Search articles" autoFocus>
+              <SearchField aria-label="Search guides" autoFocus>
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input ref={searchInput} placeholder="Search articles…" maxLength={100} />
+                  <SearchField.Input ref={searchInput} placeholder="Search guides…" maxLength={100} />
                   <SearchField.ClearButton className={clearButtonTouch} />
                 </SearchField.Group>
               </SearchField>

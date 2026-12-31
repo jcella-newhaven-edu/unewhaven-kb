@@ -1,4 +1,4 @@
-// "Was this article helpful?" choices, shared by the public widget, its server action and the
+// "Was this guide helpful?" choices, shared by the public widget, its server action and the
 // admin report. A "No" can carry one of these fixed reasons; there is deliberately no free text,
 // so visitors can't paste passwords or student details into it.
 

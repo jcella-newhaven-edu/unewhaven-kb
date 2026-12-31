@@ -15,8 +15,8 @@ const button = buttonStyles.outline;
 
 const thanks = {
   helpful: "Thank you for your feedback.",
-  notHelpful: "Thank you. Your feedback helps us improve this article.",
-  alreadyAnswered: "You already answered for this article today. Thank you.",
+  notHelpful: "Thank you. Your feedback helps us improve this guide.",
+  alreadyAnswered: "You already answered for this guide today. Thank you.",
 };
 const failed = "Your answer couldn’t be sent. Try again.";
 
@@ -47,7 +47,7 @@ function rememberAnswer(slug: string) {
 }
 
 /**
- * "Was this article helpful?" under an article. It sends the answer with a server action and
+ * "Was this guide helpful?" under an article. It sends the answer with a server action and
  * keeps everything else in the browser. A "No" offers fixed reasons only: there is no text box,
  * so nobody pastes a password or student details here.
  */
@@ -150,7 +150,7 @@ export default function ArticleFeedback({ slug, className = "" }: { slug: string
       aria-labelledby={headingId}
       className={`${endCard} ${className}`}
     >
-      <h2 id={headingId} className={endCardHeading}>Was this article helpful?</h2>
+      <h2 id={headingId} className={endCardHeading}>Was this guide helpful?</h2>
 
       {finished !== null && (
         <p ref={thanksRef} tabIndex={-1} className={`mt-2.5 rounded-sm font-bold text-kb-heading kb-focus`}>

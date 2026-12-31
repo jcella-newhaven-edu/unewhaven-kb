@@ -122,7 +122,7 @@ export default function ArticlePage({ params }: PageProps<"/articles/[slug]">) {
   return (
     // The top padding is kb-rail's 1.5rem, so the side columns don't jump when they start to stick.
     <main className="kb-shell flex-1 pt-6 pb-17 max-tablet:pt-4.5">
-      <Suspense fallback={<p className="text-kb-muted">Loading article…</p>}>
+      <Suspense fallback={<p className="text-kb-muted">Loading guide…</p>}>
         <ArticleContent params={params} />
       </Suspense>
     </main>

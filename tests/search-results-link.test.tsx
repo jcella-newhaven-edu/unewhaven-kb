@@ -29,7 +29,7 @@ describe("SearchResultsLink", () => {
     await user.keyboard("{Enter}");
 
     // The new page: the link is gone and the new count renders.
-    rerender(<ResultsHeading key="all:student">3 articles match “student”</ResultsHeading>);
+    rerender(<ResultsHeading key="all:student">3 guides match “student”</ResultsHeading>);
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2 }));
   });
 
@@ -40,7 +40,7 @@ describe("SearchResultsLink", () => {
     await user.click(screen.getByRole("link", { name: "Search all audiences" }));
     await user.keyboard("{/Control}");
 
-    rerender(<ResultsHeading key="all:student">3 articles match “student”</ResultsHeading>);
+    rerender(<ResultsHeading key="all:student">3 guides match “student”</ResultsHeading>);
     expect(document.activeElement).not.toBe(screen.getByRole("heading", { level: 2 }));
   });
 });

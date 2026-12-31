@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
+import { SITE_NAME } from "@/lib/site-links";
 import { errorPageStyles } from "./error-styles";
 
 // Shown when a public page fails to render (for example, the database is unreachable).
@@ -18,7 +19,7 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
     <main className={errorPageStyles.shell}>
       {/* Error boundaries can't export metadata; React moves this <title> into the head, ahead of
           the failed page's own, so the tab no longer names a page that didn't load. */}
-      <title>Something went wrong | IT Knowledge Base</title>
+      <title>{`Something went wrong | ${SITE_NAME}`}</title>
       <p className={errorPageStyles.eyebrow}>
         Error
       </p>

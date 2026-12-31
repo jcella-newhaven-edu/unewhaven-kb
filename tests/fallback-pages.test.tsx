@@ -30,7 +30,7 @@ describe("a search with no results", () => {
   });
 
   it("has no axe violations", async () => {
-    const { container } = render(<main><h1>Search</h1><h2>No articles match “zzz”</h2><NoResults /></main>);
+    const { container } = render(<main><h1>Search</h1><h2>No guides match “zzz”</h2><NoResults /></main>);
     expect(await axeViolations(container)).toEqual([]);
   });
 });
@@ -48,16 +48,16 @@ describe("the error page", () => {
 
   it("gives the tab its own title instead of keeping the failed page's", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    document.title = "Printing | IT Knowledge Base";
+    document.title = "Printing | University of New Haven Knowledge Base";
     render(<ErrorPage error={new Error("Database down")} retry={() => {}} />);
-    expect(document.title).toBe("Something went wrong | IT Knowledge Base");
+    expect(document.title).toBe("Something went wrong | University of New Haven Knowledge Base");
   });
 
   it("gives a failed admin page the same tab title", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     document.title = "Version history";
     render(<AdminError error={new Error("Database down")} retry={() => {}} />);
-    expect(document.title).toBe("Something went wrong | IT Knowledge Base");
+    expect(document.title).toBe("Something went wrong | University of New Haven Knowledge Base");
   });
 
   it("has no axe violations", async () => {
@@ -69,7 +69,7 @@ describe("the error page", () => {
 
 describe("the 404 page", () => {
   it("has its own tab title, not the home page's", () => {
-    // The root layout's title template turns this into "Page not found | IT Knowledge Base".
+    // The root layout's title template turns this into "Page not found | University of New Haven Knowledge Base".
     expect(notFoundMetadata).toEqual({ title: "Page not found" });
   });
 });

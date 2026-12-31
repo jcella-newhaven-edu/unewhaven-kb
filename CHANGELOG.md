@@ -4,6 +4,12 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+### Changed
+
+- **The site has one name: University of New Haven Knowledge Base.** That's the name the header shows, as "University of New Haven" over "Knowledge Base", and the one link previews already used. Browser tabs, bookmarks and search results said "IT Knowledge Base" instead, as did the error pages and the accessibility statement; they now use the full name, such as "Topics | University of New Haven Knowledge Base", and the home page's tab is just "University of New Haven Knowledge Base".
+- **Public pages call the content guides**, as **All guides**, **Topics** and **Related guides** already did. Search now says "Search guides", "3 guides match “vpn”" and "No guides match", the search dialog's list is **Guides**, the not-found page lists **Recently updated guides**, and the end of each guide asks **Was this guide helpful?**. Screen readers hear a tab set or table with no heading before it as "Guide tabs 1" or "Guide table 1". The accessibility statement uses the same words, with nothing else in it changed. The admin area still says articles, and addresses stay under /articles.
+- **"University account" is capitalised on the admin sign-in page**, as it is on the home page.
+
 ### Fixed
 
 - **The page shown when the whole site fails uses the site's font.** It's the page that replaces every other when the site's own frame can't load, and it left out the preview font that stands in for Avenir, so its text fell back to the browser's default font, even on a Mac with Avenir. It now has the same fonts as every other page. The font is set up in one place for both, and the font list no longer breaks if a page leaves the preview font out.

@@ -63,7 +63,7 @@ export async function AdminGate({
     ? "This account does not have access to manage the knowledge base."
     : error === "sign-in"
       ? "Microsoft sign-in could not be completed. Try signing in again."
-      : "Sign in with your university account to manage articles and topics.";
+      : "Sign in with your University account to manage articles and topics.";
 
   return <AdminSignIn title="Knowledge base administration" message={message} canSignIn />;
 }

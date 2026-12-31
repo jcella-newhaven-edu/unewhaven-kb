@@ -22,11 +22,11 @@ beforeEach(() => {
 });
 
 describe("NotFoundSuggestions", () => {
-  it("lists the four most recently updated articles under their own heading", async () => {
+  it("lists the four most recently updated guides under their own heading", async () => {
     vi.mocked(getSearchSuggestions).mockResolvedValue(recent);
     render(await NotFoundSuggestions({}));
     expect(getSearchSuggestions).toHaveBeenCalledWith(4);
-    const section = screen.getByRole("region", { name: "Recently updated articles" });
+    const section = screen.getByRole("region", { name: "Recently updated guides" });
     expect(within(section).getAllByRole("heading", { level: 3 }).map((h) => h.textContent?.replace(/\s+/g, " "))).toEqual([
       "Reset a forgotten password",
       "My account is locked, For students",
@@ -42,7 +42,7 @@ describe("NotFoundSuggestions", () => {
   it("takes the spacing the page gives it", async () => {
     vi.mocked(getSearchSuggestions).mockResolvedValue(recent);
     render(await NotFoundSuggestions({ className: "mt-10" }));
-    expect(screen.getByRole("region", { name: "Recently updated articles" }).className).toBe("mt-10");
+    expect(screen.getByRole("region", { name: "Recently updated guides" }).className).toBe("mt-10");
   });
 
   it("shows nothing, instead of an error page, when the database can't be reached", async () => {

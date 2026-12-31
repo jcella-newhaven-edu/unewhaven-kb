@@ -46,12 +46,12 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   const [query, chosen, topicParam] = await Promise.all([searchedQuery(searchParams), searchedAudience(searchParams), searchedTopic(searchParams)]);
 
   if (!query) {
-    return <p className={styles.status}>Type a word or two above to search every article.</p>;
+    return <p className={styles.status}>Type a word or two above to search every guide.</p>;
   }
 
   const found = await searchWithFilters(query, chosen, topicParam);
   const { shown, hasMore, inferredAudience, taggedLeftOut, otherLeftOut, topic } = found;
-  // "for students" after "articles", so the count says the list is narrowed by the filter, and
+  // "for students" after "guides", so the count says the list is narrowed by the filter, and
   // "in Wi-Fi and network" when it's narrowed to a topic.
   const phrase = audienceFilterPhrase(chosen ?? "all");
   const forWhom = `${phrase ? ` ${phrase}` : ""}${topic ? ` in ${topic.title}` : ""}`;
@@ -84,7 +84,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
     return (
       <>
         <ResultsHeading key={key} describedBy={describedBy} className={`mt-8 max-w-3xl rounded-sm text-2xl leading-tight font-extrabold tracking-tighter text-kb-heading wrap-anywhere kb-focus`}>
-          No articles{forWhom} match “{query}”
+          No guides{forWhom} match “{query}”
         </ResultsHeading>
         {notice}
         <NoResults allAudiencesHref={narrowed ? allAudiencesSearchHref(query) : undefined} />
@@ -114,10 +114,10 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
     >
       <ResultsHeading key={key} describedBy={describedBy} className={`max-w-[75ch] rounded-sm text-base leading-snug font-bold text-kb-heading wrap-anywhere kb-focus`}>
         {shown.length === 0
-          ? `No articles${forWhom} match “${query}”`
+          ? `No guides${forWhom} match “${query}”`
           : hasMore
             ? `Showing the first ${FULL_SEARCH_RESULT_LIMIT} matches${forWhom} for “${query}”.`
-            : `${shown.length} ${shown.length === 1 ? "article" : "articles"}${forWhom} ${shown.length === 1 ? "matches" : "match"} “${query}”`}
+            : `${shown.length} ${shown.length === 1 ? "guide" : "guides"}${forWhom} ${shown.length === 1 ? "matches" : "match"} “${query}”`}
       </ResultsHeading>
       {chosen !== null && chosen !== "all" && (
         <p className={note}>
@@ -159,10 +159,10 @@ async function QueryBox({ searchParams }: Pick<PageProps<"/search">, "searchPara
 function SearchForm({ defaultValue, audience }: { defaultValue: string; audience: AudienceFilter | null }) {
   return (
     <SearchFormElement className="mt-5.5 flex max-w-2xl items-stretch gap-2.5">
-      <SearchField name="q" defaultValue={defaultValue} aria-label="Search articles" variant="secondary" className="min-w-0 flex-1">
+      <SearchField name="q" defaultValue={defaultValue} aria-label="Search guides" variant="secondary" className="min-w-0 flex-1">
         <SearchField.Group className="h-auto min-h-11 rounded-field bg-background shadow-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
           <SearchField.SearchIcon className="text-kb-muted" />
-          <SearchField.Input maxLength={100} placeholder="Search articles…" autoComplete="off" className="py-2.5 text-base text-foreground" />
+          <SearchField.Input maxLength={100} placeholder="Search guides…" autoComplete="off" className="py-2.5 text-base text-foreground" />
           {/* 44px to tap on phones and touch screens; the negative margin keeps the field 44px tall. */}
           <SearchField.ClearButton aria-label="Clear search" className={clearButtonTouch} />
         </SearchField.Group>

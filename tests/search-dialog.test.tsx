@@ -46,7 +46,7 @@ async function openSearch() {
   render(<SearchProvider><SearchTrigger>Open search</SearchTrigger></SearchProvider>);
   await user.click(screen.getByRole("button", { name: "Open search" }));
   const dialog = screen.getByRole("dialog");
-  const input = within(dialog).getByRole("searchbox", { name: "Search articles" });
+  const input = within(dialog).getByRole("searchbox", { name: "Search guides" });
   return { user, dialog, input };
 }
 
@@ -104,9 +104,9 @@ describe("SearchDialog", () => {
     expect(calls.map(({ query }) => query)).toEqual(["", "vpn"]);
     await respond(calls[1], { results: [article("vpn", "Connect to the VPN")] });
 
-    expect(screen.getByRole("listbox", { name: "Articles" })).toBeTruthy();
+    expect(screen.getByRole("listbox", { name: "Guides" })).toBeTruthy();
     expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
-    expect(screen.getByRole("status").textContent).toBe("1 matching article.");
+    expect(screen.getByRole("status").textContent).toBe("1 matching guide.");
     // The typed word is highlighted in the result.
     const marks = screen.getByRole("option").querySelectorAll("mark");
     expect([...marks].map((mark) => mark.textContent)).toEqual(["VPN", "VPN"]);
@@ -212,7 +212,7 @@ describe("SearchDialog", () => {
     });
 
     expect(within(dialog).getByText("Showing guides for students first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toBe("2 matching articles. Showing guides for students first, then guides for everyone.");
+    expect(screen.getByRole("status").textContent).toBe("2 matching guides. Showing guides for students first, then guides for everyone.");
     expect(optionNames()).toEqual([expect.stringContaining("Borrow a lab laptop"), expect.stringContaining("Campus Wi-Fi")]);
   });
 
@@ -239,7 +239,7 @@ describe("SearchDialog", () => {
     await advance(150);
     await respond(callsFor("staff zebra").at(-1), { results: [], inferredAudience: "faculty_staff", otherLeftOut: true });
     expect(within(dialog).getByText("Guides only for students were left out.", { ignore: visibleOnly })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toBe("No articles match “staff zebra”. Guides only for students were left out.");
+    expect(screen.getByRole("status").textContent).toBe("No guides match “staff zebra”. Guides only for students were left out.");
     expect(within(dialog).getByRole("button", { name: "Search all audiences" })).toBeTruthy();
   });
 
@@ -261,7 +261,7 @@ describe("SearchDialog", () => {
     await advance(150);
     // Nothing listed and nothing left out: nothing to say, and nothing to search again for.
     await respond(callsFor("student zebrass").at(-1), { results: [], inferredAudience: "students" });
-    expect(screen.getByRole("status").textContent).toBe("No articles match “student zebrass”.");
+    expect(screen.getByRole("status").textContent).toBe("No guides match “student zebrass”.");
     expect(within(dialog).queryByRole("button", { name: "Search all audiences" })).toBeNull();
   });
 
@@ -269,7 +269,7 @@ describe("SearchDialog", () => {
     const { user, input } = await openWithSuggestions();
     await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);
     expect(screen.queryByRole("button", { name: "Search all audiences" })).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("1 matching article.");
+    expect(screen.getByRole("status").textContent).toBe("1 matching guide.");
   });
 
   it("treats an unknown inferred audience as a malformed response", async () => {
@@ -303,7 +303,7 @@ describe("SearchDialog", () => {
     expect(within(dialog).queryByRole("region", { name: "Contact the Help Desk" })).toBeNull();
 
     await search(user, input, "zzz", []);
-    expect(screen.getByText("No articles match “zzz”.", { ignore: visibleOnly })).toBeTruthy();
+    expect(screen.getByText("No guides match “zzz”.", { ignore: visibleOnly })).toBeTruthy();
     const help = within(dialog).getByRole("region", { name: "Contact the Help Desk" });
     expect(within(help).getByRole("heading", { level: 3 })).toBeTruthy();
     expect(within(help).getByRole("link", { name: "Submit a ticket" })).toBeTruthy();

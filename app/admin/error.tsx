@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@heroui/react";
+import { SITE_NAME } from "@/lib/site-links";
 import { adminStyles } from "./admin-styles";
 
 // Keeps the site chrome when an admin page fails to render, and offers a retry.
@@ -16,7 +17,7 @@ export default function AdminError({ error, retry }: { error: unknown; retry: ()
   return (
     <main className="kb-shell flex-1 pt-7 pb-16 max-sm:pt-6">
       {/* As in app/error.tsx: replaces the failed admin page's tab title. */}
-      <title>Something went wrong | IT Knowledge Base</title>
+      <title>{`Something went wrong | ${SITE_NAME}`}</title>
       <section
         role="alert"
         className={adminStyles.messageCard}

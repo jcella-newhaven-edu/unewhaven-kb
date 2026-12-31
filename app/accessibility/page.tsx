@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
 import SupportContacts from "@/components/SupportContacts";
 import { browseStyles as styles } from "../browse-styles";
-import { IT_SUPPORT_URL, KACE_PORTAL_URL } from "@/lib/site-links";
+import { IT_SUPPORT_URL, KACE_PORTAL_URL, SITE_NAME } from "@/lib/site-links";
 import { shortDate } from "@/lib/date-format";
 import { LAST_REVIEWED, reviewDate } from "./last-reviewed";
 
 export const metadata: Metadata = {
   title: "Accessibility",
-  description: "How the IT Knowledge Base supports accessibility and how to report a barrier.",
+  description: `How the ${SITE_NAME} supports accessibility and how to report a barrier.`,
 };
 
 // A static page: no database. The review date is set in ./last-reviewed.ts. It is a calendar day
@@ -36,7 +36,7 @@ export default function AccessibilityPage() {
 
       <h1 className={styles.heading}>Accessibility</h1>
       <p className={styles.intro}>
-        We want everyone to be able to use the IT Knowledge Base, including people who use a screen reader,
+        We want everyone to be able to use the {SITE_NAME}, including people who use a screen reader,
         a keyboard, magnification or voice control.
       </p>
 
@@ -51,7 +51,7 @@ export default function AccessibilityPage() {
           <ul className={list}>
             <li>can be used with a keyboard alone, with a visible focus indicator and a link to skip to the content;</li>
             <li>uses headings, landmarks and labels that screen readers can announce;</li>
-            <li>requires a text description for every image in an article;</li>
+            <li>requires a text description for every image in a guide;</li>
             <li>offers light and dark themes;</li>
             <li>runs automated accessibility checks on its pages’ building blocks whenever the site changes.</li>
           </ul>
@@ -61,12 +61,12 @@ export default function AccessibilityPage() {
           <h2 id="limitations-heading" className={sectionHeading}>Known limitations</h2>
           <ul className={list}>
             <li>
-              Image descriptions are written by the staff who write each article, so their quality can vary.
+              Image descriptions are written by the staff who write each guide, so their quality can vary.
               Tell us if a description is missing or doesn’t help.
             </li>
-            <li>The page may move slightly while images in an article load.</li>
+            <li>The page may move slightly while images in a guide load.</li>
             <li>
-              Articles link to other University sites and to services run by other companies. This statement covers only
+              Guides link to other University sites and to services run by other companies. This statement covers only
               the knowledge base.
             </li>
           </ul>

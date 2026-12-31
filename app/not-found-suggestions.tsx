@@ -17,7 +17,7 @@ export default async function NotFoundSuggestions({ className = "mt-14 border-t 
   return (
     <section aria-labelledby="suggestions-heading" className={className}>
       <h2 id="suggestions-heading" className="text-2xl leading-tight font-extrabold tracking-tighter text-kb-heading">
-        Recently updated articles
+        Recently updated guides
       </h2>
       <GuideResults guides={suggestions} className="mt-5" />
     </section>

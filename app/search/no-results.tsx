@@ -7,7 +7,7 @@ import { SearchResultsLink } from "./search-focus";
 
 /**
  * What a search that finds nothing shows under its heading: ways to search again, links to browse,
- * recently updated articles, in the results' own style, and how to reach the Help Desk. The
+ * recently updated guides, in the results' own style, and how to reach the Help Desk. The
  * suggestions are optional, so the rest still shows when they can't be loaded. A search narrowed
  * by the Audience filter, or by the audience its words name, offers the same search for every
  * audience first, at `allAudiencesHref`. For a search that only its topic empties, see
@@ -48,11 +48,11 @@ export function NoResultsInTopic({ topicTitle, otherTopicsCount, allTopicsHref, 
   allTopicsHref: string;
   allAudiencesHref?: string;
 }) {
-  const articles = `${otherTopicsCount} ${otherTopicsCount === 1 ? "article" : "articles"}`;
+  const guides = `${otherTopicsCount} ${otherTopicsCount === 1 ? "guide" : "guides"}`;
   return (
     <div>
       <p className="mt-2 max-w-[75ch] text-md leading-normal text-kb-muted">
-        Nothing in {topicTitle} matches your search, but {articles} in other topics {otherTopicsCount === 1 ? "does" : "do"}.
+        Nothing in {topicTitle} matches your search, but {guides} in other topics {otherTopicsCount === 1 ? "does" : "do"}.
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
         {/* Another search, so its result count takes focus, as after the search form. */}

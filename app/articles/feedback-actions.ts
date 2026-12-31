@@ -6,7 +6,7 @@ import { parseArticleFeedback, recordArticleFeedback } from "@/lib/data/article-
 import { log } from "@/lib/log";
 
 /**
- * Records a "Was this article helpful?" answer. Called by the widget under each article; it
+ * Records a "Was this guide helpful?" answer. Called by the widget under each article; it
  * changes no cached page, so it neither refreshes nor revalidates anything. Every failure comes
  * back as { status: "error" } and is logged here, never thrown to the browser.
  */

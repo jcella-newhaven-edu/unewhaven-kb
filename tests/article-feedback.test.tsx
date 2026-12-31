@@ -19,7 +19,7 @@ function answerInAnotherTab(slug: string) {
 }
 
 function widget() {
-  return screen.getByRole("region", { name: "Was this article helpful?" });
+  return screen.getByRole("region", { name: "Was this guide helpful?" });
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -69,7 +69,7 @@ describe("ArticleFeedback", () => {
     await user.click(within(reasons).getByRole("radio", { name: "The steps didn’t work" }));
     await user.click(within(widget()).getByRole("button", { name: "Send feedback" }));
     expect(submitArticleFeedback).toHaveBeenCalledWith({ slug: "vpn-setup", helpful: false, reason: "steps_failed" });
-    expect(document.activeElement?.textContent).toBe("Thank you. Your feedback helps us improve this article.");
+    expect(document.activeElement?.textContent).toBe("Thank you. Your feedback helps us improve this guide.");
   });
 
   it("can send a no without a reason, or go back with focus on No", async () => {
@@ -88,7 +88,7 @@ describe("ArticleFeedback", () => {
   it("shows the thank-you instead of the buttons when this browser already answered today", () => {
     localStorage.setItem(`${ANSWERED_KEY_PREFIX}vpn-setup`, today());
     render(<ArticleFeedback slug="vpn-setup" />);
-    const thanks = within(widget()).getByText("You already answered for this article today. Thank you.");
+    const thanks = within(widget()).getByText("You already answered for this guide today. Thank you.");
     expect(within(widget()).queryByRole("button")).toBeNull();
     // Shown on load, so it neither takes focus nor is announced.
     expect(document.activeElement).toBe(document.body);
@@ -102,7 +102,7 @@ describe("ArticleFeedback", () => {
     expect(document.activeElement).toBe(within(widget()).getByRole("button", { name: "Yes" }));
     answerInAnotherTab("vpn-setup");
     expect(within(widget()).queryByRole("button")).toBeNull();
-    expect(document.activeElement).toBe(within(widget()).getByText("You already answered for this article today. Thank you."));
+    expect(document.activeElement).toBe(within(widget()).getByText("You already answered for this guide today. Thank you."));
   });
 
   it("leaves focus alone when another tab answers while focus is elsewhere", () => {
@@ -110,7 +110,7 @@ describe("ArticleFeedback", () => {
     const elsewhere = screen.getByRole("button", { name: "Elsewhere" });
     elsewhere.focus();
     answerInAnotherTab("vpn-setup");
-    expect(within(widget()).getByText("You already answered for this article today. Thank you.")).toBeTruthy();
+    expect(within(widget()).getByText("You already answered for this guide today. Thank you.")).toBeTruthy();
     expect(document.activeElement).toBe(elsewhere);
   });
 
@@ -127,7 +127,7 @@ describe("ArticleFeedback", () => {
     expect(document.activeElement).toBe(radio);
     await user.click(within(widget()).getByRole("button", { name: "Send feedback" }));
     expect(submitArticleFeedback).toHaveBeenCalledWith({ slug: "vpn-setup", helpful: false, reason: "hard_to_follow" });
-    expect(document.activeElement?.textContent).toBe("Thank you. Your feedback helps us improve this article.");
+    expect(document.activeElement?.textContent).toBe("Thank you. Your feedback helps us improve this guide.");
   });
 
   it("puts focus on the thank-you after Cancel if another tab answered meanwhile", async () => {
@@ -136,7 +136,7 @@ describe("ArticleFeedback", () => {
     await user.click(within(widget()).getByRole("button", { name: "No" }));
     answerInAnotherTab("vpn-setup");
     await user.click(within(widget()).getByRole("button", { name: "Cancel" }));
-    expect(document.activeElement).toBe(within(widget()).getByText("You already answered for this article today. Thank you."));
+    expect(document.activeElement).toBe(within(widget()).getByText("You already answered for this guide today. Thank you."));
   });
 
   it("keeps its own thank-you when another tab answers afterwards", async () => {
@@ -166,7 +166,7 @@ describe("ArticleFeedback", () => {
       localStorage.setItem(`${ANSWERED_KEY_PREFIX}vpn-setup`, today());
       act(() => { window.dispatchEvent(new StorageEvent("storage", { key: null })); });
       expect(getItem).toHaveBeenCalled();
-      expect(document.activeElement).toBe(within(widget()).getByText("You already answered for this article today. Thank you."));
+      expect(document.activeElement).toBe(within(widget()).getByText("You already answered for this guide today. Thank you."));
     } finally {
       getItem.mockRestore();
     }

@@ -8,7 +8,7 @@ import AppRouterProvider from "@/components/AppRouterProvider";
 import LinkChoiceRecorder from "@/components/LinkChoice";
 import { SearchProvider } from "@/components/SearchDialog";
 import { SITE_OPEN_GRAPH, SITE_TWITTER } from "@/lib/link-previews";
-import { SITE_DESCRIPTION, SITE_ORIGIN } from "@/lib/site-links";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN } from "@/lib/site-links";
 import { themeScript } from "@/lib/theme";
 import SkipLink from "@/components/SkipLink";
 import { siteFont } from "./site-font";
@@ -16,9 +16,10 @@ import { siteFont } from "./site-font";
 export const metadata: Metadata = {
   // Relative metadata URLs resolve against the production site, on dev too (see SITE_ORIGIN).
   metadataBase: new URL(SITE_ORIGIN),
+  // The site's full name: a tab or search result has no header beside it to name the University.
   title: {
-    default: "IT Knowledge Base | University of New Haven",
-    template: "%s | IT Knowledge Base",
+    default: SITE_NAME,
+    template: `%s | ${SITE_NAME}`,
   },
   // Pages without a description of their own, such as Topics and All guides, use the home page's intro.
   description: SITE_DESCRIPTION,

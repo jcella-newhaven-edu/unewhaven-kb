@@ -21,7 +21,7 @@ const headings = [
 describe("the end of an article", () => {
   it("gives the feedback card and the Help Desk panel one look, under different headings", () => {
     render(<><ArticleFeedback slug="vpn" /><NeedMoreHelp /></>);
-    const feedback = screen.getByRole("region", { name: "Was this article helpful?" });
+    const feedback = screen.getByRole("region", { name: "Was this guide helpful?" });
     const help = screen.getByRole("region", { name: "Contact the Help Desk" });
     for (const card of [feedback, help]) {
       for (const style of endCard.split(" ")) expect(card.className.split(" ")).toContain(style);
