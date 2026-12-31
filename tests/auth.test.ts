@@ -265,6 +265,24 @@ describe("sign-out", () => {
     expect(queryRows).toHaveBeenCalledWith("DELETE FROM admin_sessions WHERE token_hash = $1", [expect.any(Buffer)]);
   });
 
+  it.each([
+    ["no Origin header", undefined],
+    ["another site's Origin", "https://evil.example"],
+    ["a look-alike Origin", "https://kb.newhaven.edu.evil.example"],
+    ["the Origin over plain HTTP", "http://kb.newhaven.edu"],
+  ])("refuses a sign-out with %s and keeps the session", async (_, origin) => {
+    configure();
+    const request = new NextRequest("https://kb.newhaven.edu/api/admin/auth/logout", {
+      method: "POST",
+      headers: { ...(origin ? { origin } : {}), cookie: `__Host-kb-admin-session=${token}` },
+    });
+    const response = await signOutAdmin(request);
+    expect(response.status).toBe(403);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect(queryRows).not.toHaveBeenCalled();
+  });
+
   it("still clears the cookie when the database is unavailable", async () => {
     configure();
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
