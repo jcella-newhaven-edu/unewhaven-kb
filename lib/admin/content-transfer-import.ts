@@ -10,7 +10,7 @@ import { withTransaction } from "@/lib/postgres";
 import { recordBaselines } from "./article-editorial";
 import { auditActorById, auditPersonName, recordAudit } from "./audit";
 import { imageDimensions } from "./image-processing";
-import type { ValidatedTransfer } from "./content-transfer-format";
+import { synonymGroupKey, type ValidatedTransfer } from "./content-transfer-format";
 import {
   templateTextSlugsListed,
   transferIssueLimit,
@@ -241,7 +241,6 @@ async function readPlan(client: PoolClient, data: ValidatedTransfer, mode: Trans
 }
 
 const synonymLabel = (terms: string[]) => `“${terms.join(", ")}”`;
-const synonymKey = (terms: string[]) => [...terms].sort().join("\n");
 
 /**
  * The group here each of the file's synonym groups is, or undefined for a new one, and for a file
@@ -259,9 +258,12 @@ function matchSynonymGroups(groups: SynonymGroup[], stored: StoredSynonymGroup[]
   const matched: (StoredSynonymGroup | undefined)[] = groups.map(() => undefined);
   const paired = new Set<string>();
   const byKey = new Map<string, StoredSynonymGroup[]>();
-  for (const group of stored) byKey.set(synonymKey(group.terms), [...(byKey.get(synonymKey(group.terms)) ?? []), group]);
+  for (const group of stored) {
+    const key = synonymGroupKey(group.terms);
+    byKey.set(key, [...(byKey.get(key) ?? []), group]);
+  }
   for (const [index, { terms }] of groups.entries()) {
-    const same = byKey.get(synonymKey(terms))?.find(({ id }) => !paired.has(id));
+    const same = byKey.get(synonymGroupKey(terms))?.find(({ id }) => !paired.has(id));
     if (same) {
       matched[index] = same;
       paired.add(same.id);
