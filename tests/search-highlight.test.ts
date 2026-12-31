@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import Highlighted from "@/components/Highlighted";
-import { highlightParts, highlightTerms } from "@/lib/search-highlight";
+import { escapeRegex, highlightParts, highlightTerms } from "@/lib/search-highlight";
 
 const marked = (text: string, query: string) => highlightParts(text, query).filter((part) => part.match).map((part) => part.text);
 
@@ -94,6 +94,15 @@ describe("highlightParts", () => {
 
   it("matches letters beyond ASCII", () => {
     expect(marked("Café Wi-Fi in the Café", "café wi-fi")).toEqual(["Café", "Wi-Fi", "Café"]);
+  });
+});
+
+describe("escapeRegex", () => {
+  it("escapes every operator, so the text matches only itself", () => {
+    const text = String.raw`a.b*c+d?e^f$g{h}i(j)k|l[m]n\o`;
+    expect(escapeRegex(text)).toBe(String.raw`a\.b\*c\+d\?e\^f\$g\{h\}i\(j\)k\|l\[m\]n\\o`);
+    expect(new RegExp(`^${escapeRegex(text)}$`).test(text)).toBe(true);
+    expect(escapeRegex("wi-fi c#")).toBe("wi-fi c#");
   });
 });
 

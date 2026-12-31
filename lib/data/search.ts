@@ -7,6 +7,7 @@ import { getSearchSynonymGroups } from "@/lib/data/search-synonyms";
 import { getAllTopics } from "@/lib/data/topics";
 import { defaultTopicIcon } from "@/lib/topic-icons";
 import { inferSearchAudience, type SearchedAudience } from "@/lib/search-audience";
+import { escapeRegex } from "@/lib/search-highlight";
 import { synonymQuery, synonymSearchTerms } from "@/lib/search-synonyms";
 import { throttledLog } from "@/lib/throttled-log";
 
@@ -26,8 +27,6 @@ const MAX_QUERY_LENGTH = 100;
 const fields = 'slug, title, summary, topic_slug AS "topicSlug", audience';
 
 type Hit = Pick<Article, "slug" | "title" | "summary" | "topicSlug" | "audience">;
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * The query for the synonym groups the search's words are in, or "" if there are none. Groups are

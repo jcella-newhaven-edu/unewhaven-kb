@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Button, SearchField } from "@heroui/react";
 import PageBreadcrumbs from "@/components/PageBreadcrumbs";
+import { guideCount } from "@/lib/browse-links";
 import { audienceFilterPhrase, parseChosenAudienceFilter, type AudienceFilter } from "@/lib/article-audience";
 import { FULL_SEARCH_RESULT_LIMIT, normalizeSearchQuery } from "@/lib/data/search";
 import { searchWithFilters } from "@/lib/data/search-page";
@@ -128,7 +129,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
           ? `No guides${forWhom} match “${query}”`
           : hasMore
             ? `Showing the first ${FULL_SEARCH_RESULT_LIMIT} matches${forWhom} for “${query}”.`
-            : `${shown.length} ${shown.length === 1 ? "guide" : "guides"}${forWhom} ${shown.length === 1 ? "matches" : "match"} “${query}”`}
+            : `${guideCount(shown.length)}${forWhom} ${shown.length === 1 ? "matches" : "match"} “${query}”`}
       </ResultsHeading>
       {chosen !== null && chosen !== "all" && (
         <p className={note}>

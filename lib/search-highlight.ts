@@ -55,7 +55,12 @@ function baseWords(word: string): string[] {
   return bases;
 }
 
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * The text with every regular expression operator escaped, so it matches only itself. Also used by
+ * the server's prefix search (lib/data/search.ts): these characters are operators in PostgreSQL's
+ * regular expressions too, and a backslash before one makes it literal there as well.
+ */
+export const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * A pattern for a plain word and its usual forms, as whole words: "file" for file, files, filed,

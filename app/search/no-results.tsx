@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import NeedMoreHelp from "@/components/NeedMoreHelp";
+import { guideCount } from "@/lib/browse-links";
 import { errorPageStyles } from "../error-styles";
 import NotFoundSuggestions from "../not-found-suggestions";
 import { SearchResultsLink } from "./search-focus";
@@ -48,7 +49,7 @@ export function NoResultsInTopic({ topicTitle, otherTopicsCount, allTopicsHref, 
   allTopicsHref: string;
   allAudiencesHref?: string;
 }) {
-  const guides = `${otherTopicsCount} ${otherTopicsCount === 1 ? "guide" : "guides"}`;
+  const guides = guideCount(otherTopicsCount);
   return (
     <div>
       <p className="mt-2 max-w-[75ch] text-md leading-normal text-kb-muted">
