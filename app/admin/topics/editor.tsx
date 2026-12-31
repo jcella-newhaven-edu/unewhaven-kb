@@ -8,7 +8,7 @@ import type { ManagedTopic } from "@/lib/admin/topics";
 import { topicHref } from "@/lib/browse-links";
 import { createTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { slugFromTitle } from "@/lib/admin/slug";
-import { topicDescriptionMax, topicTitleMax } from "@/lib/admin/topic-validation";
+import { topicDescriptionMax, topicSlugMax, topicTitleMax } from "@/lib/admin/topic-validation";
 import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-icons";
 import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import AdminSelect from "../admin-select";
@@ -100,7 +100,7 @@ export default function TopicForm({
             isInvalid={!!errors.slug}
           >
             <Label>URL slug</Label>
-            <Input fullWidth maxLength={96} spellCheck={false} />
+            <Input fullWidth maxLength={topicSlugMax} spellCheck={false} />
             {errors.slug && <FieldError>{errors.slug}</FieldError>}
           </TextField>
         )}

@@ -13,6 +13,7 @@ import {
   isTopicSortOrder,
   isTopicTitle,
   topicDescriptionMessage,
+  topicSlugMax,
   topicTitleMessage,
 } from "@/lib/admin/topic-validation";
 import { log } from "@/lib/log";
@@ -73,8 +74,8 @@ function topicFields(form: FormData, creating: boolean): { data: TopicFields } |
   const sortOrder = Number(order);
   const fieldErrors: Record<string, string> = {};
 
-  if (creating && (slug.length > 96 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
-    fieldErrors.slug = "Use up to 96 lowercase letters, numbers, or hyphen-separated words.";
+  if (creating && (slug.length > topicSlugMax || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))) {
+    fieldErrors.slug = `Use up to ${topicSlugMax} lowercase letters, numbers, or hyphen-separated words.`;
   } else if (creating && slug === "new") {
     fieldErrors.slug = "Choose a URL slug other than new.";
   }

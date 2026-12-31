@@ -5,6 +5,8 @@
 import { hasControlCharacter } from "@/lib/form-fields";
 
 export const topicTitleMax = 160;
+/** The longest URL slug the Topics form gives a new topic. */
+export const topicSlugMax = 96;
 export const topicDescriptionMax = 500;
 export const topicTitleMessage = `Enter a single-line title between 1 and ${topicTitleMax} characters.`;
 export const topicDescriptionMessage = `Use ${topicDescriptionMax} characters or fewer for the description.`;

@@ -9,6 +9,7 @@ import {
   isTopicSortOrder,
   isTopicTitle,
   topicDescriptionMessage,
+  topicSlugMax,
   topicTitleMessage,
 } from "@/lib/admin/topic-validation";
 import { withTransaction } from "@/lib/postgres";
@@ -70,6 +71,18 @@ describe("the Topics form and imports", () => {
     expect(await formErrors({ ...valid, title: "a".repeat(160), description: "a".repeat(500) })).toEqual({});
     expect(importIssues({ title: "a".repeat(160), description: "a".repeat(500) })).toEqual([]);
     expect(withTransaction).toHaveBeenCalled();
+  });
+
+  it("give a new topic's URL slug the form's length limit", async () => {
+    const valid = { title: "Accounts", description: "", sortOrder: "0" };
+    const fields = async (slug: string) => {
+      vi.mocked(readAdminSession).mockResolvedValue({ id: "e", displayName: "Editor", email: null, role: "editor" });
+      const form = new FormData();
+      for (const [name, value] of Object.entries({ ...valid, slug, parentSlug: "" })) form.set(name, value);
+      return ((await createTopic({}, form)) as { fieldErrors?: Record<string, string> } | undefined)?.fieldErrors ?? {};
+    };
+    expect(await fields("a".repeat(topicSlugMax))).toEqual({});
+    expect((await fields("a".repeat(topicSlugMax + 1))).slug).toBe(`Use up to ${topicSlugMax} lowercase letters, numbers, or hyphen-separated words.`);
   });
 
   it("refuse a sort order outside a PostgreSQL integer", async () => {
