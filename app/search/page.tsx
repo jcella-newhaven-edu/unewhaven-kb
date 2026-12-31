@@ -64,7 +64,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
   const noticeText = inferredAudience && audienceSearchNotice({ audience: inferredAudience, shown, taggedLeftOut, otherLeftOut });
   const narrowed = (chosen !== null && chosen !== "all") || Boolean(noticeText);
   // The same search in every topic, keeping the Audience filter in the address.
-  const allTopicsHref = topic ? topicChoiceHref(query, chosen, null) : undefined;
+  const allTopicsHref = topicChoiceHref(query, chosen, null);
   // The same search for every audience, in the same topic.
   const everyAudienceHref = audienceChoiceHref(query, "all", topic?.slug ?? null);
   // Read after the count when the count takes focus, and announced when it appears.
@@ -106,7 +106,7 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
     })),
     selectedAudience: found.audience,
     topics: [
-      { slug: null, title: "All topics", icon: null, count: found.allTopicsCount, href: topicChoiceHref(query, chosen, null) },
+      { slug: null, title: "All topics", icon: null, count: found.allTopicsCount, href: allTopicsHref },
       ...found.topicFacets.map((facet) => ({ ...facet, href: topicChoiceHref(query, chosen, facet.slug) })),
     ],
     selectedTopic: topic?.slug ?? null,
@@ -139,16 +139,18 @@ async function Results({ searchParams }: Pick<PageProps<"/search">, "searchParam
       {shown.length > 0 ? (
         // h3: the titles sit under the result count's h2.
         <GuideResults guides={shown} query={query} className="mt-6" />
-      ) : topic && allTopicsHref ? (
-        // The same search in every topic found guides, so only the topic emptied the list.
-        <NoResultsInTopic
-          topicTitle={topic.title}
-          otherTopicsCount={found.allTopicsCount}
-          allTopicsHref={allTopicsHref}
-          allAudiencesHref={narrowed ? everyAudienceHref : undefined}
-        />
       ) : (
-        <NoResults allAudiencesHref={narrowed ? everyAudienceHref : undefined} />
+        // Nothing listed here only when a topic is chosen: in every topic, what's listed is what the
+        // All topics count counts, and a search with none of those returned above. So the same search
+        // in every topic found guides, and only the topic emptied the list.
+        topic && (
+          <NoResultsInTopic
+            topicTitle={topic.title}
+            otherTopicsCount={found.allTopicsCount}
+            allTopicsHref={allTopicsHref}
+            allAudiencesHref={narrowed ? everyAudienceHref : undefined}
+          />
+        )
       )}
     </BrowseSidebarLayout>
   );
