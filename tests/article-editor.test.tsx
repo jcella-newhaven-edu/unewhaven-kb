@@ -351,11 +351,11 @@ describe("AdminArticleForm", () => {
 
     render(
       <AdminArticleForm
-        article={vpnArticle}
+        article={{ ...vpnArticle, published: true, workingDraft: { ...vpnArticle, bodyText: "", updated: new Date("2026-12-01T15:30:00Z"), updatedToken: "draft-token" } }}
         role="admin"
         topics={[{ slug: "it", title: "IT Services", parentSlug: null }]}
         owners={[{ id: "1", name: "Pat Editor" }]}
-        trash={{ draftToken: "draft-token" }}
+        canTrash
       />,
     );
     await bodyEditor();

@@ -184,7 +184,7 @@ export default function EditAdminArticle({
                 />
               }
               saved={typeof query.saved === "string" ? query.saved : undefined}
-              trash={session.role === "admin" ? { draftToken: article.workingDraftToken ?? "" } : undefined}
+              canTrash={session.role === "admin"}
             />
             <ClearNoticeQuery names={["saved"]} />
           </>

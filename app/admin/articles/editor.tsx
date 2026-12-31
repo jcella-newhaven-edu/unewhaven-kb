@@ -156,7 +156,7 @@ export default function AdminArticleForm({
   owners,
   relatedOptions = [],
   history,
-  trash,
+  canTrash = false,
   saved,
 }: {
   article?: ExistingArticle;
@@ -168,7 +168,7 @@ export default function AdminArticleForm({
   relatedOptions?: RelatedGuideOption[];
   history?: ReactNode;
   /** Shows Move to trash, for administrators: the action checks too. */
-  trash?: { draftToken: string };
+  canTrash?: boolean;
   saved?: string;
 }) {
   const [result, save, saving] = useActionState(article ? saveExistingArticle : saveNewArticle, {});
@@ -618,12 +618,12 @@ export default function AdminArticleForm({
             )}
           </section>
           {history}
-          {article && trash && (
+          {article && canTrash && (
             <MoveToTrash
               slug={article.slug}
               title={article.title}
               updatedToken={article.updatedToken}
-              draftToken={trash.draftToken}
+              draftToken={workingDraft?.updatedToken ?? ""}
               hasUnsavedChanges={hasUnsavedChanges}
             />
           )}
