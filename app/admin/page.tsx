@@ -24,7 +24,7 @@ import { ArticleRowActions } from "./article-row-actions";
 import { LastReviewedCell } from "./last-reviewed";
 import { directionLabel, nextSort, SortHeader } from "./table-sort";
 import { ColumnResizeHandle, HiddenSortNote, TableView, TableViewScroll } from "./table-view";
-import { readTableView } from "./table-view-server";
+import { readTableViewCookie } from "./table-view-server";
 import { articlesView } from "./table-views";
 
 type AdminSearch = ArticleListQuery & {
@@ -77,7 +77,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
         searchParams={searchParams}
         render={async (session) => {
           const [query, listed, feedback, views, columnView] = await Promise.all([
-            searchParams, listAdminArticles(), readArticleFeedback(), readArticleViews(), readTableView(articlesView),
+            searchParams, listAdminArticles(), readArticleFeedback(), readArticleViews(), readTableViewCookie(articlesView),
           ]);
           const list = listArticles({ articles: listed, views, query, session, now: new Date() });
           const { entries, filters, columns, href } = list;
@@ -101,7 +101,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
               <ClearNoticeQuery names={["trashed", "reviewed"]} />
               {/* The column view (articlesView) is for the table layout: from 52rem. Phone cards keep
                   their own short set of details, so the Columns button and resize handles hide there. */}
-              <TableView config={articlesView} available={viewColumns} initial={columnView.raw} className={adminStyles.directory}>
+              <TableView config={articlesView} available={viewColumns} initial={columnView} className={adminStyles.directory}>
                 <ArticlesToolbar list={list} sessionId={session.id} hasEntries={!!entries.length} />
                 {entries.length ? (
                   <>
