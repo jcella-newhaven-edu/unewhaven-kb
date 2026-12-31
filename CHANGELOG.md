@@ -43,6 +43,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 - **Search results pages are kept out of search engines.** The results heading quotes what was searched, so a link to /search with any text in ?q= could get that text indexed under the site's address. The page now asks search engines not to index it, while still following its links to guides. robots.txt still lets them fetch it, so they see that.
 - **Guides show a link only if it passes the same check as when it was saved.** The page drew links with a looser check of its own, which let through, for example, a link starting with a slash and a tab, which browsers read as a link to another site. Every save and import already refuses such links, so no guide has one; this keeps the page safe even if one got into the database some other way.
+- **The development tools' dependencies have no known advisories.** `npm audit` reported three in packages that only ESLint uses: js-yaml (high) and minimatch and @isaacs/nonrecursive-glob-match (moderate). The lockfile now has their fixed versions (js-yaml 4.3.3, minimatch 11.0.31 and nonrecursive-glob-match 1.1.14). None of them is in the app's image, so the site itself wasn't affected.
 
 ## [0.11.3] - 2026-12-31
 
