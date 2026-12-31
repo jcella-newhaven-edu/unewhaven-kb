@@ -5,6 +5,7 @@ import { Button, Label, Radio, RadioGroup } from "@heroui/react";
 import { HandThumbDownIcon, HandThumbUpIcon } from "@heroicons/react/20/solid";
 import { submitArticleFeedback } from "@/app/articles/feedback-actions";
 import { feedbackReasons, isFeedbackReason, type ArticleFeedbackResult, type FeedbackReason } from "@/lib/article-feedback";
+import { siteDay } from "@/lib/date-format";
 import { buttonStyles } from "./button-styles";
 import { endCard, endCardHeading } from "./end-card-styles";
 
@@ -21,18 +22,19 @@ const thanks = {
 const failed = "Your answer couldn’t be sent. Try again.";
 
 // Whether this browser already answered for an article today is kept in the browser, one key per
-// article holding the UTC day of the answer, so the server never has to tell people apart and
-// readers who share a campus address can each answer. Storage can be missing or refuse access
-// (private modes, blocked cookies); then the widget just asks.
+// article holding the Connecticut day of the answer (siteDay, the day the server counts it under),
+// so the server never has to tell people apart and readers who share a campus address can each
+// answer. Storage can be missing or refuse access (private modes, blocked cookies); then the widget
+// just asks.
 export const ANSWERED_KEY_PREFIX = "kb-article-feedback:";
 
-function utcDay() {
-  return new Date().toISOString().slice(0, 10);
+function today() {
+  return siteDay(new Date());
 }
 
 function answeredToday(slug: string) {
   try {
-    return window.localStorage.getItem(`${ANSWERED_KEY_PREFIX}${slug}`) === utcDay();
+    return window.localStorage.getItem(`${ANSWERED_KEY_PREFIX}${slug}`) === today();
   } catch {
     return false;
   }
@@ -40,7 +42,7 @@ function answeredToday(slug: string) {
 
 function rememberAnswer(slug: string) {
   try {
-    window.localStorage.setItem(`${ANSWERED_KEY_PREFIX}${slug}`, utcDay());
+    window.localStorage.setItem(`${ANSWERED_KEY_PREFIX}${slug}`, today());
   } catch {
     // Nothing to remember it in; the visitor may be asked again.
   }

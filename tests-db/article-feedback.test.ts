@@ -8,6 +8,7 @@ import {
   recordArticleFeedback,
   resetFeedbackSlots,
 } from "@/lib/data/article-feedback";
+import { siteDay } from "@/lib/date-format";
 import { queryRows } from "@/lib/postgres";
 import { createArticle, uniqueSlug } from "./fixtures";
 
@@ -18,9 +19,9 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-// The database's UTC day, which is the app's UTC day too outside the moment around midnight, so a
-// test never depends on the machine's time zone.
-const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
+// The database's Connecticut day, which is the app's site day too outside the moment around
+// midnight, so a test never depends on the machine's time zone.
+const today = "(statement_timestamp() AT TIME ZONE 'America/New_York')::date";
 
 type Counts = {
   helpful: number;
@@ -148,20 +149,20 @@ describe("recordArticleFeedback", () => {
     expect(rows).toEqual([{ age: 399, helpful: 2 }, { age: 0, helpful: 1 }]);
   });
 
-  it("counts the answer on the app's UTC day and keeps 400 days back from it, not from the database's day", async () => {
+  it("counts the answer on the app's site day and keeps 400 days back from it, not from the database's day", async () => {
     const { slug } = await createArticle();
     // The app's clock says yesterday, as just before midnight when the database's has moved on.
     const yesterday = new Date(Date.now() - 86_400_000);
     await queryRows(
       `INSERT INTO article_feedback_daily (article_slug, day, helpful) VALUES
          ($1, $2::date - 400, 1), ($1, $2::date - 399, 2)`,
-      [slug, yesterday.toISOString().slice(0, 10)],
+      [slug, siteDay(yesterday)],
     );
     expect(await recordArticleFeedback({ slug, helpful: true, reason: null }, client(1), yesterday)).toBe("recorded");
     const rows = await queryRows<{ age: number; helpful: number; distinct_clients: number }>(
       `SELECT ($2::date - day) AS age, helpful, distinct_clients FROM article_feedback_daily
        WHERE article_slug = $1 ORDER BY day`,
-      [slug, yesterday.toISOString().slice(0, 10)],
+      [slug, siteDay(yesterday)],
     );
     expect(rows).toEqual([{ age: 399, helpful: 2, distinct_clients: 0 }, { age: 0, helpful: 1, distinct_clients: 1 }]);
     expect(await todaysCounts(slug)).toBeUndefined();

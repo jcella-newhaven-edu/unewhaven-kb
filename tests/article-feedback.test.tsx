@@ -5,6 +5,7 @@ import ArticleFeedback, { ANSWERED_KEY_PREFIX } from "@/components/ArticleFeedba
 import { submitArticleFeedback } from "@/app/articles/feedback-actions";
 import ArticleFeedbackReport from "@/app/admin/article-feedback-report";
 import type { ArticleFeedbackSummary } from "@/lib/data/article-feedback";
+import { siteDay } from "@/lib/date-format";
 import { axeViolations } from "./axe";
 
 vi.mock("@/app/articles/feedback-actions", () => ({ submitArticleFeedback: vi.fn() }));
@@ -22,7 +23,7 @@ function widget() {
   return screen.getByRole("region", { name: "Was this guide helpful?" });
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => siteDay(new Date());
 
 beforeEach(() => {
   vi.mocked(submitArticleFeedback).mockReset();
@@ -93,6 +94,19 @@ describe("ArticleFeedback", () => {
     // Shown on load, so it neither takes focus nor is announced.
     expect(document.activeElement).toBe(document.body);
     expect(thanks.closest("[role=status], [role=alert], [aria-live]")).toBeNull();
+  });
+
+  it("keeps an evening's answer for the rest of the Connecticut day, as the server counts it", () => {
+    // 10:30 PM in Connecticut on Dec 24, already Dec 25 in UTC.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-25T03:30:00Z"));
+      localStorage.setItem(`${ANSWERED_KEY_PREFIX}vpn-setup`, "2026-12-24");
+      render(<ArticleFeedback slug="vpn-setup" />);
+      expect(within(widget()).getByText("You already answered for this guide today. Thank you.")).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("moves focus to the thank-you when another tab's answer replaces the buttons it was on", async () => {

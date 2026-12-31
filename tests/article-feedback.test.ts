@@ -63,6 +63,8 @@ describe("parseArticleFeedback", () => {
 
 describe("claimFeedbackSlot", () => {
   const now = new Date("2026-12-24T15:00:00Z");
+  // Just after midnight in Connecticut (EST, UTC-5), when its next day starts.
+  const nextDay = new Date("2026-12-25T05:00:01Z");
 
   function claimAll(times: number, slug: string, forwardedFor: string, at = now) {
     return Array.from({ length: times }, () => claimFeedbackSlot(slug, forwardedFor, at).status);
@@ -76,7 +78,14 @@ describe("claimFeedbackSlot", () => {
     expect(claimFeedbackSlot("vpn", "203.0.113.9, 198.51.100.1", now).status).toBe("limited");
     expect(claimFeedbackSlot("vpn", "198.51.100.2", now).status).toBe("claimed");
     expect(claimFeedbackSlot("wifi", "198.51.100.1", now).status).toBe("claimed");
-    expect(claimFeedbackSlot("vpn", "198.51.100.1", new Date("2026-12-25T00:00:01Z")).status).toBe("claimed");
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", nextDay).status).toBe("claimed");
+  });
+
+  it("starts a new day at midnight in Connecticut, not at midnight UTC", () => {
+    claimAll(FEEDBACK_PER_ADDRESS_PER_ARTICLE, "vpn", "198.51.100.1");
+    // 7:30 PM in Connecticut, already the next day in UTC: still the same day's cap.
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", new Date("2026-12-25T00:30:00Z")).status).toBe("limited");
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", nextDay).status).toBe("claimed");
   });
 
   it("marks only an address's first answer for an article each day as a new reader", () => {
@@ -89,7 +98,7 @@ describe("claimFeedbackSlot", () => {
     expect(first("vpn", "203.0.113.9, 198.51.100.1")).toBe(false);
     expect(first("vpn", "198.51.100.2")).toBe(true);
     expect(first("wifi", "198.51.100.1")).toBe(true);
-    expect(first("vpn", "198.51.100.1", new Date("2026-12-25T00:00:01Z"))).toBe(true);
+    expect(first("vpn", "198.51.100.1", nextDay)).toBe(true);
   });
 
   it("makes the first answer first again when it is given back, and refuses the rest of the day once exhausted", () => {
@@ -133,7 +142,7 @@ describe("claimFeedbackSlot", () => {
     expect(claimFeedbackSlot("vpn", "198.51.100.1", now).status).toBe("limited");
     expect(claimFeedbackSlot("vpn", "10.0.0.0", now).status).toBe("claimed");
     // A new day starts empty.
-    expect(claimFeedbackSlot("vpn", "198.51.100.1", new Date("2026-12-25T00:00:01Z")).status).toBe("claimed");
+    expect(claimFeedbackSlot("vpn", "198.51.100.1", nextDay).status).toBe("claimed");
   });
 });
 
@@ -146,10 +155,11 @@ describe("submitArticleFeedback", () => {
     vi.mocked(queryRows).mockResolvedValue([{ found, counted }]);
   }
 
-  it("records a valid answer with fixed counts, the slug and the app's UTC day as parameters", async () => {
-    // Just before midnight UTC: the day comes from the app's clock, not the database's.
+  it("records a valid answer with fixed counts, the slug and the app's Connecticut day as parameters", async () => {
+    // 10:30 PM in Connecticut, already Dec 25 in UTC: the day is the site's, as article views count
+    // it, and comes from the app's clock, not the database's.
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-24T23:59:59.900Z"));
+    vi.setSystemTime(new Date("2026-12-25T03:30:00Z"));
     databaseAnswers(true, true);
     expect(await submitArticleFeedback({ slug: "vpn", helpful: false, reason: "hard_to_follow" })).toEqual({ status: "recorded" });
     const [sql, values] = vi.mocked(queryRows).mock.calls[0];

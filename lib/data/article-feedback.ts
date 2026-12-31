@@ -3,6 +3,7 @@ import { requireAdminPage } from "@/lib/admin/access";
 import { isArticleSlug } from "@/lib/admin/validation";
 import { feedbackReasons, isFeedbackReason, type ArticleFeedbackInput, type FeedbackReason } from "@/lib/article-feedback";
 import { createDailyClientCaps, type DailyClaim } from "@/lib/daily-client-caps";
+import { siteDay } from "@/lib/date-format";
 import { queryRows } from "@/lib/postgres";
 
 /** Days of counts kept, today included. Older rows are deleted when feedback is recorded or read. */
@@ -65,22 +66,18 @@ const answered = createDailyClientCaps({
 });
 
 /**
- * The UTC day of `now`, as YYYY-MM-DD. The app decides the day and passes it to the database, so
- * the in-memory caps and the stored counts never disagree about which day an answer belongs to.
- */
-function utcDay(now: Date) {
-  return now.toISOString().slice(0, 10);
-}
-
-/**
  * Reserves one of this address's answers for the article today, or "limited" past
  * FEEDBACK_PER_ADDRESS_PER_ARTICLE or the memory bound. Synchronous, so concurrent requests can't
  * pass the cap together. `first` says it is the address's first answer for the article today,
  * which makes it one more reader; `exhaust()` uses up its answers when the article refused it as
  * a reader.
+ *
+ * "Today" is the Connecticut day of `now` (siteDay), as article views use, so the report's answers
+ * and views cover the same days. The app decides the day and passes it to the database, so the
+ * in-memory caps and the stored counts never disagree about which day an answer belongs to.
  */
 export function claimFeedbackSlot(slug: string, forwardedFor: string | null, now = new Date()): DailyClaim {
-  return answered.claim(slug, forwardedFor, utcDay(now));
+  return answered.claim(slug, forwardedFor, siteDay(now));
 }
 
 /** Forgets today's answers. For tests. */
@@ -132,7 +129,7 @@ export async function recordArticleFeedback(
          RETURNING 1
        )
        SELECT EXISTS (SELECT 1 FROM target) AS found, EXISTS (SELECT 1 FROM counted) AS counted`,
-      [slug, ...counts, FEEDBACK_DAILY_CLIENTS_PER_ARTICLE, utcDay(now)],
+      [slug, ...counts, FEEDBACK_DAILY_CLIENTS_PER_ARTICLE, siteDay(now)],
     );
   } catch (error) {
     // Nothing was counted, so give the address its answer back.
@@ -204,7 +201,7 @@ export function summarizeArticleFeedback(rows: FeedbackRow[]) {
 export async function listArticleFeedback() {
   await requireAdminPage();
 
-  const day = utcDay(new Date());
+  const day = siteDay(new Date());
   await queryRows(retired("$1::date"), [day]);
   const rows = await queryRows<FeedbackRow>(
     `SELECT f.article_slug AS slug, a.title, a.published,
