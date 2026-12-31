@@ -78,7 +78,7 @@ function WithdrawReview({ slug, token, hasUnsavedChanges, disabled }: {
 
   return (
     <AlertDialog>
-      <Button type="button" variant="secondary" size="sm" className="justify-self-start max-sm:min-h-11" isDisabled={disabled}>
+      <Button type="button" variant="secondary" size="sm" className="justify-self-start touch:min-h-11" isDisabled={disabled}>
         Withdraw submission
       </Button>
       <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>

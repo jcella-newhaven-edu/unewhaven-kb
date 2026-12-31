@@ -150,6 +150,8 @@ describe("the editor for a student worker", () => {
     const banner = screen.getByRole("region", { name: /^Submitted for review by Sam Student on Dec 2, 2026/ });
     expect(banner.textContent).toContain("Changes you save are included in the review.");
     expect(await axeViolations(container)).toEqual([]);
+    // 44px tall on phones and on touch screens of any width.
+    expect(within(banner).getByRole("button", { name: "Withdraw submission" }).className.split(/\s+/)).toContain("touch:min-h-11");
     await user.click(within(banner).getByRole("button", { name: "Withdraw submission" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Withdraw this submission?" });
     expect((dialog.querySelector("input[name=requestToken]") as HTMLInputElement).value).toBe(awaiting.token);

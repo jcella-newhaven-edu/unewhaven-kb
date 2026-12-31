@@ -84,7 +84,8 @@ export const adminStyles = {
   // into view, clear of the shades.
   toolbar: "flex w-full gap-1 overflow-x-auto overscroll-x-contain scroll-px-8 scrollbar-thin border-b border-kb-line bg-kb-panel p-1.5 *:flex-none [&_button[aria-pressed=true]]:bg-kb-highlight [&_button[aria-pressed=true]]:text-kb-heading",
   linkPanel: "grid gap-1.5 border-b border-kb-line bg-kb-panel p-2.5 text-sm",
-  linkControls: "flex flex-wrap items-center gap-1.5 [&_input]:min-w-40 [&_input]:flex-1",
+  // The link field and its buttons, each button 44px tall on phones and touch screens (the field already is).
+  linkControls: "flex flex-wrap items-center gap-1.5 [&_input]:min-w-40 [&_input]:flex-1 touch:[&>button]:min-h-11",
   // A form's Save and Cancel: each 44px tall on phones and touch screens.
   formActions: "flex flex-wrap items-center gap-4 touch:*:min-h-11",
   deleteArea: "border-t border-kb-line pt-3",

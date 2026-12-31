@@ -180,6 +180,8 @@ describe("SearchDialog", () => {
     expect(screen.getByRole("status").textContent).toBe("Could not load search results.");
     expect(screen.queryByRole("listbox")).toBeNull();
 
+    // 44px tall on phones and touch screens, as every button is.
+    expect(screen.getByRole("button", { name: "Retry search" }).className.split(/\s+/)).toContain("touch:h-11");
     await user.click(screen.getByRole("button", { name: "Retry search" }));
     // A retry runs without the typing delay.
     await advance(0);

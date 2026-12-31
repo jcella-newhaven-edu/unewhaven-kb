@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Input } from "@heroui/react";
+import { buttonStyles } from "@/components/button-styles";
 import type { Editor } from "@tiptap/react";
 import {
   articleImageAccept,
@@ -206,7 +207,8 @@ export default function ImagePanel({
         }
       }}
     >
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Image source">
+      {/* Each button 44px tall on phones and touch screens. */}
+      <div className="flex flex-wrap gap-1.5 touch:*:min-h-11" role="group" aria-label="Image source">
         <Button type="button" size="sm" variant={mode === "url" ? "secondary" : "ghost"} aria-pressed={mode === "url"} onPress={() => selectMode("url")} isDisabled={uploading}>Use URL</Button>
         <Button type="button" size="sm" variant={mode === "upload" ? "secondary" : "ghost"} aria-pressed={mode === "upload"} onPress={() => selectMode("upload")} isDisabled={uploading}>Upload file</Button>
       </div>
@@ -221,7 +223,7 @@ export default function ImagePanel({
             type="button"
             size="sm"
             variant="ghost"
-            className="justify-self-start"
+            className={`justify-self-start ${buttonStyles.touchHeight}`}
             isDisabled={uploading}
             onPress={() => {
               setFile(null);
@@ -289,7 +291,7 @@ export default function ImagePanel({
           <SignInAgain state={error} retry="upload the image again" />
         </AdminFeedback>
       )}
-      <div className="mt-0.5 flex flex-wrap gap-1.5">
+      <div className="mt-0.5 flex flex-wrap gap-1.5 touch:*:min-h-11">
         <Button size="sm" type="button" variant="primary" isPending={uploading} onPress={() => void addImage()}>
           {uploading ? "Uploading…" : "Insert image"}
         </Button>

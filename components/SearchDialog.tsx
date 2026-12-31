@@ -5,6 +5,7 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
 import { MagnifyingGlassIcon } from "@heroicons/react/20/solid";
+import { buttonStyles } from "./button-styles";
 import { clearButtonTouch } from "@/app/browse-styles";
 import { submitSearch } from "@/app/search/actions";
 import { markSearchSubmitted } from "@/app/search/search-focus";
@@ -353,7 +354,7 @@ function SearchDialog() {
             <div className="max-h-[max(50dvh,calc(100dvh-24rem))] min-w-0 overflow-y-auto px-5 py-8 text-center text-sm text-muted">
               <p className="wrap-anywhere">{emptyMessage}</p>
               {noMatches && audienceLine && <div className="mt-2 flex justify-center">{audienceLine}</div>}
-              {failed && <Button type="button" size="sm" variant="secondary" onPress={retrySearch} className="mt-3">Retry search</Button>}
+              {failed && <Button type="button" size="sm" variant="secondary" onPress={retrySearch} className={`mt-3 ${buttonStyles.touchHeight}`}>Retry search</Button>}
               {noMatches && <NeedMoreHelp headingId="search-dialog-help-heading" headingLevel={3} showCopyLink={false} className="mt-5" />}
             </div>
           )}

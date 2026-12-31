@@ -14,6 +14,10 @@ describe("admin form and table styles", () => {
     expect(field).toContain("[&>[data-slot=description]]:text-kb-muted");
   });
 
+  it("makes the link panel's buttons 44px tall on phones and touch screens", () => {
+    expect(classes(adminStyles.linkControls)).toContain("touch:[&>button]:min-h-11");
+  });
+
   it("keeps a field's label and control at the top when the field beside it is taller", () => {
     expect(classes(adminStyles.field)).toContain("content-start");
   });

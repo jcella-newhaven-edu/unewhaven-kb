@@ -56,6 +56,10 @@ describe("ImagePanel", () => {
     const user = userEvent.setup();
     const editor = createEditor();
     const onClose = renderPanel(editor);
+    // Each of the panel's buttons is 44px tall on phones and touch screens.
+    for (const name of ["Use URL", "Upload file", "Insert image", "Cancel"]) {
+      expect(screen.getByRole("button", { name }).parentElement!.className.split(/\s+/), name).toContain("touch:*:min-h-11");
+    }
     await user.type(screen.getByLabelText("Image URL"), `${window.location.origin}/api/article-images/${id}`);
     await user.type(screen.getByLabelText("Alt text"), "Screenshot");
     await user.click(screen.getByRole("button", { name: "Insert image" }));
@@ -215,6 +219,7 @@ describe("pasted and dropped image files", () => {
       const user = userEvent.setup();
       renderRequest(createEditor(), imageRequest([png()], 1, "drop"));
       expect(screen.getByText(/^Dropped image:/)).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Choose a different file" }).className.split(/\s+/)).toContain("touch:h-11");
       await user.click(screen.getByRole("button", { name: "Choose a different file" }));
       expect(document.activeElement).toBe(screen.getByLabelText("Image file"));
     });

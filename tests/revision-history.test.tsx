@@ -297,7 +297,8 @@ describe("ArticleRevisions", () => {
     const dialog = await openRestoreDialog(user, { slug: "vpn", updatedToken: "u1", ...state });
 
     // The open dialog hides the rest of the page from the accessibility tree.
-    expect(screen.getByRole("button", { name: "Restore as working draft", hidden: true })).toBeTruthy();
+    // 44px tall on phones and touch screens.
+    expect(screen.getByRole("button", { name: "Restore as working draft", hidden: true }).className.split(/\s+/)).toContain("touch:h-11");
     expect(dialog.textContent).toContain("The revision opens as a private working draft.");
   });
 

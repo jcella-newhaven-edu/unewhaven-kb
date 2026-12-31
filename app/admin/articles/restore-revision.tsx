@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { AlertDialog, Button } from "@heroui/react";
+import { buttonStyles } from "@/components/button-styles";
 import { restoreArticleRevision } from "@/lib/admin/article-actions";
 import AdminFeedback, { keepFormOnFailure, SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
@@ -27,7 +28,7 @@ export default function RestoreArticleRevision({
 
   return (
     <AlertDialog>
-      <Button type="button" variant="secondary" size="sm" className="w-full">
+      <Button type="button" variant="secondary" size="sm" className={`w-full ${buttonStyles.touchHeight}`}>
         {asWorkingDraft ? "Restore as working draft" : "Restore revision"}
       </Button>
       <AlertDialog.Backdrop isKeyboardDismissDisabled={pending}>
