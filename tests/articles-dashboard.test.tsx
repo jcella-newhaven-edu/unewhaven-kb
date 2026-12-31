@@ -487,8 +487,31 @@ describe("the Articles dashboard's Audience filter", () => {
     const user = userEvent.setup();
     await renderDashboard({ owner: "all", status: "published" }, pat);
     await user.click(screen.getByRole("button", { name: "Audience: All audiences" }));
-    const option = await waitFor(() => screen.getByRole("menuitem", { name: "Faculty and staff only" }));
+    const option = await waitFor(() => screen.getByRole("menuitemradio", { name: "Faculty and staff only" }));
     expect(option.getAttribute("href")).toBe("/admin?status=published&audience=faculty_staff");
+  });
+
+  it("checks the current choice in the Owner and Audience menus, ticked and bold", async () => {
+    const user = userEvent.setup();
+    await renderDashboard({ owner: "all", audience: "students" }, pat);
+    await user.click(screen.getByRole("button", { name: "Owner: All owners" }));
+    const owners = await waitFor(() => screen.getByRole("menu"));
+    expect(owners.getAttribute("aria-label")).toBe("Filter by owner");
+    expect(within(owners).getAllByRole("menuitemradio").map((item) => [item.textContent, item.getAttribute("aria-checked")]))
+      .toEqual([["All owners", "true"], ["Unassigned", "false"], ["Pat Editor", "false"]]);
+    const allOwners = within(owners).getByRole("menuitemradio", { name: "All owners" });
+    expect(allOwners.getAttribute("data-selected")).toBe("true");
+    expect(allOwners.className).toContain("data-[selected=true]:font-semibold");
+    expect(allOwners.querySelector("[data-slot=menu-item-indicator--checkmark]")?.getAttribute("aria-hidden")).toBe("true");
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Audience: Students only" }));
+    await waitFor(() => expect(screen.getByRole("menu").getAttribute("aria-label")).toBe("Filter by audience"));
+    const audiences = screen.getByRole("menu");
+    const checked = within(audiences).getAllByRole("menuitemradio").filter((item) => item.getAttribute("aria-checked") === "true");
+    expect(checked.map((item) => item.textContent)).toEqual(["Students only"]);
+    // Still a link to the list with that choice.
+    expect(checked[0].getAttribute("href")).toBe("/admin?audience=students");
   });
 
   it("ignores an unknown audience", async () => {
@@ -535,7 +558,7 @@ describe("the Articles dashboard's status tabs and phone filters", () => {
     ]);
     // A choice keeps the other filters, in the address.
     await user.click(within(panel).getByRole("button", { name: "Audience: Students only" }));
-    const option = await waitFor(() => screen.getByRole("menuitem", { name: "All audiences" }));
+    const option = await waitFor(() => screen.getByRole("menuitemradio", { name: "All audiences" }));
     expect(option.getAttribute("href")).toBe("/admin?status=draft&owner=unassigned");
   });
 

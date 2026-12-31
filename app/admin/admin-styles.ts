@@ -51,7 +51,7 @@ export const adminStyles = {
   // and the items in those menus. 44px tall below the table layout, where they're in the phone
   // filters, and on touch screens.
   filterTrigger: "min-w-0 max-w-full border border-kb-line bg-kb-panel max-table:min-h-11 touch:min-h-11",
-  filterItem: "whitespace-normal wrap-anywhere aria-[current=true]:font-semibold max-table:min-h-11 touch:min-h-11",
+  filterItem: "whitespace-normal wrap-anywhere data-[selected=true]:font-semibold max-table:min-h-11 touch:min-h-11",
   form: "grid max-w-3xl gap-4",
   fields: "grid min-w-0 gap-4 rounded-xl border border-kb-line p-4 sm:p-6",
   // content-start keeps the label and control together at the top when a field beside it is
