@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AudienceChip from "@/components/AudienceChip";
+import { guideHref } from "@/lib/browse-links";
 import { browseStyles } from "./browse-styles";
 import type { ArticleAudience } from "@/lib/article-audience";
 
@@ -48,7 +49,7 @@ export default function ArticleList({
       {articles.map(({ slug, title, summary, audience }, index) => (
         <li key={slug} className={columns ? cardItem : undefined}>
           <Link
-            href={`/articles/${encodeURIComponent(slug)}`}
+            href={guideHref(slug)}
             className="group flex h-full gap-x-3.5 px-4.75 py-3.5 text-kb-heading no-underline hover:bg-kb-hover kb-focus-inset max-phone:px-3.75"
           >
             {/* The list itself tells screen readers each guide's place, so the number is for the eye

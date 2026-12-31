@@ -5,6 +5,7 @@ import { Alert, Button, Description, FieldError, Form, Input, Label, ListBox, Se
 import Link from "next/link";
 import TopicIcon from "@/components/TopicIcon";
 import type { ManagedTopic } from "@/lib/admin/topics";
+import { topicHref } from "@/lib/browse-links";
 import { createTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { slugFromTitle } from "@/lib/admin/slug";
 import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-icons";
@@ -86,7 +87,7 @@ export default function TopicForm({
         {topic ? (
           <div className={styles.slug}>
             <span>Topic URL</span>
-            <Link href={`/topics/${encodeURIComponent(topic.slug)}`}>/topics/{topic.slug}</Link>
+            <Link href={topicHref(topic.slug)}>/topics/{topic.slug}</Link>
           </div>
         ) : (
           <TextField

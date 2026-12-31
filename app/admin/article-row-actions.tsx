@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type Key, type RefObject } from "react";
 import { Button, Dropdown, Separator } from "@heroui/react";
 import { CheckBadgeIcon, DocumentDuplicateIcon, EllipsisHorizontalIcon, GlobeAltIcon, PencilSquareIcon, TrashIcon } from "@heroicons/react/20/solid";
 import { Link } from "react-aria-components/Link";
+import { guideHref } from "@/lib/browse-links";
 import { adminStyles, adminTable } from "./admin-styles";
 import DuplicateArticle from "./articles/duplicate-article";
 import MarkReviewed from "./articles/mark-reviewed";
@@ -67,7 +68,7 @@ export function ArticleRowActions({
   const dialog = opened && (opened.name !== "review" || opened.reviewToken === reviewToken) ? opened.name : null;
   const trigger = useRef<HTMLButtonElement>(null);
   const editHref = `/admin/articles/${encodeURIComponent(slug)}`;
-  const liveHref = `/articles/${encodeURIComponent(slug)}`;
+  const liveHref = guideHref(slug);
 
   useEffect(() => {
     if (opened?.name === "review" && opened.reviewToken !== reviewToken) focusIfLost(trigger);

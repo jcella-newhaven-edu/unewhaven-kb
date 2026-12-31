@@ -5,6 +5,7 @@ import { ArrowUturnLeftIcon } from "@heroicons/react/20/solid";
 import type { JSONContent } from "@tiptap/core";
 import { useId, useState } from "react";
 import { audienceName, type ArticleAudience } from "@/lib/article-audience";
+import { guideHref } from "@/lib/browse-links";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 import { IconTooltip } from "../icon-tooltip";
@@ -32,7 +33,7 @@ function PublicationComparison({ current, live, topicOptions, relatedTitles }: {
   const topicLabels = new Map(topicOptions.map(({ value, label }) => [value, label]));
   const labelForTopic = (slug: string) => topicLabels.get(slug) ?? slug;
   const additionalTopics = (article: ArticleDetails) => article.topicSlugs.filter((slug) => slug !== article.topicSlug).sort();
-  const url = (slug: string) => slug ? `/articles/${encodeURIComponent(slug)}` : "";
+  const url = (slug: string) => slug ? guideHref(slug) : "";
   const currentAdditional = additionalTopics(current);
   const liveAdditional = live ? additionalTopics(live) : [];
   const changes = [

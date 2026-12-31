@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/articles/[slug]">
   await connection();
   const { slug } = await params;
   const article = await getArticle(slug);
-  if (article && article.slug !== slug) permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
+  if (article && article.slug !== slug) permanentRedirect(guideHref(article.slug));
   if (!article) return {};
   const published = publishedDate(article);
   return {
@@ -56,7 +56,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
   const { slug } = await params;
   const article = await getArticle(slug);
   if (!article) notFound();
-  if (article.slug !== slug) permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
+  if (article.slug !== slug) permanentRedirect(guideHref(article.slug));
 
   const [trail, relatedGuides] = await Promise.all([getTopicTrail(article.topicSlug), getRelatedGuides(article.slug)]);
   const { content, headings } = prepareArticleBody(article.body);
@@ -93,7 +93,7 @@ async function ArticleContent({ params }: Pick<PageProps<"/articles/[slug]">, "p
           {/* Only on paper: where the guide is online and how current it is. The production
               address, like the sitemap's, since that's the one to share. */}
           <p className="mt-6 hidden border-t border-kb-line pt-3 text-xs wrap-anywhere text-kb-muted print:block">
-            {siteUrl(`/articles/${encodeURIComponent(article.slug)}`)} · Updated {updated}
+            {siteUrl(guideHref(article.slug))} · Updated {updated}
           </p>
           {/* Counts an anonymous view from the browser once the page is shown; renders nothing. */}
           <ArticleViewBeacon key={article.slug} slug={article.slug} />

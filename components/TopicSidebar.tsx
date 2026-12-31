@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getAllArticles, type ArticleSummary } from "@/lib/data/articles";
 import { getAllTopics } from "@/lib/data/topics";
 import { browseStyles, sidebarLink } from "@/app/browse-styles";
+import { guideHref, topicHref } from "@/lib/browse-links";
 
 const topicLinks = "my-0 grid list-none gap-0.5 border-s border-kb-line ps-1.5";
 // The Topics page's side-column choices (sidebarLink), with the focus outline inside the link, so
@@ -61,7 +62,7 @@ export default async function TopicSidebar({
                   <Accordion.Body className="pt-0 pe-0 pb-0.5 ps-3.25">
                     <ul className={topicLinks}>
                       <li>
-                        <Link href={`/topics/${encodeURIComponent(topic.slug)}`} className={mutedTopicLink} prefetch={false}>
+                        <Link href={topicHref(topic.slug)} className={mutedTopicLink} prefetch={false}>
                           View topic
                         </Link>
                       </li>
@@ -69,7 +70,7 @@ export default async function TopicSidebar({
                       {subtopics.map((subtopic) => (
                         <li key={subtopic.slug}>
                           <Link
-                            href={`/topics/${encodeURIComponent(subtopic.slug)}`}
+                            href={topicHref(subtopic.slug)}
                             className={topicLink}
                             prefetch={false}
                           >
@@ -96,7 +97,7 @@ function ArticleLinks({ articles, currentSlug }: { articles?: ArticleSummary[]; 
   return articles?.map((article) => (
     <li key={article.slug}>
       <Link
-        href={`/articles/${encodeURIComponent(article.slug)}`}
+        href={guideHref(article.slug)}
         aria-current={article.slug === currentSlug ? "page" : undefined}
         className={mutedTopicLink}
         prefetch={false}

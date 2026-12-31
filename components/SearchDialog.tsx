@@ -9,6 +9,7 @@ import { clearButtonTouch } from "@/app/browse-styles";
 import { submitSearch } from "@/app/search/actions";
 import { markSearchSubmitted } from "@/app/search/search-focus";
 import { isArticleAudience } from "@/lib/article-audience";
+import { guideHref } from "@/lib/browse-links";
 import type { SearchResult } from "@/lib/data/search";
 import { audienceSearchNotice, searchPageHref, type SearchedAudience } from "@/lib/search-audience";
 import { requestEditorNavigation } from "@/lib/editor-navigation";
@@ -307,7 +308,7 @@ function SearchDialog() {
               <div className="max-h-[min(60vh,28rem)] overflow-y-auto p-2" aria-busy={isPending}>
                 <p className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">{heading}</p>
                 {audienceLine && <div className="px-3 pb-1">{audienceLine}</div>}
-                <ListBox aria-label={heading} items={results} onAction={(slug) => go(`/articles/${encodeURIComponent(slug)}`)}>
+                <ListBox aria-label={heading} items={results} onAction={(slug) => go(guideHref(String(slug)))}>
                   {(r) => (
                     // As on the results page: the topic's icon and name above the title, the audience label after
                     // it and the summary's matching words marked. The topic comes after the title in the option,

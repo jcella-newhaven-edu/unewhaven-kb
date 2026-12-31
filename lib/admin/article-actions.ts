@@ -44,6 +44,7 @@ import {
 } from "@/lib/admin/validation";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
+import { guideHref } from "@/lib/browse-links";
 import { articleInTrash, slugInTrash } from "@/lib/trash";
 import { purgeExpiredTrash } from "@/lib/admin/trash";
 
@@ -421,7 +422,7 @@ function refreshArticle(slug: string, affectedTopics: string[], aliases: string[
   updateTag("topics");
   for (const articleSlug of new Set([slug, ...aliases])) {
     updateTag(`article:${articleSlug}`);
-    const path = `/articles/${encodeURIComponent(articleSlug)}`;
+    const path = guideHref(articleSlug);
     if (path.length <= 1024) revalidatePath(path);
     else revalidatePath("/articles/[slug]", "page");
   }

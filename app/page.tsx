@@ -16,6 +16,7 @@ import { HelpDeskBand } from "@/components/NeedMoreHelp";
 import { SearchTrigger } from "@/components/SearchDialog";
 import TopicIcon from "@/components/TopicIcon";
 import { keepHyphenatedWords } from "@/components/text-wrap";
+import { guideHref, topicHref } from "@/lib/browse-links";
 import { resolvePublishedArticleSlugs } from "@/lib/data/articles";
 import { pagePreview } from "@/lib/link-previews";
 import { getTopics } from "@/lib/data/topics";
@@ -106,7 +107,7 @@ async function TopicCards() {
           key={topic.slug}
           className="nth-[3n+2]:[--topic-icon-bg:light-dark(#fff4d6,#4c3e20)] nth-[3n+2]:[--topic-icon-color:light-dark(#725316,#ffe290)] nth-[3n]:[--topic-icon-bg:light-dark(#e7f5f2,#1d413e)] nth-[3n]:[--topic-icon-color:light-dark(#285b51,#b1e6d7)]"
         >
-          <Link href={`/topics/${encodeURIComponent(topic.slug)}`} className={`group/topic block h-full rounded-2xl ${linkFocus}`}>
+          <Link href={topicHref(topic.slug)} className={`group/topic block h-full rounded-2xl ${linkFocus}`}>
             <Card className="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-[inherit] border border-kb-line bg-background px-3.5 py-3 shadow-none wrap-anywhere group-hover/topic:border-[color:color-mix(in_srgb,var(--kb-line),var(--link)_35%)] group-hover/topic:bg-kb-hover sm:min-h-29.5 sm:grid-cols-[auto_minmax(0,1fr)] sm:content-start sm:items-start sm:gap-y-2.5 sm:px-4.75 sm:py-4.25">
               <span className="grid size-8.75 place-items-center rounded-[0.625rem] [background-color:var(--topic-icon-bg,light-dark(#eaf1fd,#263d5f))] [color:var(--topic-icon-color,light-dark(#294d81,#a9c7f8))]">
                 <TopicIcon icon={topic.icon} className="size-5" />
@@ -158,7 +159,7 @@ function CommonTasks({ publishedGuides }: { publishedGuides: Map<string, string>
         return (
           <li key={title} className="border-kb-line tablet:not-first:border-t max-tablet:nth-[n+3]:border-t">
             {slug
-              ? <Link href={`/articles/${encodeURIComponent(slug)}`} className={quickTaskLink}>{label}</Link>
+              ? <Link href={guideHref(slug)} className={quickTaskLink}>{label}</Link>
               : <a href={fallback} className={quickTaskLink}>{label}</a>}
           </li>
         );
