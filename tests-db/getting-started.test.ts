@@ -121,6 +121,11 @@ describe("getting started actions", () => {
       .toEqual({ error: "Only editors and administrators can change getting started groups." });
     expect(await moveGettingStartedGroup(await groupId(slug), "up"))
       .toEqual({ error: "Only editors and administrators can change getting started groups." });
+    const id = (await groupId(slug))!;
+    expect(await updateGettingStartedGroup({}, form({
+      id, updatedToken: await token(id), title: "Renamed by a student", kind: "link", externalUrl: "https://example.edu/",
+    }))).toEqual({ error: "Only editors and administrators can change getting started groups." });
+    expect(await queryRows("SELECT title FROM getting_started_groups WHERE id = $1", [id])).toEqual([{ title: `Group ${slug}` }]);
     await expect(listManagedGettingStartedGroups()).rejects.toThrow("redirect /admin");
 
     vi.mocked(readAdminSession).mockResolvedValue(null);

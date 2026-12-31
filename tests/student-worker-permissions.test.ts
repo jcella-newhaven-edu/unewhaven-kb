@@ -2,6 +2,14 @@
 // database. The database tests (tests-db/review-requests.test.ts) cover the ones that need a form.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { trashArticle, unpublishArticle } from "@/lib/admin/article-actions";
+import {
+  getAdminArticle,
+  listAdminArticles,
+  listAdminTopics,
+  listArticleOwners,
+  listArticleRevisions,
+  listRelatedGuideOptions,
+} from "@/lib/admin/articles";
 import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import { returnReviewRequest } from "@/lib/admin/review-request-actions";
@@ -65,6 +73,23 @@ describe("a student worker", () => {
     ["search synonyms", () => listSynonymGroups()],
     ["a search synonym group", () => getSynonymGroup("1")],
   ])("is sent back to the dashboard from %s", async (_name, load) => {
+    await expect(load()).rejects.toThrow("redirected");
+    expect(redirect).toHaveBeenCalledWith("/admin");
+    expect(queryRows).not.toHaveBeenCalled();
+  });
+});
+
+describe("a signed-out visitor", () => {
+  // Every role may work on articles, so these loaders check only that someone is signed in.
+  it.each([
+    ["the article list", () => listAdminArticles()],
+    ["an article", () => getAdminArticle("vpn-setup")],
+    ["the review owners", () => listArticleOwners("vpn-setup")],
+    ["an article's revisions", () => listArticleRevisions("vpn-setup")],
+    ["the editor's topics", () => listAdminTopics()],
+    ["the related guide options", () => listRelatedGuideOptions()],
+  ])("is sent back to the admin sign-in from %s", async (_name, load) => {
+    vi.mocked(getAdminSession).mockResolvedValue(null);
     await expect(load()).rejects.toThrow("redirected");
     expect(redirect).toHaveBeenCalledWith("/admin");
     expect(queryRows).not.toHaveBeenCalled();
