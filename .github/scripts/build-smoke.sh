@@ -74,13 +74,6 @@ psql_fixture() {
   docker exec -i "$db_container" psql -X -q -v ON_ERROR_STOP=1 -U kb_deployment_test -d kb_deployment_test "$@"
 }
 
-psql_fixture >/dev/null <<'SQL'
-SELECT query_date, query, hits FROM search_no_result_daily LIMIT 0;
-SELECT last_reviewed_at, last_reviewer_id, review_version FROM articles LIMIT 0;
-SELECT mergeable, merged_since FROM article_revisions LIMIT 0;
-SELECT query_date, client_hash, query FROM search_no_result_clients LIMIT 0;
-SELECT byte_size, sha256, width, height FROM article_images LIMIT 0;
-SQL
 psql_fixture < .github/scripts/smoke-fixture.sql
 
 app_port="${DEPLOYMENT_SMOKE_PORT:-4387}"
