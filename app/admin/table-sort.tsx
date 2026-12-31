@@ -5,7 +5,7 @@ import { Button, Dropdown } from "@heroui/react";
 import { columnName, directionLabel, nextSort, type SortColumn, type SortState } from "@/lib/admin/sort";
 import { adminStyles, adminTable } from "./admin-styles";
 
-export { columnName, compareSortValues, directionLabel, nextSort, parseSort, type SortColumn, type SortDirection, type SortState } from "@/lib/admin/sort";
+export { compareSortValues, directionLabel, nextSort, parseSort, type SortColumn, type SortState } from "@/lib/admin/sort";
 
 /**
  * A sortable column header, named by the column's label. `col` names the column for a custom

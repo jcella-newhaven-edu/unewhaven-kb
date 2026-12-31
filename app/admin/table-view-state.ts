@@ -38,7 +38,7 @@ export type ViewColumn = {
   pinEnd?: boolean;
 };
 
-export type ViewPreset = { id: string; label: string; description: string; hidden: readonly string[] };
+type ViewPreset = { id: string; label: string; description: string; hidden: readonly string[] };
 
 export type TableViewConfig = {
   /** The cookie's name, and the table's data-table-view attribute. */
@@ -56,17 +56,15 @@ export type TableViewState = {
   widths: Record<string, number>;
 };
 
-export const VIEW_VERSION = "v1";
+const VIEW_VERSION = "v1";
 /** A year: the view is a preference, not a secret. */
 export const VIEW_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 /** How far an arrow key moves a column edge, and how far the Narrower and Wider buttons do. */
-export const RESIZE_STEP = 16;
+const RESIZE_STEP = 16;
 export const BUTTON_RESIZE_STEP = 32;
 // Anything longer isn't one of ours.
 const MAX_COOKIE_LENGTH = 400;
 const columnId = /^[a-z]+$/;
-
-export const emptyView: TableViewState = { hidden: [], widths: {} };
 
 export function isResizable(column: ViewColumn) {
   return !column.fill && column.min !== undefined && column.max !== undefined;
@@ -82,7 +80,7 @@ export function defaultView(config: TableViewConfig): TableViewState {
 }
 
 /** Keeps only what the table allows: hideable columns, resizable widths within their limits, in column order. */
-export function normalizeView(config: TableViewConfig, state: TableViewState): TableViewState {
+function normalizeView(config: TableViewConfig, state: TableViewState): TableViewState {
   const hidden = config.columns.filter((column) => column.hideable && state.hidden.includes(column.id)).map(({ id }) => id);
   const widths: Record<string, number> = {};
   for (const column of config.columns) {
@@ -222,7 +220,7 @@ export function resizeByKey(column: ViewColumn, current: number, key: string, rt
 }
 
 /** A width in pixels at the default text size, as rem, so columns grow with a larger text size. */
-export function remWidth(pixels: number) {
+function remWidth(pixels: number) {
   return `${pixels / 16}rem`;
 }
 

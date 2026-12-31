@@ -65,7 +65,7 @@ export const articleSortValues: Record<ArticleSortKey, (article: SortableArticle
 
 // The table's columns, in order. Their widths, and which of them show, come from the table's column
 // view (articlesView in app/admin/table-views.ts). Author is for administrators only.
-export const articleColumns: SortColumn<ArticleSortKey>[] = [
+const articleColumns: SortColumn<ArticleSortKey>[] = [
   { key: "title", label: "Article" },
   { key: "status", label: "Status" },
   { key: "author", label: "Author" },
@@ -77,7 +77,7 @@ export const articleColumns: SortColumn<ArticleSortKey>[] = [
   { key: "views", label: "Views", detail: "30 days", initialDirection: "desc" },
 ];
 
-export const defaultArticleSort: SortState<ArticleSortKey> = { key: "updated", direction: "desc" };
+const defaultArticleSort: SortState<ArticleSortKey> = { key: "updated", direction: "desc" };
 
 export function isDefaultSort(sort: SortState<ArticleSortKey>) {
   return sort.key === defaultArticleSort.key && sort.direction === defaultArticleSort.direction;
@@ -101,7 +101,7 @@ export function isPlainVisit(query: ArticleListQuery) {
 }
 
 /** An article whose review is due (today or overdue) and whose review owner is this account. */
-export function isMyReview(article: ReviewFields, accountId: string) {
+function isMyReview(article: ReviewFields, accountId: string) {
   return article.reviewDue && article.ownerId === accountId;
 }
 
@@ -114,7 +114,7 @@ export function myReviewCount(articles: ReviewFields[], accountId: string) {
  * My reviews is for editors and administrators, the only review owners. Student workers can't mark
  * an article reviewed, so they never get it, even if a role change left them owning an article.
  */
-export function hasMyReviews(role: AdminRole) {
+function hasMyReviews(role: AdminRole) {
   return canPublish(role);
 }
 
@@ -134,7 +134,7 @@ export function opensOnMyReviews({ query, role, count }: {
 // ---------------------------------------------------------------------------------------------
 // Filters and links
 
-export type ArticleFilters = {
+type ArticleFilters = {
   status: ArticleStatus;
   search: string;
   sort: SortState<ArticleSortKey>;
@@ -144,13 +144,13 @@ export type ArticleFilters = {
   audience: "all" | ArticleAudience;
 };
 
-export type FilterOption = { value: string; label: string };
+type FilterOption = { value: string; label: string };
 
 /**
  * The list's address for these filters. With keepAll, an address that would have no filters says
  * owner=all instead, so it shows every article rather than opening on My reviews again.
  */
-export function articleListQuery({ status, search, sort, reviewDue, owner, audience }: ArticleFilters, keepAll: boolean) {
+function articleListQuery({ status, search, sort, reviewDue, owner, audience }: ArticleFilters, keepAll: boolean) {
   const params = new URLSearchParams();
   if (status !== "all") params.set("status", status);
   if (search) params.set("q", search);
@@ -165,13 +165,13 @@ export function articleListQuery({ status, search, sort, reviewDue, owner, audie
   return params.toString();
 }
 
-export function articleListHref(filters: ArticleFilters, keepAll: boolean) {
+function articleListHref(filters: ArticleFilters, keepAll: boolean) {
   const query = articleListQuery(filters, keepAll);
   return query ? `/admin?${query}` : "/admin";
 }
 
 /** The Owner filter's choices. `me` is offered even when they own nothing, for My reviews. */
-export function ownerOptions(articles: AdminArticleSummary[], me: { id: string; displayName: string } | null): FilterOption[] {
+function ownerOptions(articles: AdminArticleSummary[], me: { id: string; displayName: string } | null): FilterOption[] {
   const owners = new Map<string, string>();
   if (me) owners.set(me.id, me.displayName);
   for (const { ownerId, ownerName } of articles) {
@@ -192,7 +192,7 @@ export const audienceOptions: readonly { value: "all" | ArticleAudience; label: 
 // ---------------------------------------------------------------------------------------------
 // The list
 
-export type ListedArticle = AdminArticleSummary & {
+type ListedArticle = AdminArticleSummary & {
   reviewState: ReviewDueState;
   reviewDue: boolean;
   /** The article's view counts, or null when they couldn't be loaded. */

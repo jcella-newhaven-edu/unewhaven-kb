@@ -41,7 +41,7 @@ export const navGroups: readonly { label: string; ids: readonly NavSection[] }[]
 ];
 
 /** What the phone menu's button names as the current page on a page with no menu item. */
-export const pageLabels: Record<Exclude<AdminSection, NavSection>, string> = {
+const pageLabels: Record<Exclude<AdminSection, NavSection>, string> = {
   versions: "Version history",
 };
 
