@@ -7,6 +7,7 @@ import { ArrowDownTrayIcon, ArrowUpTrayIcon } from "@heroicons/react/20/solid";
 import type { AdminTopic } from "@/lib/admin/articles";
 import {
   transferMaxBytes,
+  transferMaxMiB,
   type ExportScope,
   type TransferMode,
   type TransferResponse,
@@ -17,7 +18,6 @@ import AdminSelect from "../admin-select";
 import { adminStyles } from "../admin-styles";
 
 const transferEndpoint = "/api/admin/content-transfer";
-const maxFileSize = transferMaxBytes / (1024 * 1024);
 const panel = "grid min-w-0 gap-4 rounded-xl border border-kb-line bg-background p-4 sm:p-5";
 const importModes = [
   { value: "skip", label: "Skip existing content" },
@@ -57,7 +57,7 @@ async function readResult(response: Response): Promise<TransferResponse | null> 
 function transferProblem(response: Response, result: TransferResponse | null, message: string): Problem {
   if (result && "error" in result) return result;
   if (response.status === 413) {
-    return { error: `The server rejected the upload size. If the file is under ${maxFileSize} MiB, check the reverse proxy limit.` };
+    return { error: `The server rejected the upload size. If the file is under ${transferMaxMiB} MiB, check the reverse proxy limit.` };
   }
   if (response.status === 401 || response.status === 403) {
     return { error: "Sign in again to transfer knowledge base content." };
@@ -170,7 +170,7 @@ function ImportForm() {
   function chooseFile(next: File | null) {
     setFile(next);
     setState(next && next.size > transferMaxBytes
-      ? { stage: "error", problem: { error: `Choose a JSON file of ${maxFileSize} MiB or less.` } }
+      ? { stage: "error", problem: { error: `Choose a JSON file of ${transferMaxMiB} MiB or less.` } }
       : { stage: "idle" });
   }
 
@@ -227,7 +227,7 @@ function ImportForm() {
             className={adminStyles.fileInput}
             onChange={(event) => chooseFile(event.currentTarget.files?.[0] ?? null)}
           />
-          <p id={`${fieldId}-help`} className={adminStyles.hint}>JSON files up to {maxFileSize} MiB.</p>
+          <p id={`${fieldId}-help`} className={adminStyles.hint}>JSON files up to {transferMaxMiB} MiB.</p>
         </div>
         <AdminSelect
           label="If a slug already exists"
