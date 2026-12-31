@@ -4,6 +4,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-31
+
 ### Changed
 
 - **The site has one name: University of New Haven Knowledge Base.** That's the name the header shows, as "University of New Haven" over "Knowledge Base", and the one link previews already used. Browser tabs, bookmarks and search results said "IT Knowledge Base" instead, as did the error pages and the accessibility statement; they now use the full name, such as "Topics | University of New Haven Knowledge Base", and the home page's tab is just "University of New Haven Knowledge Base".
@@ -521,7 +523,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.11.3...HEAD
+[0.11.3]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.3
 [0.11.2]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.2
 [0.11.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.1
 [0.11.0]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.0
