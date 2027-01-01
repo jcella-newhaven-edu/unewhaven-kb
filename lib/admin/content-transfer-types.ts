@@ -30,13 +30,13 @@ export type TransferArticle = {
   published: boolean;
   body: JSONContent;
   bodyText?: string;
-  // Added after version 1 shipped. An article without it imports with no search keywords.
+  // Optional. An article without it imports with no search keywords.
   keywords?: string[];
-  // Added after version 1 shipped: the related guides' slugs, in order. An article without it
-  // imports with none. A slug that names no article here, in the file or by an old URL, is left out.
+  // Optional: the related guides' slugs, in order. An article without it imports with none. A
+  // slug that names no article here, in the file or by an old URL, is left out.
   relatedSlugs?: string[];
-  // Added after version 1 shipped: who the article is written for, "everyone", "students" or
-  // "faculty_staff". An article without it imports for everyone.
+  // Optional: who the article is written for, "everyone", "students" or "faculty_staff". An
+  // article without it imports for everyone.
   audience?: ArticleAudience;
 };
 
@@ -80,10 +80,10 @@ export type ContentTransfer = {
   topics: TransferTopic[];
   articles: TransferArticle[];
   images: TransferImage[];
-  // Added after version 1 shipped. Files without it import as before.
+  // Optional. A file without it adds no redirects.
   redirects?: TransferRedirect[];
-  // Added after version 1 shipped, and only in exports of all content. Files without them import
-  // as before, leaving the synonym and getting started groups here as they are.
+  // Optional, and only in exports of all content. A file without them leaves the synonym and
+  // getting started groups here as they are.
   synonymGroups?: TransferSynonymGroup[];
   gettingStartedGroups?: TransferGettingStartedGroup[];
 };

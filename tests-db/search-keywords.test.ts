@@ -176,7 +176,7 @@ describe("search synonym groups", () => {
     await queryRows("DELETE FROM search_synonym_groups WHERE id = $1", [group.id]);
   });
 
-  it("start with the groups that used to be built in", async () => {
+  it("start with the two groups db/schema.sql adds", async () => {
     const groups = await getSearchSynonymGroups();
     expect(groups).toContainEqual(["wifi", "wi-fi", "wireless", "wi fi"]);
     expect(groups).toContainEqual(
