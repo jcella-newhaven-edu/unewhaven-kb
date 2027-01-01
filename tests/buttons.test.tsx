@@ -52,17 +52,15 @@ describe("one button shape", () => {
   });
 
   it("gives no button corners of its own: every <button> and HeroUI <Button> is a pill or a circle", () => {
-    // Buttons that aren't button-shaped on purpose: a text link that runs a script (the search
-    // dialog's "Search all audiences" and "See all results"), and the admin menu's Menu toggle on
-    // narrow screens, a full-width row like the menu's own links.
-    const allowed = (tag: string) => /\btext-link\b/.test(tag) && /\bunderline\b/.test(tag);
+    // The one button that isn't button-shaped on purpose: the admin menu's Menu toggle on narrow
+    // screens, a full-width row like the menu's own links. Something that reads as a link is a link.
     const menuToggle = join("app", "admin", "admin-menu.tsx");
     const found: string[] = [];
     for (const file of [...sourceFiles("app"), ...sourceFiles("components")].filter((name) => name.endsWith(".tsx"))) {
       const source = readFileSync(file, "utf8");
       for (const tag of [...openingTags(source, "button"), ...openingTags(source, "Button")]) {
         const corners = tag.match(/\brounded-(?!full\b)[\w[\].-]+/g);
-        if (!corners || allowed(tag) || (file === menuToggle && tag.includes("aria-controls={panelId}"))) continue;
+        if (!corners || (file === menuToggle && tag.includes("aria-controls={panelId}"))) continue;
         found.push(`${file}: ${corners.join(" ")}`);
       }
     }

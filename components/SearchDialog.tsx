@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, startTransition, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import { Button, Kbd, ListBox, Modal, SearchField } from "@heroui/react";
@@ -211,13 +212,11 @@ function SearchDialog() {
     requestEditorNavigation(() => router.push(href));
   }
 
-  // The same search on the results page for every audience, with no audience picked from its words.
-  function searchAllAudiences(value: string) {
+  // Leaving for the results page by a link: the dialog closes, and the new search's result count
+  // takes focus there, as after the form.
+  function leaveForResults() {
     onOpenChange(false);
-    requestEditorNavigation(() => {
-      markSearchSubmitted();
-      router.push(searchPageHref(value, "all"));
-    });
+    markSearchSubmitted();
   }
 
   function seeAll(value: string) {
@@ -272,14 +271,21 @@ function SearchDialog() {
   const audienceLine = audienceNote && (
     <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
       <span>{audienceNote}</span>
-      {/* Underlined, as on the results page: next to the muted sentence, colour alone wouldn't mark it. */}
-      <button
-        type="button"
-        onClick={() => searchAllAudiences(shownQuery)}
+      {/* The same search on the results page for every audience, with no audience picked from its
+          words. A link, like the results page's, so it can open in a new tab; underlined, as there,
+          since next to the muted sentence colour alone wouldn't mark it. */}
+      <Link
+        href={searchPageHref(shownQuery, "all")}
+        onNavigate={leaveForResults}
+        onClick={(event) => {
+          // The article editor's unsaved changes guard (app/admin/unsaved-changes.tsx) stopped the
+          // click to ask first: close the dialog so its question shows alone.
+          if (event.defaultPrevented) leaveForResults();
+        }}
         className="inline-flex min-h-6 items-center rounded-sm font-medium text-link underline underline-offset-2 touch:min-h-11 kb-focus"
       >
         Search all audiences
-      </button>
+      </Link>
     </p>
   );
 
@@ -299,7 +305,7 @@ function SearchDialog() {
               <SearchField aria-label="Search guides" autoFocus>
                 <SearchField.Group>
                   <SearchField.SearchIcon />
-                  <SearchField.Input ref={searchInput} placeholder="Search guides…" maxLength={100} />
+                  <SearchField.Input ref={searchInput} placeholder="Search guides…" maxLength={100} className="min-w-0" />
                   <SearchField.ClearButton className={clearButtonTouch} />
                 </SearchField.Group>
               </SearchField>
@@ -370,14 +376,11 @@ function SearchDialog() {
                 to close
               </span>
             </span>
+            {/* A button, not a link: it runs the search action, which records a search that finds nothing. */}
             {trimmed && (
-              <button
-                type="button"
-                onClick={() => seeAll(trimmed)}
-                className="ms-auto inline-flex items-center rounded-sm font-medium text-link hover:underline touch:min-h-11 kb-focus"
-              >
+              <Button type="button" size="sm" variant="secondary" onPress={() => seeAll(trimmed)} className={`ms-auto ${buttonStyles.touchHeight}`}>
                 See all results
-              </button>
+              </Button>
             )}
           </div>
         </Modal.Dialog>

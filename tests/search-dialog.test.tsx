@@ -1,6 +1,8 @@
+import type { ComponentProps } from "react";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ResultsHeading } from "@/app/search/search-focus";
 import { SearchProvider, SearchTrigger } from "@/components/SearchDialog";
 import type { SearchResult } from "@/lib/data/search";
 
@@ -16,6 +18,25 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@/app/search/actions", () => ({ submitSearch }));
+// next/link needs the app router to navigate, which jsdom hasn't got. This stand-in does what it
+// does: after the link's own onClick, a plain click in the same tab that nothing else stopped calls
+// onNavigate and, unless that cancels it, navigates with the router.
+vi.mock("next/link", () => ({
+  default: ({ onNavigate, onClick, href, ...props }: ComponentProps<"a"> & { href: string; onNavigate?: (event: { preventDefault(): void }) => void }) => (
+    <a
+      {...props}
+      href={href}
+      onClick={(event) => {
+        onClick?.(event);
+        if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        let cancelled = false;
+        onNavigate?.({ preventDefault: () => { cancelled = true; } });
+        if (!cancelled) router.push(href);
+      }}
+    />
+  ),
+}));
 
 type FetchCall = { query: string; signal: AbortSignal; resolve: (response: Response) => void };
 let calls: FetchCall[];
@@ -231,11 +252,47 @@ describe("SearchDialog", () => {
       inferredAudience: "faculty_staff",
     }));
     expect(screen.getByText("Showing guides for faculty and staff first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
-    // Underlined, so it isn't told apart from the muted sentence by colour alone.
-    expect(screen.getByRole("button", { name: "Search all audiences" }).className).toMatch(/(^|\s)underline(\s|$)/);
+    // A link, like the results page's, so it can open in a new tab and is announced as one.
+    const link = screen.getByRole("link", { name: "Search all audiences" });
+    expect(link.getAttribute("href")).toBe("/search?q=faculty+email&audience=all");
+    // Underlined, so it isn't told apart from the muted sentence by colour alone, and 44px to tap.
+    expect(link.className.split(" ")).toEqual(expect.arrayContaining(["underline", "touch:min-h-11"]));
 
-    await user.click(screen.getByRole("button", { name: "Search all audiences" }));
+    await user.click(link);
     expect(router.push).toHaveBeenCalledExactlyOnceWith("/search?q=faculty+email&audience=all");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // A new search: the results page moves focus to its result count.
+    render(<ResultsHeading key="all:faculty email">2 guides match “faculty email”</ResultsHeading>);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2 }));
+  });
+
+  it("keeps the dialog open when 'Search all audiences' opens in a new tab", async () => {
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "faculty email");
+    await advance(150);
+    await respond(callsFor("faculty email").at(-1), sent({ results: [article("mail", "Set up email")], inferredAudience: "faculty_staff" }));
+
+    await user.keyboard("{Control>}");
+    await user.click(screen.getByRole("link", { name: "Search all audiences" }));
+    await user.keyboard("{/Control}");
+    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("closes itself when the editor's unsaved changes guard stops 'Search all audiences' to ask first", async () => {
+    const { user, input } = await openWithSuggestions();
+    await user.type(input, "faculty email");
+    await advance(150);
+    await respond(callsFor("faculty email").at(-1), sent({ results: [article("mail", "Set up email")], inferredAudience: "faculty_staff" }));
+    // As app/admin/unsaved-changes.tsx does, before the link sees the click.
+    const guard = (event: MouseEvent) => event.preventDefault();
+    document.addEventListener("click", guard, true);
+    try {
+      await user.click(screen.getByRole("link", { name: "Search all audiences" }));
+    } finally {
+      document.removeEventListener("click", guard, true);
+    }
+    expect(router.push).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -246,7 +303,7 @@ describe("SearchDialog", () => {
     await respond(callsFor("staff zebra").at(-1), sent({ results: [], inferredAudience: "faculty_staff", otherLeftOut: true }));
     expect(within(dialog).getByText("Guides only for students were left out.", { ignore: visibleOnly })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("No guides match “staff zebra”. Guides only for students were left out.");
-    expect(within(dialog).getByRole("button", { name: "Search all audiences" })).toBeTruthy();
+    expect(within(dialog).getByRole("link", { name: "Search all audiences" })).toBeTruthy();
   });
 
   it("says only what was listed or left out", async () => {
@@ -268,13 +325,13 @@ describe("SearchDialog", () => {
     // Nothing listed and nothing left out: nothing to say, and nothing to search again for.
     await respond(callsFor("student zebrass").at(-1), sent({ results: [], inferredAudience: "students" }));
     expect(screen.getByRole("status").textContent).toBe("No guides match “student zebrass”.");
-    expect(within(dialog).queryByRole("button", { name: "Search all audiences" })).toBeNull();
+    expect(within(dialog).queryByRole("link", { name: "Search all audiences" })).toBeNull();
   });
 
   it("shows no audience note for a search that picks none", async () => {
     const { user, input } = await openWithSuggestions();
     await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);
-    expect(screen.queryByRole("button", { name: "Search all audiences" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Search all audiences" })).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("1 matching guide.");
   });
 
@@ -394,7 +451,11 @@ describe("SearchDialog", () => {
     const { user, input } = await openWithSuggestions();
     await user.type(input, "  vpn ");
 
-    await user.click(screen.getByRole("button", { name: "See all results" }));
+    // HeroUI's pill, 44px tall on phones and touch screens. A button: it runs the search action,
+    // which records a search that finds nothing.
+    const seeAll = screen.getByRole("button", { name: "See all results" });
+    expect(seeAll.className.split(" ")).toEqual(expect.arrayContaining(["button", "touch:h-11"]));
+    await user.click(seeAll);
     await advance(0);
 
     expect(submitSearch).toHaveBeenCalledOnce();
