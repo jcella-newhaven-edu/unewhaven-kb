@@ -724,13 +724,17 @@ export async function discardWorkingDraft(_previous: ArticleActionState, form: F
       await client.query("DELETE FROM article_working_drafts WHERE article_slug = $1", [slug]);
       // Revision history is the only way back to a discarded draft, so the next save starts a new revision.
       await closeRevisionMerge(client, slug);
-      // A submission or returned note was about the draft, so it goes too.
-      await clearReviewRequest(client, slug);
+      // A submission or returned note was about the draft, so it goes too. Ending a submission
+      // still awaiting review is recorded with the discard, naming who submitted it.
+      const submittedBy = await clearReviewRequest(client, slug);
       await recordAudit(client, auditActor(session), {
         action: "article.draft_discarded",
         entityId: slug,
         entityLabel: prior.title,
-        details: { changed: articleChanges(prior, draft, { slug: true, topics: true }).changed },
+        details: {
+          changed: articleChanges(prior, draft, { slug: true, topics: true }).changed,
+          ...(submittedBy ? { submittedBy } : {}),
+        },
       });
       return { slug, notice: "discarded-draft" };
     });

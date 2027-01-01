@@ -335,6 +335,39 @@ describe("approving", () => {
     expect(await request(slug)).toBeNull();
   });
 
+  it("names the submitter in the log when discarding the working draft ends a submission awaiting review", async () => {
+    const student = await account("Sam Student", "student_worker");
+    const editor = await account("Pat Editor", "editor");
+    const discard = async (slug: string) => {
+      const current = await articleTokens(slug);
+      return run(discardWorkingDraft({}, formOf({
+        originalSlug: slug, updatedToken: current.updatedToken, draftToken: current.draftToken ?? "",
+      })));
+    };
+
+    const awaiting = await liveArticleSubmittedBy(student);
+    signIn(editor);
+    expect(await discard(awaiting.slug)).toEqual({ redirectedTo: `/admin/articles/${awaiting.slug}?saved=discarded-draft` });
+    expect(await request(awaiting.slug)).toBeNull();
+    expect((await events(awaiting.slug)).at(-1)).toMatchObject({
+      action: "article.draft_discarded",
+      actorRole: "editor",
+      details: { changed: ["content"], submittedBy: "Sam Student" },
+    });
+
+    // A submission already returned with a note was no longer awaiting review, so nothing ended.
+    const returned = await liveArticleSubmittedBy(student);
+    signIn(editor);
+    const { token } = (await request(returned.slug))!;
+    expect(await run(returnReviewRequest({}, requestForm(returned.slug, token, "Add a screenshot."))))
+      .toEqual({ redirectedTo: `/admin/articles/${returned.slug}?saved=returned` });
+    expect(await discard(returned.slug)).toEqual({ redirectedTo: `/admin/articles/${returned.slug}?saved=discarded-draft` });
+    expect(await request(returned.slug)).toBeNull();
+    const event = (await events(returned.slug)).at(-1)!;
+    expect(event.action).toBe("article.draft_discarded");
+    expect(event.details).not.toHaveProperty("submittedBy");
+  });
+
   it("doesn't let a student worker discard someone else's working draft by saving it or restoring into it", async () => {
     const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
     const editor = await account("Pat Editor", "editor");

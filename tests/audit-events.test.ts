@@ -225,6 +225,12 @@ describe("describeAuditEvent", () => {
       summary: "Published “VPN setup”, approving the changes Sam Student submitted for review",
       detail: "Changed content.",
     });
+    expect(describe_("article.draft_discarded", { changed: ["content"], submittedBy: "Sam Student" })).toEqual({
+      summary: "Discarded the working draft of “VPN setup”, ending the review submission by Sam Student",
+      detail: null,
+    });
+    expect(describe_("article.draft_discarded", { changed: ["content"] }))
+      .toEqual({ summary: "Discarded the working draft of “VPN setup”", detail: null });
     expect(describe_("account.role_changed", { role: { from: "student_worker", to: "editor" } }, "Sam Student").summary)
       .toBe("Role of “Sam Student” changed from Student worker to Editor");
   });

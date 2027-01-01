@@ -483,8 +483,12 @@ export function describeAuditEvent(event: DescribableAuditEvent): { summary: str
     }
     case "article.unpublished":
       return { summary: `Unpublished ${name}`, detail: null };
-    case "article.draft_discarded":
-      return { summary: `Discarded the working draft of ${name}`, detail: null };
+    case "article.draft_discarded": {
+      // A discard that ended a student worker's submission still awaiting review names who submitted it.
+      const ended = typeof details.submittedBy === "string" && details.submittedBy
+        ? `, ending the review submission by ${details.submittedBy}` : "";
+      return { summary: `Discarded the working draft of ${name}${ended}`, detail: null };
+    }
     case "article.revision_restored": {
       const revision = typeof details.revisionId === "string" ? ` revision ${details.revisionId}` : " a revision";
       const target = details.workingDraft === true ? " as a working draft" : "";
