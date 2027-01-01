@@ -776,7 +776,7 @@ function TemplatePicker({ current, replaceable, disabled, onChoose }: {
               variant={pressed ? "secondary" : "outline"}
               aria-pressed={pressed}
               isDisabled={disabled || !replaceable}
-              className={`max-table:h-11 ${pressed ? "font-bold" : "font-medium"}`}
+              className={`touch:h-11 max-table:h-11 ${pressed ? "font-bold" : "font-medium"}`}
               onPress={() => onChoose(template.id)}
             >
               {pressed && <CheckIcon aria-hidden="true" className="size-4" />}

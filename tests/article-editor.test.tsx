@@ -1352,6 +1352,15 @@ describe("AdminArticleForm", () => {
       return within(templates()).getByRole("button", { name });
     }
 
+    it("gives each template button a 44px target on phones and touch screens of any width", async () => {
+      renderForm();
+      await bodyEditor();
+
+      for (const button of within(templates()).getAllByRole("button")) {
+        expect(button.className, button.textContent ?? "").toMatch(/(^|\s)touch:h-11(\s|$)/);
+      }
+    });
+
     it("offers templates for a new article, starting on Blank, and fills the body with the one chosen", async () => {
       actions.createArticle.mockResolvedValue({ error: "Stop here." });
       const user = userEvent.setup();
