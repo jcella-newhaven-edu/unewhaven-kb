@@ -12,7 +12,7 @@ import {
   type AdminTopic,
   type ArticleRevision,
 } from "@/lib/admin/articles";
-import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
+import { AdminBackLink, AdminGate, AdminHeader, AdminPage, adminDetailsMetadata } from "../../shell";
 import AdminArticleForm from "../editor";
 import ArticleRevisions from "../revision-history";
 import { adminStyles as styles } from "../../admin-styles";
@@ -93,6 +93,11 @@ function ArticleHistory({ article, topics, guideTitles, revisions, hasOlderRevis
       />
     </section>
   );
+}
+
+// The admin area's title, or the not-found page's for an article that doesn't exist.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  return adminDetailsMetadata("articles", undefined, async () => getAdminArticle((await params).slug));
 }
 
 export default function EditAdminArticle({

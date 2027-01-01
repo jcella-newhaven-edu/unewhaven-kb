@@ -3,12 +3,20 @@ import { notFound } from "next/navigation";
 import { Button } from "@heroui/react";
 import { listManagedTopics } from "@/lib/admin/topics";
 import { topicUsedByTrash } from "@/lib/trash";
-import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
+import { AdminBackLink, AdminGate, AdminHeader, AdminPage, adminDetailsMetadata } from "../../shell";
 import AdminFeedback from "../../admin-feedback";
 import { adminStyles } from "../../admin-styles";
 import { ClearNoticeQuery } from "../../clear-notice-query";
 import TopicForm from "../editor";
 import { DeleteTopic } from "../delete";
+
+// The admin area's title, or the not-found page's for a topic that doesn't exist.
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  return adminDetailsMetadata("topics", undefined, async () => {
+    const { slug } = await params;
+    return (await listManagedTopics()).some((topic) => topic.slug === slug);
+  });
+}
 
 export default function EditAdminTopic({
   params,

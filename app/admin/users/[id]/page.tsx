@@ -1,14 +1,19 @@
-import type { Metadata } from "next";
+import { cache } from "react";
 import { Chip } from "@heroui/react";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { adminArticleHref } from "@/lib/admin-links";
 import { getManagedUser, type ManagedUserArticle } from "@/lib/admin/users";
 import { adminStyles, adminTable } from "../../admin-styles";
-import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
+import { AdminBackLink, AdminGate, AdminHeader, AdminPage, adminDetailsMetadata } from "../../shell";
 import { UserDate, UserRole } from "../account-display";
 
-export const metadata: Metadata = { title: "User details" };
+// Once per request: the tab title and the page look the account up alike.
+const findUser = cache(getManagedUser);
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return adminDetailsMetadata("users", "User details", async () => findUser((await params).id));
+}
 
 function ArticleActivity({ articles }: { articles: ManagedUserArticle[] }) {
   return (
@@ -69,10 +74,8 @@ function ArticleActivity({ articles }: { articles: ManagedUserArticle[] }) {
 export default function AdminUserDetails({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AdminPage>
-      <AdminGate section="users" render={async (session) => {
-        if (session.role !== "admin") redirect("/admin");
-        const { id } = await params;
-        const account = await getManagedUser(id);
+      <AdminGate section="users" render={async () => {
+        const account = await findUser((await params).id);
         if (!account) notFound();
         const { user, articles } = account;
 

@@ -7,7 +7,8 @@ import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminMenu, forgetAdminMenuChoice } from "@/app/admin/admin-menu";
 import { deniedHref, deniedNotice, navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin/admin-nav";
-import { AdminBackLink, AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
+import { AdminBackLink, AdminFrame, AdminGate, AdminHeader, AdminPage, adminDetailsMetadata } from "@/app/admin/shell";
+import { metadata as notFoundMetadata } from "@/app/not-found";
 import { VersionControl } from "@/app/admin/version-dialog";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { axeViolations } from "./axe";
@@ -722,5 +723,38 @@ describe("the notice for a page someone's role can't open", () => {
     for (const value of [undefined, "", "Payroll", "__proto__", "toString", "hasOwnProperty", ["users", "trash"]]) {
       expect(deniedNotice(value, "student_worker"), String(value)).toBeUndefined();
     }
+  });
+});
+
+describe("a details page's tab title", () => {
+  const find = vi.fn(async (): Promise<unknown> => ({ id: "1" }));
+
+  beforeEach(() => {
+    find.mockClear();
+    vi.mocked(getAdminSession).mockResolvedValue(admin);
+  });
+
+  it("is the not-found page's own title when the record is missing, as the page then says", async () => {
+    expect(notFoundMetadata.title).toBe("Page not found");
+    expect(await adminDetailsMetadata("users", "User details", find)).toEqual({ title: "User details" });
+    find.mockResolvedValueOnce(null);
+    expect(await adminDetailsMetadata("users", "User details", find)).toEqual({ title: notFoundMetadata.title });
+    find.mockResolvedValueOnce(false);
+    expect(await adminDetailsMetadata("topics", undefined, find)).toEqual({ title: notFoundMetadata.title });
+    // Found, a page without its own title keeps the admin area's.
+    expect(await adminDetailsMetadata("topics", undefined, find)).toEqual({});
+  });
+
+  it("looks nothing up for someone who isn't signed in or whose role can't open the page", async () => {
+    vi.mocked(getAdminSession).mockResolvedValue(null);
+    expect(await adminDetailsMetadata("alerts", "Edit service alert", find)).toEqual({ title: "Edit service alert" });
+    vi.mocked(getAdminSession).mockResolvedValue(editor);
+    expect(await adminDetailsMetadata("alerts", "Edit service alert", find)).toEqual({ title: "Edit service alert" });
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page's title when the lookup fails, leaving the error to the page", async () => {
+    find.mockRejectedValueOnce(new Error("database down"));
+    expect(await adminDetailsMetadata("search-synonyms", "Edit synonym group", find)).toEqual({ title: "Edit synonym group" });
   });
 });

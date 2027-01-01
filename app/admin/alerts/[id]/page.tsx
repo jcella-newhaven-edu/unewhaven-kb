@@ -1,19 +1,22 @@
-import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { cache } from "react";
+import { notFound } from "next/navigation";
 import { getManagedSiteAlert } from "@/lib/data/site-alerts";
 import { dateToWallTime } from "@/lib/date-format";
-import { AdminBackLink, AdminGate, AdminHeader, AdminPage } from "../../shell";
+import { AdminBackLink, AdminGate, AdminHeader, AdminPage, adminDetailsMetadata } from "../../shell";
 import AlertForm from "../alert-form";
 
-export const metadata: Metadata = { title: "Edit service alert" };
+// Once per request: the tab title and the page look the alert up alike.
+const findAlert = cache(getManagedSiteAlert);
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return adminDetailsMetadata("alerts", "Edit service alert", async () => findAlert((await params).id));
+}
 
 export default function EditAdminAlert({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AdminPage>
-      <AdminGate section="alerts" render={async (session) => {
-        if (session.role !== "admin") redirect("/admin");
-        const { id } = await params;
-        const alert = await getManagedSiteAlert(id);
+      <AdminGate section="alerts" render={async () => {
+        const alert = await findAlert((await params).id);
         if (!alert) notFound();
 
         return (

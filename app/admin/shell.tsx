@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeftIcon, PlusIcon } from "@heroicons/react/20/solid";
 import { getAdminSession, isAdminAuthConfigured, type AdminSession } from "@/lib/admin/auth";
@@ -70,6 +71,34 @@ export async function AdminGate({
       : "Sign in with your University account to manage articles and topics.";
 
   return <AdminSignIn title="Knowledge base administration" message={message} canSignIn />;
+}
+
+/** app/not-found.tsx's title, which a details page's tab has when its record is missing. */
+const notFoundTitle = "Page not found";
+
+/**
+ * The metadata for an admin details page, such as a user or an alert: `title`, or the not-found
+ * page's title when `find` returns nothing. The page calls notFound() inside AdminGate, after its
+ * response has started, so the not-found page's title never replaces the page's, and the status
+ * stays 200; this looks the record up for the metadata too, with the page's loader. A visitor
+ * who isn't signed in, or whose role can't open `section`, gets `title` with nothing looked up,
+ * since AdminGate shows them the sign-in card or sends them away. So does a lookup that fails:
+ * the page reports that itself. Without `title` the admin area's own title stays.
+ */
+export async function adminDetailsMetadata(
+  section: AdminSection,
+  title: string | undefined,
+  find: () => Promise<unknown>,
+): Promise<Metadata> {
+  const found: Metadata = title ? { title } : {};
+  try {
+    const session = await getAdminSession();
+    if (!session || !showsSection(section, session.role)) return found;
+    return (await find()) ? found : { title: notFoundTitle };
+  } catch (error) {
+    unstable_rethrow(error);
+    return found;
+  }
 }
 
 function AdminSignIn({
