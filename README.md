@@ -140,7 +140,7 @@ BUILD_NUMBER=$(git rev-list --count HEAD) BUILD_COMMIT=$(git rev-parse HEAD) \
 Add each change to the `## [Unreleased]` section of `CHANGELOG.md` in the same pull request, under `### Added`, `### Changed`, `### Fixed`, `### Removed` or `### Security`. Builds from `dev` show these under **Not released yet**. To release:
 
 1. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [x.y.z] - YYYY-MM-DD` with today's date and add a new, empty `## [Unreleased]` above it. Use a minor version for new features and a patch version for fixes only. A release candidate, such as `## [1.0.0-rc.1] - YYYY-MM-DD`, is allowed too: it sorts before `1.0.0`, so `## [1.0.0]` can later sit above it. Steps 2 and 3 are the same for it, with `[1.0.0-rc.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v1.0.0-rc.1` and `npm version 1.0.0-rc.1 --no-git-tag-version`.
-2. Update the links at the end: point `[Unreleased]` at `compare/vx.y.z...HEAD` and add `[x.y.z]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/vx.y.z`.
+2. Update the links at the end: point `[Unreleased]` at `compare/vx.y.z...HEAD` and add `[x.y.z]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/vx.y.z`. The release workflow creates that tag once the version reaches `main`. The versions before `1.0.0-rc.1` never reached `main` and have no tags, so their links point to their release commits instead.
 3. Run `npm version x.y.z --no-git-tag-version`, which updates `version` in `package.json` and `package-lock.json`.
 4. Commit the three files and merge to `main`.
 
