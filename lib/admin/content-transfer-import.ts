@@ -527,7 +527,7 @@ async function resolveImages(client: PoolClient, articles: Article[], images: Im
   const incoming = new Map(images.filter(({ id }) => imageArticles.has(id)).map((image) => [image.id, image]));
   const { rows: stored } = await client.query<StoredImage>(
     `SELECT id::text, xmin::text AS revision, content_type AS "contentType",
-            CASE WHEN id = ANY($2::uuid[]) THEN encode(COALESCE(sha256, sha256(content)), 'hex') END AS digest
+            CASE WHEN id = ANY($2::uuid[]) THEN encode(sha256, 'hex') END AS digest
      FROM article_images WHERE id = ANY($1::uuid[]) ORDER BY id`,
     [[...imageArticles.keys()], [...incoming.keys()]],
   );

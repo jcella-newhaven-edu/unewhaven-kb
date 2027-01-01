@@ -6,7 +6,7 @@ import { articleImageIds } from "@/lib/article-media-server";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { recordAudit } from "./audit";
-import { legacyImagesRemain, moveLegacyImagesToStore, removeImageFiles, sweepOrphanedImageFiles } from "./image-storage";
+import { removeImageFiles, sweepOrphanedImageFiles } from "./image-storage";
 
 // Uploaded images are kept safe in two halves: a save locks the images its body uses
 // (lockArticleImages), and cleanup skips locked rows and checks again before deleting
@@ -86,9 +86,9 @@ export async function removeOrphanedImages(): Promise<number> {
   return removed.length;
 }
 
-type MaintenanceState = { legacyMoved: boolean; sweptAt: number; running?: Promise<void> };
+type MaintenanceState = { sweptAt: number; running?: Promise<void> };
 const globalForImages = globalThis as typeof globalThis & { knowledgeBaseImageMaintenance?: MaintenanceState };
-const maintenance = (globalForImages.knowledgeBaseImageMaintenance ??= { legacyMoved: false, sweptAt: 0 });
+const maintenance = (globalForImages.knowledgeBaseImageMaintenance ??= { sweptAt: 0 });
 /** The file sweep reads the whole image directory, so it runs at most this often per process. */
 const sweepInterval = 60 * 60 * 1000;
 
@@ -105,12 +105,6 @@ async function maintain(startup: boolean) {
   const writable = startup
     ? await step("The article image store can't be written to.", () => articleImageStore().checkWritable()) !== null
     : true;
-  let moved: number | null = 0;
-  if (!maintenance.legacyMoved) {
-    moved = await step("Moving article images to the image store failed.", moveLegacyImagesToStore);
-    const remain = await step("Checking for article images still in the database failed.", legacyImagesRemain);
-    if (remain === false) maintenance.legacyMoved = true;
-  }
   const removed = await step("Unused article image cleanup failed.", removeOrphanedImages);
   let files: number | null = 0;
   if (startup || Date.now() - maintenance.sweptAt >= sweepInterval) {
@@ -119,25 +113,22 @@ async function maintain(startup: boolean) {
   }
 
   if (startup) {
-    // One line per start, so a deploy can confirm where images are stored and that the move finished.
+    // One line per start, so a deploy can confirm where images are stored and that it can write there.
     log("info", "Checked the article image store.", {
       directory: articleImageDirectory(),
       writable,
-      moved,
-      movingDone: maintenance.legacyMoved,
       removedImages: removed,
       removedFiles: files,
     });
   } else {
-    if (moved) log("info", "Moved article images to the image store.", { moved });
     if (removed) log("info", "Removed unused article images.", { removed });
     if (files) log("info", "Removed article image files that no image uses.", { removed: files });
   }
 }
 
 /**
- * Moves any images still in the database to the store, removes unused images, and sweeps the store
- * for files no row describes. Runs at server start and after each upload; one run at a time per
+ * Removes unused images and sweeps the store for files no row describes, and at startup checks that
+ * the store can be written to. Runs at server start and after each upload; one run at a time per
  * process. Never throws: each failure is logged and the next run tries again.
  */
 export function runImageMaintenance({ startup = false } = {}): Promise<void> {

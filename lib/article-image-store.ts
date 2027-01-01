@@ -90,8 +90,8 @@ export class LocalArticleImageStore implements ArticleImageStore {
 
   /**
    * Resolves only once the file is on disk, not just in the operating system's cache. Callers then
-   * commit a row that relies on it, and moving an image from the database clears the database's
-   * copy, so a power cut just after the commit must not leave an empty or missing file.
+   * commit a row that relies on it, so a power cut just after the commit must not leave an empty or
+   * missing file.
    */
   async put(id: string, bytes: Buffer) {
     const shard = this.shard(id);

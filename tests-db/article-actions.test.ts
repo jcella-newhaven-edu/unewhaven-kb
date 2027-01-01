@@ -38,7 +38,7 @@ async function colleagueOf(editorId: string) {
 
 async function storeImage() {
   const [image] = await queryRows<{ id: string }>(
-    "INSERT INTO article_images (content_type, content) VALUES ('image/png', '\\x89504e47'::bytea) RETURNING id::text",
+    "INSERT INTO article_images (content_type, byte_size, sha256) VALUES ('image/png', 4, sha256('\\x89504e47'::bytea)) RETURNING id::text",
   );
   return image.id;
 }

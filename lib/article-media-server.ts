@@ -17,13 +17,9 @@ export function detectArticleImageType(bytes: Buffer): ArticleImageType | null {
 }
 
 /**
- * Finds an uploaded image ($1) and whether a published article shows it. $2 is true when the browser
- * already has the bytes. The published check matches the articles_image_sources index from
- * db/schema.sql, so it is an index probe rather than a read of every published body, and it
- * runs once per request.
- *
- * The bytes are normally in the image store. content is returned only for an image uploaded before
- * 0.7.0 that is still in the database, only when published, and only when the browser needs them.
+ * Finds an uploaded image ($1) and whether a published article shows it. The published check matches
+ * the articles_image_sources index from db/schema.sql, so it is an index probe rather than a read of
+ * every published body, and it runs once per request. The bytes are in the image store.
  */
 export const articleImageLookupQuery = `WITH shown AS MATERIALIZED (
   SELECT EXISTS (
@@ -33,8 +29,7 @@ export const articleImageLookupQuery = `WITH shown AS MATERIALIZED (
       AND a.published
   ) AS published
 )
-SELECT i.content_type AS "contentType", shown.published, i.content IS NULL AS stored,
-       CASE WHEN shown.published AND NOT $2 THEN i.content END AS content
+SELECT i.content_type AS "contentType", shown.published
   FROM article_images i CROSS JOIN shown
  WHERE i.id = $1::uuid`;
 

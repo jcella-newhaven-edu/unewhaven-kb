@@ -201,7 +201,7 @@ describe("duplicateArticle", () => {
   it("shares uploaded images by ID, and refuses one that is gone", async () => {
     const editor = await signIn("editor");
     const [image] = await queryRows<{ id: string }>(
-      "INSERT INTO article_images (content_type, content) VALUES ('image/png', '\\x89504e47'::bytea) RETURNING id::text",
+      "INSERT INTO article_images (content_type, byte_size, sha256) VALUES ('image/png', 4, sha256('\\x89504e47'::bytea)) RETURNING id::text",
     );
     const withImage = (id: string): JSONContent => ({
       type: "doc",

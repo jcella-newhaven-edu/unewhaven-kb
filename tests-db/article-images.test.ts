@@ -8,7 +8,7 @@ import { createArticle, createEditor, createTopic } from "./fixtures";
 
 async function createImage() {
   const [{ id }] = await queryRows<{ id: string }>(
-    "INSERT INTO article_images (content_type, content) VALUES ('image/png', '\\x89504e47'::bytea) RETURNING id::text",
+    "INSERT INTO article_images (content_type, byte_size, sha256) VALUES ('image/png', 4, sha256('\\x89504e47'::bytea)) RETURNING id::text",
   );
   return id;
 }
@@ -20,9 +20,9 @@ function bodyWithImage(src: string): JSONContent {
   };
 }
 
-async function lookUp(id: string, notModified = false) {
-  const [row] = await queryRows<{ published: boolean; content: Buffer | null }>(articleImageLookupQuery, [id, notModified]);
-  return row && { published: row.published, hasContent: row.content !== null };
+async function lookUp(id: string) {
+  const [row] = await queryRows<{ published: boolean }>(articleImageLookupQuery, [id]);
+  return row && { published: row.published };
 }
 
 describe("public image lookup", () => {
@@ -41,11 +41,10 @@ describe("public image lookup", () => {
       },
     });
 
-    expect(await lookUp(published)).toEqual({ published: true, hasContent: true });
-    expect(await lookUp(published, true)).toEqual({ published: true, hasContent: false });
-    expect(await lookUp(draftOnly)).toEqual({ published: false, hasContent: false });
-    expect(await lookUp(linkedOnly)).toEqual({ published: false, hasContent: false });
-    expect(await lookUp(unused)).toEqual({ published: false, hasContent: false });
+    expect(await lookUp(published)).toEqual({ published: true });
+    expect(await lookUp(draftOnly)).toEqual({ published: false });
+    expect(await lookUp(linkedOnly)).toEqual({ published: false });
+    expect(await lookUp(unused)).toEqual({ published: false });
     expect(await lookUp("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")).toBeUndefined();
   });
 
@@ -69,7 +68,7 @@ describe("public image lookup", () => {
         [topicSlug],
       );
       await client.query("ANALYZE articles");
-      const { rows } = await client.query<{ "QUERY PLAN": string }>(`EXPLAIN ${articleImageLookupQuery}`, [id, false]);
+      const { rows } = await client.query<{ "QUERY PLAN": string }>(`EXPLAIN ${articleImageLookupQuery}`, [id]);
       const plan = rows.map((row) => row["QUERY PLAN"]).join("\n");
       expect(plan).toContain("Bitmap Index Scan on articles_image_sources");
       expect(plan).not.toContain("Seq Scan on articles");

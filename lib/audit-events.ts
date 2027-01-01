@@ -409,7 +409,7 @@ function size(bytes: AuditValue | undefined) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-/** Pixel size and the upload's own size, which uploads from 0.7.0 record. */
+/** Pixel size and the upload's own size, each shown only when the event records it. */
 function uploadDetail(details: AuditDetails) {
   const { width, height, originalBytes } = details;
   const parts = [

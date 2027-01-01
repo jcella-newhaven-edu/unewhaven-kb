@@ -120,7 +120,7 @@ The proxy host must also allow requests of at least 32 MiB to `/api/admin/conten
 
    Sign in and confirm the version line shows the new version. Look for `"level":"error"` lines in the log; each `Request failed.` line names the route and the digest that readers see as **Reference** on the error page, and an `Admin sign-in is off: …` line names a sign-in variable in `.env.prod` that is missing or invalid.
 
-   Each start logs one `Checked the article image store.` line. On the first start of 0.7.0 or later, the app moves images uploaded before 0.7.0 from the database to the `article-images` volume, a batch at a time, and the line's `moved` says how many. `"movingDone":true` means none are left in the database. Images still waiting are served from the database, so the site works during the move. If it says `false`, look for an error line just before it; the move carries on after the next upload or restart. The upgrade to 0.7.0 needs its migration (`018-article-image-files.sql`) applied in step 5 first.
+   Each start logs one `Checked the article image store.` line, which should say `"writable":true`. If it says `false`, the error line just before it says why.
 
 ## Rollback
 
@@ -136,8 +136,6 @@ Roll back the app, not the database.
 - **From source:** check out the previous release's commit or tag and run `docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait nextjs`.
 
 Database changes are forward-only: migrations have no "down" scripts, and the rollback leaves the schema as the new release left it. Migrations should only add things, so the previous app keeps working with the newer schema. A release whose migration removes or changes something the previous version uses must say so in `CHANGELOG.md`; rolling it back would need a database restore, which is not possible until backups exist (see [Open items](#open-items)).
-
-**Rolling back from 0.7.0 or later to 0.6.x breaks every uploaded image.** Releases before 0.7.0 read image bytes from the database. Once 0.7.0 has started, it has moved them to the `article-images` volume and cleared them from the database, and images uploaded since then were never in it, so an older release shows every uploaded image as missing. Text, search and sign-in keep working. Fix forward instead, or, if the older release is needed, first copy each file back into `article_images.content`, which there is no script for.
 
 ## Rotating the Entra client secret
 

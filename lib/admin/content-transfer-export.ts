@@ -24,7 +24,7 @@ import {
   type TransferTopic,
 } from "./content-transfer-types";
 
-type StoredImage = { id: string; contentType: string; content: Buffer | null; sha256: Buffer | null };
+type StoredImage = { id: string; contentType: string; sha256: Buffer };
 type ExportFailure = { error: string };
 
 const limitError = {
@@ -96,7 +96,7 @@ async function readImages(
   // Bound the base64 output before reading the image bytes.
   const { rows: [stats] } = await client.query<{ found: string[] | null; bytes: string }>(
     `SELECT array_agg(id::text) AS found,
-            COALESCE(sum(4 * ((COALESCE(byte_size, octet_length(content))::bigint + 2) / 3) + 100), 0)::text AS bytes
+            COALESCE(sum(4 * ((byte_size::bigint + 2) / 3) + 100), 0)::text AS bytes
      FROM article_images WHERE id = ANY($1::uuid[])`,
     [ids],
   );
@@ -104,21 +104,20 @@ async function readImages(
   if (found.size !== ids.length) return missingImages(articles, found);
   if (Number(stats.bytes) > budget) return limitError;
 
-  // Bytes still in the database (images uploaded before 0.7.0 and not moved yet) come with the row;
-  // the rest are read from the image store and checked against the recorded checksum.
+  // The bytes are read from the image store and checked against the recorded checksum.
   const { rows } = await client.query<StoredImage>(
-    `SELECT id::text, content_type AS "contentType", content, sha256
+    `SELECT id::text, content_type AS "contentType", sha256
      FROM article_images WHERE id = ANY($1::uuid[]) ORDER BY id`,
     [ids],
   );
   const store = articleImageStore();
   const images: TransferImage[] = [];
-  for (const { id, contentType, content, sha256 } of rows) {
-    const bytes = content ?? await store.read(id);
+  for (const { id, contentType, sha256 } of rows) {
+    const bytes = await store.read(id);
     if (!bytes) {
       log("error", "An article image's file is missing from the image store.", { id });
       found.delete(id);
-    } else if (!content && (!sha256 || !createHash("sha256").update(bytes).digest().equals(sha256))) {
+    } else if (!createHash("sha256").update(bytes).digest().equals(sha256)) {
       log("error", "An article image's file doesn't match its checksum.", { id });
       found.delete(id);
     } else {

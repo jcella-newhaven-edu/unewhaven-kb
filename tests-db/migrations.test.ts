@@ -308,10 +308,18 @@ describe("db/schema.sql", () => {
       await client.query("UPDATE articles SET slug = 'renamed-guide' WHERE slug = $1", [sampleSlug]);
       expect((await client.query("SELECT article_slug FROM getting_started_items")).rows).toEqual([{ article_slug: "renamed-guide" }]);
 
-      // An image's checksum is a SHA-256.
+      // Every image row records its file's size and SHA-256, and holds no bytes itself.
       await expect(client.query(
         "INSERT INTO article_images (content_type, byte_size, sha256) VALUES ('image/png', 8, '\\x00'::bytea)",
       )).rejects.toThrow(/article_images_sha256_check/);
+      await expect(client.query("INSERT INTO article_images (content_type, sha256) VALUES ('image/png', sha256('x'::bytea))"))
+        .rejects.toThrow(/null value in column "byte_size"/);
+      await expect(client.query("INSERT INTO article_images (content_type, byte_size) VALUES ('image/png', 1)"))
+        .rejects.toThrow(/null value in column "sha256"/);
+      const { rows: imageColumns } = await client.query(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = 'article_images' ORDER BY ordinal_position",
+      );
+      expect(imageColumns.map(({ column_name }) => column_name)).toEqual(["id", "content_type", "created_at", "byte_size", "sha256", "width", "height"]);
     });
   });
 

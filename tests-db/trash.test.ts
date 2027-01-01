@@ -25,6 +25,7 @@ import { listTrashedArticles, purgeExpiredTrash } from "@/lib/admin/trash";
 import { purgeArticle, restoreArticle } from "@/lib/admin/trash-actions";
 import { versionToken } from "@/lib/admin/version-token";
 import { getManagedUser, listManagedUsers } from "@/lib/admin/users";
+import { articleImageStore } from "@/lib/article-image-store";
 import { articleImageIds } from "@/lib/article-media-server";
 import { listArticleFeedback, recordArticleFeedback } from "@/lib/data/article-feedback";
 import {
@@ -107,29 +108,36 @@ function auditRows(where: string, values: unknown[]) {
   );
 }
 
+const imageBytes = Buffer.from("89504e47", "hex");
+
+/** An uploaded image's row and its file in this test file's image directory. */
 async function storeImage(age = "0 hours") {
   const [image] = await queryRows<{ id: string }>(
-    `INSERT INTO article_images (content_type, content, created_at)
-     VALUES ('image/png', '\\x89504e47'::bytea, statement_timestamp() - $1::interval) RETURNING id::text`,
-    [age],
+    `INSERT INTO article_images (content_type, byte_size, sha256, created_at)
+     VALUES ('image/png', octet_length($1::bytea), sha256($1::bytea), statement_timestamp() - $2::interval) RETURNING id::text`,
+    [imageBytes, age],
   );
+  await articleImageStore().put(image.id, imageBytes, "image/png");
   return image.id;
 }
 
 /**
- * The test files share one database, and tests-db/image-cleanup.test.ts empties article_images, so
- * articles other files left behind can reference images that no longer exist, which makes an "all"
- * export refuse. Puts those images back so the export depends only on this file's articles.
+ * The test files share one database, but each keeps image files in a directory of its own, removed
+ * when it ends, and tests-db/image-cleanup.test.ts empties article_images. So articles other files
+ * left behind can reference images whose rows or files are gone, which makes an "all" export refuse.
+ * Gives every image the live articles use a row and a matching file here, so the export depends only
+ * on this file's articles.
  */
 async function restoreMissingImages() {
   const rows = await queryRows<{ body: JSONContent }>("SELECT body FROM articles WHERE deleted_at IS NULL");
   const ids = [...new Set(rows.flatMap(({ body }) => articleImageIds(body)))];
   await queryRows(
-    `INSERT INTO article_images (id, content_type, content)
-     SELECT id, 'image/png', '\\x89504e47'::bytea FROM unnest($1::uuid[]) AS id
-     ON CONFLICT (id) DO NOTHING`,
-    [ids],
+    `INSERT INTO article_images (id, content_type, byte_size, sha256)
+     SELECT id, 'image/png', octet_length($2::bytea), sha256($2::bytea) FROM unnest($1::uuid[]) AS id
+     ON CONFLICT (id) DO UPDATE SET byte_size = excluded.byte_size, sha256 = excluded.sha256`,
+    [ids, imageBytes],
   );
+  for (const id of ids) await articleImageStore().put(id, imageBytes, "image/png");
 }
 
 function withImage(text: string, id: string): JSONContent {

@@ -1,5 +1,5 @@
 // Image bytes in the image store (a directory of files) and their article_images rows, run against
-// PostgreSQL: uploads, serving, moving images uploaded before 0.7.0, cleanup, and content transfer.
+// PostgreSQL: uploads, serving, cleanup, and content transfer.
 import { createHash } from "node:crypto";
 import { readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -14,12 +14,7 @@ import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
 import { removeOrphanedImages, runImageMaintenance } from "@/lib/admin/image-cleanup";
-import {
-  legacyImagesRemain,
-  moveLegacyImagesToStore,
-  removeImageFiles,
-  sweepOrphanedImageFiles,
-} from "@/lib/admin/image-storage";
+import { removeImageFiles, sweepOrphanedImageFiles } from "@/lib/admin/image-storage";
 import { articleImageDirectory, articleImageStore, LocalArticleImageStore } from "@/lib/article-image-store";
 import { queryRows } from "@/lib/postgres";
 import { resetThrottledLogs } from "@/lib/throttled-log";
@@ -36,7 +31,7 @@ vi.mock("next/server", async (importOriginal) => ({
   after: vi.fn(),
 }));
 
-type ImageRow = { content: Buffer | null; byteSize: number; sha256: Buffer; width: number | null; height: number | null };
+type ImageRow = { byteSize: number; sha256: Buffer; width: number | null; height: number | null };
 
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest();
 const twoDaysAgo = () => new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
@@ -78,20 +73,10 @@ function get(id: string, headers: Record<string, string> = {}) {
 
 async function imageRow(id: string) {
   const [row] = await queryRows<ImageRow>(
-    `SELECT content, byte_size AS "byteSize", sha256, width, height FROM article_images WHERE id = $1`,
+    `SELECT byte_size AS "byteSize", sha256, width, height FROM article_images WHERE id = $1`,
     [id],
   );
   return row;
-}
-
-/** An image uploaded before 0.7.0, as migration 018 leaves it: bytes in the row, size and checksum filled in. */
-async function legacyImage(bytes: Buffer, age = "0 hours") {
-  const [{ id }] = await queryRows<{ id: string }>(
-    `INSERT INTO article_images (content_type, content, byte_size, sha256, created_at)
-     VALUES ('image/jpeg', $1::bytea, octet_length($1::bytea), sha256($1::bytea), statement_timestamp() - $2::interval) RETURNING id::text`,
-    [bytes, age],
-  );
-  return id;
 }
 
 /** A file in the store and its row, as an upload leaves them. */
@@ -156,7 +141,7 @@ describe("uploading an image", () => {
     const row = await imageRow(id);
     const file = await articleImageStore().read(id);
     expect(file).not.toBeNull();
-    expect(row).toEqual({ content: null, byteSize: file!.length, sha256: sha256(file!), width: 1600, height: 1067 });
+    expect(row).toEqual({ byteSize: file!.length, sha256: sha256(file!), width: 1600, height: 1067 });
     expect(file!.length).toBeLessThan(photo.length / 2);
     const metadata = await sharp(file!).metadata();
     expect(metadata.exif).toBeUndefined();
@@ -225,54 +210,22 @@ describe("serving an image from the store", () => {
   });
 });
 
-describe("images uploaded before 0.7.0", () => {
-  it("are served from the database, then moved to the store byte for byte, and served the same", async () => {
-    const original = await phonePhoto(640, 480);
-    const id = await legacyImage(original);
-    await createArticle({ published: true, body: withImages(id) });
-    expect(await legacyImagesRemain()).toBe(true);
-    expect(Buffer.from(await (await get(id)).arrayBuffer()).equals(original)).toBe(true);
-
-    expect(await moveLegacyImagesToStore()).toBe(1);
-    expect(await legacyImagesRemain()).toBe(false);
-    // Not compressed again: browsers keep an image by its id, so its bytes must never change.
-    const file = await articleImageStore().read(id);
-    expect(file!.equals(original)).toBe(true);
-    expect(await imageRow(id)).toEqual({ content: null, byteSize: original.length, sha256: sha256(original), width: 640, height: 480 });
-    const served = await get(id);
-    expect(served.headers.get("etag")).toBe(`"${id}"`);
-    expect(Buffer.from(await served.arrayBuffer()).equals(original)).toBe(true);
-
-    expect(await moveLegacyImagesToStore()).toBe(0);
-  });
-
-  it("are moved at startup, which logs one line saying where images are and that the move is done", async () => {
-    const original = await phonePhoto(320, 240);
-    const id = await legacyImage(original);
+describe("image upkeep at startup", () => {
+  it("logs one line saying where images are stored and that the store can be written to", async () => {
+    await storedImage(Buffer.from("png"));
     const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     await runImageMaintenance({ startup: true });
-    expect((await articleImageStore().read(id))!.equals(original)).toBe(true);
     const lines = logged.mock.calls.map(([line]) => JSON.parse(line as string) as Record<string, unknown>);
     expect(lines).toEqual([expect.objectContaining({
       level: "info",
       message: "Checked the article image store.",
       directory: articleImageDirectory(),
       writable: true,
-      moved: 1,
-      movingDone: true,
       removedImages: 0,
       removedFiles: 0,
     })]);
-  });
-
-  it("are moved in batches until none remain", async () => {
-    const bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#ff0000" } }).jpeg().toBuffer();
-    const ids = [];
-    for (let n = 0; n < 45; n += 1) ids.push(await legacyImage(bytes));
-    expect(await moveLegacyImagesToStore()).toBe(45);
-    expect((await storedFiles()).sort()).toEqual(ids.sort());
-    expect(await legacyImagesRemain()).toBe(false);
+    expect(Object.keys(lines[0])).not.toContain("moved");
   });
 });
 
@@ -381,13 +334,13 @@ describe("exporting and importing images", () => {
     return JSON.stringify(data);
   }
 
-  it("exports stored and not-yet-moved images, and imports them as files with their checksums", async () => {
+  it("exports stored images, and imports them as files with their checksums", async () => {
     const { id: actor } = await signInAs();
     const fileImage = await uploaded(await phonePhoto(900, 600));
-    const legacyBytes = await phonePhoto(300, 200);
-    const legacy = await legacyImage(legacyBytes);
+    const pngBytes = await sharp({ create: { width: 30, height: 20, channels: 3, background: "#ff0000" } }).png().toBuffer();
+    const png = await storedImage(pngBytes);
     const topicSlug = await createTopic();
-    await createArticle({ topicSlug, published: true, body: withImages(fileImage, legacy) });
+    await createArticle({ topicSlug, published: true, body: withImages(fileImage, png) });
     const fileBytes = (await articleImageStore().read(fileImage))!;
 
     const exported = await exportContentTransfer("topic", topicSlug, actor);
@@ -395,18 +348,19 @@ describe("exporting and importing images", () => {
     const images = (JSON.parse(exported.json) as { images: { id: string; data: string }[] }).images;
     expect(new Map(images.map(({ id, data }) => [id, Buffer.from(data, "base64")]))).toEqual(new Map([
       [fileImage, fileBytes],
-      [legacy, legacyBytes],
+      [png, pngBytes],
     ]));
 
     // As if importing into another site: neither image exists there.
-    await queryRows("DELETE FROM article_images WHERE id = ANY($1::uuid[])", [[fileImage, legacy]]);
-    await articleImageStore().remove([fileImage, legacy]);
+    await queryRows("DELETE FROM article_images WHERE id = ANY($1::uuid[])", [[fileImage, png]]);
+    await articleImageStore().remove([fileImage, png]);
     expect(await importContent(asNewArticle(exported.json), actor)).toMatchObject({ summary: { images: { created: 2, reused: 0 } } });
-    for (const [id, bytes] of [[fileImage, fileBytes], [legacy, legacyBytes]] as const) {
+    for (const [id, bytes] of [[fileImage, fileBytes], [png, pngBytes]] as const) {
       expect((await articleImageStore().read(id))!.equals(bytes)).toBe(true);
-      expect(await imageRow(id)).toMatchObject({ content: null, byteSize: bytes.length, sha256: sha256(bytes) });
+      expect(await imageRow(id)).toMatchObject({ byteSize: bytes.length, sha256: sha256(bytes) });
     }
     expect(await imageRow(fileImage)).toMatchObject({ width: 900, height: 600 });
+    expect(await imageRow(png)).toMatchObject({ width: 30, height: 20 });
 
     // The same images again match by checksum; changed bytes under the same id are refused.
     expect(await importContent(asNewArticle(exported.json), actor)).toMatchObject({ summary: { images: { created: 0, reused: 2 } } });

@@ -8,8 +8,8 @@ import { createArticle, createEditor, createTopic } from "./fixtures";
 
 async function createImage(age = "25 hours") {
   const [{ id }] = await queryRows<{ id: string }>(
-    `INSERT INTO article_images (content_type, content, created_at)
-     VALUES ('image/png', '\\x89504e47'::bytea, statement_timestamp() - $1::interval) RETURNING id::text`,
+    `INSERT INTO article_images (content_type, byte_size, sha256, created_at)
+     VALUES ('image/png', 4, sha256('\\x89504e47'::bytea), statement_timestamp() - $1::interval) RETURNING id::text`,
     [age],
   );
   return id;
@@ -120,8 +120,8 @@ describe("unused image cleanup", () => {
 
   it("removes at most 100 images a run, oldest first", async () => {
     await queryRows(
-      `INSERT INTO article_images (content_type, content, created_at)
-       SELECT 'image/png', '\\x89504e47'::bytea, statement_timestamp() - interval '2 days' + n * interval '1 minute'
+      `INSERT INTO article_images (content_type, byte_size, sha256, created_at)
+       SELECT 'image/png', 4, sha256('\\x89504e47'::bytea), statement_timestamp() - interval '2 days' + n * interval '1 minute'
        FROM generate_series(1, 105) AS n`,
     );
     const [{ newest }] = await queryRows<{ newest: string[] }>(

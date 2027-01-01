@@ -2,11 +2,10 @@ import type { Instrumentation } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { log, withoutQuery, type LogFields } from "@/lib/log";
 
-// Next.js calls this once when a server starts. It starts image upkeep: images uploaded before
-// 0.7.0 move from the database to the image store, and unused images and stray files are removed
-// (lib/admin/image-cleanup.ts). It runs in the background, because Next.js waits for register()
-// before serving requests, and a slow or unreachable database must not keep the site down. Images
-// still in the database are served from it until they are moved.
+// Next.js calls this once when a server starts. It starts image upkeep: it checks that the image
+// store can be written to, and removes unused images and stray files (lib/admin/image-cleanup.ts).
+// It runs in the background, because Next.js waits for register() before serving requests, and a
+// slow or unreachable database must not keep the site down.
 //
 // Only the Node.js server does this, and never during `next build`, which has no database.
 export async function register() {
