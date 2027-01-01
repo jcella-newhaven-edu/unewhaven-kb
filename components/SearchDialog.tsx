@@ -32,36 +32,28 @@ const SearchOpenContext = createContext<SearchOpenState | null>(null);
 
 type SearchRequest = { query: string; retry?: true };
 
-/**
- * A result as /api/search sends it. A server older than the page sent no topic icon, where the
- * default icon shows, and no audience, since it listed every guide as for everyone.
- */
-type SentResult = Omit<SearchResult, "topicIcon" | "audience"> & Partial<Pick<SearchResult, "topicIcon" | "audience">>;
-/** A result as the dialog shows it: with an audience, "everyone" when the server sent none. */
-type DialogResult = SentResult & Pick<SearchResult, "audience">;
-
+/** What /api/search sent for a request (app/api/search/route.ts), with results null when it failed. */
 type SearchResponse = {
   request: SearchRequest;
-  results: DialogResult[] | null;
+  results: SearchResult[] | null;
   inferredAudience?: SearchedAudience | null;
   taggedLeftOut?: boolean;
   otherLeftOut?: boolean;
 };
 
-// Missing from a server older than the page, which picked no audience from a search's words.
-function isInferredAudience(value: unknown): value is SearchedAudience | null | undefined {
-  return value === undefined || value === null || value === "students" || value === "faculty_staff";
+function isInferredAudience(value: unknown): value is SearchedAudience | null {
+  return value === null || value === "students" || value === "faculty_staff";
 }
 
-function isSentResult(value: unknown): value is SentResult {
+function isSearchResult(value: unknown): value is SearchResult {
   return typeof value === "object" && value !== null
     && "slug" in value && typeof value.slug === "string"
     && "title" in value && typeof value.title === "string"
     && "summary" in value && typeof value.summary === "string"
     && "topicSlug" in value && typeof value.topicSlug === "string"
     && "topicTitle" in value && typeof value.topicTitle === "string"
-    && (!("topicIcon" in value) || typeof value.topicIcon === "string")
-    && (!("audience" in value) || isArticleAudience(value.audience));
+    && "topicIcon" in value && typeof value.topicIcon === "string"
+    && "audience" in value && isArticleAudience(value.audience);
 }
 
 function useSearchOpen(): SearchOpenState {
@@ -179,17 +171,17 @@ function SearchDialog() {
           });
           if (!res.ok) throw new Error("Search request failed");
           const data: unknown = await res.json();
-          if (typeof data !== "object" || data === null || !("results" in data)
-            || !Array.isArray(data.results) || !data.results.every(isSentResult)
-            || !isInferredAudience("inferredAudience" in data ? data.inferredAudience : undefined)) {
+          if (typeof data !== "object" || data === null
+            || !("results" in data) || !Array.isArray(data.results) || !data.results.every(isSearchResult)
+            || !("inferredAudience" in data) || !isInferredAudience(data.inferredAudience)
+            || !("taggedLeftOut" in data) || typeof data.taggedLeftOut !== "boolean"
+            || !("otherLeftOut" in data) || typeof data.otherLeftOut !== "boolean") {
             throw new Error("Invalid search results");
           }
-          const inferredAudience = "inferredAudience" in data ? data.inferredAudience as SearchedAudience | null : null;
-          // Missing from a server older than the page: nothing to say was left out.
-          const taggedLeftOut = "taggedLeftOut" in data && data.taggedLeftOut === true;
-          const otherLeftOut = "otherLeftOut" in data && data.otherLeftOut === true;
-          const results = data.results.map((result) => ({ ...result, audience: result.audience ?? "everyone" }));
-          if (!controller.signal.aborted) setResponse({ request, results, inferredAudience, taggedLeftOut, otherLeftOut });
+          if (!controller.signal.aborted) {
+            const { results, inferredAudience, taggedLeftOut, otherLeftOut } = data;
+            setResponse({ request, results, inferredAudience, taggedLeftOut, otherLeftOut });
+          }
         } catch {
           if (!controller.signal.aborted) setResponse({ request, results: null });
         } finally {

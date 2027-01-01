@@ -21,7 +21,12 @@ type FetchCall = { query: string; signal: AbortSignal; resolve: (response: Respo
 let calls: FetchCall[];
 
 function article(slug: string, title: string): SearchResult {
-  return { slug, title, summary: `About ${title}`, topicSlug: "it", topicTitle: "IT Services" } as SearchResult;
+  return { slug, title, summary: `About ${title}`, topicSlug: "it", topicTitle: "IT Services", topicIcon: "book-open", audience: "everyone" };
+}
+
+/** A response as /api/search sends it: no audience picked from the search's words unless given. */
+function sent(body: { results: unknown[]; inferredAudience?: unknown; taggedLeftOut?: boolean; otherLeftOut?: boolean }) {
+  return { inferredAudience: null, taggedLeftOut: false, otherLeftOut: false, ...body };
 }
 
 function callsFor(query: string) {
@@ -54,7 +59,7 @@ async function openSearch() {
 async function openWithSuggestions(suggestions: SearchResult[] = []) {
   const opened = await openSearch();
   await advance(0);
-  await respond(callsFor("")[0], { results: suggestions });
+  await respond(callsFor("")[0], sent({ results: suggestions }));
   return opened;
 }
 
@@ -63,7 +68,7 @@ async function search(user: ReturnType<typeof userEvent.setup>, input: HTMLEleme
   await user.type(input, text);
   await advance(150);
   const query = (input as HTMLInputElement).value;
-  await respond(callsFor(query).at(-1), { results });
+  await respond(callsFor(query).at(-1), sent({ results }));
 }
 
 // Skips the screen-reader-only live region, which repeats the visible message.
@@ -93,7 +98,7 @@ describe("SearchDialog", () => {
     const { user, input } = await openSearch();
     await advance(0);
     expect(calls.map(({ query }) => query)).toEqual([""]);
-    await respond(calls[0], { results: [article("wifi", "Campus Wi-Fi")] });
+    await respond(calls[0], sent({ results: [article("wifi", "Campus Wi-Fi")] }));
     expect(screen.getByRole("listbox", { name: "Recently updated" })).toBeTruthy();
 
     await user.type(input, "vpn");
@@ -102,7 +107,7 @@ describe("SearchDialog", () => {
     await advance(1);
     // Only the settled query is requested, not each keystroke.
     expect(calls.map(({ query }) => query)).toEqual(["", "vpn"]);
-    await respond(calls[1], { results: [article("vpn", "Connect to the VPN")] });
+    await respond(calls[1], sent({ results: [article("vpn", "Connect to the VPN")] }));
 
     expect(screen.getByRole("listbox", { name: "Guides" })).toBeTruthy();
     expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
@@ -148,7 +153,7 @@ describe("SearchDialog", () => {
     expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
     expect(screen.getByRole("listbox").closest("[aria-busy]")?.getAttribute("aria-busy")).toBe("true");
 
-    await respond(callsFor("vpn mac")[0], { results: [article("vpn-mac", "VPN on macOS")] });
+    await respond(callsFor("vpn mac")[0], sent({ results: [article("vpn-mac", "VPN on macOS")] }));
     expect(optionNames()).toEqual([expect.stringContaining("VPN on macOS")]);
     expect(screen.getByRole("listbox").closest("[aria-busy]")?.getAttribute("aria-busy")).toBe("false");
   });
@@ -163,8 +168,8 @@ describe("SearchDialog", () => {
     const [newer] = callsFor("printer");
     expect(older.signal.aborted).toBe(true);
 
-    await respond(newer, { results: [article("printer", "Add a printer")] });
-    await respond(older, { results: [article("print-quota", "Print quota")] });
+    await respond(newer, sent({ results: [article("printer", "Add a printer")] }));
+    await respond(older, sent({ results: [article("print-quota", "Print quota")] }));
 
     expect(optionNames()).toEqual([expect.stringContaining("Add a printer")]);
   });
@@ -185,13 +190,13 @@ describe("SearchDialog", () => {
     // A retry runs without the typing delay.
     await advance(0);
     expect(callsFor("vpn")).toHaveLength(2);
-    await respond(callsFor("vpn")[1], { results: [article("vpn", "Connect to the VPN")] });
+    await respond(callsFor("vpn")[1], sent({ results: [article("vpn", "Connect to the VPN")] }));
 
     expect(screen.queryByText("Could not load search results.", { ignore: visibleOnly })).toBeNull();
     expect(optionNames()).toEqual([expect.stringContaining("Connect to the VPN")]);
   });
 
-  it("labels a result written for one audience, and reads older responses without an audience", async () => {
+  it("labels a result written for one audience, and none written for everyone", async () => {
     const { user, input } = await openWithSuggestions();
     await search(user, input, "laptop", [
       { ...article("lab-laptops", "Borrow a lab laptop"), audience: "students" },
@@ -207,10 +212,10 @@ describe("SearchDialog", () => {
     const { user, input, dialog } = await openWithSuggestions();
     await user.type(input, "student");
     await advance(150);
-    await respond(callsFor("student").at(-1), {
+    await respond(callsFor("student").at(-1), sent({
       results: [{ ...article("lab-laptops", "Borrow a lab laptop"), audience: "students" }, article("wifi", "Campus Wi-Fi")],
       inferredAudience: "students",
-    });
+    }));
 
     expect(within(dialog).getByText("Showing guides for students first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("2 matching guides. Showing guides for students first, then guides for everyone.");
@@ -221,10 +226,10 @@ describe("SearchDialog", () => {
     const { user, input } = await openWithSuggestions();
     await user.type(input, "faculty email");
     await advance(150);
-    await respond(callsFor("faculty email").at(-1), {
+    await respond(callsFor("faculty email").at(-1), sent({
       results: [{ ...article("mail", "Set up faculty email"), audience: "faculty_staff" }, article("phone-mail", "Email on phones")],
       inferredAudience: "faculty_staff",
-    });
+    }));
     expect(screen.getByText("Showing guides for faculty and staff first, then guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
     // Underlined, so it isn't told apart from the muted sentence by colour alone.
     expect(screen.getByRole("button", { name: "Search all audiences" }).className).toMatch(/(^|\s)underline(\s|$)/);
@@ -238,7 +243,7 @@ describe("SearchDialog", () => {
     const { user, input, dialog } = await openWithSuggestions();
     await user.type(input, "staff zebra");
     await advance(150);
-    await respond(callsFor("staff zebra").at(-1), { results: [], inferredAudience: "faculty_staff", otherLeftOut: true });
+    await respond(callsFor("staff zebra").at(-1), sent({ results: [], inferredAudience: "faculty_staff", otherLeftOut: true }));
     expect(within(dialog).getByText("Guides only for students were left out.", { ignore: visibleOnly })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("No guides match “staff zebra”. Guides only for students were left out.");
     expect(within(dialog).getByRole("button", { name: "Search all audiences" })).toBeTruthy();
@@ -249,24 +254,24 @@ describe("SearchDialog", () => {
     await user.type(input, "student zebra");
     await advance(150);
     // No guide for students listed: no "first".
-    await respond(callsFor("student zebra").at(-1), { results: [article("zebra", "Zebra crossings")], inferredAudience: "students" });
+    await respond(callsFor("student zebra").at(-1), sent({ results: [article("zebra", "Zebra crossings")], inferredAudience: "students" }));
     expect(within(dialog).getByText("No guides for students match. Showing guides for everyone.", { ignore: visibleOnly })).toBeTruthy();
 
     await user.type(input, "s");
     await advance(150);
     // Guides tagged for students that match only "student" were left out.
-    await respond(callsFor("student zebras").at(-1), { results: [], inferredAudience: "students", taggedLeftOut: true, otherLeftOut: true });
+    await respond(callsFor("student zebras").at(-1), sent({ results: [], inferredAudience: "students", taggedLeftOut: true, otherLeftOut: true }));
     expect(within(dialog).getByText("Some matching guides were left out.", { ignore: visibleOnly })).toBeTruthy();
 
     await user.type(input, "s");
     await advance(150);
     // Nothing listed and nothing left out: nothing to say, and nothing to search again for.
-    await respond(callsFor("student zebrass").at(-1), { results: [], inferredAudience: "students" });
+    await respond(callsFor("student zebrass").at(-1), sent({ results: [], inferredAudience: "students" }));
     expect(screen.getByRole("status").textContent).toBe("No guides match “student zebrass”.");
     expect(within(dialog).queryByRole("button", { name: "Search all audiences" })).toBeNull();
   });
 
-  it("shows no audience note for a search that picks none, or a response from an older server", async () => {
+  it("shows no audience note for a search that picks none", async () => {
     const { user, input } = await openWithSuggestions();
     await search(user, input, "vpn", [article("vpn", "Connect to the VPN")]);
     expect(screen.queryByRole("button", { name: "Search all audiences" })).toBeNull();
@@ -277,7 +282,7 @@ describe("SearchDialog", () => {
     const { user, input } = await openWithSuggestions();
     await user.type(input, "student");
     await advance(150);
-    await respond(callsFor("student")[0], { results: [], inferredAudience: "everyone" });
+    await respond(callsFor("student")[0], sent({ results: [], inferredAudience: "everyone" }));
     expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
   });
 
@@ -285,9 +290,41 @@ describe("SearchDialog", () => {
     const { user, input } = await openWithSuggestions();
     await user.type(input, "vpn");
     await advance(150);
-    await respond(callsFor("vpn")[0], { results: [{ ...article("vpn", "Connect to the VPN"), audience: "alumni" }] });
+    await respond(callsFor("vpn")[0], sent({ results: [{ ...article("vpn", "Connect to the VPN"), audience: "alumni" }] }));
 
     expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
+  });
+
+  it("treats a response without what the audience picked from the search's words as malformed", async () => {
+    const { user, input } = await openWithSuggestions();
+    for (const [query, body] of [
+      ["vpn", { results: [article("vpn", "Connect to the VPN")] }],
+      ["vpn ", { results: [article("vpn", "Connect to the VPN")], inferredAudience: null }],
+      ["vpn m", { results: [article("vpn", "Connect to the VPN")], inferredAudience: null, taggedLeftOut: false }],
+    ] as const) {
+      await user.clear(input);
+      await user.type(input, query);
+      await advance(150);
+      expect(screen.queryByText("Could not load search results.", { ignore: visibleOnly })).toBeNull();
+      await respond(callsFor(query).at(-1), body);
+      expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
+    }
+  });
+
+  it("treats a result without its topic icon or audience as malformed", async () => {
+    const { user, input } = await openWithSuggestions();
+    const noIcon: Partial<SearchResult> = article("vpn", "Connect to the VPN");
+    delete noIcon.topicIcon;
+    const noAudience: Partial<SearchResult> = article("vpn", "Connect to the VPN");
+    delete noAudience.audience;
+    for (const [query, result] of [["vpn", noIcon], ["vpn m", noAudience]] as const) {
+      await user.clear(input);
+      await user.type(input, query);
+      await advance(150);
+      expect(screen.queryByText("Could not load search results.", { ignore: visibleOnly })).toBeNull();
+      await respond(callsFor(query).at(-1), sent({ results: [result] }));
+      expect(screen.getByText("Could not load search results.", { ignore: visibleOnly })).toBeTruthy();
+    }
   });
 
   it("treats a malformed response as a failure", async () => {
@@ -333,7 +370,7 @@ describe("SearchDialog", () => {
     await advance(0);
     const suggestions = callsFor("");
     expect(suggestions).toHaveLength(2);
-    await respond(suggestions[1], { results: [article("wifi", "Campus Wi-Fi")] });
+    await respond(suggestions[1], sent({ results: [article("wifi", "Campus Wi-Fi")] }));
 
     expect(screen.getByRole("listbox", { name: "Recently updated" })).toBeTruthy();
     expect(optionNames()).toEqual([expect.stringContaining("Campus Wi-Fi")]);
