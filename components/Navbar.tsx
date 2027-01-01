@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button, Popover } from "@heroui/react";
@@ -75,8 +75,20 @@ export default function Navbar() {
   );
 }
 
+const noSubscribe = () => () => {};
+
+/**
+ * The header with the current section marked, from the browser's address. proxy.ts serves a
+ * missing article or topic by rewriting it to the not-found page, which the server renders with the
+ * rewritten path while usePathname() in the browser reads the address typed: the two would mark
+ * different sections and fail to hydrate. So, as Next.js's usePathname docs advise for rewrites
+ * ("Avoid hydration mismatch with rewrites"), the server and the hydrating render mark no section,
+ * and the current one is marked straight after hydration, from the address.
+ */
 function CurrentNavbar() {
-  return <NavbarView pathname={usePathname()} />;
+  const pathname = usePathname();
+  const hydrated = useSyncExternalStore(noSubscribe, () => true, () => false);
+  return <NavbarView pathname={hydrated ? pathname : null} />;
 }
 
 export function NavbarView({ pathname }: { pathname: string | null }) {
