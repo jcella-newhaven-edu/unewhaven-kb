@@ -13,12 +13,12 @@ import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-ico
 import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
-import UnsavedChangesWarning from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 const saveNewTopic = keepFormOnFailure(createTopic);
 const saveExistingTopic = keepFormOnFailure(updateTopic);
 
-export default function TopicForm({
+function TopicForm({
   topic,
   parentTopics,
 }: {
@@ -26,6 +26,7 @@ export default function TopicForm({
   parentTopics: Pick<ManagedTopic, "slug" | "title">[];
 }) {
   const [result, save, saving] = useActionState(topic ? saveExistingTopic : saveNewTopic, {});
+  useFreshAfterSave(saving, result);
   const initialIcon = isTopicIcon(topic?.icon) ? topic.icon : defaultTopicIcon;
   const [title, setTitle] = useState(topic?.title ?? "");
   const [slugOverride, setSlugOverride] = useState<string>();
@@ -179,3 +180,5 @@ export default function TopicForm({
     </Form>
   );
 }
+
+export default startsFreshAfterLeaving(TopicForm);

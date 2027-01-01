@@ -2,7 +2,7 @@
 
 import { AlertDialog, Button } from "@heroui/react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { editorNavigationEvent } from "@/lib/editor-navigation";
 import { adminStyles } from "./admin-styles";
 
@@ -12,8 +12,69 @@ function leavesEditor(destination: URL) {
     || destination.search !== location.search;
 }
 
+/** Records why a form should start fresh the next time its page is shown. */
+type FreshStart = { discarded: () => void; saving: (underWay: boolean) => void };
+const FreshStartContext = createContext<FreshStart | null>(null);
+
+/**
+ * Wraps a form so that it starts fresh after it's left for good. Next.js keeps the last few pages
+ * mounted but hidden (React's <Activity>) and shows them again as they were, so without this a form
+ * reopened later still holds what was typed in it. That stays so when someone left with changes
+ * without choosing to lose them, such as a browser Back the page couldn't stop. But when the
+ * changes were discarded in UnsavedChangesWarning, or a save took the person to another page, the
+ * form is remounted as its page is hidden, so it opens again with the saved values, a new editor
+ * body and no old messages, and without the warning.
+ */
+export function startsFreshAfterLeaving<Props extends object>(Form: ComponentType<Props>) {
+  function FreshForm(props: Props) {
+    const [generation, setGeneration] = useState(0);
+    const reasons = useRef({ discarded: false, saving: false });
+    const [fresh] = useState<FreshStart>(() => ({
+      discarded: () => { reasons.current.discarded = true; },
+      saving: (underWay) => { reasons.current.saving = underWay; },
+    }));
+    // The cleanup runs as Activity hides the page (or it unmounts), as in Next.js's guide to
+    // preserving UI state.
+    useLayoutEffect(() => {
+      const now = reasons.current;
+      return () => {
+        if (!now.discarded && !now.saving) return;
+        now.discarded = false;
+        now.saving = false;
+        setGeneration((count) => count + 1);
+      };
+    }, []);
+    return (
+      <FreshStartContext value={fresh}>
+        <Form key={generation} {...props} />
+      </FreshStartContext>
+    );
+  }
+  FreshForm.displayName = `StartsFreshAfterLeaving(${Form.displayName ?? Form.name})`;
+  return FreshForm;
+}
+
+/**
+ * Tells startsFreshAfterLeaving when a save is under way. A save that fails leaves the form on its
+ * page with a new result, and it's kept as it is; one that works goes on to another page, or shows
+ * this one again with a new key from its saved values.
+ */
+export function useFreshAfterSave(saving: boolean, result: object) {
+  const fresh = useContext(FreshStartContext);
+  const settled = useRef(result);
+  useEffect(() => {
+    if (result !== settled.current) {
+      settled.current = result;
+      fresh?.saving(false);
+    } else if (saving) {
+      fresh?.saving(true);
+    }
+  }, [fresh, saving, result]);
+}
+
 export default function UnsavedChangesWarning({ active }: { active: boolean }) {
   const router = useRouter();
+  const fresh = useContext(FreshStartContext);
   const [pending, setPending] = useState<{ leave: () => void } | null>(null);
   const allowUnload = useRef(false);
 
@@ -129,6 +190,7 @@ export default function UnsavedChangesWarning({ active }: { active: boolean }) {
             <AlertDialog.Footer>
               <Button type="button" variant="secondary" autoFocus onPress={() => setPending(null)}>Stay on page</Button>
               <Button type="button" variant="danger" onPress={() => {
+                fresh?.discarded();
                 setPending(null);
                 pending?.leave();
               }}>

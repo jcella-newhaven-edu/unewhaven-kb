@@ -49,7 +49,8 @@ export default function NewSynonymGroup({ searchParams }: { searchParams: Promis
               </AdminFeedback>
             )}
             {term && <p className="mb-4 max-w-3xl text-sm text-kb-muted">Add the words that mean the same as “{term}” after it.</p>}
-            <SynonymForm initialText={term ? `${term}, ` : ""} />
+            {/* A different ?term= starts the form again with that term. */}
+            <SynonymForm key={term ?? ""} initialText={term ? `${term}, ` : ""} />
             {term && others.length > 0 && (
               <section aria-labelledby="existing-groups" className="mt-8 grid max-w-3xl gap-3">
                 <h2 id="existing-groups" className={adminStyles.sectionHeading}>

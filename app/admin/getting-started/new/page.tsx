@@ -22,7 +22,8 @@ export default function NewGettingStartedGroup({ searchParams }: { searchParams:
             <AdminHeader title="New getting started group">
               <AdminBackLink section="getting-started" />
             </AdminHeader>
-            <GroupForm options={options} initialTitle={initialTitle} />
+            {/* A different ?title= starts the form again with that title. */}
+            <GroupForm key={initialTitle} options={options} initialTitle={initialTitle} />
           </>
         );
       }} />

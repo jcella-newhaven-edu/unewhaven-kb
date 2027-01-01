@@ -51,7 +51,7 @@ import PublishReview, { reviewButtonLabel } from "./publish-review";
 import { ReviewRequestBanner } from "./review-request";
 import SaveBar from "./save-bar";
 import UnpublishArticle from "./unpublish";
-import UnsavedChangesWarning from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 type EditableArticle = Pick<
   AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "keywords" | "relatedSlugs" | "audience"
@@ -150,7 +150,7 @@ function editorContent(article?: EditableArticle): JSONContent {
   return emptyDocument;
 }
 
-export default function AdminArticleForm({
+function AdminArticleForm({
   article,
   role,
   topics,
@@ -173,6 +173,7 @@ export default function AdminArticleForm({
   saved?: string;
 }) {
   const [result, save, saving] = useActionState(article ? saveExistingArticle : saveNewArticle, {});
+  useFreshAfterSave(saving, result);
   const publisher = canPublish(role);
   const reviewMode = publisher ? "publish" : "submit";
   const reviewRequest = article?.reviewRequest ?? null;
@@ -273,7 +274,16 @@ export default function AdminArticleForm({
     immediatelyRender: false,
     editorProps,
     onCreate: ({ editor }) => {
-      originalDocument.current = editor.state.doc;
+      const earlier = originalDocument.current;
+      if (!earlier) {
+        originalDocument.current = editor.state.doc;
+        return;
+      }
+      // TipTap destroys the editor while Next.js keeps the page hidden, and makes a new one from
+      // initialBody when it's shown again. The form's state is kept, so the new editor takes the
+      // body the form will send, and the document changes are measured against, in its own schema.
+      originalDocument.current = editor.schema.nodeFromJSON(earlier.toJSON());
+      if (body) editor.commands.setContent(body, { emitUpdate: false });
     },
     onUpdate: ({ editor }) => {
       setBody(editor.getJSON());
@@ -648,6 +658,8 @@ export default function AdminArticleForm({
     </Form>
   );
 }
+
+export default startsFreshAfterLeaving(AdminArticleForm);
 
 /** The review schedule as text, for student workers, who can't change it. */
 function ReadOnlyReviewSchedule({ owner, dueOn, lastReview }: {

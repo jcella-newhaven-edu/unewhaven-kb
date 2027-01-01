@@ -13,7 +13,7 @@ import {
 import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
 import AutoGrowTextArea from "../auto-grow-text-area";
-import UnsavedChangesWarning from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 const saveNewGroup = keepFormOnFailure(createSynonymGroup);
 const saveExistingGroup = keepFormOnFailure(updateSynonymGroup);
@@ -25,8 +25,9 @@ export type SynonymFormValues = { id: string; updatedToken: string; terms: strin
  * an existing group from Search insights counts as a change, so leaving warns before it is lost; the
  * one term a new group starts with doesn't, as it can't be saved alone.
  */
-export default function SynonymForm({ group, initialText }: { group?: SynonymFormValues; initialText: string }) {
+function SynonymForm({ group, initialText }: { group?: SynonymFormValues; initialText: string }) {
   const [result, save, saving] = useActionState(group ? saveExistingGroup : saveNewGroup, {});
+  useFreshAfterSave(saving, result);
   const savedText = group ? group.terms.join(", ") : initialText;
   const [text, setText] = useState(initialText);
   // Counted as they will be saved, so "Wi-Fi, wi-fi" is one term.
@@ -73,3 +74,5 @@ export default function SynonymForm({ group, initialText }: { group?: SynonymFor
     </Form>
   );
 }
+
+export default startsFreshAfterLeaving(SynonymForm);

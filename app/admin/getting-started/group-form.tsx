@@ -18,7 +18,7 @@ import {
 import AdminFeedback, { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
 import GuidePicker, { type GuidePickerText } from "../guide-picker";
-import UnsavedChangesWarning from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 const saveNewGroup = keepFormOnFailure(createGettingStartedGroup);
 const saveExistingGroup = keepFormOnFailure(updateGettingStartedGroup);
@@ -67,7 +67,7 @@ const choiceHint = `ps-7 ${styles.hint}`;
  * page's suggestion. A group's URL slug is set when it's created and doesn't change, so links to its
  * page keep working.
  */
-export default function GroupForm({
+function GroupForm({
   group,
   options,
   initialTitle = "",
@@ -78,6 +78,7 @@ export default function GroupForm({
 }) {
   const id = useId();
   const [result, save, saving] = useActionState(group ? saveExistingGroup : saveNewGroup, {});
+  useFreshAfterSave(saving, result);
   const savedKind: GettingStartedKind = group?.externalUrl ? "link" : "page";
   const [title, setTitle] = useState(group?.title ?? initialTitle);
   const [slugOverride, setSlugOverride] = useState<string>();
@@ -236,3 +237,5 @@ export default function GroupForm({
     </Form>
   );
 }
+
+export default startsFreshAfterLeaving(GroupForm);

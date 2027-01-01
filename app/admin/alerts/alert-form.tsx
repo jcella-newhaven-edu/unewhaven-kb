@@ -15,7 +15,7 @@ import {
 import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
-import UnsavedChangesWarning from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 const saveNewAlert = keepFormOnFailure(createSiteAlert);
 const saveExistingAlert = keepFormOnFailure(updateSiteAlert);
@@ -34,8 +34,9 @@ export type AlertFormValues = {
 
 const severityOptions = alertSeverities.map(({ id, label }) => ({ value: id, label }));
 
-export default function AlertForm({ alert }: { alert?: AlertFormValues }) {
+function AlertForm({ alert }: { alert?: AlertFormValues }) {
   const [result, save, saving] = useActionState(alert ? saveExistingAlert : saveNewAlert, {});
+  useFreshAfterSave(saving, result);
   const [severity, setSeverity] = useState<string>(alert?.severity ?? "info");
   const [message, setMessage] = useState(alert?.message ?? "");
   const [linkUrl, setLinkUrl] = useState(alert?.linkUrl ?? "");
@@ -132,3 +133,5 @@ export default function AlertForm({ alert }: { alert?: AlertFormValues }) {
     </Form>
   );
 }
+
+export default startsFreshAfterLeaving(AlertForm);
