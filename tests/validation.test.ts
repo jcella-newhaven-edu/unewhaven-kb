@@ -121,9 +121,15 @@ describe("validateArticle", () => {
 
     expect(fieldErrors(validateArticle(form(without("summary")))).summary).toBe("Use 500 characters or fewer for the summary.");
     expect(fieldErrors(validateArticle(form({ ...newArticle, summary: "a".repeat(501) }))).summary).toBeDefined();
-    expect(fieldErrors(validateArticle(form({ ...newArticle, summary: "a\0b" }))).summary).toBeDefined();
-    // Line breaks are allowed in summaries.
-    expect(fieldErrors(validateArticle(form({ ...newArticle, summary: "One\nTwo" }))).summary).toBeUndefined();
+    // Control characters are refused with their own message: NUL, the rest of C0, DEL and C1.
+    for (const summary of ["a\0b", "Bell\u0007", "Line\u000bbreak", "Esc\u001b", "Del\u007f", "Next\u0085line", "CSI\u009b"]) {
+      expect(fieldErrors(validateArticle(form({ ...newArticle, summary }))).summary, JSON.stringify(summary))
+        .toBe("Remove the special characters from the summary.");
+    }
+    // Line breaks and tabs are allowed in summaries.
+    for (const summary of ["One\nTwo", "One\r\nTwo", "One\tTwo"]) {
+      expect(fieldErrors(validateArticle(form({ ...newArticle, summary }))).summary, JSON.stringify(summary)).toBeUndefined();
+    }
   });
 
   it("treats a repeated field as invalid, even with the same value", () => {
@@ -459,9 +465,26 @@ describe("parseArticleBody", () => {
 
   it("checks text", () => {
     expect(() => body(paragraph(text("")))).toThrow("The article body contains invalid text.");
-    expect(() => body(paragraph(text("a\0b")))).toThrow("The article body contains invalid text.");
     expect(() => body(paragraph(text("\uD800")))).toThrow("The article body contains invalid text.");
     expect(() => body(paragraph({ type: "text", text: 1 }))).toThrow("The article body contains invalid text.");
+  });
+
+  it("refuses control characters in text, as the other fields do, and shows where", () => {
+    const special = (excerpt: string) =>
+      `Remove the special characters, shown here as \uFFFD, from the article body text “${excerpt}”. They can come from text pasted from another program.`;
+    // NUL, other C0 characters, DEL and C1 characters such as NEL.
+    for (const [value, excerpt] of [
+      ["a\0b", "a\uFFFDb"], ["Bell\u0007", "Bell\uFFFD"], ["Line\u000bbreak", "Line\uFFFDbreak"],
+      ["Esc\u001b[0m", "Esc\uFFFD[0m"], ["Del\u007f", "Del\uFFFD"], ["Next\u0085line", "Next\uFFFDline"], ["CSI\u009b", "CSI\uFFFD"],
+    ]) {
+      expect(() => body(paragraph(text(value))), JSON.stringify(value)).toThrow(special(excerpt));
+    }
+    // In long text, the part around the character, with tabs and line breaks as spaces.
+    const long = `${"a".repeat(40)}\tb\u0007c\n${"d".repeat(40)}`;
+    expect(() => body(paragraph(text(long)))).toThrow(special(`…${"a".repeat(23)} b\uFFFDc ${"d".repeat(23)}…`));
+    // Code examples keep their tabs and line breaks.
+    const code = body({ type: "codeBlock", content: [text("if (x) {\r\n\treturn;\n}")] });
+    expect(code.body.content?.[0].content?.[0].text).toBe("if (x) {\r\n\treturn;\n}");
   });
 
   it("checks marks and links", () => {

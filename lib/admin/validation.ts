@@ -296,8 +296,11 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   } else if (hasAnyControlCharacter(title)) {
     fieldErrors.title = "Remove tabs and other special characters from the title.";
   }
-  if (summary === undefined || summary.length > 500 || !summary.isWellFormed() || summary.includes("\0")) {
+  if (summary === undefined || summary.length > 500 || !summary.isWellFormed()) {
     fieldErrors.summary = "Use 500 characters or fewer for the summary.";
+  } else if (hasControlCharacter(summary)) {
+    // The summary is several lines of text, so tabs and line breaks are allowed.
+    fieldErrors.summary = "Remove the special characters from the summary.";
   }
   if (!validTopicSlug(topicSlug)) {
     fieldErrors.topicSlug = "Choose an existing topic.";
@@ -370,10 +373,22 @@ function configuredSiteOrigin() {
   }
 }
 
-// Shows a rejected value in an error message: shortened, with control characters made visible.
+// Shows a rejected value in an error message: shortened, with control characters (C0, DEL and C1)
+// made visible as U+FFFD.
 export function quoted(value: string) {
-  const characters = Array.from(value.toWellFormed().replace(/[\u0000-\u001f\u007f]/g, "\uFFFD"));
+  const characters = Array.from(value.toWellFormed().replace(/[\u0000-\u001f\u007f-\u009f]/g, "\uFFFD"));
   return `“${characters.length > 60 ? `${characters.slice(0, 59).join("")}…` : characters.join("")}”`;
+}
+
+/**
+ * The text around the first control character hasControlCharacter refuses, for quoted(): up to 25
+ * characters either side, with tabs and line breaks as spaces so only the refused one is marked.
+ */
+function aroundControlCharacter(text: string) {
+  const at = text.search(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/);
+  const start = Math.max(0, at - 25);
+  const excerpt = text.slice(start, at + 26).replace(/[\t\n\r]/g, " ");
+  return `${start > 0 ? "…" : ""}${excerpt}${at + 26 < text.length ? "…" : ""}`;
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -445,8 +460,12 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       node.content = value.content.map((child) => readNode(child, childTypes, depth + 1));
     }
     if (type === "text") {
-      if (typeof value.text !== "string" || !value.text || !value.text.isWellFormed() || value.text.includes("\0")) {
+      if (typeof value.text !== "string" || !value.text || !value.text.isWellFormed()) {
         throw new Error("The article body contains invalid text.");
+      }
+      // Tabs and line breaks are allowed, as code examples use them.
+      if (hasControlCharacter(value.text)) {
+        throw new Error(`Remove the special characters, shown here as \uFFFD, from the article body text ${quoted(aroundControlCharacter(value.text))}. They can come from text pasted from another program.`);
       }
       node.text = value.text;
     }
