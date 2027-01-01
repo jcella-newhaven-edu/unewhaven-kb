@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ActivityView } from "@/app/admin/activity/activity-view";
 import { parseActivityFilters } from "@/lib/audit-events";
@@ -99,9 +99,13 @@ describe("ActivityView", () => {
     const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement | HTMLSelectElement).value;
     expect([value("Person"), value("Action"), value("From")]).toEqual(["system", "article.published", "2026-12-01"]);
 
-    // Clear filters: a client-side link, so the same page component gets the new filters.
+    // Clear filters: a client-side link, so the same page component gets the new filters. A keyboard
+    // user who followed it keeps focus on it.
+    const clear = screen.getByRole("link", { name: "Clear filters" });
+    act(() => clear.focus());
     rerender(<ActivityView filters={parseActivityFilters({})} events={events} hasMore={false} people={people} />);
     expect([value("Person"), value("Action"), value("From")]).toEqual(["", "", ""]);
+    expect(document.activeElement).toBe(clear);
 
     // Only this article keeps the other filters and adds the article.
     rerender(<ActivityView filters={parseActivityFilters({ actor: people[0].id })} events={events} hasMore={false} people={people} />);

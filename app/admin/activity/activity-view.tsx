@@ -50,12 +50,26 @@ function Actor({ event }: { event: ActivityEvent }) {
 // HeroUI's Input (a native input underneath), and Person and Action stay native selects, styled
 // like the admin's other fields (adminStyles.field), since HeroUI's Select needs scripts to open.
 // The fields are uncontrolled, and React doesn't apply a changed defaultValue to a select that's
-// already on the page, so ActivityView keys the form on the filters: a link to other filters
-// (Clear filters, Only this article, another page) replaces it with one showing them.
+// already on the page, so the fields are keyed on the filters: a link to other filters (Clear
+// filters, Only this article, another page) replaces them with ones showing them. Only the fields:
+// the Filter button and Clear filters stay, so a keyboard user who followed Clear filters keeps
+// focus on it.
 function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; people: ActivityPerson[] }) {
-  const actorIsKnown = filters.actor === null || filters.actor === "system" || people.some(({ id }) => id === filters.actor);
   return (
     <form action="/admin/activity" method="get" aria-label="Filter activity" className="grid gap-3 border-b border-kb-line px-4 py-3.5 max-sm:p-3">
+      <ActivityFilterFields key={filterFormKey(filters)} filters={filters} people={people} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="secondary" className="touch:h-11">Filter</Button>
+        <Link href="/admin/activity" className={adminStyles.textAction} prefetch={false}>Clear filters</Link>
+      </div>
+    </form>
+  );
+}
+
+function ActivityFilterFields({ filters, people }: { filters: ActivityFilters; people: ActivityPerson[] }) {
+  const actorIsKnown = filters.actor === null || filters.actor === "system" || people.some(({ id }) => id === filters.actor);
+  return (
+    <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className={adminStyles.field}>
           <label htmlFor="activity-actor">Person</label>
@@ -88,11 +102,7 @@ function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; peo
       </div>
       {filters.topic && <input type="hidden" name="topic" value={filters.topic} />}
       {filters.alert && <input type="hidden" name="alert" value={filters.alert} />}
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="secondary" className="touch:h-11">Filter</Button>
-        <Link href="/admin/activity" className={adminStyles.textAction} prefetch={false}>Clear filters</Link>
-      </div>
-    </form>
+    </>
   );
 }
 
@@ -172,7 +182,7 @@ export function ActivityView({
         </AdminFeedback>
       )}
       <div className={adminStyles.directory}>
-        <ActivityFilterForm key={filterFormKey(filters)} filters={filters} people={people} />
+        <ActivityFilterForm filters={filters} people={people} />
         {events.length ? (
           <table className={adminTable.table}>
             <caption className="sr-only">
