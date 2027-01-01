@@ -2,9 +2,9 @@ import { audienceFilters, type AudienceFilter } from "@/lib/article-audience";
 
 /**
  * The Audience filter's label and native select, for the All guides form. The form
- * around it submits it as ?audience=, so the narrowed list has an address to share, and it needs
- * no script of its own. Choosing an option doesn't submit by itself: the form's button does, so
- * moving through the options never reloads the page under a keyboard or screen reader user.
+ * around it submits it as ?audience=, so the narrowed list has an address to share. Choosing an
+ * option doesn't submit by itself: the form's button does, so moving through the options never
+ * reloads the page under a keyboard or screen reader user.
  *
  * The select is 44px tall, with the outlined controls' edge colour (3:1 against the page in both
  * themes, tests/control-contrast.test.ts).

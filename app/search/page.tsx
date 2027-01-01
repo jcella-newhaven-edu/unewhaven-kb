@@ -168,7 +168,8 @@ async function QueryBox({ searchParams }: Pick<PageProps<"/search">, "searchPara
  * Server Action submission redirects to a shareable GET results page, which then focuses its result
  * count. A new search keeps the Audience filter chosen in Refine results, so the address carries
  * both; it starts again in every topic, since the topics a new search finds are its own. The field
- * is HeroUI's SearchField: Escape clears it, and it still submits with the form, without scripts too.
+ * is HeroUI's SearchField: Escape clears it. Like every public page's content, the results stream
+ * in and show only with JavaScript on (components/NoScriptNotice.tsx).
  */
 function SearchForm({ defaultValue, audience }: { defaultValue: string; audience: AudienceFilter | null }) {
   return (

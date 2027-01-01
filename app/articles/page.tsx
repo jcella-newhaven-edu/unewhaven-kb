@@ -37,9 +37,10 @@ export default function AllGuidesPage({ searchParams }: PageProps<"/articles">) 
 }
 
 /**
- * The Audience filter as a plain GET form, so it needs no script of its own and the narrowed page
- * has an address to share. Every guide stays public: the filter only hides the guides written for
- * the other group.
+ * The Audience filter as a plain GET form, so the narrowed page has an address to share. The list
+ * it narrows streams in, so like every public page's content it shows only with JavaScript on
+ * (components/NoScriptNotice.tsx). Every guide stays public: the filter only hides the guides
+ * written for the other group.
  */
 function AudienceForm({ audience }: { audience: AudienceFilter }) {
   return (

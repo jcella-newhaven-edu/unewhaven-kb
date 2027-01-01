@@ -50,9 +50,9 @@ function useHydrated() {
  * selected. Choosing one is a new search at its address (the page re-renders with it), and the new
  * result count takes focus, as after the search form.
  *
- * A TagGroup does nothing without scripts, so the server renders the choices as links to the same
- * addresses, looking the same, with the chosen one marked aria-current: they work without
- * JavaScript and on a slow phone before the page hydrates, when the TagGroup takes their place.
+ * A TagGroup does nothing until the page hydrates, so the server renders the choices as links to
+ * the same addresses, looking the same, with the chosen one marked aria-current: they work on a
+ * slow phone before the page hydrates, when the TagGroup takes their place.
  */
 function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; audiences: AudienceChoice[]; selected: AudienceFilter }) {
   const router = useRouter();
@@ -126,8 +126,8 @@ function AudienceChoices({ idPrefix, audiences, selected }: { idPrefix: string; 
 
 /**
  * The Topic filter as a list of links, like the Topics page's: one per topic with results, each an
- * address of its own that works without scripts, opens in a new tab and is announced as a link,
- * with the current one marked aria-current. A TagGroup's grid can't hold links.
+ * address of its own that works before the page hydrates, opens in a new tab and is announced as a
+ * link, with the current one marked aria-current. A TagGroup's grid can't hold links.
  */
 function TopicChoices({ idPrefix, topics, selected }: { idPrefix: string; topics: TopicChoice[]; selected: string | null }) {
   const headingId = `${idPrefix}-topic-heading`;

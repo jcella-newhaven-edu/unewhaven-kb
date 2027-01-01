@@ -21,7 +21,7 @@ function takeSubmittedSearch() {
   return recent;
 }
 
-/** The search page's form. Works without JavaScript; with it, notes the search for ResultsHeading. */
+/** The search page's form: runs the search action, and notes the search for ResultsHeading. */
 export function SearchFormElement({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <form

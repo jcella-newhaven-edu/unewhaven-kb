@@ -61,6 +61,10 @@ export default function AccessibilityPage() {
           <h2 id="limitations-heading" className={sectionHeading}>Known limitations</h2>
           <ul className={list}>
             <li>
+              The knowledge base needs JavaScript. With it turned off, guides, topics and search results don’t appear,
+              and each page says so instead.
+            </li>
+            <li>
               Image descriptions are written by the staff who write each guide, so their quality can vary.
               Tell us if a description is missing or doesn’t help.
             </li>

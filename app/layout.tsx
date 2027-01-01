@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import SiteAlerts from "@/components/SiteAlerts";
+import NoScriptNotice from "@/components/NoScriptNotice";
 import AppRouterProvider from "@/components/AppRouterProvider";
 import LinkChoiceRecorder from "@/components/LinkChoice";
 import { SearchProvider } from "@/components/SearchDialog";
@@ -47,6 +48,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AppRouterProvider>
           <SearchProvider>
             <Navbar />
+            {/* The pages' content streams in and shows only once scripts run; without them, this says why. */}
+            <NoScriptNotice />
             {/* Request-time, so it never needs the database at build time. Empty while loading. */}
             <Suspense fallback={null}>
               <SiteAlerts />
