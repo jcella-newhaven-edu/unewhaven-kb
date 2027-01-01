@@ -267,7 +267,8 @@ export function ColumnResizeHandle({ column: id }: { column: string }) {
 
 /**
  * Says so when the list is sorted by a column that's hidden, since nothing in the table shows the
- * sort then, with a button to show the column again. The sort itself stays: it's in the address.
+ * sort then, with a button to show the column again (HeroUI's pill, 44px tall on phones and touch
+ * screens). The sort itself stays: it's in the address.
  */
 export function HiddenSortNote({ column, label, direction }: { column: string; label: string; direction: string }) {
   const { config, state, update } = useTableView();
@@ -284,17 +285,17 @@ export function HiddenSortNote({ column, label, direction }: { column: string; l
 
   return (
     // Always rendered, so the note is announced when it appears; it takes no room while empty.
-    <p ref={note} aria-live="polite" className="text-sm text-kb-muted not-empty:border-b not-empty:border-kb-line not-empty:px-4 not-empty:py-2.5 max-table:hidden">
+    <p
+      ref={note}
+      aria-live="polite"
+      className="text-sm text-kb-muted not-empty:flex not-empty:flex-wrap not-empty:items-center not-empty:gap-x-3 not-empty:gap-y-2 not-empty:border-b not-empty:border-kb-line not-empty:px-4 not-empty:py-2.5 max-table:hidden"
+    >
       {hidden && (
         <>
-          Sorted by {label}, {direction}. That column is hidden.{" "}
-          <button
-            type="button"
-            onClick={show}
-            className="cursor-pointer font-semibold text-link underline underline-offset-4 kb-focus"
-          >
+          <span>Sorted by {label}, {direction}. That column is hidden.</span>
+          <Button variant="secondary" size="sm" onPress={show} className="touch:h-11">
             Show {label}
-          </button>
+          </Button>
         </>
       )}
     </p>

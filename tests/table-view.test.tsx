@@ -329,7 +329,10 @@ describe("the hidden sort note", () => {
     const user = userEvent.setup();
     render(<ArticlesTable initial="v1.h-views" />);
     expect(screen.getByText(/Sorted by Views \(30 days\), descending\. That column is hidden\./)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Show Views (30 days)" }));
+    const show = screen.getByRole("button", { name: "Show Views (30 days)" });
+    // HeroUI's pill button, 44px tall on phones and touch screens.
+    expect(show.className.split(/\s+/)).toEqual(expect.arrayContaining(["button", "button--secondary", "button--sm", "touch:h-11"]));
+    await user.click(show);
     await waitFor(() => expect(screen.queryByText(/That column is hidden/)).toBeNull());
     // The button has gone: focus moves to the column's sort link instead of falling to the page.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("link", { name: "Sort by Views (30 days)" })));
