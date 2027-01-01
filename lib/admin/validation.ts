@@ -473,7 +473,10 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       if ((type !== "text" && type !== "hardBreak") || !Array.isArray(value.marks) || value.marks.length > MARKS.size) {
         throw new Error("The article contains unsupported text formatting.");
       }
-      node.marks = value.marks.map(validateMark);
+      const marks = value.marks.map(validateMark);
+      // A line break shows no formatting. TipTap marks one inside a selection that is made a link,
+      // which would make it a link of its own, so its marks are checked but not kept.
+      if (type === "text") node.marks = marks;
     }
     const attrs = isRecord(value.attrs) ? value.attrs : {};
     if (type === "heading") {

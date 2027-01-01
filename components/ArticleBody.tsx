@@ -34,20 +34,46 @@ function showsOwnAddress(href: string, text: unknown) {
   return bare(text) === bare(href);
 }
 
-function linkHref(node: JSONContent | undefined): unknown {
-  return node?.type === "text" ? node.marks?.find((mark) => mark.type === "link")?.attrs?.href : undefined;
+/** The address of a text node's link, if it has one a reader can follow. */
+function followableLink(node: JSONContent): string | undefined {
+  return node.type === "text" ? safeLinkHref(node.marks?.find((mark) => mark?.type === "link")?.attrs?.href) : undefined;
 }
 
 /**
- * A link whose text changes style partway, such as "**Sign in** here", is several text nodes, each
- * rendered as its own <a>. Marks all but the last, so the printed address follows the whole link.
+ * TipTap stores a link as a link mark on each text node it covers, so a link whose text changes
+ * style partway, such as "**Sign in** here", or runs across a line break is several nodes. Gathers
+ * each run of text nodes with the same address, and the line breaks between them, into one
+ * articleLink node, rendered as a single <a>: one link for screen readers and the keyboard, whose
+ * printed address follows its whole text once. A line break shows no formatting, so its marks are
+ * dropped, and so is a link mark whose address the article wouldn't accept (safeLinkHref).
  */
-function markContinuedLinks(content: JSONContent[]) {
-  content.forEach((child, index) => {
-    const href = linkHref(child);
-    if (typeof href !== "string" || href !== linkHref(content[index + 1])) return;
-    child.marks = child.marks?.map((mark) => mark.type === "link" ? { ...mark, attrs: { ...mark.attrs, continues: true } } : mark);
-  });
+function joinLinks(node: JSONContent): JSONContent {
+  if (!Array.isArray(node.content)) return node;
+  const children = node.content.map((child) => child.type === "hardBreak" ? { ...child, marks: undefined } : joinLinks(child));
+  const content: JSONContent[] = [];
+  for (let index = 0; index < children.length; index += 1) {
+    const child = children[index];
+    const href = followableLink(child);
+    if (!href) {
+      content.push(child.marks?.some((mark) => mark?.type === "link")
+        ? { ...child, marks: child.marks.filter((mark) => mark?.type !== "link") }
+        : child);
+      continue;
+    }
+    // The run ends at its last text node with this address; a line break after it stays outside.
+    let end = index;
+    for (let next = index + 1; next < children.length; next += 1) {
+      if (children[next].type === "hardBreak") continue;
+      if (followableLink(children[next]) !== href) break;
+      end = next;
+    }
+    const parts = children.slice(index, end + 1)
+      .map((part) => part.type === "text" ? { ...part, marks: part.marks?.filter((mark) => mark?.type !== "link") } : part);
+    const text = parts.map((part) => part.type === "text" ? part.text : "").join("");
+    content.push({ type: "articleLink", attrs: { href, printsAddress: !showsOwnAddress(href, text) }, content: parts });
+    index = end;
+  }
+  return { ...node, content };
 }
 
 const tableCell = [
@@ -94,6 +120,16 @@ const nodeMapping = {
   },
   blockquote: ({ children }) => <blockquote className={articleProse.blockquote}>{children}</blockquote>,
   hardBreak: () => <br />,
+  // A whole link, which joinLinks makes from its text nodes.
+  articleLink: ({ node, children }) => {
+    const href = safeLinkHref(node.attrs?.href);
+    if (!href) return <>{children}</>;
+    return (
+      <a href={href} data-no-print-address={!node.attrs?.printsAddress || undefined} className={`${articleProse.link} kb-focus`}>
+        {children}
+      </a>
+    );
+  },
   horizontalRule: () => <hr className={articleProse.rule} />,
   image: ({ node }) => {
     const { src, alt } = node.attrs ?? {};
@@ -224,21 +260,6 @@ const markMapping = {
   underline: ({ children }) => <u>{children}</u>,
   strike: ({ children }) => <s>{children}</s>,
   code: ({ children }) => <code className={articleProse.code}>{children}</code>,
-  link: ({ mark, node, children }) => {
-    const href = safeLinkHref(mark.attrs?.href);
-    if (!href) return <>{children}</>;
-    // Each text node is rendered on its own, so node.text is this <a>'s text.
-    const printsAddress = !mark.attrs?.continues && !showsOwnAddress(href, node?.text);
-    return (
-      <a
-        href={href}
-        data-no-print-address={!printsAddress || undefined}
-        className={`${articleProse.link} kb-focus`}
-      >
-        {children}
-      </a>
-    );
-  },
 } satisfies RendererOptions["markMapping"];
 
 const renderArticle = renderJSONContentToReactElement<ArticleMark, JSONContent>({ nodeMapping, markMapping });
@@ -282,7 +303,8 @@ export function prepareArticleBody(body: JSONContent, headingPrefix = "section")
   }
 
   function prepare(node: JSONContent, inPanel = false): JSONContent | undefined {
-    if (typeof node?.type !== "string" || !Object.hasOwn(nodeMapping, node.type)) return;
+    // articleLink is the renderer's own node, made by joinLinks, never stored.
+    if (typeof node?.type !== "string" || !Object.hasOwn(nodeMapping, node.type) || node.type === "articleLink") return;
     const text = typeof node.text === "string" ? node.text : undefined;
     const hasPanels = node.type === "articleTabs" || node.type === "articleAccordion";
     // Named before its panels are prepared, so a heading inside a tab doesn't name its own set.
@@ -300,9 +322,9 @@ export function prepareArticleBody(body: JSONContent, headingPrefix = "section")
         return preparedChild;
       }).filter((child) => child !== undefined)
       : undefined;
-    if (content) markContinuedLinks(content);
+    // Links are kept as marks here, and joined when the body is rendered (joinLinks).
     const marks = Array.isArray(node.marks)
-      ? node.marks.filter((mark) => typeof mark?.type === "string" && Object.hasOwn(markMapping, mark.type))
+      ? node.marks.filter((mark) => typeof mark?.type === "string" && (mark.type === "link" || Object.hasOwn(markMapping, mark.type)))
       : undefined;
     const prepared = { ...node, text, content, marks };
     if (accessibleLabel) prepared.attrs = { ...node.attrs, accessibleLabel };
@@ -327,5 +349,5 @@ export function prepareArticleBody(body: JSONContent, headingPrefix = "section")
 
 /** Render the prepared Tiptap document without loading an editor. */
 export default function ArticleBody({ body }: { body: JSONContent }) {
-  return renderArticle({ content: body });
+  return renderArticle({ content: joinLinks(body) });
 }

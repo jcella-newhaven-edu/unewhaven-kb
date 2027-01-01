@@ -139,7 +139,7 @@ describe("printing links", () => {
     expect(printsAddress("www.newhaven.edu")).toBe(false);
   });
 
-  it("prints a link's address once, after its last part, when its text changes style partway", () => {
+  it("makes a link whose text changes style partway one link, so its address prints once, after its whole text", () => {
     const href = "https://www.newhaven.edu/portal";
     const body: JSONContent = {
       type: "doc",
@@ -151,8 +151,36 @@ describe("printing links", () => {
       )],
     };
     render(<ArticleText body={prepareArticleBody(body).content} />);
-    const parts = screen.getAllByRole("link").map((anchor) => [anchor.textContent, anchor.hasAttribute("data-no-print-address")]);
-    expect(parts).toEqual([["Sign in", true], [" to the portal", false], ["another page", false]]);
+    // One link, so its address follows its whole text once.
+    const parts = screen.getAllByRole("link").map((anchor) => [anchor.innerHTML, anchor.hasAttribute("data-no-print-address")]);
+    expect(parts).toEqual([["<strong>Sign in</strong> to the portal", false], ["another page", false]]);
+  });
+
+  it("doesn't print the address of a link whose text is its address, when part of that text is formatted", () => {
+    const href = "https://portal.example.com/";
+    const body: JSONContent = {
+      type: "doc",
+      content: [paragraph(text("portal", [{ type: "link", attrs: { href } }, { type: "bold" }]), text(".example.com", [{ type: "link", attrs: { href } }]))],
+    };
+    render(<ArticleText body={prepareArticleBody(body).content} />);
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(printsAddress("portal.example.com")).toBe(false);
+  });
+
+  it("prints a link's address once when the link runs across a line break", () => {
+    const href = "https://portal.example.com/";
+    const linked: JSONContent["marks"] = [{ type: "link", attrs: { href } }];
+    // As TipTap stores a selection across a Shift+Enter line break that is made a link.
+    const body: JSONContent = {
+      type: "doc",
+      content: [paragraph(text("Open the", linked), { type: "hardBreak", marks: linked }, text("portal", linked))],
+    };
+    render(<ArticleText body={prepareArticleBody(body).content} />);
+    const [only, ...others] = screen.getAllByRole("link");
+    expect(others).toEqual([]);
+    expect(only.innerHTML).toBe("Open the<br>portal");
+    expect(only.getAttribute("href")).toBe(href);
+    expect(only.hasAttribute("data-no-print-address")).toBe(false);
   });
 });
 

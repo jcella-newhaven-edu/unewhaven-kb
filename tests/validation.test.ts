@@ -507,6 +507,12 @@ describe("parseArticleBody", () => {
 
     const link = body(paragraph(text("a", [{ type: "link", attrs: { href: " https://example.com ", target: "_blank", rel: "opener" } }])));
     expect(link.body.content?.[0].content?.[0].marks).toEqual([{ type: "link", attrs: { href: "https://example.com" } }]);
+
+    // A line break's marks are checked but not kept, so a link across one doesn't make it a link.
+    const portal = [{ type: "link", attrs: { href: "https://example.com" } }];
+    const broken = body(paragraph(text("a", portal), { type: "hardBreak", marks: [...portal, { type: "bold" }] }, text("b", portal)));
+    expect(broken.body.content?.[0].content?.[1]).toEqual({ type: "hardBreak" });
+    expect(() => body(paragraph(text("a"), { type: "hardBreak", marks: [{ type: "link", attrs: { href: "javascript:x" } }] }))).toThrow(linkError);
   });
 
   it("checks headings, numbered lists and code blocks", () => {
