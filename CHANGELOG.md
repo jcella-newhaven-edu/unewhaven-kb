@@ -4,6 +4,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2027-01-01
+
 ### Changed
 
 - **Service alert and getting started links and image addresses can't hold control characters.** A link pasted with an invisible control character in it, such as a bell or U+0085, was saved with the character percent-encoded, as %07 or %C2%85. The service alert and getting started forms now refuse it with their usual link message, as article links already did, and an article's image address now refuses the C1 control characters too, as it did the others.
@@ -601,7 +603,8 @@ All notable changes to the knowledge base are listed here. The format follows [K
 ### Added
 - Initial application using nextjs 16.
 
-[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v0.11.3...HEAD
+[Unreleased]: https://github.com/jcella-newhaven-edu/unewhaven-kb/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v1.0.0-rc.1
 [0.11.3]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.3
 [0.11.2]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.2
 [0.11.1]: https://github.com/jcella-newhaven-edu/unewhaven-kb/releases/tag/v0.11.1
