@@ -19,7 +19,7 @@ import AdminFeedback, { ActionError, keepFormOnFailure } from "../admin-feedback
 import { adminStyles as styles } from "../admin-styles";
 import GuidePicker, { type GuidePickerText } from "../guide-picker";
 import { useFocusAfterFailedSave } from "../failed-save-focus";
-import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving } from "../unsaved-changes";
 
 const saveNewGroup = keepFormOnFailure(createGettingStartedGroup);
 const saveExistingGroup = keepFormOnFailure(updateGettingStartedGroup);
@@ -80,7 +80,6 @@ function GroupForm({
   const id = useId();
   const [result, save, saving] = useActionState(group ? saveExistingGroup : saveNewGroup, {});
   const form = useRef<HTMLFormElement>(null);
-  useFreshAfterSave(saving, result);
   useFocusAfterFailedSave(form, result);
   const savedKind: GettingStartedKind = group?.externalUrl ? "link" : "page";
   const [title, setTitle] = useState(group?.title ?? initialTitle);

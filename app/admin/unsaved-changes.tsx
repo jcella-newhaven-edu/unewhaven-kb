@@ -12,37 +12,32 @@ function leavesEditor(destination: URL) {
     || destination.search !== location.search;
 }
 
-/** Records why a form should start fresh the next time its page is shown. */
-type FreshStart = { discarded: () => void; saving: (underWay: boolean) => void };
+/** Lets UnsavedChangesWarning tell startsFreshAfterLeaving that the form's changes were discarded. */
+type FreshStart = { discarded: () => void };
 const FreshStartContext = createContext<FreshStart | null>(null);
 
 /**
- * Wraps a form so that it starts fresh after it's left for good. Next.js keeps the last few pages
- * mounted but hidden (React's <Activity>) and shows them again as they were, so without this a form
- * reopened later still holds what was typed in it. That stays so when someone left with changes
- * without choosing to lose them, such as a browser Back the page couldn't stop. But when the
- * changes were discarded in UnsavedChangesWarning, or a save took the person to another page, the
- * form is remounted as its page is hidden, so it opens again with the saved values, a new editor
- * body and no old messages, and without the warning.
+ * Wraps a form so that it starts fresh after its changes are discarded. Next.js keeps the last few
+ * pages mounted but hidden (React's <Activity>) and shows them again as they were, so without this
+ * a form reopened later still holds what was typed in it. That stays so when someone left with
+ * changes without choosing to lose them, such as a browser Back the page couldn't stop, or while a
+ * save was under way, so a save refused while the page was hidden comes back with its values and
+ * errors. But when the changes were discarded in UnsavedChangesWarning, the form is remounted as its
+ * page is hidden, so it opens again with the saved values, a new editor body and no old messages,
+ * and without the warning. A save that works needs nothing here: it redirects, and Next.js's
+ * redirect boundary remounts the page.
  */
 export function startsFreshAfterLeaving<Props extends object>(Form: ComponentType<Props>) {
   function FreshForm(props: Props) {
     const [generation, setGeneration] = useState(0);
-    const reasons = useRef({ discarded: false, saving: false });
-    const [fresh] = useState<FreshStart>(() => ({
-      discarded: () => { reasons.current.discarded = true; },
-      saving: (underWay) => { reasons.current.saving = underWay; },
-    }));
+    const discarded = useRef(false);
+    const [fresh] = useState<FreshStart>(() => ({ discarded: () => { discarded.current = true; } }));
     // The cleanup runs as Activity hides the page (or it unmounts), as in Next.js's guide to
     // preserving UI state.
-    useLayoutEffect(() => {
-      const now = reasons.current;
-      return () => {
-        if (!now.discarded && !now.saving) return;
-        now.discarded = false;
-        now.saving = false;
-        setGeneration((count) => count + 1);
-      };
+    useLayoutEffect(() => () => {
+      if (!discarded.current) return;
+      discarded.current = false;
+      setGeneration((count) => count + 1);
     }, []);
     return (
       <FreshStartContext value={fresh}>
@@ -52,24 +47,6 @@ export function startsFreshAfterLeaving<Props extends object>(Form: ComponentTyp
   }
   FreshForm.displayName = `StartsFreshAfterLeaving(${Form.displayName ?? Form.name})`;
   return FreshForm;
-}
-
-/**
- * Tells startsFreshAfterLeaving when a save is under way. A save that fails leaves the form on its
- * page with a new result, and it's kept as it is; one that works goes on to another page, or shows
- * this one again with a new key from its saved values.
- */
-export function useFreshAfterSave(saving: boolean, result: object) {
-  const fresh = useContext(FreshStartContext);
-  const settled = useRef(result);
-  useEffect(() => {
-    if (result !== settled.current) {
-      settled.current = result;
-      fresh?.saving(false);
-    } else if (saving) {
-      fresh?.saving(true);
-    }
-  }, [fresh, saving, result]);
 }
 
 export default function UnsavedChangesWarning({ active }: { active: boolean }) {

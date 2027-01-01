@@ -108,10 +108,12 @@ describe("a form Next.js kept hidden", () => {
     expect(unloadIsBlocked()).toBe(true);
   });
 
-  it("starts fresh after a save took the person to the saved page", async () => {
-    // A save that works redirects, so the form gets no result back while it's shown.
-    let finish = () => {};
-    topicActions.createTopic.mockReturnValue(new Promise((resolve) => { finish = () => resolve({}); }));
+  it("keeps a form whose save was refused while its page was hidden, with its errors", async () => {
+    // Leaving during a save, with a browser Back the page couldn't stop, isn't a discard.
+    let refuse = () => {};
+    topicActions.createTopic.mockReturnValue(new Promise((resolve) => {
+      refuse = () => resolve({ fieldErrors: { slug: "That URL is already used." } });
+    }));
     const user = userEvent.setup();
     const form = () => <TopicForm parentTopics={[]} />;
     const { rerender } = render(<Page shown>{form()}</Page>);
@@ -119,13 +121,13 @@ describe("a form Next.js kept hidden", () => {
     await user.click(screen.getByRole("button", { name: "Create topic" }));
     await screen.findByRole("button", { name: "Saving…" });
 
-    await leaveAndReturn(rerender, form);
+    rerender(<Page shown={false}>{form()}</Page>);
+    await act(async () => refuse());
+    rerender(<Page shown>{form()}</Page>);
 
-    expect(field("Title").value).toBe("");
-    expect(screen.getByRole("button", { name: "Create topic" })).toBeTruthy();
-    expect(unloadIsBlocked()).toBe(false);
-    // React holds other transitions until this one ends.
-    await act(async () => finish());
+    expect(field("Title").value).toBe("Printers");
+    expect(await screen.findByText("That URL is already used.")).toBeTruthy();
+    expect(unloadIsBlocked()).toBe(true);
   });
 
   it("keeps a form whose save was refused, with its errors", async () => {
@@ -204,6 +206,8 @@ describe("the article editor Next.js kept hidden", () => {
     expect(after.getText()).toBe("New");
     expect(sentBody()).toEqual(after.getJSON());
     expect(unloadIsBlocked()).toBe(true);
+    // Undo can't take the new editor back to the body it was made with.
+    expect(after.can().undo()).toBe(false);
 
     // The saved body still counts as unchanged in the new editor.
     act(() => { after.commands.setContent(article.body); });

@@ -16,7 +16,7 @@ import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
 import { useFocusAfterFailedSave } from "../failed-save-focus";
-import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving } from "../unsaved-changes";
 
 const saveNewAlert = keepFormOnFailure(createSiteAlert);
 const saveExistingAlert = keepFormOnFailure(updateSiteAlert);
@@ -38,7 +38,6 @@ const severityOptions = alertSeverities.map(({ id, label }) => ({ value: id, lab
 function AlertForm({ alert }: { alert?: AlertFormValues }) {
   const [result, save, saving] = useActionState(alert ? saveExistingAlert : saveNewAlert, {});
   const form = useRef<HTMLFormElement>(null);
-  useFreshAfterSave(saving, result);
   useFocusAfterFailedSave(form, result);
   const [severity, setSeverity] = useState<string>(alert?.severity ?? "info");
   const [message, setMessage] = useState(alert?.message ?? "");

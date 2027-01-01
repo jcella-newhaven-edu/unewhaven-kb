@@ -52,7 +52,7 @@ import { ReviewRequestBanner } from "./review-request";
 import SaveBar from "./save-bar";
 import UnpublishArticle from "./unpublish";
 import { useFocusAfterFailedSave } from "../failed-save-focus";
-import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving } from "../unsaved-changes";
 
 type EditableArticle = Pick<
   AdminArticle, "slug" | "title" | "summary" | "topicSlug" | "topicSlugs" | "updatedToken" | "body" | "keywords" | "relatedSlugs" | "audience"
@@ -175,7 +175,6 @@ function AdminArticleForm({
 }) {
   const [result, save, saving] = useActionState(article ? saveExistingArticle : saveNewArticle, {});
   const form = useRef<HTMLFormElement>(null);
-  useFreshAfterSave(saving, result);
   useFocusAfterFailedSave(form, result);
   const publisher = canPublish(role);
   const reviewMode = publisher ? "publish" : "submit";
@@ -285,8 +284,9 @@ function AdminArticleForm({
       // TipTap destroys the editor while Next.js keeps the page hidden, and makes a new one from
       // initialBody when it's shown again. The form's state is kept, so the new editor takes the
       // body the form will send, and the document changes are measured against, in its own schema.
+      // Kept out of the undo history, so Undo can't put the new editor's starting body back.
       originalDocument.current = editor.schema.nodeFromJSON(earlier.toJSON());
-      if (body) editor.commands.setContent(body, { emitUpdate: false });
+      if (body) editor.chain().setMeta("addToHistory", false).setContent(body, { emitUpdate: false }).run();
     },
     onUpdate: ({ editor }) => {
       setBody(editor.getJSON());

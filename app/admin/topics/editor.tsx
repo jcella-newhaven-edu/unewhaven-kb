@@ -14,7 +14,7 @@ import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
 import { useFocusAfterFailedSave } from "../failed-save-focus";
-import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving } from "../unsaved-changes";
 
 const saveNewTopic = keepFormOnFailure(createTopic);
 const saveExistingTopic = keepFormOnFailure(updateTopic);
@@ -28,7 +28,6 @@ function TopicForm({
 }) {
   const [result, save, saving] = useActionState(topic ? saveExistingTopic : saveNewTopic, {});
   const form = useRef<HTMLFormElement>(null);
-  useFreshAfterSave(saving, result);
   useFocusAfterFailedSave(form, result);
   const initialIcon = isTopicIcon(topic?.icon) ? topic.icon : defaultTopicIcon;
   const [title, setTitle] = useState(topic?.title ?? "");

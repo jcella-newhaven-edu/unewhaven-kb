@@ -14,7 +14,7 @@ import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
 import AutoGrowTextArea from "../auto-grow-text-area";
 import { useFocusAfterFailedSave } from "../failed-save-focus";
-import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
+import UnsavedChangesWarning, { startsFreshAfterLeaving } from "../unsaved-changes";
 
 const saveNewGroup = keepFormOnFailure(createSynonymGroup);
 const saveExistingGroup = keepFormOnFailure(updateSynonymGroup);
@@ -29,7 +29,6 @@ export type SynonymFormValues = { id: string; updatedToken: string; terms: strin
 function SynonymForm({ group, initialText }: { group?: SynonymFormValues; initialText: string }) {
   const [result, save, saving] = useActionState(group ? saveExistingGroup : saveNewGroup, {});
   const form = useRef<HTMLFormElement>(null);
-  useFreshAfterSave(saving, result);
   useFocusAfterFailedSave(form, result);
   const savedText = group ? group.terms.join(", ") : initialText;
   const [text, setText] = useState(initialText);
