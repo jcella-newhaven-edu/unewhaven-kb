@@ -7,7 +7,7 @@ import {
   synonymSearchTerms,
 } from "@/lib/search-synonyms";
 
-// The groups db/schema.sql and migration 020 add, which were built into the app before.
+// The two groups db/schema.sql starts the table with.
 const seeded = [
   ["mfa", "2fa", "authenticator", "multifactor", "twofactor", "multi factor authentication", "two factor authentication"],
   ["wifi", "wi-fi", "wireless", "wi fi"],
@@ -56,9 +56,8 @@ describe("parseSynonymTerms", () => {
 });
 
 describe("synonymSearchTerms", () => {
-  // The built-in groups were carried over with the same words. Unlike before, "twofactor" is also
-  // searched for, not only a trigger, and terms of several words trigger their group (below).
-  it("expands the carried-over groups from each of the words that used to trigger them", () => {
+  // Every term is also searched for, and terms of several words trigger their group (below).
+  it("expands the starting groups from each of their words, however they are written", () => {
     for (const word of ["MFA", "2FA", "authenticator", "multi-factor", "two-factor", "twofactor"]) {
       expect(synonymSearchTerms([word], seeded), word).toEqual(seeded[0]);
     }

@@ -12,4 +12,4 @@ A fresh database runs `db/schema.sql`, then every `*.sql` file here in name orde
 
 Keep this file. Git doesn't store empty directories, and `db/Dockerfile` and the database tests expect this directory to exist.
 
-The migrations up to `013` were folded into `db/schema.sql`. A database created before that must have run all of them, up to `013-normalize-legacy-content.sql`, before it uses this version; the dev database has.
+The migrations up to `024` were folded into `db/schema.sql` before the first production database was created, so production starts from `db/schema.sql` alone. A database created before then must have run all of them, up to `024-article-audience.sql`, before it uses this version; the dev database, the only one that existed, has. The next number stays `025`, so a new file never has the name of one the dev database already ran.

@@ -31,7 +31,7 @@ export const AUDIT_MAX_PAGE = 100;
 /** Slugs listed in an import event. The counts cover the rest. */
 export const AUDIT_IMPORT_SLUG_LIMIT = 25;
 
-/** The database checks action names against this pattern (db/migrations/016-audit-log.sql). */
+/** The database checks action names against this pattern (audit_events in db/schema.sql). */
 export const AUDIT_ACTION_PATTERN = /^[a-z_]+\.[a-z_]+$/;
 
 /** The database allows only these entity types. */

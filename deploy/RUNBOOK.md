@@ -111,18 +111,6 @@ The proxy host must also allow requests of at least 32 MiB to `/api/admin/conten
    )
    ```
 
-   Migration `019-article-review-requests.sql` adds the student worker role: it replaces the role checks on `admin_accounts`, `admin_sessions` and `audit_events` so they accept `student_worker`, adds the `article_review_requests` table and adds a `sole_editor_id` column to `article_working_drafts`. Nothing is rewritten, so it runs in a moment, and running it again does nothing. Add the app role afterwards, as [Adding the student worker role](#adding-the-student-worker-role) describes.
-
-   Migration `020-article-keywords.sql` rewrites the `articles` table once, to add search keywords to the search index, and holds a lock on it while it runs, so pages that read articles wait for it. In a test with 2,000 articles it took under a second. Running it again does nothing. It also creates `search_synonym_groups` with the two synonym groups the app had built in (Wi-Fi and multi-factor authentication); after that, administrators manage them on **Admin → Search synonyms**.
-
-   Migration `021-related-guides.sql` adds the `article_related_guides` table, a `related_slugs` column to `article_working_drafts` and `article_revisions`, and a trigger on `articles` that keeps those columns current when an article is renamed or deleted. Adding a column with a constant default doesn't rewrite the tables, so it runs in a moment. Running it again does nothing.
-
-   Migration `022-article-views.sql` adds the empty `article_view_daily` table for anonymous view counts. It runs in a moment, and running it again does nothing. The release that adds it also adds a rate-limit zone for `/api/article-views` and changes the `kb_write_client` map: update `http_top.conf` on each Nginx Proxy Manager instance and reload before pasting the new `advanced.conf`, as in [step 4](#4-reverse-proxy) and the README's [Rate limits](../README.md#rate-limits). Until then the view requests count against the limit on other posts, which works but can let busy campus readers use up the limit that admin saves from the same address need.
-
-   Migration `023-getting-started.sql` adds the `getting_started_groups` and `getting_started_items` tables for the public **Getting started** page and lets the audit log record changes to them. When it creates the groups table it adds one published group, **Students**, a link to `https://studentsupport.newhaven.edu/newstudent/`. It runs in a moment. Running it again does nothing, and doesn't bring back the **Students** link if an administrator deleted it. After the deploy, an editor or administrator can add a **Faculty and staff** page under **Admin → Getting started**; nothing is added for them automatically.
-
-   Migration `024-article-audience.sql` adds an `audience` column to `articles`, `article_working_drafts` and `article_revisions`, with a check that it is `everyone`, `students` or `faculty_staff`. Every existing article, working draft and revision gets `everyone`, so the site looks the same until an editor labels a guide. Adding a column with a constant default doesn't rewrite the tables, so it runs in a moment. Running it again does nothing. The labels are not access control: every guide stays public.
-
 6. Build and start the new version, then check it:
 
    ```bash
@@ -147,29 +135,7 @@ Roll back the app, not the database.
 
 - **From source:** check out the previous release's commit or tag and run `docker compose --env-file .env.prod -p unewhaven-kb-prod up -d --build --wait nextjs`.
 
-Database changes are forward-only: migrations have no "down" scripts, and the rollback leaves the schema as the new release left it. A release before migration `019` has no student worker role: student workers get access denied at sign-in, and a session one already has only sends them back to `/admin` until it expires, so delete those sessions when you roll back:
-
-```bash
-docker compose --env-file .env.prod -p unewhaven-kb-prod exec -T unewhaven-kb-db \
-  sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
-DELETE FROM admin_sessions WHERE role = 'student_worker';
-SQL
-```
-
-That release also doesn't maintain review requests or `sole_editor_id`, so publishing or saving an article there leaves a submission marked **Awaiting review**, and leaves a working draft named as one student worker's alone, who could then discard edits others made. After rolling forward again, end the submissions whose changes were published meanwhile, and clear `sole_editor_id` on working drafts saved since the rollback (replace the time with when you rolled back):
-
-```bash
-docker compose --env-file .env.prod -p unewhaven-kb-prod exec -T unewhaven-kb-db \
-  sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
--- A published article without a working draft has no changes waiting: they're live.
-DELETE FROM article_review_requests r USING articles a
- WHERE a.slug = r.article_slug AND a.published
-   AND NOT EXISTS (SELECT 1 FROM article_working_drafts d WHERE d.article_slug = r.article_slug);
-UPDATE article_working_drafts SET sole_editor_id = NULL WHERE updated >= '2026-01-01 09:00 America/New_York';
-SQL
-```
-
-Then check the **Awaiting review** tab for articles edited during the rollback: a submission on an unpublished article stays, and its reviewer sees the latest saved version, including anyone else's edits. A release before migration `020` ignores search keywords and the synonym groups table and searches with its two built-in groups; the keywords stay in the database for when the newer release returns, but a working draft that release saves has none, so check the keywords of articles edited meanwhile. A release before migration `021` doesn't show related guides and keeps the ones chosen in the database; publishing a working draft there leaves the live article's related guides as they were, and a working draft it saves has none, so check the related guides of articles edited meanwhile. A release before migration `022` doesn't count article views; the counts already in `article_view_daily` stay for when the newer release returns. A release before migration `023` has no **Getting started** page; the groups stay in the database for when the newer release returns. Its **Activity** page shows getting started events by their action name, such as `getting_started.moved`. A release before migration `024` shows no audience labels or filters and keeps the audiences in the database for when the newer release returns, so nothing needs undoing. Publishing a working draft there leaves the live article's audience as it was, and a new working draft, revision, article or imported article it saves gets `everyone`, the column's default, so check the audience of articles edited meanwhile. Migrations should only add things, so the previous app keeps working with the newer schema. A release whose migration removes or changes something the previous version uses must say so in `CHANGELOG.md`; rolling it back would need a database restore, which is not possible until backups exist (see [Open items](#open-items)).
+Database changes are forward-only: migrations have no "down" scripts, and the rollback leaves the schema as the new release left it. Migrations should only add things, so the previous app keeps working with the newer schema. A release whose migration removes or changes something the previous version uses must say so in `CHANGELOG.md`; rolling it back would need a database restore, which is not possible until backups exist (see [Open items](#open-items)).
 
 **Rolling back from 0.7.0 or later to 0.6.x breaks every uploaded image.** Releases before 0.7.0 read image bytes from the database. Once 0.7.0 has started, it has moved them to the `article-images` volume and cleared them from the database, and images uploaded since then were never in it, so an older release shows every uploaded image as missing. Text, search and sign-in keep working. Fix forward instead, or, if the older release is needed, first copy each file back into `article_images.content`, which there is no script for.
 
@@ -185,7 +151,7 @@ Do this before the expiry date you wrote down. An expired secret stops all admin
 
 ## Adding the student worker role
 
-Releases from the one that added student workers recognise a third app role, `KB.StudentWorker`. An app registration made before then has only `KB.Admin` and `KB.Editor`. Do this on each stack's app registration (dev and production), after the release's migration (`019-article-review-requests.sql`) has been applied in [Routine deploy](#routine-deploy) step 5:
+Releases from the one that added student workers recognise a third app role, `KB.StudentWorker`. An app registration made before then has only `KB.Admin` and `KB.Editor`. Do this on each stack's app registration (dev and production):
 
 1. In the Microsoft Entra admin center, open **App registrations**, the knowledge base's registration, then **App roles → Create app role**.
 2. Enter display name **Student worker**, allowed member types **Users/Groups**, value `KB.StudentWorker` (exactly), and a description such as "Writes drafts and submits them for review". Keep **Do you want to enable this app role?** checked, and apply.

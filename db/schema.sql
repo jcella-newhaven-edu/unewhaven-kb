@@ -285,8 +285,8 @@ CREATE TABLE IF NOT EXISTS search_no_result_clients (
 -- Groups of words search treats as the same, such as "wifi" and "wireless". A search with few
 -- results that contains a term of a group also searches for the group's other terms. Terms are
 -- stored as the app normalizes them (lib/search-synonyms.ts). Administrators manage them on the
--- Search synonyms page. The groups the app used to have built in are added only when the table is
--- created, so a group an administrator deletes doesn't come back when this file runs again.
+-- Search synonyms page. The two starting groups are added only when the table is created, so a
+-- group an administrator deletes doesn't come back when this file runs again.
 DO $synonyms$
 BEGIN
     IF to_regclass('search_synonym_groups') IS NULL THEN

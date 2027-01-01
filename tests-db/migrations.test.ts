@@ -69,54 +69,11 @@ async function count(client: Client, sql: string, values: unknown[] = []) {
   return row.count;
 }
 
-// Tables that migrations after db/schema.sql's baseline add. Dropping them from a fresh schema gives
-// a database as it was before those migrations, which the migrations must bring back exactly.
-const tablesAddedByMigrations = [
-  "article_feedback_daily", "site_alerts", "audit_events", "article_review_requests", "search_synonym_groups", "article_related_guides",
-  "article_view_daily", "getting_started_items", "getting_started_groups",
-];
-// Columns that migrations add to tables db/schema.sql's baseline already had. Dropping a column
-// drops its constraints and indexes too.
-const columnsAddedByMigrations = {
-  articles: ["deleted_at", "deleted_by", "was_published", "keywords", "audience"],
-  article_images: ["byte_size", "sha256", "width", "height"],
-  article_working_drafts: ["sole_editor_id", "keywords", "related_slugs", "audience"],
-  article_revisions: ["keywords", "related_slugs", "audience"],
-};
-
-// The search vector before 020, without the keywords.
-const searchDocumentBefore020 = `setweight(to_tsvector('english', title), 'A') ||
-  setweight(to_tsvector('english', summary), 'B') || setweight(to_tsvector('english', body_text), 'C')`;
-
-/** Takes a fresh schema back to before the migrations, so they can be applied to it. */
-async function dropMigratedObjects(client: Client) {
-  await client.query(`DROP TABLE ${tablesAddedByMigrations.join(", ")}`);
-  // Before 021, nothing followed renamed or deleted related guides.
-  await client.query("DROP TRIGGER follow_renamed_related_guide ON articles");
-  await client.query("DROP TRIGGER follow_deleted_related_guide ON articles");
-  await client.query("DROP FUNCTION follow_related_guide_slug()");
-  // Before 020, the search vector had no keywords, so they and their function can go.
-  await client.query(`ALTER TABLE articles ALTER COLUMN search_document SET EXPRESSION AS (${searchDocumentBefore020})`);
-  for (const [table, columns] of Object.entries(columnsAddedByMigrations)) {
-    await client.query(`ALTER TABLE ${table} ${columns.map((column) => `DROP COLUMN ${column}`).join(", ")}`);
-  }
-  await client.query("DROP FUNCTION article_keywords_text(text[])");
-  // Before 018, every image's bytes were in the row.
-  await client.query("ALTER TABLE article_images ALTER COLUMN content SET NOT NULL");
-  // Before 019, there were two roles.
-  for (const table of ["admin_accounts", "admin_sessions"]) {
-    await client.query(
-      `ALTER TABLE ${table} DROP CONSTRAINT ${table}_role_check,
-         ADD CONSTRAINT ${table}_role_check CHECK (role IN ('admin', 'editor'))`,
-    );
-  }
-}
-
 const sampleSlug = "cloud-dev-reset-password";
 const sampleTopic = "cloud-dev-it";
 
-describe("db/schema.sql and migrations", () => {
-  it("apply to a fresh database in name order, with the expected objects", async () => {
+describe("db/schema.sql", () => {
+  it("applies to a fresh database, with any migrations after it in name order, and has the expected objects", async () => {
     // db/Dockerfile relies on three-digit names sorting between 000-schema.sql and 999-content.sql, and
     // runs only *.sql files. There may be none, since db/schema.sql is the full schema.
     for (const name of readdirSync(migrationsDirectory)) {
@@ -171,14 +128,14 @@ describe("db/schema.sql and migrations", () => {
         gettingStartedItems: "getting_started_items",
         gettingStartedByArticle: "getting_started_items_by_article",
       });
-      // The Students link is added once, by whichever of db/schema.sql and 023 runs first.
+      // The Students link is added once, when the table is created.
       const { rows: startGroups } = await client.query(
         "SELECT slug, title, intro, external_url, published, position FROM getting_started_groups ORDER BY id",
       );
       expect(startGroups).toEqual([{
         slug: "students", title: "Students", intro: "", external_url: "https://studentsupport.newhaven.edu/newstudent/", published: true, position: 1,
       }]);
-      // The built-in synonym groups are added once, by whichever of db/schema.sql and 020 runs first.
+      // The two starting synonym groups are added once, when the table is created.
       const { rows: synonymGroups } = await client.query("SELECT terms FROM search_synonym_groups ORDER BY id");
       expect(synonymGroups).toEqual([
         { terms: ["mfa", "2fa", "authenticator", "multifactor", "twofactor", "multi factor authentication", "two factor authentication"] },
@@ -256,111 +213,41 @@ describe("db/schema.sql and migrations", () => {
     });
   });
 
-  it("bring a database from before the migrations to the same schema as db/schema.sql", async () => {
-    const fresh = await freshDatabase([schemaFile, ...migrationFiles]);
-    const upgraded = await freshDatabase([schemaFile]);
-    const expected = await withClient(fresh, schemaSnapshot);
-    const actual = await withClient(upgraded, async (client) => {
-      await dropMigratedObjects(client);
-      const { rows: [before] } = await client.query<{ trash: boolean }>(
-        `SELECT EXISTS (
-           SELECT 1 FROM information_schema.columns WHERE table_name = 'articles' AND column_name = 'deleted_at'
-         ) AS trash`,
-      );
-      expect(before.trash).toBe(false);
-      for (const file of migrationFiles) await applySqlFile(client, file);
-      return schemaSnapshot(client);
-    });
-    expect(actual).toEqual(expected);
-  });
-
-  it("fill in the size and checksum of images already in the database, and let their bytes move out", async () => {
-    const upgraded = await freshDatabase([schemaFile]);
-    await withClient(upgraded, async (client) => {
-      await dropMigratedObjects(client);
-      const { rows: [{ id }] } = await client.query<{ id: string }>(
-        "INSERT INTO article_images (content_type, content) VALUES ('image/png', '\\x89504e470d0a1a0a'::bytea) RETURNING id::text",
-      );
-      for (const file of migrationFiles) await applySqlFile(client, file);
-      // Running it again leaves the filled-in values alone.
-      await applySqlFile(client, migrationFiles.find((file) => file.endsWith("018-article-image-files.sql"))!);
-
-      const { rows: [row] } = await client.query(
-        "SELECT byte_size, encode(sha256, 'hex') AS sha256, width, height FROM article_images WHERE id = $1",
-        [id],
-      );
-      expect(row).toEqual({
-        byte_size: 8,
-        sha256: "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6",
-        width: null,
-        height: null,
-      });
-      await client.query("UPDATE article_images SET content = NULL WHERE id = $1", [id]);
-      await expect(client.query("INSERT INTO article_images (content_type) VALUES ('image/png')"))
-        .rejects.toThrow(/article_images_bytes_known/);
-      await expect(client.query(
-        "INSERT INTO article_images (content_type, byte_size, sha256) VALUES ('image/png', 8, '\\x00'::bytea)",
-      )).rejects.toThrow(/article_images_sha256_check/);
-    });
-  });
-
-  it("add distinct_clients to an article_feedback_daily made by an earlier draft of 014, keeping its counts", async () => {
-    const fresh = await freshDatabase([schemaFile, ...migrationFiles]);
-    const upgraded = await freshDatabase([schemaFile, seedFile]);
-    const expected = await withClient(fresh, schemaSnapshot);
-    const actual = await withClient(upgraded, async (client) => {
-      await client.query("DROP TABLE article_feedback_daily");
+  it("checks audiences, related guides, getting started groups, keywords and image checksums", async () => {
+    const url = await freshDatabase([schemaFile, ...migrationFiles, seedFile]);
+    await withClient(url, async (client) => {
       await client.query(
-        `CREATE TABLE article_feedback_daily (
-           article_slug text NOT NULL REFERENCES articles(slug) ON UPDATE CASCADE ON DELETE CASCADE,
-           day date NOT NULL,
-           helpful integer NOT NULL DEFAULT 0 CHECK (helpful >= 0),
-           not_helpful integer NOT NULL DEFAULT 0 CHECK (not_helpful >= 0),
-           outdated integer NOT NULL DEFAULT 0 CHECK (outdated >= 0),
-           steps_failed integer NOT NULL DEFAULT 0 CHECK (steps_failed >= 0),
-           hard_to_follow integer NOT NULL DEFAULT 0 CHECK (hard_to_follow >= 0),
-           not_what_i_needed integer NOT NULL DEFAULT 0 CHECK (not_what_i_needed >= 0),
-           PRIMARY KEY (article_slug, day),
-           CONSTRAINT article_feedback_daily_reasons_within_not_helpful
-               CHECK (outdated + steps_failed + hard_to_follow + not_what_i_needed <= not_helpful)
-         )`,
-      );
-      await client.query(
-        "INSERT INTO article_feedback_daily (article_slug, day, helpful, not_helpful) VALUES ($1, DATE '2026-12-01', 3, 1)",
+        `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, updated)
+         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, now() FROM articles WHERE slug = $1`,
         [sampleSlug],
       );
-      for (const file of migrationFiles) await applySqlFile(client, file);
-      const { rows } = await client.query("SELECT helpful, not_helpful, distinct_clients FROM article_feedback_daily");
-      expect(rows).toEqual([{ helpful: 3, not_helpful: 1, distinct_clients: 0 }]);
-      return schemaSnapshot(client);
-    });
-    expect(actual).toEqual(expected);
-  });
-
-  it("add keywords to a database with articles, rebuilding its search vector and index, and add the synonym groups once", async () => {
-    const upgraded = await freshDatabase([schemaFile]);
-    await withClient(upgraded, async (client) => {
-      await dropMigratedObjects(client);
-      for (const file of migrationFiles.filter((name) => !name.endsWith("020-article-keywords.sql"))) await applySqlFile(client, file);
-      await applySqlFile(client, seedFile);
-      await client.query("UPDATE articles SET published = true WHERE slug = $1", [sampleSlug]);
-      const migration = migrationFiles.find((file) => file.endsWith("020-article-keywords.sql"))!;
-      await applySqlFile(client, migration);
-
-      // Existing rows get no keywords and are still found as before.
-      const { rows: [article] } = await client.query(
-        "SELECT keywords, search_document @@ websearch_to_tsquery('english', 'password') AS found FROM articles WHERE slug = $1",
+      await client.query(
+        `INSERT INTO article_revisions (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, published, kind)
+         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, published, 'published'
+         FROM articles WHERE slug = $1`,
         [sampleSlug],
       );
-      expect(article).toEqual({ keywords: [], found: true });
-      const { rows: indexes } = await client.query(
-        "SELECT indexdef FROM pg_indexes WHERE indexname = 'article_search'",
+
+      // Articles, drafts and revisions are for everyone by default, and take only the three values, never empty.
+      const { rows: [audiences] } = await client.query(
+        `SELECT (SELECT audience FROM articles WHERE slug = $1) AS article,
+                (SELECT audience FROM article_working_drafts WHERE article_slug = $1) AS draft,
+                (SELECT audience FROM article_revisions WHERE article_slug = $1) AS revision`,
+        [sampleSlug],
       );
-      expect(indexes).toEqual([{ indexdef: expect.stringMatching(/USING gin \(search_document\) WHERE published/) }]);
+      expect(audiences).toEqual({ article: "everyone", draft: "everyone", revision: "everyone" });
+      for (const table of ["articles", "article_working_drafts", "article_revisions"]) {
+        const key = table === "articles" ? "slug" : "article_slug";
+        await expect(client.query(`UPDATE ${table} SET audience = 'staff' WHERE ${key} = $1`, [sampleSlug]))
+          .rejects.toThrow(new RegExp(`${table}_audience_check`));
+        await expect(client.query(`UPDATE ${table} SET audience = NULL WHERE ${key} = $1`, [sampleSlug]))
+          .rejects.toThrow(/null value/);
+        await client.query(`UPDATE ${table} SET audience = 'faculty_staff' WHERE ${key} = $1`, [sampleSlug]);
+      }
 
       // A keyword makes the article findable by it, at the title's weight.
       const term = "zqkeywordonly";
-      await client.query("UPDATE articles SET keywords = ARRAY[$2] WHERE slug = $1", [sampleSlug, term]);
+      await client.query("UPDATE articles SET published = true, keywords = ARRAY[$2] WHERE slug = $1", [sampleSlug, term]);
       const { rows: [match] } = await client.query(
         `SELECT search_document @@ websearch_to_tsquery('english', $2) AS found,
                 ts_filter(search_document, '{a}') @@ websearch_to_tsquery('english', $2) AS weighted
@@ -369,43 +256,12 @@ describe("db/schema.sql and migrations", () => {
       );
       expect(match).toEqual({ found: true, weighted: true });
 
-      // Running it again leaves the rewritten rows and an administrator's synonym changes alone.
-      await client.query("DELETE FROM search_synonym_groups WHERE 'wifi' = ANY(terms)");
-      const { rows: [before] } = await client.query("SELECT xmin::text FROM articles WHERE slug = $1", [sampleSlug]);
-      await applySqlFile(client, migration);
-      const { rows: [after] } = await client.query("SELECT xmin::text FROM articles WHERE slug = $1", [sampleSlug]);
-      expect(after).toEqual(before);
-      const { rows: groups } = await client.query("SELECT terms FROM search_synonym_groups ORDER BY id");
-      expect(groups).toEqual([
-        { terms: ["mfa", "2fa", "authenticator", "multifactor", "twofactor", "multi factor authentication", "two factor authentication"] },
-      ]);
-    });
-  });
-
-  it("add related guides to a database with content, following renamed and deleted guides", async () => {
-    const upgraded = await freshDatabase([schemaFile]);
-    await withClient(upgraded, async (client) => {
-      await dropMigratedObjects(client);
-      for (const file of migrationFiles.filter((name) => !name.endsWith("021-related-guides.sql"))) await applySqlFile(client, file);
-      await applySqlFile(client, seedFile);
+      // Up to five related guides, never the article itself, each once and in a distinct place.
       await client.query(
         `INSERT INTO articles (slug, title, topic_slug, body, body_text, published, updated)
          VALUES ('other', 'Other', $1, '{}'::jsonb, '', true, now())`,
         [sampleTopic],
       );
-      await client.query(
-        `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, updated)
-         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, now() FROM articles WHERE slug = $1`,
-        [sampleSlug],
-      );
-      const migration = migrationFiles.find((file) => file.endsWith("021-related-guides.sql"))!;
-      await applySqlFile(client, migration);
-
-      // Existing drafts and revisions start with none.
-      const { rows: [draft] } = await client.query("SELECT related_slugs FROM article_working_drafts WHERE article_slug = $1", [sampleSlug]);
-      expect(draft.related_slugs).toEqual([]);
-
-      // Up to five, never the article itself, each once and in a distinct place.
       const pick = (article: string, related: string, position: number) => client.query(
         "INSERT INTO article_related_guides (article_slug, related_slug, position) VALUES ($1, $2, $3)", [article, related, position],
       );
@@ -417,47 +273,24 @@ describe("db/schema.sql and migrations", () => {
         "UPDATE article_working_drafts SET related_slugs = ARRAY['a', 'b', 'c', 'd', 'e', 'f'] WHERE article_slug = $1", [sampleSlug],
       )).rejects.toThrow(/article_working_drafts_related_slugs_check/);
       await client.query("UPDATE article_working_drafts SET related_slugs = ARRAY['other'] WHERE article_slug = $1", [sampleSlug]);
-      await client.query(
-        `INSERT INTO article_revisions (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text,
-                                        published, kind, related_slugs)
-         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, published, 'draft', ARRAY['other']
-         FROM articles WHERE slug = $1`,
-        [sampleSlug],
-      );
+      await client.query("UPDATE article_revisions SET related_slugs = ARRAY['other'] WHERE article_slug = $1", [sampleSlug]);
 
       // A renamed guide is followed everywhere: the live picks by their foreign key, drafts and
-      // revisions by the trigger.
-      await client.query("UPDATE articles SET slug = 'renamed' WHERE slug = 'other'");
+      // revisions by the trigger. One deleted for good is taken out, so its slug can't come to mean
+      // another article.
       const related = async () => (await client.query(
         `SELECT (SELECT array_agg(related_slug) FROM article_related_guides) AS live,
                 (SELECT related_slugs FROM article_working_drafts WHERE article_slug = $1) AS draft,
                 (SELECT related_slugs FROM article_revisions WHERE article_slug = $1) AS revision`,
         [sampleSlug],
       )).rows[0];
+      await client.query("UPDATE articles SET slug = 'renamed' WHERE slug = 'other'");
       expect(await related()).toEqual({ live: ["renamed"], draft: ["renamed"], revision: ["renamed"] });
-
-      // A guide deleted for good is taken out, so its slug can't come to mean another article.
       await client.query("DELETE FROM articles WHERE slug = 'renamed'");
       expect(await related()).toEqual({ live: null, draft: [], revision: [] });
-    });
-  });
 
-  it("add getting started groups with the Students link once, and the audit entity type for them", async () => {
-    const upgraded = await freshDatabase([schemaFile]);
-    await withClient(upgraded, async (client) => {
-      await dropMigratedObjects(client);
-      for (const file of migrationFiles.filter((name) => !name.endsWith("023-getting-started.sql"))) await applySqlFile(client, file);
-      await applySqlFile(client, seedFile);
-      await expect(client.query("INSERT INTO audit_events (action, entity_type) VALUES ('getting_started.moved', 'getting_started')"))
-        .rejects.toThrow(/audit_events_entity_type_check/);
-      const migration = migrationFiles.find((file) => file.endsWith("023-getting-started.sql"))!;
-      await applySqlFile(client, migration);
-
-      const groups = async () => (await client.query("SELECT slug, external_url, published FROM getting_started_groups ORDER BY id")).rows;
-      expect(await groups()).toEqual([{ slug: "students", external_url: "https://studentsupport.newhaven.edu/newstudent/", published: true }]);
-      await client.query("INSERT INTO audit_events (action, entity_type) VALUES ('getting_started.moved', 'getting_started')");
-
-      // Links are https:// only, slugs are URL-safe, and a page lists up to 30 guides, each once.
+      // Getting started links are https:// only, slugs are URL-safe, and a page lists up to 30
+      // guides, each once, following a renamed guide.
       const group = (slug: string, url: string | null) => client.query(
         "INSERT INTO getting_started_groups (slug, title, external_url, position) VALUES ($1, 'Title', $2, 2) RETURNING id",
         [slug, url],
@@ -475,56 +308,10 @@ describe("db/schema.sql and migrations", () => {
       await client.query("UPDATE articles SET slug = 'renamed-guide' WHERE slug = $1", [sampleSlug]);
       expect((await client.query("SELECT article_slug FROM getting_started_items")).rows).toEqual([{ article_slug: "renamed-guide" }]);
 
-      // Running it again doesn't bring back a link an administrator deleted.
-      await client.query("DELETE FROM getting_started_groups WHERE slug = 'students'");
-      await applySqlFile(client, migration);
-      expect((await groups()).map(({ slug }) => slug)).toEqual(["faculty-and-staff"]);
-    });
-  });
-
-  it("add audiences to a database with content: everything for everyone, and only the three values", async () => {
-    const upgraded = await freshDatabase([schemaFile]);
-    await withClient(upgraded, async (client) => {
-      await dropMigratedObjects(client);
-      const migration = migrationFiles.find((file) => file.endsWith("024-article-audience.sql"))!;
-      for (const file of migrationFiles.filter((name) => name !== migration)) await applySqlFile(client, file);
-      await applySqlFile(client, seedFile);
-      await client.query(
-        `INSERT INTO article_working_drafts (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, updated)
-         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, now() FROM articles WHERE slug = $1`,
-        [sampleSlug],
-      );
-      await client.query(
-        `INSERT INTO article_revisions (article_slug, slug, title, summary, topic_slug, topic_slugs, body, body_text, published, kind)
-         SELECT slug, slug, title, summary, topic_slug, ARRAY[topic_slug], body, body_text, published, 'published'
-         FROM articles WHERE slug = $1`,
-        [sampleSlug],
-      );
-      await applySqlFile(client, migration);
-
-      // Existing articles, drafts and revisions are for everyone, as they were before labels.
-      const audiences = async () => (await client.query(
-        `SELECT (SELECT audience FROM articles WHERE slug = $1) AS article,
-                (SELECT audience FROM article_working_drafts WHERE article_slug = $1) AS draft,
-                (SELECT audience FROM article_revisions WHERE article_slug = $1) AS revision`,
-        [sampleSlug],
-      )).rows[0];
-      expect(await audiences()).toEqual({ article: "everyone", draft: "everyone", revision: "everyone" });
-
-      // Only the three values, never empty.
-      for (const table of ["articles", "article_working_drafts", "article_revisions"]) {
-        const key = table === "articles" ? "slug" : "article_slug";
-        await expect(client.query(`UPDATE ${table} SET audience = 'staff' WHERE ${key} = $1`, [sampleSlug]))
-          .rejects.toThrow(new RegExp(`${table}_audience_check`));
-        await expect(client.query(`UPDATE ${table} SET audience = NULL WHERE ${key} = $1`, [sampleSlug]))
-          .rejects.toThrow(/null value/);
-      }
-      await client.query("UPDATE articles SET audience = 'students' WHERE slug = $1", [sampleSlug]);
-      await client.query("UPDATE article_working_drafts SET audience = 'faculty_staff' WHERE article_slug = $1", [sampleSlug]);
-
-      // Running it again keeps the labels editors set.
-      await applySqlFile(client, migration);
-      expect(await audiences()).toEqual({ article: "students", draft: "faculty_staff", revision: "everyone" });
+      // An image's checksum is a SHA-256.
+      await expect(client.query(
+        "INSERT INTO article_images (content_type, byte_size, sha256) VALUES ('image/png', 8, '\\x00'::bytea)",
+      )).rejects.toThrow(/article_images_sha256_check/);
     });
   });
 
@@ -595,6 +382,9 @@ describe("db/schema.sql and migrations", () => {
       // Audience labels on the article and its draft.
       await client.query("UPDATE articles SET audience = 'students' WHERE slug = $1", [sampleSlug]);
       await client.query("UPDATE article_working_drafts SET audience = 'faculty_staff' WHERE article_slug = $1", [sampleSlug]);
+      // The Students getting started link, deleted by an administrator, and a group added.
+      await client.query("DELETE FROM getting_started_groups WHERE slug = 'students'");
+      await client.query("INSERT INTO getting_started_groups (slug, title, position) VALUES ('faculty-and-staff', 'Faculty and staff', 1)");
 
       const content = async () => {
         const rows = async (table: string, order: string) =>
@@ -611,6 +401,7 @@ describe("db/schema.sql and migrations", () => {
           reviewRequests: await rows("article_review_requests", "article_slug"),
           synonyms: await rows("search_synonym_groups", "id"),
           relatedGuides: await rows("article_related_guides", "article_slug, position"),
+          gettingStarted: await rows("getting_started_groups", "id"),
         };
       };
       const before = { schema: await schemaSnapshot(client), content: await content() };
@@ -624,6 +415,7 @@ describe("db/schema.sql and migrations", () => {
       expect(before.content.audit).toHaveLength(1);
       expect(before.content.reviewRequests).toHaveLength(1);
       expect(before.content.synonyms).toHaveLength(2);
+      expect(before.content.gettingStarted.map(({ row }) => row.slug)).toEqual(["faculty-and-staff"]);
 
       for (const file of [schemaFile, ...migrationFiles]) await applySqlFile(client, file);
       expect({ schema: await schemaSnapshot(client), content: await content() }).toEqual(before);
