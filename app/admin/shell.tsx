@@ -51,7 +51,6 @@ export async function AdminGate({
     return (
       <AdminFrame session={session} section={section} menuCollapsed={menuCollapsed}>
         {page}
-        <AdminVersion />
       </AdminFrame>
     );
   }
@@ -87,9 +86,10 @@ function AdminSignIn({
 }
 
 /**
- * A signed-in admin page: the grouped admin menu and the page (AdminMenu draws both). From 64rem the
- * menu is a column on the left, which can be collapsed to its icons, and the page fills the rest;
- * globals.css widens the site's frame on admin pages (AdminPage) so the page keeps its room.
+ * A signed-in admin page: the grouped admin menu, with the version line at its end, and the page
+ * (AdminMenu draws both). From 64rem the menu is a column on the left, which can be collapsed to its
+ * icons, and the page fills the rest; globals.css widens the site's frame on admin pages
+ * (AdminPage) so the page keeps its room.
  * Narrower than that the menu is a Menu button above the page. The signed-out sign-in card has no
  * menu. `menuCollapsed` is the browser's choice from its cookie, read by AdminGate.
  */
@@ -105,7 +105,13 @@ export function AdminFrame({
   children: ReactNode;
 }) {
   return (
-    <AdminMenu role={session.role} section={section} displayName={session.displayName} initialCollapsed={menuCollapsed}>
+    <AdminMenu
+      role={session.role}
+      section={section}
+      displayName={session.displayName}
+      initialCollapsed={menuCollapsed}
+      version={<AdminVersion />}
+    >
       {children}
     </AdminMenu>
   );

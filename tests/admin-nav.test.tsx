@@ -5,9 +5,10 @@ import userEvent from "@testing-library/user-event";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetAdminMenuChoice } from "@/app/admin/admin-menu";
+import { AdminMenu, forgetAdminMenuChoice } from "@/app/admin/admin-menu";
 import { navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin/admin-nav";
 import { AdminBackLink, AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
+import { VersionControl } from "@/app/admin/version-dialog";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { axeViolations } from "./axe";
 import { stubMatchMedia } from "./match-media";
@@ -138,7 +139,7 @@ describe("the current page", () => {
     }
   });
 
-  it("has no menu item on the version history page, which the version line links to", () => {
+  it("has no menu item on the version history page, which the menu's version line links to", () => {
     renderFrame(admin, "versions");
 
     expect(within(menu()).getAllByRole("link").some((link) => link.hasAttribute("aria-current"))).toBe(false);
@@ -252,6 +253,44 @@ describe("the phone and tablet Menu button", () => {
     link.addEventListener("click", (event) => event.preventDefault());
     fireEvent.click(link);
     expect(menuButton().getAttribute("aria-expanded")).toBe("false");
+  });
+  it("stays open behind the version line's What's new dialog when a link or key in the dialog reaches it, or Escape closes the dialog", async () => {
+    const user = userEvent.setup();
+    render(
+      <AdminMenu
+        role="admin"
+        section="articles"
+        displayName="Jordan Rivera"
+        initialCollapsed={false}
+        version={<VersionControl details={{ version: "0.2.0", number: 64, time: "2026-12-23T15:42:00.000Z", commit: "0123456789abcdef0123456789abcdef01234567" }} release={null} unreleased={null} />}
+      >
+        <p>Page content</p>
+      </AdminMenu>,
+    );
+
+    await user.click(menuButton());
+    // Found before the dialog opens: a modal hides the rest of the page from role queries.
+    const button = menuButton();
+    const menuPanel = panel();
+    const version = within(menuPanel).getByRole("button", { name: "v0.2.0 (build 64)" });
+    await user.click(version);
+    const dialog = await screen.findByRole("dialog", { name: "What's new in 0.2.0" });
+    // The dialog is drawn outside the panel, but it's the panel's child in React, which passes its clicks on.
+    expect(menuPanel.contains(dialog)).toBe(false);
+    const commit = within(dialog).getByRole("link", { name: /^0123456/ });
+    // Stop jsdom from trying to navigate, as a link opened in a new tab leaves the page.
+    commit.addEventListener("click", (event) => event.preventDefault());
+    await user.click(commit);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    // The dialog leaves an Escape with a modifier alone, so it reaches the menu's key handler.
+    await user.keyboard("{Shift>}{Escape}{/Shift}");
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(version));
   });
 });
 
@@ -609,15 +648,19 @@ describe("AdminBackLink", () => {
 });
 
 describe("AdminGate", () => {
-  it("puts a signed-in page and its version line beside the menu, with the page's section current", async () => {
+  it("puts a signed-in page beside the menu, with the page's section current and the version line at the menu's end", async () => {
     vi.mocked(isAdminAuthConfigured).mockReturnValue(true);
     vi.mocked(getAdminSession).mockResolvedValue(admin);
 
-    render(await AdminGate({ section: "activity", render: () => <AdminHeader title="Activity" /> }));
+    const { container } = render(await AdminGate({ section: "activity", render: () => <AdminHeader title="Activity" /> }));
 
     expect(within(menu()).getByRole("link", { name: "Activity" }).getAttribute("aria-current")).toBe("page");
     const page = screen.getByRole("heading", { level: 1, name: "Activity" }).closest("[data-admin-frame] > div:last-child")!;
-    expect(page.textContent).toContain("Version 0.8.0");
+    expect(page.textContent).not.toContain("Version 0.8.0");
+    // Last in the menu's panel, after the signed-in name and Sign out, so the phone menu has it too.
+    const panel = container.querySelector("[data-admin-menu] [id]:has(> nav)")!;
+    expect(panel.lastElementChild!.textContent).toBe("Version 0.8.0");
+    expect(panel.lastElementChild!.previousElementSibling!.hasAttribute("data-menu-account")).toBe(true);
   });
 
   it("shows the sign-in card without a menu when signed out", async () => {

@@ -8,7 +8,7 @@ import {
 import { canPublish, type AdminRole } from "@/lib/admin/roles";
 
 export type NavSection = "articles" | "topics" | "getting-started" | "content-transfer" | "users" | "search-insights" | "search-synonyms" | "alerts" | "activity" | "trash";
-// "versions" has no menu item; the version line at the end of each page links to it.
+// "versions" has no menu item; the version line at the end of the menu links to it.
 export type AdminSection = NavSection | "versions";
 
 export type NavItem = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
+import { createContext, useCallback, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactElement, type ReactNode } from "react";
 import { Button } from "@heroui/react";
 import { ChevronDownIcon } from "@heroicons/react/20/solid";
 import { ArrowRightStartOnRectangleIcon, Bars3Icon, ChevronDoubleLeftIcon, ChevronDoubleRightIcon, UserIcon } from "@heroicons/react/24/outline";
@@ -93,12 +93,21 @@ function RailTooltip({ label, enabled, children }: { label: string; enabled: boo
   return <IconTooltip label={label} placement="end" isDisabled={!enabled}>{children}</IconTooltip>;
 }
 
+/**
+ * Whether the admin menu is collapsed to its icon rail, for the controls drawn inside it, such as
+ * the version line. `collapsed` is the browser's choice, which only applies from 64rem, so classes
+ * that depend on it are behind lg:; `rail` is whether the rail is showing now.
+ */
+export const AdminMenuRail = createContext({ collapsed: false, rail: false });
+
 type AdminMenuProps = {
   role: AdminRole;
   section: AdminSection;
   displayName: string;
   /** Whether the menu was collapsed when the server rendered the page, from the cookie. */
   initialCollapsed: boolean;
+  /** The version line, at the end of the menu. */
+  version?: ReactNode;
   /** The page, beside the menu. */
   children: ReactNode;
 };
@@ -110,9 +119,10 @@ type AdminMenuProps = {
  * the choice is kept in a cookie (admin-menu-state.ts) that the server reads, so the next page
  * starts the same way. Narrower than 64rem it's one Menu button above the page, naming the current
  * page, that opens the same links under it, always with their labels. The button is a disclosure:
- * Escape closes it and puts focus back on the button, and following a link closes it.
+ * Escape closes it and puts focus back on the button, and following a link closes it. The version
+ * line comes last, after the signed-in name and Sign out.
  */
-export function AdminMenu({ role, section, displayName, initialCollapsed, children }: AdminMenuProps) {
+export function AdminMenu({ role, section, displayName, initialCollapsed, version, children }: AdminMenuProps) {
   const [open, setOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useCollapsed(initialCollapsed);
   const isWide = useWide();
@@ -127,7 +137,10 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
   const toggleLabel = collapsed ? "Expand menu" : "Collapse menu";
   const ToggleIcon = collapsed ? ChevronDoubleRightIcon : ChevronDoubleLeftIcon;
 
-  function onKeyDown(event: KeyboardEvent) {
+  // Only keys pressed in the menu: React passes on keys from the version line's What's new dialog
+  // too (see onClick), and the dialog leaves an Escape with a modifier to go on.
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     if (event.key !== "Escape" || !open) return;
     event.preventDefault();
     setOpen(false);
@@ -135,9 +148,13 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
   }
 
   // Listened for while the click goes down to the link (onClickCapture): the links are React Aria
-  // links, which navigate with the App Router and stop the click from bubbling up.
-  function onClick(event: MouseEvent) {
-    if (event.target instanceof Element && event.target.closest("a")) setOpen(false);
+  // links, which navigate with the App Router and stop the click from bubbling up. Only links in the
+  // panel itself: React passes on clicks from the version line's What's new dialog too, which is
+  // drawn outside the panel but is its child in React, and closing the menu behind the dialog would
+  // hide the button the dialog gives focus back to.
+  function onClick(event: MouseEvent<HTMLElement>) {
+    if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target)) return;
+    if (event.target.closest("a")) setOpen(false);
   }
 
   return (
@@ -253,6 +270,7 @@ export function AdminMenu({ role, section, displayName, initialCollapsed, childr
                 </RailTooltip>
               </form>
             </div>
+            {version && <AdminMenuRail value={{ collapsed, rail: tips }}>{version}</AdminMenuRail>}
           </div>
         </div>
       </div>

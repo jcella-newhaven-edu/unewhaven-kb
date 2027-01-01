@@ -1,11 +1,13 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Footer from "@/components/Footer";
+import { AdminMenuRail } from "@/app/admin/admin-menu";
 import { AdminVersion } from "@/app/admin/version";
 import { VersionControl, type VersionDetails } from "@/app/admin/version-dialog";
 import { VersionHistory } from "@/app/admin/versions/version-history";
 import { parseChangelog } from "@/lib/changelog";
+import { fakeTooltipClock, keyboardFocus, wait } from "./tooltip-through-scroll";
 
 const sha = "0123456789abcdef0123456789abcdef01234567";
 
@@ -158,6 +160,70 @@ describe("VersionControl", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Development server (next dev)");
     expect(within(dialog).queryByRole("link", { name: /on GitHub/ })).toBeNull();
+  });
+});
+
+describe("VersionControl in the admin menu's icon rail", () => {
+  function renderInRail(rail: boolean) {
+    return render(
+      <AdminMenuRail value={{ collapsed: true, rail }}>
+        <VersionControl details={built} release={current} unreleased={null} />
+      </AdminMenuRail>,
+    );
+  }
+
+  it("is a text line lined up with the signed-in name when the menu is expanded", () => {
+    const { container } = renderControl();
+    const button = screen.getByRole("button", { name: "v0.2.0 (build 64)" });
+    expect(button.querySelector("svg")).toBeNull();
+    expect(button.className.split(" ")).toContain("-ms-1.5");
+    expect(container.querySelector("[data-menu-version]")!.className).not.toContain("lg:justify-center");
+  });
+
+  it("shows only an icon from 64rem, still named by the version, and opens What's new", async () => {
+    const user = userEvent.setup();
+    const { container } = renderInRail(true);
+    const button = screen.getByRole("button", { name: "v0.2.0 (build 64)" });
+    expect(button.querySelector("svg")!.getAttribute("class")).toContain("lg:block");
+    expect(button.querySelector("span")!.className.split(" ")).toContain("lg:sr-only");
+    expect(container.querySelector("[data-menu-version]")!.className.split(" ")).toContain("lg:justify-center");
+    await user.click(button);
+    expect(await screen.findByRole("dialog", { name: "What's new in 0.2.0" })).toBeTruthy();
+  });
+
+  it("names the version first in its tooltip, beside the rail", async () => {
+    const user = userEvent.setup();
+    renderInRail(true);
+    await user.tab();
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.firstElementChild!.textContent).toBe("v0.2.0 (build 64)");
+    expect(tooltip.textContent).toMatch(/Build\s*64/);
+    expect(tooltip.getAttribute("data-placement")).toBe("right");
+  });
+
+  it("opens its tooltip again after the rail scrolls while it keeps keyboard focus, as the rail's other tooltips do", async () => {
+    fakeTooltipClock();
+    const { container } = renderInRail(true);
+    const button = screen.getByRole("button", { name: "v0.2.0 (build 64)" });
+    await keyboardFocus(button);
+    expect(screen.getByRole("tooltip").textContent).toMatch(/^v0\.2\.0 \(build 64\)Build\s*64/);
+    fireEvent.scroll(container);
+    await wait(0);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    await wait(300);
+    expect(screen.queryByRole("tooltip")?.textContent).toMatch(/^v0\.2\.0 \(build 64\)/);
+    fireEvent.keyDown(button, { key: "Escape" });
+    await wait(300);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("keeps its label and its tooltip above it in the phone menu, where the rail doesn't apply", async () => {
+    const user = userEvent.setup();
+    renderInRail(false);
+    await user.tab();
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.firstElementChild!.textContent).not.toBe("v0.2.0 (build 64)");
+    expect(tooltip.getAttribute("data-placement")).toBe("top");
   });
 });
 

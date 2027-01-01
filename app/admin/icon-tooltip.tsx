@@ -86,7 +86,8 @@ function useTooltipThroughScroll(isDisabled: boolean) {
   }, [isOpen]);
 }
 
-function ReopenAfterScroll({ isDisabled }: { isDisabled: boolean }) {
+/** useTooltipThroughScroll as an element, for a Tooltip with more than a name, such as the version line's. */
+export function ReopenAfterScroll({ isDisabled = false }: { isDisabled?: boolean }) {
   useTooltipThroughScroll(isDisabled);
   return null;
 }
