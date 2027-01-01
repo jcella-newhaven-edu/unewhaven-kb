@@ -8,6 +8,7 @@ import { submitSearch } from "@/app/search/actions";
 import type { ArticleAudience } from "@/lib/article-audience";
 import { getTopicMemberships, searchArticles, searchGuides, type SearchResult } from "@/lib/data/search";
 import { searchWithFilters } from "@/lib/data/search-page";
+import { resetSearchMissCaps } from "@/lib/data/search-insights";
 import { queryRows } from "@/lib/postgres";
 import { createArticle, createTopic, uniqueSlug } from "./fixtures";
 
@@ -192,7 +193,8 @@ describe("Search insights with the Topic filter", () => {
   const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
 
   beforeEach(async () => {
-    await queryRows("TRUNCATE search_no_result_daily, search_no_result_clients");
+    await queryRows("TRUNCATE search_no_result_daily");
+    resetSearchMissCaps();
   });
 
   it("records no miss for a search that only a topic would empty", async () => {

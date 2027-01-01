@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAdminSession } from "@/lib/admin/auth";
-import { listSearchMisses, recordSearchMiss } from "@/lib/data/search-insights";
+import { listSearchMisses, recordSearchMiss, resetSearchMissCaps } from "@/lib/data/search-insights";
 import { queryRows } from "@/lib/postgres";
 
 vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn() }));
@@ -37,8 +37,10 @@ async function count(sql: string) {
 }
 
 beforeEach(async () => {
-  // The daily caps count every label, so each test starts from an empty day.
-  await queryRows("TRUNCATE search_no_result_daily, search_no_result_clients");
+  // The daily caps count every label, so each test starts from an empty day, and no client has
+  // added a label yet.
+  await queryRows("TRUNCATE search_no_result_daily");
+  resetSearchMissCaps();
 });
 
 describe("recordSearchMiss", () => {
@@ -64,7 +66,6 @@ describe("recordSearchMiss", () => {
     await recordSearchMiss("bearer abcdef", client(1));
     await recordSearchMiss("user 12345", client(1));
     expect(await todaysHits()).toEqual({});
-    expect(await count("SELECT count(*) FROM search_no_result_clients")).toBe(0);
   });
 
   it("measures a label as the database does, so letters outside the Basic Multilingual Plane fit its limits", async () => {
@@ -97,23 +98,46 @@ describe("recordSearchMiss", () => {
 
     await recordSearchMiss("one too many", client(2));
     expect(await todaysHits()).not.toHaveProperty("one too many");
-    // The refused miss does not use up the client's own allowance either.
-    expect(await count("SELECT count(*) FROM search_no_result_clients")).toBe(1);
 
     await recordSearchMiss("last label", client(3));
     expect(await todaysHits()).toMatchObject({ "last label": 2 });
     expect(await count(`SELECT count(*) FROM search_no_result_daily WHERE query_date = ${today}`)).toBe(500);
+
+    // The refused miss used up neither the label nor one of the client's 10 labels: once there is
+    // room, the client can add it and 9 more.
+    await queryRows("DELETE FROM search_no_result_daily WHERE query LIKE 'filler %'");
+    await recordSearchMiss("one too many", client(2));
+    for (let index = 0; index < 10; index += 1) await recordSearchMiss(label(index), client(2));
+    expect(await todaysHits()).toMatchObject({ "one too many": 1, [label(8)]: 1 });
+    expect(await todaysHits()).not.toHaveProperty(label(9));
   });
 
-  it("keeps 30 days of labels and only today's client rows", async () => {
-    const hash = "'\\x" + "ab".repeat(32) + "'::bytea";
+  it("counts a label again when the database couldn't record it", async () => {
+    // A constraint that refuses one label stands in for a failed statement.
+    await queryRows("ALTER TABLE search_no_result_daily ADD CONSTRAINT refuse_printer CHECK (query <> 'printer setup')");
+    try {
+      await expect(recordSearchMiss("printer setup", client(1))).rejects.toThrow(/refuse_printer/);
+    } finally {
+      await queryRows("ALTER TABLE search_no_result_daily DROP CONSTRAINT refuse_printer");
+    }
+    await recordSearchMiss("printer setup", client(1));
+    expect(await todaysHits()).toEqual({ "printer setup": 1 });
+  });
+
+  it("stores nothing about who searched, so nothing of it outlives the day", async () => {
+    await recordSearchMiss("reset password", client(1));
+    expect(await queryRows("SELECT to_regclass('public.search_no_result_clients') AS clients")).toEqual([{ clients: null }]);
+    const columns = await queryRows<{ column: string }>(
+      `SELECT column_name AS column FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name LIKE 'search_no_result%' ORDER BY column_name`,
+    );
+    expect(columns.map(({ column }) => column)).toEqual(["hits", "query", "query_date"]);
+  });
+
+  it("keeps 30 days of labels", async () => {
     await queryRows(
       `INSERT INTO search_no_result_daily (query_date, query, hits) VALUES
          (${today} - 30, 'too old', 3), (${today} - 29, 'oldest kept', 4), (${today} - 1, 'yesterday', 5)`,
-    );
-    await queryRows(
-      `INSERT INTO search_no_result_clients (query_date, client_hash, query) VALUES
-         (${today} - 1, ${hash}, 'yesterday'), (${today}, ${hash}, 'today')`,
     );
 
     await recordSearchMiss("new today", client(1));
@@ -126,8 +150,6 @@ describe("recordSearchMiss", () => {
       { query: "yesterday", age: 1, hits: 5 },
       { query: "new today", age: 0, hits: 1 },
     ]);
-    const clients = await queryRows<{ query: string }>("SELECT query FROM search_no_result_clients ORDER BY query");
-    expect(clients).toEqual([{ query: "new today" }, { query: "today" }]);
   });
 });
 
@@ -141,8 +163,22 @@ describe("the Connecticut day", () => {
       "SELECT query, to_char(query_date, 'YYYY-MM-DD') AS date FROM search_no_result_daily",
     );
     expect(rows).toEqual([{ query: "late night search", date: "2026-12-24" }]);
-    const clients = await queryRows<{ date: string }>("SELECT to_char(query_date, 'YYYY-MM-DD') AS date FROM search_no_result_clients");
-    expect(clients).toEqual([{ date: "2026-12-24" }]);
+  });
+
+  it("lets a client count a label again, and add 10 new ones, when the Connecticut day changes", async () => {
+    await recordSearchMiss("late night search", client(1), evening);
+    await recordSearchMiss("late night search", client(1), evening);
+    for (let index = 0; index < 9; index += 1) await recordSearchMiss(label(index), client(1), evening);
+    // 4:30 AM UTC on Dec 25 is 11:30 PM on Dec 24 in Connecticut, and 5:30 AM is Dec 25.
+    await recordSearchMiss(label(9), client(1), new Date("2026-12-25T04:30:00Z"));
+    const midnight = new Date("2026-12-25T05:30:00Z");
+    await recordSearchMiss("late night search", client(1), midnight);
+    for (let index = 0; index < 9; index += 1) await recordSearchMiss(label(index + 10), client(1), midnight);
+    const rows = await queryRows<{ date: string; labels: number; hits: number }>(
+      `SELECT to_char(query_date, 'YYYY-MM-DD') AS date, count(*)::integer AS labels, sum(hits)::integer AS hits
+       FROM search_no_result_daily GROUP BY query_date ORDER BY query_date`,
+    );
+    expect(rows).toEqual([{ date: "2026-12-24", labels: 10, hits: 10 }, { date: "2026-12-25", labels: 10, hits: 10 }]);
   });
 
   it("lists the last 30 Connecticut days and deletes older labels", async () => {

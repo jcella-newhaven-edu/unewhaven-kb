@@ -84,7 +84,6 @@ describe("db/schema.sql", () => {
     await withClient(url, async (client) => {
       const { rows: [objects] } = await client.query<Record<string, string | null>>(
         `SELECT to_regclass('public.article_revisions')::text AS revisions,
-                to_regclass('public.search_no_result_clients')::text AS clients,
                 to_regclass('public.articles_image_sources')::text AS "imageIndex",
                 to_regclass('public.article_topic_memberships')::text AS memberships,
                 to_regclass('public.article_feedback_daily')::text AS feedback,
@@ -107,7 +106,6 @@ describe("db/schema.sql", () => {
       );
       expect(objects).toEqual({
         revisions: "article_revisions",
-        clients: "search_no_result_clients",
         imageIndex: "articles_image_sources",
         memberships: "article_topic_memberships",
         feedback: "article_feedback_daily",

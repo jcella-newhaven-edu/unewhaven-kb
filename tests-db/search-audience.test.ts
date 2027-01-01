@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { submitSearch } from "@/app/search/actions";
 import type { ArticleAudience } from "@/lib/article-audience";
 import { searchArticles, searchGuides, type SearchResult } from "@/lib/data/search";
+import { resetSearchMissCaps } from "@/lib/data/search-insights";
 import { queryRows } from "@/lib/postgres";
 import { createArticle, createTopic } from "./fixtures";
 
@@ -286,7 +287,8 @@ describe("Search insights for searches that pick an audience", () => {
   }
 
   beforeEach(async () => {
-    await queryRows("TRUNCATE search_no_result_daily, search_no_result_clients");
+    await queryRows("TRUNCATE search_no_result_daily");
+    resetSearchMissCaps();
   });
 
   it("records no miss when the words list tagged guides that the plain search doesn't find", async () => {

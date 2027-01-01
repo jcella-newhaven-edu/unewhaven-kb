@@ -262,21 +262,14 @@ CREATE INDEX IF NOT EXISTS article_images_created
 
 -- Search insights ----------------------------------------------------------------------------------
 
--- Searches that found nothing, counted per day.
+-- Searches that found nothing, counted per Connecticut day and kept for 30 days. Nothing about who
+-- searched is stored: the caps that count each client once per search term and let it add only a
+-- few terms a day are kept in the app's memory (lib/data/search-insights.ts).
 CREATE TABLE IF NOT EXISTS search_no_result_daily (
     query_date date NOT NULL,
     query text NOT NULL CHECK (char_length(query) BETWEEN 2 AND 64),
     hits integer NOT NULL DEFAULT 1 CHECK (hits BETWEEN 1 AND 1000000),
     PRIMARY KEY (query_date, query)
-);
-
--- Today's search-miss labels per client, so each client counts once per label and can add only a
--- few labels a day. Client hashes use a key held only in app memory and are kept for one day.
-CREATE TABLE IF NOT EXISTS search_no_result_clients (
-    query_date date NOT NULL,
-    client_hash bytea NOT NULL CHECK (octet_length(client_hash) = 32),
-    query text NOT NULL CHECK (char_length(query) BETWEEN 2 AND 64),
-    PRIMARY KEY (query_date, client_hash, query)
 );
 
 -- Groups of words search treats as the same, such as "wifi" and "wireless". A search with few

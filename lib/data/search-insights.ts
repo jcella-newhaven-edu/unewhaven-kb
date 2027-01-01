@@ -1,6 +1,6 @@
 import "server-only";
 import { requireAdminPage } from "@/lib/admin/access";
-import { clientHash } from "@/lib/client-hash";
+import { createDailyClientCaps } from "@/lib/daily-client-caps";
 import { siteDay } from "@/lib/date-format";
 import { queryRows } from "@/lib/postgres";
 import { onlyExclusions } from "@/lib/search-audience";
@@ -39,43 +39,72 @@ export function missLookup(label: string) {
   return label.split(" ").filter((word) => !word.startsWith("-")).join(" ");
 }
 
-// Client hashes are kept for one day; see lib/client-hash.ts.
+/** Labels each client address can add per Connecticut day. */
 const labelsPerClient = 10;
+/** Labels recorded per Connecticut day. Past this, only labels already recorded that day count. */
 const labelsPerDay = 500;
+/** Address and label pairs (and addresses) remembered for today. Past this, new ones are dropped for the day. */
+const maxRememberedClients = 100_000;
 
+// Which labels each client address added today, and how many, keyed by keyed hash (see
+// lib/client-hash.ts and lib/daily-client-caps.ts). Kept only in this process, as for article views
+// and reader feedback: the database holds only each day's labels and counts, never anything about
+// who searched. A restart forgets it, which at most lets an address count again that day.
+const perLabel = createDailyClientCaps({ purpose: "search-miss", perScope: 1, maxKeys: maxRememberedClients });
+const perClient = createDailyClientCaps({ purpose: "search-miss-total", perScope: labelsPerClient, maxKeys: maxRememberedClients });
+
+/** Forgets today's per-address caps. For tests. */
+export function resetSearchMissCaps() {
+  perLabel.reset();
+  perClient.reset();
+}
+
+/**
+ * Counts a search that found nothing under its label for today, the Connecticut day (siteDay),
+ * which article views and reader feedback count by too. Each client counts once per label a day
+ * and can add at most a few labels a day, so one client can neither fill the day's labels nor
+ * inflate a label's count. Recorded labels stay for 30 days.
+ */
 export async function recordSearchMiss(rawQuery: string, forwardedFor: string | null, now = new Date()) {
   const label = searchMissLabel(rawQuery);
   if (!label) return;
-  const client = clientHash(forwardedFor, "search-miss");
+  // The app decides the day, so the in-memory caps and the stored counts always agree on it.
+  const day = siteDay(now);
+  const once = perLabel.claim(label, forwardedFor, day);
+  if (once.status !== "claimed") return;
+  const allowance = perClient.claim("", forwardedFor, day);
+  if (allowance.status !== "claimed") {
+    once.release();
+    return;
+  }
 
-  // $5 is the Connecticut day (siteDay), which article views and reader feedback count by too.
-  // One statement, so no lock is needed; concurrent misses can pass the caps by a few rows.
-  // Each client counts once per label a day and can add at most a few labels a day, so one
-  // client can neither fill the day's labels nor inflate a label's count. Recorded labels stay.
-  await queryRows(
-    `WITH retired AS (
-       DELETE FROM search_no_result_daily WHERE query_date < $5::date - 29
-     ), retired_clients AS (
-       DELETE FROM search_no_result_clients WHERE query_date < $5::date
-     ), counted AS (
-       INSERT INTO search_no_result_clients (query_date, client_hash, query)
-       SELECT $5::date, $2::bytea, $1::text
-       WHERE (
-         SELECT count(*) FROM search_no_result_clients WHERE query_date = $5::date AND client_hash = $2
-       ) < $3
-         AND (
-           EXISTS (SELECT 1 FROM search_no_result_daily WHERE query_date = $5::date AND query = $1)
-           OR (SELECT count(*) FROM search_no_result_daily WHERE query_date = $5::date) < $4
-         )
-       ON CONFLICT DO NOTHING
-       RETURNING 1
-     )
-     INSERT INTO search_no_result_daily (query_date, query)
-     SELECT $5::date, $1::text WHERE EXISTS (SELECT 1 FROM counted)
-     ON CONFLICT (query_date, query) DO UPDATE
-     SET hits = LEAST(search_no_result_daily.hits + 1, 1000000)`,
-    [label, client, labelsPerClient, labelsPerDay, siteDay(now)],
-  );
+  let rows: unknown[];
+  try {
+    // One statement, so no lock is needed; concurrent misses can pass the daily cap by a few rows.
+    rows = await queryRows(
+      `WITH retired AS (
+         DELETE FROM search_no_result_daily WHERE query_date < $2::date - 29
+       )
+       INSERT INTO search_no_result_daily (query_date, query)
+       SELECT $2::date, $1::text
+       WHERE EXISTS (SELECT 1 FROM search_no_result_daily WHERE query_date = $2::date AND query = $1)
+          OR (SELECT count(*) FROM search_no_result_daily WHERE query_date = $2::date) < $3
+       ON CONFLICT (query_date, query) DO UPDATE
+       SET hits = LEAST(search_no_result_daily.hits + 1, 1000000)
+       RETURNING 1`,
+      [label, day, labelsPerDay],
+    );
+  } catch (error) {
+    // Nothing was counted, so give the address its label back.
+    once.release();
+    allowance.release();
+    throw error;
+  }
+  // A label refused because the day is full doesn't use up the address's own allowance either.
+  if (!rows.length) {
+    once.release();
+    allowance.release();
+  }
 }
 
 export async function listSearchMisses(now = new Date()) {

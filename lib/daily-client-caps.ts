@@ -1,8 +1,8 @@
 import "server-only";
 import { clientHash } from "@/lib/client-hash";
 
-// Per-address daily caps kept only in this process, shared by article feedback and article view
-// counts. Each address is remembered by a keyed hash (see lib/client-hash.ts), never stored in the
+// Per-address daily caps kept only in this process, shared by article feedback, article view counts
+// and search insights. Each address is remembered by a keyed hash (see lib/client-hash.ts), never stored in the
 // database, and forgotten when the day changes or the process restarts. A restart at most lets an
 // address count again that day.
 //
