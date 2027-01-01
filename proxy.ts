@@ -40,18 +40,24 @@ async function currentSlug(section: string, slug: string): Promise<string | null
 // If the lookup fails the request goes through and the page does the same checks.
 export async function proxy(request: NextRequest) {
   if (request.method !== "GET" && request.method !== "HEAD") return NextResponse.next();
+  const notFound = () => NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
 
-  // A section page such as /articles has no slug, so it goes through unchecked.
-  const [, section, encodedSlug = ""] = request.nextUrl.pathname.split("/");
+  // A section page such as /articles has no slug, so it goes through unchecked. An admin page's
+  // slug or id, as in /admin/articles/<slug>, is only checked for what no page can have.
+  const segments = request.nextUrl.pathname.split("/");
+  const admin = segments[1] === "admin";
+  const [section, encodedSlug = ""] = segments.slice(admin ? 2 : 1);
   let slug: string;
   try {
     slug = decodeURIComponent(encodedSlug);
   } catch {
-    return NextResponse.next();
+    // Malformed percent-encoding, such as a link cut off inside a character: Next.js couldn't
+    // decode it for the page either, and would answer with a bare 500.
+    return notFound();
   }
-  if (!slug) return NextResponse.next();
-  // No article, topic or getting started page has NUL in its slug, and PostgreSQL refuses it in text.
-  if (slug.includes("\0")) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
+  // No page has NUL in its slug or id, and PostgreSQL refuses it in text.
+  if (slug.includes("\0")) return notFound();
+  if (!slug || admin) return NextResponse.next();
 
   const key = `${section}/${slug}`;
   const expires = found.get(key);
@@ -68,7 +74,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (current === null) return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url));
+  if (current === null) return notFound();
   if (current !== slug) {
     const url = request.nextUrl.clone();
     url.pathname = guideHref(current);
@@ -89,5 +95,8 @@ export const config = {
     { source: "/topics/:topic", missing: [{ type: "header", key: "rsc" }] },
     { source: "/getting-started/:slug", missing: [{ type: "header", key: "next-router-prefetch" }] },
     { source: "/getting-started/:slug", missing: [{ type: "header", key: "rsc" }] },
+    // Admin pages with a slug or id in the address, prefetches too: they are only checked for
+    // malformed encoding and NUL, which needs no lookup.
+    "/admin/:section/:id",
   ],
 };

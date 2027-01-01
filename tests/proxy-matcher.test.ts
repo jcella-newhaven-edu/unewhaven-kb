@@ -40,6 +40,16 @@ describe("proxy matcher", () => {
     }
   });
 
+  it("checks admin pages with a slug or id for malformed addresses, prefetches too, and no other admin page", () => {
+    for (const path of ["/admin/articles/%E0%A4%A", "/admin/topics/accounts", "/admin/users/12", "/admin/alerts/new"]) {
+      expect(runsProxy(path), path).toBe(true);
+      expect(runsProxy(path, { rsc: "1", "next-router-prefetch": "1" }), path).toBe(true);
+    }
+    for (const path of ["/admin", "/admin/articles", "/admin/articles/reset-password/history"]) {
+      expect(runsProxy(path), path).toBe(false);
+    }
+  });
+
   it("leaves the banner's alert refresh alone", () => {
     expect(runsProxy("/api/site-alerts")).toBe(false);
   });
@@ -74,6 +84,21 @@ describe("the All guides page", () => {
   );
 });
 
+describe("admin pages", () => {
+  const visit = (path: string) => proxy(new NextRequest(new URL(path, "https://kb.newhaven.edu")));
+
+  it.each(["/admin/articles/reset-password", "/admin/topics/made-up", "/admin/users/12", "/admin/articles/new", "/admin/articles/caf%C3%A9"])(
+    "let %s through without a lookup: the page checks what exists, and who may see it",
+    async (path) => {
+      vi.mocked(queryLookupRows).mockClear();
+      const response = await visit(path);
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(queryLookupRows).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("slugs no page can have", () => {
   const visit = (path: string) => proxy(new NextRequest(new URL(path, "https://kb.newhaven.edu")));
 
@@ -87,6 +112,23 @@ describe("slugs no page can have", () => {
       expect(queryLookupRows).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    "/articles/%E0%A4%A",
+    "/topics/%E0%A4%A",
+    "/getting-started/%E0%A4%A",
+    "/articles/100%",
+    "/admin/articles/%E0%A4%A",
+    "/admin/topics/%E0%A4%A",
+    "/admin/users/%E0%A4%A",
+    "/admin/articles/a%00b",
+  ])("give %s, which no page can decode or have, the not-found page without looking it up", async (path) => {
+    vi.mocked(queryLookupRows).mockClear();
+    const response = await visit(path);
+    expect(response.headers.get("x-middleware-rewrite")).toBe("https://kb.newhaven.edu/_kb-not-found");
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+    expect(queryLookupRows).not.toHaveBeenCalled();
+  });
 
   it("look pages up with the same conditions as the pages themselves", async () => {
     vi.mocked(queryLookupRows).mockClear();
