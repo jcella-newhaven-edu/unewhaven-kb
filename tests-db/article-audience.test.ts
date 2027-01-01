@@ -157,7 +157,7 @@ describe("article audiences", () => {
     });
   });
 
-  it("round-trip through content export and import, with older files importing for everyone", async () => {
+  it("round-trip through content export and import, with a file without audiences importing for everyone", async () => {
     const admin = await signInAs("admin");
     const topicSlug = await createTopic();
     const { slug } = await insertArticle({ topicSlug, published: true });
@@ -188,7 +188,7 @@ describe("article audiences", () => {
       "SELECT audience FROM article_revisions WHERE article_slug = $1 AND kind = 'baseline'", [slug],
     );
     expect(baseline.audience).toBe("faculty_staff");
-    // A file from before audiences were exported describes an article for everyone.
+    // A file whose article has no audience describes an article for everyone.
     expect(await importFile(undefined)).toMatchObject({ summary: { articles: { updated: 1 } } });
     expect(await audienceOf("articles", slug)).toBe("everyone");
     // A value the editor doesn't offer is refused.
