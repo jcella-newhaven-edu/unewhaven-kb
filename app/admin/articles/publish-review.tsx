@@ -4,6 +4,7 @@ import { Button, Disclosure, Modal } from "@heroui/react";
 import { ArrowUturnLeftIcon } from "@heroicons/react/20/solid";
 import type { JSONContent } from "@tiptap/core";
 import { useId, useState } from "react";
+import { articleProse } from "@/components/article-prose";
 import { audienceName, type ArticleAudience } from "@/lib/article-audience";
 import { guideHref } from "@/lib/browse-links";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
@@ -95,7 +96,7 @@ function LiveArticlePreview({ article }: { article: ArticleDetails & { body: JSO
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <Disclosure isExpanded={expanded} onExpandedChange={setExpanded} className="rounded-lg border border-kb-line bg-kb-panel">
+    <Disclosure isExpanded={expanded} onExpandedChange={setExpanded} className={`rounded-lg border border-kb-line ${articleProse.panel}`}>
       <Disclosure.Heading level={4}>
         <Disclosure.Trigger type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-semibold text-kb-heading hover:bg-kb-hover">
           Live article preview

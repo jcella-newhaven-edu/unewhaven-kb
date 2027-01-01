@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { prepareArticleBody } from "@/components/ArticleBody";
 import { ArticleText } from "@/components/ArticlePresentation";
 import TableScroll from "@/components/TableScroll";
@@ -79,7 +79,7 @@ describe("article tables", () => {
       const first = row.firstElementChild as HTMLElement;
       expect(first.className).toContain("first:sticky");
       expect(first.className).toContain("first:start-0");
-      expect(first.className).toMatch(/first:bg-(kb-panel|background)/);
+      expect(first.className).toMatch(/first:bg-(kb-panel|\(--kb-surface,var\(--background\)\))/);
     }
     // Words never break inside a cell; cells are narrower on phones than from sm up.
     expect(grid.className).toContain("wrap-break-word");
@@ -89,5 +89,54 @@ describe("article tables", () => {
   it("have no axe violations", async () => {
     const { container } = render(<main><ArticleText body={body} /></main>);
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("a table's sticky first column", () => {
+  // jsdom has no Web Animations, which HeroUI's tabs use.
+  beforeAll(() => {
+    if (!Element.prototype.getAnimations) Element.prototype.getAnimations = () => [];
+  });
+
+  const grid = table([["Network", "Notes"], ["Secure", "Encrypted."]]);
+  const classes = (element: Element) => element.className.split(/\s+/);
+  // What the table is seen against: the nearest element around it that paints a background.
+  function backdrop(cell: Element) {
+    for (let element = cell.parentElement; element; element = element.parentElement) {
+      if (classes(element).some((name) => /^(bg-|\[background-color:)/.test(name))) return element;
+    }
+    return null;
+  }
+  function firstBodyCell(content: JSONContent) {
+    const { container } = render(<ArticleText body={prepareArticleBody({ type: "doc", content: [content] }).content} />);
+    const cell = container.querySelector("tbody tr > td:first-child")!;
+    // Opaque, in the colour its box sets as --kb-surface, or the page's background.
+    expect(classes(cell)).toContain("first:bg-(--kb-surface,var(--background))");
+    return cell;
+  }
+
+  it("is the page's background on the page", () => {
+    expect(backdrop(firstBodyCell(grid))).toBeNull();
+  });
+
+  it.each([
+    ["a tab", { type: "articleTabs", content: [
+      { type: "articleTab", attrs: { label: "Campus" }, content: [grid] },
+      { type: "articleTab", attrs: { label: "Home" }, content: [paragraph("Use the VPN.")] },
+    ] }],
+    ["an accordion section", { type: "articleAccordion", content: [{ type: "articleAccordionItem", attrs: { title: "Networks" }, content: [grid] }] }],
+  ])("is the panel colour in %s, as the box around it is", (_name, content) => {
+    expect(classes(backdrop(firstBodyCell(content))!)).toEqual(expect.arrayContaining(["bg-kb-panel", "[--kb-surface:var(--kb-panel)]"]));
+  });
+
+  it.each(["accent", "success", "warning", "danger"])("is the %s callout's tint, in light and dark, as the callout is", (status) => {
+    const callout = classes(backdrop(firstBodyCell({ type: "articleAlert", attrs: { status }, content: [grid] }))!);
+    expect(callout).toEqual(expect.arrayContaining([
+      "[background-color:var(--kb-surface)]",
+      "[--kb-surface:color-mix(in_srgb,var(--kb-panel),var(--kb-alert-tone)_9%)]",
+      "dark:[--kb-surface:color-mix(in_srgb,var(--kb-panel),var(--kb-alert-tone)_12%)]",
+    ]));
+    // Nothing paints the callout another colour in dark mode.
+    expect(callout.filter((name) => /^dark:(bg-|\[background)/.test(name))).toEqual([]);
   });
 });

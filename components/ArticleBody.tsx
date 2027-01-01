@@ -156,7 +156,7 @@ const nodeMapping = {
     // indicator: the selected tab is marked by a shaded background and bold text only, like the
     // site's other selected items, never by a bar under it.
     return (
-      <Tabs className="my-6 min-w-0 rounded-xl border border-kb-line bg-kb-panel" variant="secondary" defaultSelectedKey={tabs[0].id}>
+      <Tabs className={`my-6 min-w-0 rounded-xl border border-kb-line ${articleProse.panel}`} variant="secondary" defaultSelectedKey={tabs[0].id}>
         <Tabs.ListContainer className="border-kb-line px-1.5 print:hidden">
           {/* Labels keep to one line; a strip wider than the column scrolls sideways (HeroUI's
               ScrollShadow, with its arrows). */}
@@ -203,12 +203,12 @@ const nodeMapping = {
   },
   tableRow: ({ children }) => <tr className="border-b border-kb-line last:border-b-0">{children}</tr>,
   // The first cell of each row sticks to the start edge with an opaque background, so columns
-  // scroll under it.
+  // scroll under it: the header row's panel colour, or the colour of the box the table is in.
   tableHeader: ({ children }) => (
     <th scope="col" className={`${tableCell} ${articleProse.tableHeader} first:bg-kb-panel [&+th]:border-s [&+th]:border-kb-line`}>{children}</th>
   ),
   tableCell: ({ children }) => (
-    <td className={`${tableCell} ${articleProse.tableCell} first:bg-background [&+td]:border-s [&+td]:border-kb-line`}>{children}</td>
+    <td className={`${tableCell} ${articleProse.tableCell} ${articleProse.tableStickyCell} [&+td]:border-s [&+td]:border-kb-line`}>{children}</td>
   ),
   articleAccordion: ({ node, children }) => {
     if (!node.content?.length) return null;
@@ -216,7 +216,7 @@ const nodeMapping = {
     // A closed section's content stays in the page, hidden until opened or found by the browser's
     // find, so a printed article shows every section open (globals.css).
     return (
-      <Accordion allowsMultipleExpanded className="my-6 min-w-0 overflow-hidden rounded-xl border border-kb-line bg-kb-panel">
+      <Accordion allowsMultipleExpanded className={`my-6 min-w-0 overflow-hidden rounded-xl border border-kb-line ${articleProse.panel}`}>
         {node.content.map((section, index) => {
           const title = typeof section.attrs?.title === "string" && section.attrs.title.trim()
             ? section.attrs.title

@@ -35,9 +35,20 @@ export const articleProse = {
   codeBlockSpacing: "my-4",
   code: "rounded bg-kb-panel px-[0.3em] py-[0.1em]",
   link: "rounded-sm font-semibold text-link underline underline-offset-[0.2em]",
+  /**
+   * A panel-coloured box in the article, such as a tab set or accordion. It sets --kb-surface, the
+   * colour a table's sticky first column is painted with (tableStickyCell), so the column matches it.
+   */
+  panel: "bg-kb-panel [--kb-surface:var(--kb-panel)]",
   table: "w-full border-collapse text-start wrap-break-word text-md leading-normal [&_p]:my-0 [&_p]:max-w-none [&_p+p]:mt-1.5",
   /** Every cell's padding and least width: on phones the first column is narrower and the others wider. */
   tableCellSize: "min-w-40 px-3 py-2 first:min-w-24 sm:min-w-32 sm:first:min-w-32",
   tableHeader: "text-start align-bottom font-semibold text-kb-heading",
   tableCell: "text-start align-top text-foreground",
+  /**
+   * The public table's sticky first body cell: opaque, so columns scroll under it, in the colour
+   * of the box the table is in: --kb-surface, set by a tab set, accordion or callout, or else the
+   * page's background.
+   */
+  tableStickyCell: "first:bg-(--kb-surface,var(--background))",
 } as const;

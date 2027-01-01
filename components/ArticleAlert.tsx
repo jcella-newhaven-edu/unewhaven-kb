@@ -2,13 +2,14 @@ import type { ReactNode } from "react";
 import { Alert } from "@heroui/react";
 import { articleAlertStatuses, type ArticleAlertStatus } from "@/lib/article-alert";
 
-// The callout's edge, tint and icon come from currentColor: the theme's link blue or status colours
-// (globals.css), which switch with it.
-const statusColors: Record<ArticleAlertStatus, string> = {
-  accent: "text-link",
-  success: "text-kb-success",
-  warning: "text-kb-warning-edge",
-  danger: "text-kb-danger",
+// Each status's colour, --kb-alert-tone: the theme's link blue or a status colour (globals.css),
+// which switch with it. The callout's text colour is the tone, so its edge and icon, which use
+// currentColor, are too.
+const statusTones: Record<ArticleAlertStatus, string> = {
+  accent: "[--kb-alert-tone:var(--link)]",
+  success: "[--kb-alert-tone:var(--kb-success-text)]",
+  warning: "[--kb-alert-tone:var(--kb-warning-edge)]",
+  danger: "[--kb-alert-tone:var(--kb-danger-text)]",
 };
 
 export default function ArticleAlert({
@@ -30,10 +31,14 @@ export default function ArticleAlert({
       aria-label={customTitle && customTitle !== label ? label : undefined}
       className={[
         "my-5 min-w-0 gap-2.5 rounded-xl border px-3 py-3 shadow-none sm:gap-3 sm:px-4",
-        "[border-color:color-mix(in_srgb,var(--kb-line),currentColor_24%)]",
-        "[background-color:color-mix(in_srgb,var(--kb-panel),currentColor_9%)]",
-        "dark:[background-color:color-mix(in_srgb,var(--kb-panel),currentColor_12%)]",
-        statusColors[status],
+        statusTones[status],
+        "text-(--kb-alert-tone) [border-color:color-mix(in_srgb,var(--kb-line),currentColor_24%)]",
+        // The tint is --kb-surface, which a table's sticky first column in the callout is painted
+        // with (ArticleBody), so the column matches it. It's mixed from --kb-alert-tone, not
+        // currentColor, which a custom property would take from the element that uses it.
+        "[--kb-surface:color-mix(in_srgb,var(--kb-panel),var(--kb-alert-tone)_9%)]",
+        "dark:[--kb-surface:color-mix(in_srgb,var(--kb-panel),var(--kb-alert-tone)_12%)]",
+        "[background-color:var(--kb-surface)]",
       ].join(" ")}
     >
       <Alert.Indicator
