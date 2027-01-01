@@ -30,6 +30,8 @@ describe("security headers", () => {
   it("allows no browser feature in the permissions policy", () => {
     const policy = headersFor(rules, ["/:path*"])["Permissions-Policy"];
     for (const directive of policy.split(", ")) expect(directive).toMatch(/^[a-z-]+=\(\)$/);
+    // Chrome no longer recognises it and warns on every page.
+    expect(policy).not.toContain("browsing-topics");
   });
 
   it("keeps no-referrer on the sign-in routes", () => {

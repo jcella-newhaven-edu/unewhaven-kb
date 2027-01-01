@@ -21,6 +21,8 @@ const imagePolicy = "default-src 'none'; sandbox; frame-ancestors 'none'";
 const htmlLimitedBots = new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|Googlebot|Mastodon`, "i");
 
 // The app uses none of these browser features, so no page or embedded frame may ask for them.
+// List only features current browsers recognise: Chrome logs a warning on every page for one it
+// doesn't, as it does for browsing-topics since it dropped the Topics API.
 const permissionsPolicy = [
   "camera=()",
   "microphone=()",
@@ -31,7 +33,6 @@ const permissionsPolicy = [
   "hid=()",
   "midi=()",
   "display-capture=()",
-  "browsing-topics=()",
 ].join(", ");
 
 export default function nextConfig(phase: string): NextConfig {
