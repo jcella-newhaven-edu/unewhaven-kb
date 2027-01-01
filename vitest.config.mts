@@ -22,6 +22,9 @@ export default mergeConfig(
             environment: "jsdom",
             include: ["tests/**/*.test.tsx"],
             setupFiles: ["tests/dom-setup.ts"],
+            // Rendering TipTap, typing with user-event and running axe is slow but correct on a
+            // busy machine or CI runner, so allow more than the default 5 seconds.
+            testTimeout: 15_000,
           },
         },
       ],
