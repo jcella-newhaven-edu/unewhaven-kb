@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { normalizeSearchQuery } from "@/lib/data/search";
 import { clientAddress } from "@/lib/client-hash";
-import { searchMissLabel } from "@/lib/data/search-insights";
+import { missLookup, searchMissLabel } from "@/lib/data/search-insights";
 
 describe("normalizeSearchQuery", () => {
   it("collapses whitespace and trims", () => {
@@ -87,8 +87,36 @@ describe("searchMissLabel", () => {
     expect(searchMissLabel(`${" ".repeat(95)}vpn setup`)).toBeNull();
   });
 
+  it("keeps excluded words, so a search of only exclusions is listed", () => {
+    expect(searchMissLabel("-VPN")).toBe("-vpn");
+    expect(searchMissLabel("the -vpn")).toBe("the -vpn");
+    expect(searchMissLabel("VPN -Student")).toBe("vpn -student");
+    expect(searchMissLabel("-wi-fi")).toBe("-wi-fi");
+    expect(searchMissLabel("-m365")).toBe("-m365");
+    // A dash alone, a doubled dash or a dash after the word is no word.
+    expect(searchMissLabel("- vpn")).toBeNull();
+    expect(searchMissLabel("--vpn")).toBeNull();
+    expect(searchMissLabel("vpn-")).toBeNull();
+    // An excluded word is checked like any other.
+    expect(searchMissLabel("-room 204")).toBeNull();
+    expect(searchMissLabel("-bearer abc")).toBeNull();
+    expect(searchMissLabel("-secret santa")).toBeNull();
+    expect(searchMissLabel("-api-key rotate")).toBeNull();
+  });
+
   it("rejects text that is not well-formed", () => {
     expect(searchMissLabel("vpn\uD800")).toBeNull();
+  });
+});
+
+describe("missLookup", () => {
+  it("leaves out excluded words, and gives nothing for a search of only exclusions", () => {
+    expect(missLookup("reset password")).toBe("reset password");
+    expect(missLookup("vpn -student")).toBe("vpn");
+    expect(missLookup("wi-fi -guest")).toBe("wi-fi");
+    expect(missLookup("-vpn")).toBeNull();
+    expect(missLookup("-vpn -wifi")).toBeNull();
+    expect(missLookup("the -vpn")).toBeNull();
   });
 });
 

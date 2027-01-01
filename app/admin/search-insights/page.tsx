@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { formatCalendarDate } from "@/lib/date-format";
-import { listSearchMisses } from "@/lib/data/search-insights";
+import { listSearchMisses, missLookup } from "@/lib/data/search-insights";
 import { linkedSynonymTerm } from "@/lib/search-synonyms";
 import { adminStyles, adminTable } from "../admin-styles";
 import { AdminGate, AdminHeader, AdminPage } from "../shell";
@@ -47,20 +47,7 @@ export default function AdminSearchInsights() {
                           <time dateTime={date}>{formatCalendarDate(date)}</time>
                         </td>
                         <td className={adminTable.actions}>
-                          <div className={adminTable.actionList}>
-                            {/* Only for searches that can be a term: a long question or punctuation
-                                alone can't, and the link would open an empty form. */}
-                            {linkedSynonymTerm(query) !== null && (
-                              <Link href={`/admin/search-synonyms/new?${new URLSearchParams({ term: query })}`} className={rowLink} prefetch={false}>
-                                Add as synonym<span className="sr-only">: {query}</span>
-                              </Link>
-                            )}
-                            {/* The Articles list's search, which also matches keywords, to find the
-                                guide that answers it. */}
-                            <Link href={`/admin?${new URLSearchParams({ q: query })}`} className={rowLink} prefetch={false}>
-                              Find a guide to add it as a keyword<span className="sr-only">: {query}</span>
-                            </Link>
-                          </div>
+                          <MissActions query={query} />
                         </td>
                       </tr>
                     ))}
@@ -74,5 +61,30 @@ export default function AdminSearchInsights() {
         );
       }} />
     </AdminPage>
+  );
+}
+
+/**
+ * A row's links use the words a guide could answer, without the excluded ones. A search of only
+ * exclusions gets none: nothing can answer it, and it's listed so you can see people searched that way.
+ */
+function MissActions({ query }: { query: string }) {
+  const lookup = missLookup(query);
+  if (lookup === null) return <span className="text-kb-muted">Only excluded words</span>;
+  return (
+    <div className={adminTable.actionList}>
+      {/* Only for searches that can be a term: a long question or punctuation
+          alone can't, and the link would open an empty form. */}
+      {linkedSynonymTerm(lookup) !== null && (
+        <Link href={`/admin/search-synonyms/new?${new URLSearchParams({ term: lookup })}`} className={rowLink} prefetch={false}>
+          Add as synonym<span className="sr-only">: {lookup}</span>
+        </Link>
+      )}
+      {/* The Articles list's search, which also matches keywords, to find the
+          guide that answers it. */}
+      <Link href={`/admin?${new URLSearchParams({ q: lookup })}`} className={rowLink} prefetch={false}>
+        Find a guide to add it as a keyword<span className="sr-only">: {lookup}</span>
+      </Link>
+    </div>
   );
 }

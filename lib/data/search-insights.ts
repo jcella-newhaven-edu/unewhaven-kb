@@ -3,8 +3,11 @@ import { requireAdminPage } from "@/lib/admin/access";
 import { clientHash } from "@/lib/client-hash";
 import { siteDay } from "@/lib/date-format";
 import { queryRows } from "@/lib/postgres";
+import { onlyExclusions } from "@/lib/search-audience";
 
-const allowedWord = /^(?:[\p{L}\p{M}]{1,20}(?:[-'][\p{L}\p{M}]{1,20})*|2fa|365|m365|office365)$/u;
+// A word may start with "-", which excludes it from the search, so a search of only exclusions,
+// which finds nothing, is listed too.
+const allowedWord = /^-?(?:[\p{L}\p{M}]{1,20}(?:[-'][\p{L}\p{M}]{1,20})*|2fa|365|m365|office365)$/u;
 
 export function searchMissLabel(query: string) {
   if (query.length > 100 || !query.isWellFormed()) return null;
@@ -14,8 +17,18 @@ export function searchMissLabel(query: string) {
   const words = label.split(" ");
   if (label.length < 2 || label.length > 64 || words.length > 6 || !/\p{L}/u.test(label)) return null;
   if (!words.every((word) => word.length <= 24 && allowedWord.test(word))) return null;
-  if (/^(?:bearer|token|api[- ]key|access[- ]key|secret)\b/.test(label)) return null;
+  if (/^(?:bearer|token|api[- ]key|access[- ]key|secret)\b/.test(label.replace(/(^| )-/g, "$1"))) return null;
   return label;
+}
+
+/**
+ * The words of a recorded label that a guide could answer: the label without its excluded words,
+ * or null for a search of only exclusions and filler words such as "the", which no guide or
+ * keyword can answer (the rule searchArticles uses to find nothing for it).
+ */
+export function missLookup(label: string) {
+  if (onlyExclusions(label)) return null;
+  return label.split(" ").filter((word) => !word.startsWith("-")).join(" ");
 }
 
 // Client hashes are kept for one day; see lib/client-hash.ts.

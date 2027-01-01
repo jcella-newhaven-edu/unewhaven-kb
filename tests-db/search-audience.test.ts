@@ -311,6 +311,18 @@ describe("Search insights for searches that pick an audience", () => {
     expect(await recorded(term)).toBe(true);
   });
 
+  it("records a search of only exclusions, which finds nothing, with its excluded words", async () => {
+    const term = word();
+    await submit(`-${term}`);
+    expect(await recorded(`-${term}`)).toBe(true);
+    await submit(`the -${term}`);
+    expect(await recorded(`the -${term}`)).toBe(true);
+    // A word to look for with an exclusion is recorded only when that search finds nothing.
+    await guide(`${term} setup`, "everyone");
+    await submit(`${term} -${word()}`);
+    expect(await queryRows("SELECT 1 FROM search_no_result_daily WHERE query LIKE $1", [`${term} -%`])).toEqual([]);
+  });
+
   it("records no miss when only the other audience's guides answer", async () => {
     const term = word();
     await guide(`${term} grading`, "faculty_staff");
