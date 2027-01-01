@@ -146,6 +146,31 @@ describe("the Articles dashboard's My reviews view", () => {
     expect(screen.getByText("Review recorded.")).toBeTruthy();
   });
 
+  it("says which page someone was sent from when their role can't open it, and takes the notice out of the address", async () => {
+    window.history.replaceState(null, "", "/admin?denied=users");
+    await renderDashboard({ denied: "users" }, pat);
+    const notice = screen.getByRole("status");
+    expect(notice.textContent).toBe("You don’t have access to Users.");
+    // A notice, not a filter: the visit still opens on My reviews.
+    expect(myReviews().getAttribute("aria-current")).toBe("true");
+    await waitFor(() => expect(window.location.search).toBe(""));
+    cleanup();
+
+    await renderDashboard({ denied: "getting-started" }, sam);
+    expect(screen.getByText("You don’t have access to Getting started.")).toBeTruthy();
+    cleanup();
+
+    // An administrator can open Users, and the address's own text is never shown.
+    await renderDashboard({ denied: "users" }, alex);
+    expect(screen.queryByText(/access/)).toBeNull();
+    cleanup();
+    await renderDashboard({ denied: "<b>Payroll</b>" }, pat);
+    expect(screen.queryByText(/access|Payroll/)).toBeNull();
+    cleanup();
+    await renderDashboard({ denied: "toString" }, pat);
+    expect(screen.queryByText(/access/)).toBeNull();
+  });
+
   it("shows every article when the address has a filter, with My reviews off and counted", async () => {
     await renderDashboard({ owner: "all" }, pat);
     expect(myReviews().hasAttribute("aria-current")).toBe(false);

@@ -61,6 +61,31 @@ export function showsSection(id: AdminSection, role: AdminRole) {
   return !publisherSections.has(id) || canPublish(role);
 }
 
+function isAdminSection(value: string): value is AdminSection {
+  return Object.hasOwn(navItems, value) || Object.hasOwn(pageLabels, value);
+}
+
+// A page someone's role can't open sends them to Articles with ?denied= naming it, and Articles
+// says so. "page" is for a data check that doesn't know its page (requireAdminPage); AdminGate
+// refuses first, so only a page whose section allows more than its data would reach it.
+export type DeniedPage = AdminSection | "page";
+
+/** Where a page someone's role can't open sends them: Articles, with a notice naming the page. */
+export function deniedHref(page: DeniedPage) {
+  return `/admin?denied=${page}`;
+}
+
+/**
+ * The Articles notice for ?denied=, such as "You don’t have access to Users.", or undefined. Only a
+ * known section's own label is shown, never text from the address, and only when `role` really
+ * can't open that section, so a link with ?denied=users doesn't tell an administrator they can't.
+ */
+export function deniedNotice(value: string | string[] | undefined, role: AdminRole) {
+  if (value === "page") return "You don’t have access to that page.";
+  if (typeof value !== "string" || !isAdminSection(value) || showsSection(value, role)) return undefined;
+  return `You don’t have access to ${sectionLabel(value)}.`;
+}
+
 /** The groups a role sees, each with only the pages it may open. Groups left empty are dropped. */
 export function visibleNavGroups(role: AdminRole) {
   return navGroups

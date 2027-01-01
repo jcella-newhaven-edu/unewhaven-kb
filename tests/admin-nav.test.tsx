@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminMenu, forgetAdminMenuChoice } from "@/app/admin/admin-menu";
-import { navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin/admin-nav";
+import { deniedHref, deniedNotice, navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin/admin-nav";
 import { AdminBackLink, AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
 import { VersionControl } from "@/app/admin/version-dialog";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
@@ -663,6 +663,34 @@ describe("AdminGate", () => {
     expect(panel.lastElementChild!.previousElementSibling!.hasAttribute("data-menu-account")).toBe(true);
   });
 
+  it.each([
+    ["editor", editor, ["users", "activity", "trash", "search-insights", "search-synonyms", "alerts", "content-transfer"]],
+    ["student worker", studentWorker, ["users", "topics", "getting-started", "trash", "alerts"]],
+  ] as const)("sends %s to Articles with the page named, before the page loads anything", async (_name, session, sections) => {
+    vi.mocked(isAdminAuthConfigured).mockReturnValue(true);
+    vi.mocked(getAdminSession).mockResolvedValue(session);
+    for (const section of sections) {
+      const render = vi.fn(() => <p>Secret</p>);
+      await expect(AdminGate({ section, render }), section).rejects.toMatchObject({
+        digest: expect.stringContaining(`;/admin?denied=${section};`),
+      });
+      expect(render).not.toHaveBeenCalled();
+    }
+  });
+
+  it("lets every role open the pages its menu offers", async () => {
+    vi.mocked(isAdminAuthConfigured).mockReturnValue(true);
+    for (const session of [admin, editor, studentWorker]) {
+      vi.mocked(getAdminSession).mockResolvedValue(session);
+      const sections = [...visibleNavGroups(session.role).flatMap(({ items }) => items.map(({ id }) => id)), "versions" as const];
+      for (const section of sections) {
+        render(await AdminGate({ section, render: () => <p>Page {section}</p> }));
+        expect(screen.getByText(`Page ${section}`), `${session.role} ${section}`).toBeTruthy();
+        cleanup();
+      }
+    }
+  });
+
   it("shows the sign-in card without a menu when signed out", async () => {
     vi.mocked(isAdminAuthConfigured).mockReturnValue(true);
     vi.mocked(getAdminSession).mockResolvedValue(null);
@@ -674,5 +702,25 @@ describe("AdminGate", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(container.querySelector("[data-admin-frame]")).toBeNull();
     expect(screen.queryByText("Secret")).toBeNull();
+  });
+});
+
+describe("the notice for a page someone's role can't open", () => {
+  it("names the page by its menu label, only for a role that really can't open it", () => {
+    expect(deniedHref("users")).toBe("/admin?denied=users");
+    expect(deniedNotice("users", "editor")).toBe("You don’t have access to Users.");
+    expect(deniedNotice("content-transfer", "student_worker")).toBe("You don’t have access to Import / Export.");
+    expect(deniedNotice("topics", "student_worker")).toBe("You don’t have access to Topics.");
+    expect(deniedNotice("topics", "editor")).toBeUndefined();
+    expect(deniedNotice("users", "admin")).toBeUndefined();
+    expect(deniedNotice("versions", "student_worker")).toBeUndefined();
+    // A data check that doesn't know its page.
+    expect(deniedNotice("page", "admin")).toBe("You don’t have access to that page.");
+  });
+
+  it("shows nothing for text it doesn't know, so the address can't put words on the page", () => {
+    for (const value of [undefined, "", "Payroll", "__proto__", "toString", "hasOwnProperty", ["users", "trash"]]) {
+      expect(deniedNotice(value, "student_worker"), String(value)).toBeUndefined();
+    }
   });
 });

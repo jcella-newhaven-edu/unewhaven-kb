@@ -75,9 +75,9 @@ describe("a student worker", () => {
     ["service alerts", () => listManagedSiteAlerts()],
     ["search synonyms", () => listSynonymGroups()],
     ["a search synonym group", () => getSynonymGroup("1")],
-  ])("is sent back to the dashboard from %s", async (_name, load) => {
+  ])("is sent back to the dashboard, with a notice, from %s", async (_name, load) => {
     await expect(load()).rejects.toThrow("redirected");
-    expect(redirect).toHaveBeenCalledWith("/admin");
+    expect(redirect).toHaveBeenCalledWith("/admin?denied=page");
     expect(queryRows).not.toHaveBeenCalled();
   });
 });
@@ -100,7 +100,8 @@ describe("a signed-out visitor", () => {
 });
 
 describe("the administrator-only pages", () => {
-  // Each page renders through AdminGate, which signs the visitor in; its render prop then checks the role.
+  // Each page renders through AdminGate, which signs the visitor in and sends a role that can't open
+  // the page away (tests/admin-nav.test.tsx); its render prop then checks the role again.
   type Gate = ReactElement<{ render: (session: typeof studentWorker | typeof editor) => Promise<unknown> }>;
   const gateOf = (page: ReactElement<{ children: Gate }>) => page.props.children;
   const editor = { ...studentWorker, id: "e", displayName: "Pat Editor", role: "editor" } as const;

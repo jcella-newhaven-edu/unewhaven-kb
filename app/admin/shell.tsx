@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeftIcon, PlusIcon } from "@heroicons/react/20/solid";
 import { getAdminSession, isAdminAuthConfigured, type AdminSession } from "@/lib/admin/auth";
 import { AdminMenu } from "./admin-menu";
 import { readAdminMenuCollapsed } from "./admin-menu-server";
-import { navItems, type AdminSection, type NavSection } from "./admin-nav";
+import { deniedHref, navItems, showsSection, type AdminSection, type NavSection } from "./admin-nav";
 import { adminStyles } from "./admin-styles";
 import { AdminVersion } from "./version";
 
@@ -29,7 +30,10 @@ export async function AdminGate({
   render,
   searchParams,
 }: {
-  /** The page's place in the admin menu, which marks it as the current page. */
+  /**
+   * The page's place in the admin menu, which marks it as the current page. A role that can't
+   * open the section (showsSection) is sent to Articles with a notice naming it.
+   */
   section: AdminSection;
   render: (session: AdminSession) => ReactNode | Promise<ReactNode>;
   searchParams?: Promise<{ error?: string | string[] }>;
@@ -47,6 +51,9 @@ export async function AdminGate({
 
   const session = await getAdminSession();
   if (session) {
+    // Before the page loads anything: a shared or old link is the only way here, since the menu
+    // doesn't offer the page.
+    if (!showsSection(section, session.role)) redirect(deniedHref(section));
     const [page, menuCollapsed] = await Promise.all([render(session), readAdminMenuCollapsed()]);
     return (
       <AdminFrame session={session} section={section} menuCollapsed={menuCollapsed}>

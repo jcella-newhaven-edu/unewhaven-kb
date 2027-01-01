@@ -12,6 +12,7 @@ import { formatCalendarDate, siteDate } from "@/lib/date-format";
 import { log } from "@/lib/log";
 import { TRASH_RETENTION_DAYS } from "@/lib/trash";
 import AdminFeedback from "./admin-feedback";
+import { deniedNotice } from "./admin-nav";
 import { ClearNoticeQuery } from "./clear-notice-query";
 import ArticleEditCells from "./article-edit-cells";
 import ArticleFeedbackReport from "./article-feedback-report";
@@ -31,6 +32,7 @@ type AdminSearch = ArticleListQuery & {
   error?: string | string[];
   trashed?: string | string[];
   reviewed?: string | string[];
+  denied?: string | string[];
 };
 
 /** "Submitted for review Dec 27, 2026 by Sam" or "Returned … by Alex", under the article's title. */
@@ -87,10 +89,13 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
           const viewColumns = [...columns.map(({ key }) => key), "actions"];
           const approver = canPublish(session.role);
           const empty = entries.length ? null : emptyArticleList(list);
+          // Set by a page this role can't open, which sent them here (AdminGate).
+          const denied = deniedNotice(query.denied, session.role);
 
           return (
             <>
               <AdminHeader title="Articles" actions={<AdminCreateLink href="/admin/articles/new" label="New article" />} />
+              {denied && <AdminFeedback status="warning" role="status" className="mb-5 max-w-3xl">{denied}</AdminFeedback>}
               {query.trashed === "1" && (
                 <AdminFeedback status="success" className="mb-5 max-w-3xl">
                   Article moved to the trash. An administrator can restore it for {TRASH_RETENTION_DAYS} days.{" "}
@@ -98,7 +103,7 @@ export default function AdminIndex({ searchParams }: { searchParams: Promise<Adm
                 </AdminFeedback>
               )}
               {query.reviewed === "1" && <AdminFeedback status="success" className="mb-5 max-w-3xl">Review recorded.</AdminFeedback>}
-              <ClearNoticeQuery names={["trashed", "reviewed"]} />
+              <ClearNoticeQuery names={["trashed", "reviewed", "denied"]} />
               {/* The column view (articlesView) is for the table layout: from 52rem. Phone cards keep
                   their own short set of details, so the Columns button and resize handles hide there. */}
               <TableView config={articlesView} available={viewColumns} initial={columnView} className={adminStyles.directory}>
