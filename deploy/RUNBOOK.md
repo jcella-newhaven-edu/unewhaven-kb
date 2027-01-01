@@ -147,18 +147,6 @@ Do this before the expiry date you wrote down. An expired secret stops all admin
 4. Sign in to `/admin` to confirm it works. Sign-ins in progress during the change fail once and need to be started again; existing sessions are not affected.
 5. Delete the old secret in the app registration, and update the calendar reminder with the new expiry date.
 
-## Adding the student worker role
-
-Releases from the one that added student workers recognise a third app role, `KB.StudentWorker`. An app registration made before then has only `KB.Admin` and `KB.Editor`. Do this on each stack's app registration (dev and production):
-
-1. In the Microsoft Entra admin center, open **App registrations**, the knowledge base's registration, then **App roles → Create app role**.
-2. Enter display name **Student worker**, allowed member types **Users/Groups**, value `KB.StudentWorker` (exactly), and a description such as "Writes drafts and submits them for review". Keep **Do you want to enable this app role?** checked, and apply.
-3. In **Enterprise applications**, open the same application, then **Users and groups → Add user/group**, choose the student workers (or a group of them), select the **Student worker** role, and assign.
-4. Remove the `KB.Editor` assignment of anyone who should now be a student worker: someone with both roles gets the editor's. If they are the review owner of any articles (the **Owner** filter on the **Articles** dashboard), give those to an editor or administrator: a student worker can't mark an article reviewed, and new review owners must be editors or administrators. The change takes effect at their next sign-in, and **Admin → Activity** records it as a role change. To make it take effect at once, end their sessions as in [Removing an editor](#removing-an-editor).
-5. Sign in as a student worker to check: the admin menu shows "Student worker" under its links, only **Articles** is in it, and the editor's button reads **Submit for review**.
-
-Until the role is created and assigned, nothing changes for anyone: there are just no student workers.
-
 ## Removing an editor
 
 Remove the person's role assignment in the enterprise application. They can no longer sign in, but a session they already have lasts up to an hour. To end it at once, delete their sessions (replace the email address):
@@ -172,6 +160,10 @@ SQL
 ```
 
 Their articles stay, and the audit log keeps their name. To review what they changed, open **Admin → Activity** and filter by the person. Editors can't delete articles; if an administrator removed one by mistake, restore it from **Admin → Trash** within 30 days.
+
+## Making an editor a student worker
+
+In the enterprise application, assign them the **Student worker** role and remove their `KB.Editor` assignment: someone with both roles gets the editor's. If they are the review owner of any articles (the **Owner** filter on the **Articles** dashboard), give those to an editor or administrator: a student worker can't mark an article reviewed, and new review owners must be editors or administrators. The change takes effect at their next sign-in, and **Admin → Activity** records it as a role change. To make it take effect at once, end their sessions as in [Removing an editor](#removing-an-editor).
 
 ## PostgreSQL major upgrade
 

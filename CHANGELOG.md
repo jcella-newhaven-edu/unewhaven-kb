@@ -33,6 +33,7 @@ All notable changes to the knowledge base are listed here. The format follows [K
 - Internal: the column view tests no longer check that widths saved under the Articles table's earlier default widths still read, since the parser has nothing for them; reading and limiting saved widths is still covered.
 - Internal: the export format's comments and the README's Bulk import and export section say which fields and sections are optional and what a file without them does, instead of when they were added; none of them is required, and importing works as before. The synonym test names the two groups `db/schema.sql` adds, not the groups that used to be built in.
 - Internal: the README's Nginx Proxy Manager setup no longer describes updating `kb_` zones set up before the `/search` results page was limited or before view counts. Production gets its own Nginx Proxy Manager instance, set up from the current `http_top.conf`; an instance that already has the zones still edits them to match it.
+- Internal: the runbook no longer has steps for adding the student worker role to an app registration made before it existed; the first deployment creates all three roles. Its advice on moving an editor to student worker, including handing over the articles they review, is now a short **Making an editor a student worker** section after **Removing an editor**, which the README's roles section links to.
 
 ### Fixed
 
