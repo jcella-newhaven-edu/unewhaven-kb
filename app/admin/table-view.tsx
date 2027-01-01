@@ -131,7 +131,9 @@ export function TableView({
  * The table's sideways-scrolling area. From 52rem the table is at least as wide as its columns,
  * so when the card is narrower the table scrolls inside it rather than the page scrolling; the end
  * edges are shaded while columns are out of view, and a control that gets keyboard focus scrolls
- * into view.
+ * into view. The scrolling area is positioned, so it's the containing block for anything absolutely
+ * positioned in the table that no cell contains (screen-reader-only text, which is absolute): that
+ * is clipped and scrolls with the table, rather than sticking out past it and widening the page.
  */
 export function TableViewScroll({ className = "", children }: { className?: string; children: ReactNode }) {
   const region = useRef<HTMLDivElement>(null);
@@ -143,7 +145,7 @@ export function TableViewScroll({ className = "", children }: { className?: stri
       <div
         ref={region}
         data-table-scroll=""
-        className={`overflow-x-auto overscroll-x-contain scroll-px-8 [scroll-padding-inline-end:calc(var(--kb-pinned-end,0px)+2rem)] scrollbar-thin ${className}`}
+        className={`relative overflow-x-auto overscroll-x-contain scroll-px-8 [scroll-padding-inline-end:calc(var(--kb-pinned-end,0px)+2rem)] scrollbar-thin ${className}`}
       >
         {children}
       </div>

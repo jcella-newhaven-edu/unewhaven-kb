@@ -313,6 +313,17 @@ describe("the Columns menu", () => {
   });
 });
 
+describe("the scrolling area", () => {
+  it("is positioned, so absolute content inside the table, like screen-reader-only text, can't widen the page", () => {
+    render(<ArticlesTable />);
+    const region = screen.getByRole("table", { name: "Articles" }).closest<HTMLElement>("[data-table-scroll]")!;
+    // jsdom loads no Tailwind, so the class stands for position: relative. Without it the
+    // containing block is the unclipped wrapper around the scrolling area and its shades.
+    expect(region.className.split(/\s+/)).toContain("relative");
+    expect(region.className.split(/\s+/)).toContain("overflow-x-auto");
+  });
+});
+
 describe("the hidden sort note", () => {
   it("appears only while the sorted column is hidden, with a button to show it", async () => {
     const user = userEvent.setup();
