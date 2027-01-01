@@ -49,6 +49,9 @@ function Actor({ event }: { event: ActivityEvent }) {
 // A plain GET form that works before scripts load, or without them: the text and date boxes are
 // HeroUI's Input (a native input underneath), and Person and Action stay native selects, styled
 // like the admin's other fields (adminStyles.field), since HeroUI's Select needs scripts to open.
+// The fields are uncontrolled, and React doesn't apply a changed defaultValue to a select that's
+// already on the page, so ActivityView keys the form on the filters: a link to other filters
+// (Clear filters, Only this article, another page) replaces it with one showing them.
 function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; people: ActivityPerson[] }) {
   const actorIsKnown = filters.actor === null || filters.actor === "system" || people.some(({ id }) => id === filters.actor);
   return (
@@ -91,6 +94,12 @@ function ActivityFilterForm({ filters, people }: { filters: ActivityFilters; peo
       </div>
     </form>
   );
+}
+
+// Differs whenever anything the form shows (or the page it's on) does, including an article URL
+// slug that isn't valid, which the address keeps but activityHref leaves out.
+function filterFormKey(filters: ActivityFilters) {
+  return `${activityHref(filters)}#${filters.invalidArticle ?? ""}`;
 }
 
 function ActivityRow({ event, filters }: { event: ActivityEvent; filters: ActivityFilters }) {
@@ -163,7 +172,7 @@ export function ActivityView({
         </AdminFeedback>
       )}
       <div className={adminStyles.directory}>
-        <ActivityFilterForm filters={filters} people={people} />
+        <ActivityFilterForm key={filterFormKey(filters)} filters={filters} people={people} />
         {events.length ? (
           <table className={adminTable.table}>
             <caption className="sr-only">

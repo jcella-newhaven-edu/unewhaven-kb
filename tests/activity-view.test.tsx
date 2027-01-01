@@ -93,6 +93,22 @@ describe("ActivityView", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("shows the new filters in every field after a link changes them without reloading the page", () => {
+    const filters = parseActivityFilters({ actor: "system", action: "article.published", from: "2026-12-01" });
+    const { rerender } = render(<ActivityView filters={filters} events={events} hasMore={false} people={people} />);
+    const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement | HTMLSelectElement).value;
+    expect([value("Person"), value("Action"), value("From")]).toEqual(["system", "article.published", "2026-12-01"]);
+
+    // Clear filters: a client-side link, so the same page component gets the new filters.
+    rerender(<ActivityView filters={parseActivityFilters({})} events={events} hasMore={false} people={people} />);
+    expect([value("Person"), value("Action"), value("From")]).toEqual(["", "", ""]);
+
+    // Only this article keeps the other filters and adds the article.
+    rerender(<ActivityView filters={parseActivityFilters({ actor: people[0].id })} events={events} hasMore={false} people={people} />);
+    rerender(<ActivityView filters={parseActivityFilters({ actor: people[0].id, article: "vpn" })} events={events} hasMore={false} people={people} />);
+    expect([value("Person"), value("Action"), value("Article URL slug")]).toEqual([people[0].id, "", "vpn"]);
+  });
+
   it("says when the article URL slug isn't valid, keeps what was typed and shows all activity", async () => {
     const filters = parseActivityFilters({ article: "help/vpn" });
     const { container, rerender } = render(<ActivityView filters={filters} events={events} hasMore={false} people={people} />);
