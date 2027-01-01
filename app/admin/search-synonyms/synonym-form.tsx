@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Description, FieldError, Form, Label, TextField } from "@heroui/react";
 import { createSynonymGroup, updateSynonymGroup } from "@/lib/admin/synonym-actions";
@@ -13,6 +13,7 @@ import {
 import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
 import AutoGrowTextArea from "../auto-grow-text-area";
+import { useFocusAfterFailedSave } from "../failed-save-focus";
 import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 const saveNewGroup = keepFormOnFailure(createSynonymGroup);
@@ -27,7 +28,9 @@ export type SynonymFormValues = { id: string; updatedToken: string; terms: strin
  */
 function SynonymForm({ group, initialText }: { group?: SynonymFormValues; initialText: string }) {
   const [result, save, saving] = useActionState(group ? saveExistingGroup : saveNewGroup, {});
+  const form = useRef<HTMLFormElement>(null);
   useFreshAfterSave(saving, result);
+  useFocusAfterFailedSave(form, result);
   const savedText = group ? group.terms.join(", ") : initialText;
   const [text, setText] = useState(initialText);
   // Counted as they will be saved, so "Wi-Fi, wi-fi" is one term.
@@ -36,6 +39,7 @@ function SynonymForm({ group, initialText }: { group?: SynonymFormValues; initia
 
   return (
     <Form
+      ref={form}
       action={save}
       className={styles.form}
       aria-busy={saving}
@@ -65,7 +69,8 @@ function SynonymForm({ group, initialText }: { group?: SynonymFormValues; initia
       </fieldset>
 
       <div className={styles.formActions}>
-        <Button type="submit" variant="primary" isPending={saving} isDisabled={saving}>
+        {/* Pending, not disabled, while saving, so focus stays on it: see useFocusAfterFailedSave. */}
+        <Button type="submit" variant="primary" isPending={saving}>
           {saving ? "Saving…" : group ? "Save changes" : "Add group"}
         </Button>
         <Link className={styles.textAction} href="/admin/search-synonyms" prefetch={false}>Cancel</Link>

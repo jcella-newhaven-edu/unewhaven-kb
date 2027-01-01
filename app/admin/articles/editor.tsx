@@ -51,6 +51,7 @@ import PublishReview, { reviewButtonLabel } from "./publish-review";
 import { ReviewRequestBanner } from "./review-request";
 import SaveBar from "./save-bar";
 import UnpublishArticle from "./unpublish";
+import { useFocusAfterFailedSave } from "../failed-save-focus";
 import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 type EditableArticle = Pick<
@@ -173,7 +174,9 @@ function AdminArticleForm({
   saved?: string;
 }) {
   const [result, save, saving] = useActionState(article ? saveExistingArticle : saveNewArticle, {});
+  const form = useRef<HTMLFormElement>(null);
   useFreshAfterSave(saving, result);
+  useFocusAfterFailedSave(form, result);
   const publisher = canPublish(role);
   const reviewMode = publisher ? "publish" : "submit";
   const reviewRequest = article?.reviewRequest ?? null;
@@ -371,7 +374,8 @@ function AdminArticleForm({
   const barStatus = saveError ? "Not saved. The reason is in the Publication section." : showSaved ? savedMessage : undefined;
   // Shown in the Publication card and in the bottom action bar.
   const saveButton = (
-    <Button type="submit" name="intent" value="working-draft" variant="primary" isPending={saving} isDisabled={actionsDisabled}>
+    // Pending, not disabled, while saving, so focus can stay on it: see useFocusAfterFailedSave.
+    <Button type="submit" name="intent" value="working-draft" variant="primary" isPending={saving} isDisabled={actionsDisabled && !saving}>
       {saving ? "Saving…" : live ? "Save working draft" : "Save draft"}
     </Button>
   );
@@ -389,6 +393,7 @@ function AdminArticleForm({
 
   return (
     <Form
+      ref={form}
       id={formId}
       action={save}
       // A size container, so the body and its aside sit side by side only when the form itself has

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Checkbox, Description, FieldError, Form, Input, InputGroup, Label, Radio, RadioGroup, TextArea, TextField } from "@heroui/react";
 import type { RelatedGuideOption } from "@/lib/admin/articles";
@@ -18,6 +18,7 @@ import {
 import AdminFeedback, { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles as styles } from "../admin-styles";
 import GuidePicker, { type GuidePickerText } from "../guide-picker";
+import { useFocusAfterFailedSave } from "../failed-save-focus";
 import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 const saveNewGroup = keepFormOnFailure(createGettingStartedGroup);
@@ -78,7 +79,9 @@ function GroupForm({
 }) {
   const id = useId();
   const [result, save, saving] = useActionState(group ? saveExistingGroup : saveNewGroup, {});
+  const form = useRef<HTMLFormElement>(null);
   useFreshAfterSave(saving, result);
+  useFocusAfterFailedSave(form, result);
   const savedKind: GettingStartedKind = group?.externalUrl ? "link" : "page";
   const [title, setTitle] = useState(group?.title ?? initialTitle);
   const [slugOverride, setSlugOverride] = useState<string>();
@@ -101,6 +104,7 @@ function GroupForm({
 
   return (
     <Form
+      ref={form}
       action={save}
       className={styles.form}
       aria-busy={saving}
@@ -228,7 +232,8 @@ function GroupForm({
       </fieldset>
 
       <div className={styles.formActions}>
-        <Button type="submit" variant="primary" isPending={saving} isDisabled={saving}>
+        {/* Pending, not disabled, while saving, so focus stays on it: see useFocusAfterFailedSave. */}
+        <Button type="submit" variant="primary" isPending={saving}>
           {saving ? "Saving…" : group ? "Save changes" : "Add group"}
         </Button>
         <Link className={styles.textAction} href="/admin/getting-started" prefetch={false}>Cancel</Link>

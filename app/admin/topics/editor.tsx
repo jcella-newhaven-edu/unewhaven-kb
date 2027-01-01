@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Button, Description, FieldError, Form, Input, Label, ListBox, Select, TextArea, TextField } from "@heroui/react";
 import Link from "next/link";
 import TopicIcon from "@/components/TopicIcon";
@@ -13,6 +13,7 @@ import { defaultTopicIcon, isTopicIcon, topicIconOptions } from "@/lib/topic-ico
 import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
+import { useFocusAfterFailedSave } from "../failed-save-focus";
 import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 const saveNewTopic = keepFormOnFailure(createTopic);
@@ -26,7 +27,9 @@ function TopicForm({
   parentTopics: Pick<ManagedTopic, "slug" | "title">[];
 }) {
   const [result, save, saving] = useActionState(topic ? saveExistingTopic : saveNewTopic, {});
+  const form = useRef<HTMLFormElement>(null);
   useFreshAfterSave(saving, result);
+  useFocusAfterFailedSave(form, result);
   const initialIcon = isTopicIcon(topic?.icon) ? topic.icon : defaultTopicIcon;
   const [title, setTitle] = useState(topic?.title ?? "");
   const [slugOverride, setSlugOverride] = useState<string>();
@@ -52,6 +55,7 @@ function TopicForm({
 
   return (
     <Form
+      ref={form}
       action={save}
       className={styles.form}
       aria-busy={saving}
@@ -171,7 +175,8 @@ function TopicForm({
       </fieldset>
 
       <div className={styles.formActions}>
-        <Button type="submit" variant="primary" isPending={saving} isDisabled={saving}>
+        {/* Pending, not disabled, while saving, so focus stays on it: see useFocusAfterFailedSave. */}
+        <Button type="submit" variant="primary" isPending={saving}>
           {saving ? "Saving…" : topic ? "Save changes" : "Create topic"}
         </Button>
         <Link className={styles.textAction} href="/admin/topics" prefetch={false}>Cancel</Link>

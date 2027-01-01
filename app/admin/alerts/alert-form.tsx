@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Description, FieldError, Form, Input, Label, TextArea, TextField } from "@heroui/react";
 import { createSiteAlert, updateSiteAlert } from "@/lib/admin/alert-actions";
@@ -15,6 +15,7 @@ import {
 import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import AdminSelect from "../admin-select";
 import { adminStyles as styles } from "../admin-styles";
+import { useFocusAfterFailedSave } from "../failed-save-focus";
 import UnsavedChangesWarning, { startsFreshAfterLeaving, useFreshAfterSave } from "../unsaved-changes";
 
 const saveNewAlert = keepFormOnFailure(createSiteAlert);
@@ -36,7 +37,9 @@ const severityOptions = alertSeverities.map(({ id, label }) => ({ value: id, lab
 
 function AlertForm({ alert }: { alert?: AlertFormValues }) {
   const [result, save, saving] = useActionState(alert ? saveExistingAlert : saveNewAlert, {});
+  const form = useRef<HTMLFormElement>(null);
   useFreshAfterSave(saving, result);
+  useFocusAfterFailedSave(form, result);
   const [severity, setSeverity] = useState<string>(alert?.severity ?? "info");
   const [message, setMessage] = useState(alert?.message ?? "");
   const [linkUrl, setLinkUrl] = useState(alert?.linkUrl ?? "");
@@ -53,6 +56,7 @@ function AlertForm({ alert }: { alert?: AlertFormValues }) {
 
   return (
     <Form
+      ref={form}
       action={save}
       className={styles.form}
       aria-busy={saving}
@@ -124,7 +128,8 @@ function AlertForm({ alert }: { alert?: AlertFormValues }) {
       </fieldset>
 
       <div className={styles.formActions}>
-        <Button type="submit" variant="primary" isPending={saving} isDisabled={saving}>
+        {/* Pending, not disabled, while saving, so focus stays on it: see useFocusAfterFailedSave. */}
+        <Button type="submit" variant="primary" isPending={saving}>
           {saving ? "Saving…" : alert ? "Save changes" : "Post alert"}
         </Button>
         <Link className={styles.textAction} href="/admin/alerts" prefetch={false}>Cancel</Link>
