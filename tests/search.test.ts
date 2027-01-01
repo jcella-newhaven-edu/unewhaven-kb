@@ -87,6 +87,20 @@ describe("searchMissLabel", () => {
     expect(searchMissLabel(`${" ".repeat(95)}vpn setup`)).toBeNull();
   });
 
+  it("counts lengths in characters, as the database does, not in UTF-16 units", () => {
+    // U+20000 and U+20001 are CJK letters outside the Basic Multilingual Plane: each is two UTF-16
+    // units but one character to PostgreSQL's char_length(), which must be at least 2.
+    expect(searchMissLabel("\u{20000}")).toBeNull();
+    expect(searchMissLabel("-\u{20000}")).toBe("-\u{20000}");
+    expect(searchMissLabel("\u{20000}\u{20001}")).toBe("\u{20000}\u{20001}");
+    // A hyphenated word of 24 such letters is as long as a word may be, and 25 is too long.
+    const letters = (count: number) => "\u{20000}".repeat(count);
+    expect(searchMissLabel(`${letters(12)}-${letters(11)}`)).toBe(`${letters(12)}-${letters(11)}`);
+    expect(searchMissLabel(`${letters(12)}-${letters(12)}`)).toBeNull();
+    // Two words of 20 such letters are a label of 41 characters, though 81 UTF-16 units.
+    expect(searchMissLabel(`${letters(20)} ${letters(20)}`)).toBe(`${letters(20)} ${letters(20)}`);
+  });
+
   it("keeps excluded words, so a search of only exclusions is listed", () => {
     expect(searchMissLabel("-VPN")).toBe("-vpn");
     expect(searchMissLabel("the -vpn")).toBe("the -vpn");

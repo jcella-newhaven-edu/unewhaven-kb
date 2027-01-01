@@ -9,6 +9,8 @@ import { onlyExclusions } from "@/lib/search-audience";
 // which finds nothing, is listed too.
 const allowedWord = /^-?(?:[\p{L}\p{M}]{1,20}(?:[-'][\p{L}\p{M}]{1,20})*|2fa|365|m365|office365)$/u;
 
+const codePoints = (text: string) => [...text].length;
+
 export function searchMissLabel(query: string) {
   if (query.length > 100 || !query.isWellFormed()) return null;
   // Only an ASCII "-" at the start of a word excludes it from the search, so any other dash there
@@ -18,8 +20,11 @@ export function searchMissLabel(query: string) {
     .replace(/\p{Dash_Punctuation}/gu, "-").replaceAll("’", "'")
     .trim().replace(/\s+/g, " ");
   const words = label.split(" ");
-  if (label.length < 2 || label.length > 64 || words.length > 6 || !/\p{L}/u.test(label)) return null;
-  if (!words.every((word) => word.length <= 24 && allowedWord.test(word))) return null;
+  // Lengths count code points, as the database's char_length() does, so a letter outside the Basic
+  // Multilingual Plane, which is two UTF-16 units, counts once here too.
+  const length = codePoints(label);
+  if (length < 2 || length > 64 || words.length > 6 || !/\p{L}/u.test(label)) return null;
+  if (!words.every((word) => codePoints(word) <= 24 && allowedWord.test(word))) return null;
   if (/^(?:bearer|token|api[- ]key|access[- ]key|secret)\b/.test(label.replace(/(^| )-/g, "$1"))) return null;
   return label;
 }

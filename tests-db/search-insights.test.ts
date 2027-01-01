@@ -67,6 +67,16 @@ describe("recordSearchMiss", () => {
     expect(await count("SELECT count(*) FROM search_no_result_clients")).toBe(0);
   });
 
+  it("measures a label as the database does, so letters outside the Basic Multilingual Plane fit its limits", async () => {
+    // One such letter is two UTF-16 units but one character to char_length(), too short to record.
+    await expect(recordSearchMiss("\u{20000}", client(1))).resolves.toBeUndefined();
+    expect(await todaysHits()).toEqual({});
+    const long = `${"\u{20000}".repeat(20)} ${"\u{20001}".repeat(20)}`;
+    await recordSearchMiss("\u{20000}\u{20001}", client(1));
+    await recordSearchMiss(long, client(1));
+    expect(await todaysHits()).toEqual({ "\u{20000}\u{20001}": 1, [long]: 1 });
+  });
+
   it("lets one client add at most 10 labels a day", async () => {
     for (let index = 0; index < 12; index += 1) await recordSearchMiss(label(index), client(1));
     expect(Object.keys(await todaysHits()).sort()).toEqual(Array.from({ length: 10 }, (_, index) => label(index)).sort());
