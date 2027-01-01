@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  audienceSearchNotice, inferSearchAudience, searchedAudiencePhrase, searchPageHref,
+  audienceSearchNotice, inferSearchAudience, onlyExclusions, searchedAudiencePhrase, searchPageHref,
   type AudienceSearchOutcome,
 } from "@/lib/search-audience";
 
@@ -99,6 +99,31 @@ describe("inferSearchAudience with excluded words", () => {
     expect(inferSearchAudience("student --vpn")).toEqual({ audience: "students", rest: "--vpn", excluded: [] });
     expect(inferSearchAudience("student -")).toEqual({ audience: "students", rest: "", excluded: [] });
     expect(inferSearchAudience("student -,")).toEqual({ audience: "students", rest: "", excluded: [","] });
+  });
+});
+
+describe("onlyExclusions", () => {
+  it("finds searches with nothing to look for but exclusions, fillers around them included", () => {
+    for (const query of [
+      "-vpn", "the -vpn", "-student", "-vpn -wifi", '-"vpn client"', '- "vpn client"', "- vpn", "for the -vpn", "-the",
+    ]) {
+      expect(onlyExclusions(query), query).toBe(true);
+    }
+  });
+
+  it("leaves alone searches with a word or phrase to look for, or no exclusion", () => {
+    for (const query of [
+      "vpn -wifi", "-wifi vpn", '"vpn client" -mac', "--vpn", "wi-fi", "vpn-client", "the", "for", "", "-", "vpn -", "student -vpn",
+    ]) {
+      expect(onlyExclusions(query), query).toBe(false);
+    }
+  });
+
+  it("reads the rest of an audience search by the same rule", () => {
+    // Whatever onlyExclusions() says of the rest is whether inferSearchAudience() leaves it "".
+    for (const rest of ["-vpn", "the -vpn", '-"vpn client"', "vpn -wifi", "for -vpn -wifi"]) {
+      expect(restOf(`student ${rest}`) === "", rest).toBe(onlyExclusions(rest));
+    }
   });
 });
 

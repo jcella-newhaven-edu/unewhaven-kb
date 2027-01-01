@@ -196,6 +196,20 @@ describe("searchGuides", () => {
     expect(slugs((await searchGuides("student -the", 500)).results)).toContain(taggedExcluded);
   });
 
+  it("finds nothing for a search of only exclusions, not every guide without the excluded words", async () => {
+    const [term, excluded] = [word(), word()];
+    const lockers = await guide(`${term} lockers`, "everyone");
+    const forStudents = await guide(`${term} laptop loans`, "students");
+    // Before, each of these listed every published guide without the word, these two included.
+    for (const query of [`-${excluded}`, `the -${excluded}`, `- ${excluded}`, `-"${excluded} client"`, "-student", `-${excluded} -zqnothing`]) {
+      expect(await searchArticles(query, 500), query).toEqual([]);
+      expect(await searchArticles(query, 500, "students"), query).toEqual([]);
+      expect(await searchGuides(query, 500), query).toEqual({ results: [], inferredAudience: null, taggedLeftOut: false, otherLeftOut: false });
+    }
+    // A word to look for besides the exclusion searches as usual.
+    expect(slugs(await searchArticles(`${term} -${excluded}`, 500)).sort()).toEqual([lockers, forStudents].sort());
+  });
+
   it("says what the audience left out: guides tagged for it matching only its word, and the other audience's", async () => {
     const [term, other] = [word(), word()];
     // "faculty <term>": no faculty guide says <term>, but this one says "faculty".

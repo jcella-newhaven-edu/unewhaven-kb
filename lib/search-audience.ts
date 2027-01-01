@@ -1,8 +1,8 @@
 // Audience words in a search. Someone who types "student" or "staff email" is looking for guides
 // for that group, so search lists the guides tagged for it first, then the guides for everyone,
 // and leaves out the guides only for the other group (lib/data/search.ts). This module decides
-// when a search names an audience. It has no server imports, so the search dialog, the results
-// page and the database code all use it.
+// when a search names an audience, and when a search has nothing to look for but exclusions. It
+// has no server imports, so the search dialog, the results page and the database code all use it.
 
 import type { ArticleAudience, AudienceFilter } from "@/lib/article-audience";
 import { normalizeSearchTerm } from "@/lib/search-synonyms";
@@ -92,12 +92,28 @@ function wordAudience(token: Token): SearchedAudience | undefined {
   return audienceWords.get(normalizeSearchTerm(token.text));
 }
 
-/** Whether a word left after the audience words gives the search something to look for. */
+/**
+ * Whether a word gives a search something to look for: a quoted phrase, or a word that isn't
+ * excluded with "-" and isn't a filler. The one rule for both the rest of an audience search
+ * (inferSearchAudience()) and a search of only exclusions (onlyExclusions()).
+ */
 function looksForSomething(token: Token) {
   if (token.excluded) return false;
   if (token.quoted) return true;
   const word = normalizeSearchTerm(token.text.replace(/^-+/, ""));
   return Boolean(word) && !fillers.has(word);
+}
+
+/**
+ * Whether a search is only exclusions: words or phrases excluded with "-", with nothing else to
+ * look for but filler words, as in "-vpn", "the -vpn" or `-"vpn client"`. Full-text search would
+ * match every guide without those words, so such a search finds no guides (searchArticles() in
+ * lib/data/search.ts). A search with no exclusions is never one, even of only fillers: "the" and
+ * "for" still match word beginnings while someone types "theme" or "forms".
+ */
+export function onlyExclusions(query: string) {
+  const tokens = tokenize(query);
+  return tokens.some((token) => token.excluded) && !tokens.some(looksForSomething);
 }
 
 /**

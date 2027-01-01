@@ -6,7 +6,7 @@ import { getRecentArticles, type Article } from "@/lib/data/articles";
 import { getSearchSynonymGroups } from "@/lib/data/search-synonyms";
 import { getAllTopics } from "@/lib/data/topics";
 import { defaultTopicIcon } from "@/lib/topic-icons";
-import { inferSearchAudience, type SearchedAudience } from "@/lib/search-audience";
+import { inferSearchAudience, onlyExclusions, type SearchedAudience } from "@/lib/search-audience";
 import { escapeRegex } from "@/lib/search-highlight";
 import { synonymQuery, synonymSearchTerms } from "@/lib/search-synonyms";
 import { throttledLog } from "@/lib/throttled-log";
@@ -171,6 +171,9 @@ function withTopics(hits: Hit[], topics: Topics): SearchResult[] {
  *
  * When those find fewer than `limit`, the words' synonym groups are searched for the rest.
  *
+ * A search of only exclusions, such as "-vpn" or "the -vpn" (onlyExclusions() in
+ * lib/search-audience.ts), finds nothing, rather than every guide without the excluded words.
+ *
  * `audience` narrows the results as the Audience filter does: Students leaves out guides for faculty
  * and staff only, and the other way round. `topics` narrows them to the Topic filter's topics. Both
  * are applied in the queries, so a narrowed search still finds up to `limit` guides.
@@ -190,7 +193,7 @@ export async function searchArticles(
   topics: SearchTopics = null,
 ): Promise<SearchResult[]> {
   const query = searchedText(rawQuery);
-  if (!query) return [];
+  if (!query || onlyExclusions(query)) return [];
   const [hits, allTopics] = await Promise.all([
     matchArticles(planQuery(query), limit, { audiences: audiencesForFilter(audience), topics }),
     getAllTopics(),
