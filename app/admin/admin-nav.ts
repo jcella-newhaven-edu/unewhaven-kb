@@ -7,8 +7,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { canPublish, type AdminRole } from "@/lib/admin/roles";
 
-export type EditableSection = "articles" | "topics";
-export type NavSection = EditableSection | "getting-started" | "content-transfer" | "users" | "search-insights" | "search-synonyms" | "alerts" | "activity" | "trash";
+export type NavSection = "articles" | "topics" | "getting-started" | "content-transfer" | "users" | "search-insights" | "search-synonyms" | "alerts" | "activity" | "trash";
 // "versions" has no menu item; the version line at the end of each page links to it.
 export type AdminSection = NavSection | "versions";
 
