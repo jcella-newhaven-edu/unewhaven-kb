@@ -9,7 +9,7 @@ import sharp from "sharp";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as upload } from "@/app/api/admin/article-images/route";
 import { GET as serve } from "@/app/api/article-images/[id]/route";
-import { getAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { getAdminSession } from "@/lib/admin/auth";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
@@ -23,7 +23,8 @@ import {
 import { articleImageDirectory, articleImageStore, LocalArticleImageStore } from "@/lib/article-image-store";
 import { queryRows } from "@/lib/postgres";
 import { resetThrottledLogs } from "@/lib/throttled-log";
-import { createArticle, createEditor, createTopic, uniqueSlug } from "./fixtures";
+import { signInAs } from "./actions";
+import { createArticle, createTopic, uniqueSlug } from "./fixtures";
 
 vi.mock("@/lib/admin/auth", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/admin/auth")>(),
@@ -39,13 +40,6 @@ type ImageRow = { content: Buffer | null; byteSize: number; sha256: Buffer; widt
 
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest();
 const twoDaysAgo = () => new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
-
-async function signIn() {
-  const id = await createEditor("Image Editor");
-  const session: AdminSession = { id, displayName: "Image Editor", email: null, role: "editor" };
-  vi.mocked(getAdminSession).mockResolvedValue(session);
-  return id;
-}
 
 function signOut() {
   vi.mocked(getAdminSession).mockResolvedValue(null);
@@ -155,7 +149,7 @@ afterAll(async () => {
 
 describe("uploading an image", () => {
   it("stores a smaller file without its EXIF or GPS data, and records its size, checksum and dimensions", async () => {
-    await signIn();
+    await signInAs();
     const photo = await phonePhoto();
     const id = await uploaded(photo);
 
@@ -170,7 +164,7 @@ describe("uploading an image", () => {
   });
 
   it("refuses a file that isn't a readable image and stores nothing", async () => {
-    await signIn();
+    await signInAs();
     const fake = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("<html>not a photo</html>")]);
     const response = await uploadImage(fake, "fake.jpg");
     expect(response.status).toBe(415);
@@ -180,7 +174,7 @@ describe("uploading an image", () => {
   });
 
   it("refuses an image over 50 megapixels with a message saying so", async () => {
-    await signIn();
+    await signInAs();
     const huge = await sharp({ create: { width: 10_000, height: 5_001, channels: 3, background: "#000000" } }).png().toBuffer();
     const response = await uploadImage(huge, "huge.png");
     expect(response.status).toBe(400);
@@ -191,7 +185,7 @@ describe("uploading an image", () => {
 
 describe("serving an image from the store", () => {
   it("serves a draft image to editors only, and a published one to everyone with its ETag", async () => {
-    await signIn();
+    await signInAs();
     const id = await uploaded(await phonePhoto(800, 600));
     const file = await articleImageStore().read(id);
 
@@ -214,7 +208,7 @@ describe("serving an image from the store", () => {
   });
 
   it("answers 404 and logs an error when a row's file is missing", async () => {
-    await signIn();
+    await signInAs();
     const id = await uploaded(await phonePhoto(400, 300));
     await rm(filePath(id));
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -388,7 +382,7 @@ describe("exporting and importing images", () => {
   }
 
   it("exports stored and not-yet-moved images, and imports them as files with their checksums", async () => {
-    const actor = await signIn();
+    const { id: actor } = await signInAs();
     const fileImage = await uploaded(await phonePhoto(900, 600));
     const legacyBytes = await phonePhoto(300, 200);
     const legacy = await legacyImage(legacyBytes);
@@ -426,7 +420,7 @@ describe("exporting and importing images", () => {
   });
 
   it("keeps an apply's transaction open while it writes slow image files", async () => {
-    const actor = await signIn();
+    const { id: actor } = await signInAs();
     const bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background: "#0000ff" } }).png().toBuffer();
     const id = await storedImage(bytes);
     const topicSlug = await createTopic();
@@ -459,7 +453,7 @@ describe("exporting and importing images", () => {
   });
 
   it("refuses to export an article whose image file is missing or altered", async () => {
-    const actor = await signIn();
+    const { id: actor } = await signInAs();
     const id = await uploaded(await phonePhoto(400, 300));
     const topicSlug = await createTopic();
     const { slug } = await createArticle({ topicSlug, body: withImages(id) });

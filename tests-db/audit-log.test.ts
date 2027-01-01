@@ -22,12 +22,14 @@ import { removeOrphanedImages } from "@/lib/admin/image-cleanup";
 import { markArticleReviewed } from "@/lib/admin/review-actions";
 import { createTopic as createTopicAction, deleteTopic, updateTopic } from "@/lib/admin/topic-actions";
 import { purgeArticle } from "@/lib/admin/trash-actions";
+import { versionToken } from "@/lib/admin/version-token";
 import { AUDIT_RETENTION_DAYS, describeAuditEvent, parseActivityFilters } from "@/lib/audit-events";
 import { listActivity } from "@/lib/data/audit-log";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { dateToWallTime, wallTimeToDate } from "@/lib/date-format";
 import { POST as uploadImage } from "@/app/api/admin/article-images/route";
-import { createArticle as insertArticle, createEditor, createTopic, paragraph, revisions, uniqueSlug } from "./fixtures";
+import { runCaught as run, signInAs as signInAsAccount } from "./actions";
+import { articleTokens, createArticle as insertArticle, createEditor, createTopic, editForm, formOf, paragraph, revisions, uniqueSlug } from "./fixtures";
 
 vi.mock("@/lib/admin/auth", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/admin/auth")>(),
@@ -55,22 +57,9 @@ const titled = (slug: string) => ({ slug, title: `Topic ${slug}` });
 /** Records an event in a transaction of its own, to set up the log a test reads. */
 const recordAuditNow = (actor: AuditActor, event: AuditEvent) => withTransaction((client) => recordAudit(client, actor, event));
 
+/** Signs in as Audit Admin or Audit Editor, the names the events below are checked for. */
 async function signInAs(role: "admin" | "editor" = "editor", name = role === "admin" ? "Audit Admin" : "Audit Editor") {
-  const id = await createEditor(name, role);
-  const session: Session = { id, displayName: name, email: null, role };
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  vi.mocked(getAdminSession).mockResolvedValue(session);
-  return session;
-}
-
-/** Runs an action that ends with a redirect on success, returning where it went or the failure state. */
-async function run(result: Promise<unknown>) {
-  try {
-    return await result;
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith("redirect ")) return { redirectedTo: error.message.slice(9) };
-    throw error;
-  }
+  return signInAsAccount(role, { name });
 }
 
 type EventRow = {
@@ -99,41 +88,6 @@ function events(where: string, values: unknown[]) {
 
 const byActor = (actorId: string) => events("actor_id = $1", [actorId]);
 const actions = (rows: EventRow[]) => rows.map(({ action }) => action);
-
-async function articleTokens(slug: string) {
-  const [article] = await queryRows<{ updatedToken: string; reviewToken: string; draftToken: string | null; title: string }>(
-    `SELECT to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
-            a.review_version::text AS "reviewToken", a.title,
-            to_char(d.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "draftToken"
-     FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
-    [slug],
-  );
-  return article;
-}
-
-function formOf(fields: Record<string, string | string[]>) {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) {
-    for (const entry of Array.isArray(value) ? value : [value]) form.append(name, entry);
-  }
-  return form;
-}
-
-/** The editor's form for an existing article: unchanged fields, plus whatever the test sets. */
-async function editForm(slug: string, topicSlug: string, fields: Record<string, string | string[]> = {}) {
-  const tokens = await articleTokens(slug);
-  return formOf({
-    originalSlug: slug,
-    updatedToken: tokens.updatedToken,
-    draftToken: tokens.draftToken ?? "",
-    slug,
-    title: tokens.title,
-    summary: "",
-    topicSlug,
-    intent: "working-draft",
-    ...fields,
-  });
-}
 
 function body(text: string): string {
   return JSON.stringify(paragraph(text) satisfies JSONContent);
@@ -804,7 +758,7 @@ describe("listActivity", () => {
     await run(createArticle({}, formOf({ slug: `${source}-copy`, title: "Earlier", summary: "", topicSlug, published: "false", body: body("Two") })));
     await run(updateArticle({}, await editForm(`${source}-copy`, topicSlug, { slug: uniqueSlug("moved"), intent: "apply", published: "false" })));
     const [tokens] = await queryRows<{ updatedToken: string }>(
-      `SELECT to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken" FROM articles WHERE slug = $1`,
+      `SELECT ${versionToken("updated")} AS "updatedToken" FROM articles WHERE slug = $1`,
       [source],
     );
     expect(await run(duplicateArticle({}, formOf({ slug: source, updatedToken: tokens.updatedToken, draftToken: "" }))))
@@ -832,7 +786,7 @@ describe("listActivity", () => {
       ["article.created", `/admin/articles/${slug}`],
     ]);
     const [{ deletedToken }] = await queryRows<{ deletedToken: string }>(
-      `SELECT to_char(deleted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "deletedToken" FROM articles WHERE slug = $1`,
+      `SELECT ${versionToken("deleted_at")} AS "deletedToken" FROM articles WHERE slug = $1`,
       [slug],
     );
     await run(purgeArticle({}, formOf({ slug, deletedToken })));

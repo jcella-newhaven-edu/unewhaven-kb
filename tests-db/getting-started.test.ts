@@ -9,7 +9,8 @@ import {
 } from "@/lib/admin/getting-started-actions";
 import { getGettingStartedGroups, getGettingStartedPage } from "@/lib/data/getting-started";
 import { queryRows } from "@/lib/postgres";
-import { createArticle, uniqueSlug } from "./fixtures";
+import { signInAs } from "./actions";
+import { createArticle, formOf, uniqueSlug } from "./fixtures";
 import { saveDuringImport } from "./import-lock";
 
 const { cacheLife, cacheTag, updateTag, revalidatePath } = vi.hoisted(() => ({
@@ -23,28 +24,8 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-type Role = "admin" | "editor" | "student_worker";
-
-async function signIn(role: Role) {
-  const [account] = await queryRows<{ id: string }>(
-    `INSERT INTO admin_accounts (tenant_id, object_id, display_name, role)
-     VALUES (gen_random_uuid(), gen_random_uuid(), $1, $2) RETURNING id::text`,
-    [`Test ${role}`, role],
-  );
-  const session = { id: account.id, displayName: `Test ${role}`, email: null, role };
-  vi.mocked(getAdminSession).mockResolvedValue(session);
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  return session;
-}
-
-function form(fields: Record<string, string>) {
-  const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) data.append(name, value);
-  return data;
-}
-
 function pageForm(slug: string, guides: string[], extra: Record<string, string> = {}) {
-  return form({ title: `Group ${slug}`, slug, kind: "page", intro: "Placeholder intro.", guideSlugs: JSON.stringify(guides), ...extra });
+  return formOf({ title: `Group ${slug}`, slug, kind: "page", intro: "Placeholder intro.", guideSlugs: JSON.stringify(guides), ...extra });
 }
 
 async function groupId(slug: string) {
@@ -79,14 +60,14 @@ beforeEach(async () => {
 
 describe("getting started actions", () => {
   it("lets an editor create a page and a link, adds each at the end, and records it", async () => {
-    const editor = await signIn("editor");
+    const editor = await signInAs("editor");
     const duo = await createArticle({ title: "Set up Duo" });
     const wifi = await createArticle({ title: "Connect to Wi-Fi" });
     const slug = uniqueSlug("faculty");
 
     await expect(createGettingStartedGroup({}, pageForm(slug, [wifi.slug, duo.slug], { published: "on" })))
       .rejects.toThrow("redirect /admin/getting-started?saved=created");
-    await expect(createGettingStartedGroup({}, form({ title: "Students", slug: "students", kind: "link", externalUrl: "https://example.edu/new/" })))
+    await expect(createGettingStartedGroup({}, formOf({ title: "Students", slug: "students", kind: "link", externalUrl: "https://example.edu/new/" })))
       .rejects.toThrow("redirect");
     expect(await order()).toEqual([slug, "students"]);
     expect(updateTag).toHaveBeenCalledWith("getting-started");
@@ -105,7 +86,7 @@ describe("getting started actions", () => {
   });
 
   it("refuses a repeated slug, a missing guide and student workers", async () => {
-    await signIn("editor");
+    await signInAs("editor");
     const { slug: guide } = await createArticle();
     const slug = uniqueSlug("group");
     await expect(createGettingStartedGroup({}, pageForm(slug, [guide]))).rejects.toThrow("redirect");
@@ -116,13 +97,13 @@ describe("getting started actions", () => {
       fieldErrors: { guideSlugs: expect.stringContaining("A chosen guide was deleted") },
     });
 
-    await signIn("student_worker");
+    await signInAs("student_worker");
     expect(await createGettingStartedGroup({}, pageForm(uniqueSlug("student"), [guide])))
       .toEqual({ error: "Only editors and administrators can change getting started groups." });
     expect(await moveGettingStartedGroup(await groupId(slug), "up"))
       .toEqual({ error: "Only editors and administrators can change getting started groups." });
     const id = (await groupId(slug))!;
-    expect(await updateGettingStartedGroup({}, form({
+    expect(await updateGettingStartedGroup({}, formOf({
       id, updatedToken: await token(id), title: "Renamed by a student", kind: "link", externalUrl: "https://example.edu/",
     }))).toEqual({ error: "Only editors and administrators can change getting started groups." });
     expect(await queryRows("SELECT title FROM getting_started_groups WHERE id = $1", [id])).toEqual([{ title: `Group ${slug}` }]);
@@ -134,7 +115,7 @@ describe("getting started actions", () => {
   });
 
   it("follows a guide renamed since the form loaded", async () => {
-    await signIn("admin");
+    await signInAs("admin");
     const { slug: old } = await createArticle({ published: true });
     const renamed = uniqueSlug("renamed");
     await queryRows("UPDATE articles SET slug = $2 WHERE slug = $1", [old, renamed]);
@@ -144,14 +125,14 @@ describe("getting started actions", () => {
   });
 
   it("saves changes, refuses a stale form, and records what changed", async () => {
-    await signIn("editor");
+    await signInAs("editor");
     const duo = await createArticle({ title: "Set up Duo" });
     const slug = uniqueSlug("group");
     await expect(createGettingStartedGroup({}, pageForm(slug, [duo.slug]))).rejects.toThrow("redirect");
     const id = (await groupId(slug))!;
     const stale = await token(id);
 
-    await expect(updateGettingStartedGroup({}, form({
+    await expect(updateGettingStartedGroup({}, formOf({
       id, updatedToken: stale, title: "Renamed", kind: "link", externalUrl: "https://example.edu/start", intro: "", published: "on",
     }))).rejects.toThrow("redirect /admin/getting-started?saved=updated");
     expect(await getManagedGettingStartedGroup(id)).toMatchObject({
@@ -168,12 +149,12 @@ describe("getting started actions", () => {
       },
     }));
 
-    expect(await updateGettingStartedGroup({}, form({ id, updatedToken: stale, title: "Again", kind: "link", externalUrl: "https://example.edu/" })))
+    expect(await updateGettingStartedGroup({}, formOf({ id, updatedToken: stale, title: "Again", kind: "link", externalUrl: "https://example.edu/" })))
       .toEqual({ error: "This group changed or was removed. Reload the page before trying again." });
   });
 
   it("waits for an import that is changing the groups instead of deadlocking with it", async () => {
-    await signIn("editor");
+    await signInAs("editor");
     const duo = await createArticle({ title: "Set up Duo" });
     const slug = uniqueSlug("group");
     await expect(createGettingStartedGroup({}, pageForm(slug, [duo.slug]))).rejects.toThrow("redirect");
@@ -187,10 +168,10 @@ describe("getting started actions", () => {
   }, 15_000);
 
   it("moves groups up and down, closing gaps, and does nothing past either end", async () => {
-    await signIn("editor");
+    await signInAs("editor");
     const slugs = [uniqueSlug("a"), uniqueSlug("b"), uniqueSlug("c")];
     for (const slug of slugs) {
-      await expect(createGettingStartedGroup({}, form({ title: slug, slug, kind: "link", externalUrl: "https://example.edu/" })))
+      await expect(createGettingStartedGroup({}, formOf({ title: slug, slug, kind: "link", externalUrl: "https://example.edu/" })))
         .rejects.toThrow("redirect");
     }
     const [a, b, c] = await Promise.all(slugs.map(groupId)) as string[];
@@ -212,15 +193,15 @@ describe("getting started actions", () => {
   });
 
   it("lets only administrators delete, keeping the guides and recording what the group had", async () => {
-    await signIn("editor");
+    await signInAs("editor");
     const { slug: guide } = await createArticle();
     const slug = uniqueSlug("group");
     await expect(createGettingStartedGroup({}, pageForm(slug, [guide]))).rejects.toThrow("redirect");
     const id = (await groupId(slug))!;
-    expect(await deleteGettingStartedGroup({}, form({ id }))).toEqual({ error: "Only administrators can delete getting started groups." });
+    expect(await deleteGettingStartedGroup({}, formOf({ id }))).toEqual({ error: "Only administrators can delete getting started groups." });
 
-    await signIn("admin");
-    await expect(deleteGettingStartedGroup({}, form({ id }))).rejects.toThrow("redirect /admin/getting-started?saved=deleted");
+    await signInAs("admin");
+    await expect(deleteGettingStartedGroup({}, formOf({ id }))).rejects.toThrow("redirect /admin/getting-started?saved=deleted");
     expect(await groupId(slug)).toBeUndefined();
     expect(await queryRows("SELECT 1 FROM getting_started_items WHERE group_id = $1", [id])).toEqual([]);
     expect(await queryRows("SELECT 1 FROM articles WHERE slug = $1", [guide])).toHaveLength(1);
@@ -228,19 +209,19 @@ describe("getting started actions", () => {
       action: "getting_started.deleted",
       details: { slug, kind: "page", published: false, guides: [guide], intro: "Placeholder intro." },
     });
-    expect(await deleteGettingStartedGroup({}, form({ id }))).toEqual({ error: "This group was already deleted. Reload the page." });
+    expect(await deleteGettingStartedGroup({}, formOf({ id }))).toEqual({ error: "This group was already deleted. Reload the page." });
   });
 
   it("keeps a deleted group's whole intro and link for the Activity page", async () => {
-    await signIn("admin");
+    await signInAs("admin");
     const intro = `Placeholder intro.\n\n${"x".repeat(780)}`;
     const externalUrl = `https://example.edu/${"y".repeat(1500)}`;
     const [page, link] = [uniqueSlug("long"), uniqueSlug("link")];
     await expect(createGettingStartedGroup({}, pageForm(page, [], { intro }))).rejects.toThrow("redirect");
-    await expect(createGettingStartedGroup({}, form({ title: "Link", slug: link, kind: "link", externalUrl }))).rejects.toThrow("redirect");
+    await expect(createGettingStartedGroup({}, formOf({ title: "Link", slug: link, kind: "link", externalUrl }))).rejects.toThrow("redirect");
     const [pageId, linkId] = [(await groupId(page))!, (await groupId(link))!];
     for (const id of [pageId, linkId]) {
-      await expect(deleteGettingStartedGroup({}, form({ id }))).rejects.toThrow("redirect");
+      await expect(deleteGettingStartedGroup({}, formOf({ id }))).rejects.toThrow("redirect");
     }
     expect((await events(pageId)).at(-1)).toMatchObject({ action: "getting_started.deleted", details: { intro, guides: [] } });
     expect((await events(linkId)).at(-1)).toMatchObject({ action: "getting_started.deleted", details: { kind: "link", externalUrl } });
@@ -249,7 +230,7 @@ describe("getting started actions", () => {
 
 describe("the public getting started data", () => {
   it("lists published groups in order, leaving out unpublished guides and pages with none published", async () => {
-    await signIn("editor");
+    await signInAs("editor");
     const live = await createArticle({ title: "Live guide", published: true });
     const draft = await createArticle({ title: "Draft guide", published: false });
     const [shown, empty, hidden, link] = [uniqueSlug("shown"), uniqueSlug("empty"), uniqueSlug("hidden"), uniqueSlug("link")];
@@ -257,7 +238,7 @@ describe("the public getting started data", () => {
       pageForm(shown, [draft.slug, live.slug], { published: "on" }),
       pageForm(empty, [draft.slug], { published: "on" }),
       pageForm(hidden, [live.slug]),
-      form({ title: "Link", slug: link, kind: "link", externalUrl: "https://example.edu/", published: "on" }),
+      formOf({ title: "Link", slug: link, kind: "link", externalUrl: "https://example.edu/", published: "on" }),
     ]) {
       await expect(createGettingStartedGroup({}, created)).rejects.toThrow("redirect");
     }

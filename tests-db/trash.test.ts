@@ -12,7 +12,7 @@ import {
   updateArticle,
 } from "@/lib/admin/article-actions";
 import { getAdminArticle, listAdminArticles, listArticleRevisions } from "@/lib/admin/articles";
-import { getAdminSession, readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer, type ValidatedTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
@@ -23,6 +23,7 @@ import { deleteTopic } from "@/lib/admin/topic-actions";
 import { listManagedTopics } from "@/lib/admin/topics";
 import { listTrashedArticles, purgeExpiredTrash } from "@/lib/admin/trash";
 import { purgeArticle, restoreArticle } from "@/lib/admin/trash-actions";
+import { versionToken } from "@/lib/admin/version-token";
 import { getManagedUser, listManagedUsers } from "@/lib/admin/users";
 import { articleImageIds } from "@/lib/article-media-server";
 import { listArticleFeedback, recordArticleFeedback } from "@/lib/data/article-feedback";
@@ -38,7 +39,8 @@ import { queryRows } from "@/lib/postgres";
 import { articleInTrash, slugInTrash, TRASH_RETENTION_DAYS } from "@/lib/trash";
 import { proxy } from "@/proxy";
 import { GET as getImage } from "@/app/api/article-images/[id]/route";
-import { createArticle as insertArticle, createEditor, createTopic, paragraph, uniqueSlug } from "./fixtures";
+import { runCaught as run, signInAs as signInAsAccount } from "./actions";
+import { createArticle as insertArticle, createTopic, formOf, paragraph, uniqueSlug } from "./fixtures";
 
 vi.mock("@/lib/admin/auth", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/admin/auth")>(),
@@ -54,35 +56,10 @@ vi.mock("next/navigation", () => ({
   unstable_rethrow: vi.fn(),
 }));
 
-type Session = AdminSession & { role: "admin" | "editor" };
-
+/** Signs in as Trash Admin, the name the automatic purge's events are checked for, or as an editor. */
 async function signInAs(role: "admin" | "editor" = "admin", name = role === "admin" ? "Trash Admin" : "Student Editor") {
-  const id = await createEditor(name, role);
-  const session: Session = { id, displayName: name, email: null, role };
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  vi.mocked(getAdminSession).mockResolvedValue(session);
-  return session;
+  return signInAsAccount(role, { name });
 }
-
-/** Runs an action that ends with a redirect on success, returning where it went or the failure state. */
-async function run(result: Promise<unknown>) {
-  try {
-    return await result;
-  } catch (error) {
-    if (error instanceof Error && error.message.startsWith("redirect ")) return { redirectedTo: error.message.slice(9) };
-    throw error;
-  }
-}
-
-function formOf(fields: Record<string, string | string[]>) {
-  const form = new FormData();
-  for (const [name, value] of Object.entries(fields)) {
-    for (const entry of Array.isArray(value) ? value : [value]) form.append(name, entry);
-  }
-  return form;
-}
-
-const token = (column: string) => `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 type ArticleRow = {
   published: boolean;
@@ -99,9 +76,9 @@ type ArticleRow = {
 async function articleRow(slug: string): Promise<ArticleRow | undefined> {
   const [row] = await queryRows<ArticleRow>(
     `SELECT a.published, a.was_published AS "wasPublished", a.deleted_by::text AS "deletedBy",
-            a.deleted_at IS NOT NULL AS trashed, ${token("a.updated")} AS "updatedToken",
-            a.review_version::text AS "reviewToken", ${token("a.deleted_at")} AS "deletedToken",
-            ${token("d.updated")} AS "draftToken", a.title
+            a.deleted_at IS NOT NULL AS trashed, ${versionToken("a.updated")} AS "updatedToken",
+            a.review_version::text AS "reviewToken", ${versionToken("a.deleted_at")} AS "deletedToken",
+            ${versionToken("d.updated")} AS "draftToken", a.title
      FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
     [slug],
   );

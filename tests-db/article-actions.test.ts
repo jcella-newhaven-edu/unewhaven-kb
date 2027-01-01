@@ -11,24 +11,19 @@ import {
   unpublishArticle,
   updateArticle,
 } from "@/lib/admin/article-actions";
-import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { readAdminSession } from "@/lib/admin/auth";
+import { versionToken } from "@/lib/admin/version-token";
 import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { queryRows } from "@/lib/postgres";
-import { createArticle as insertArticle, createEditor, createTopic, paragraph, revisions, uniqueSlug } from "./fixtures";
+import { runRecorded as save, signInAs } from "./actions";
+import { createArticle as insertArticle, createTopic, editForm, paragraph, revisions, uniqueSlug } from "./fixtures";
 
 vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
 const missingImage = { fieldErrors: { body: "An uploaded image is no longer available. Remove it and upload it again." } };
-
-async function signInAs(role: "admin" | "editor" = "editor") {
-  const id = await createEditor("Action Editor", role);
-  const session: AdminSession = { id, displayName: "Action Editor", email: null, role };
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  return id;
-}
 
 /** An account in the signed-in editor's organization. */
 async function colleagueOf(editorId: string) {
@@ -70,7 +65,7 @@ type ArticleState = {
 
 async function articleState(slug: string) {
   const [article] = await queryRows<ArticleState>(
-    `SELECT to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
+    `SELECT ${versionToken("updated")} AS "updatedToken",
             review_version::text AS "reviewToken", owner_id::text AS "ownerId",
             to_char(review_due_on, 'YYYY-MM-DD') AS "reviewDueOn", body_text AS "bodyText", published
      FROM articles WHERE slug = $1`,
@@ -81,43 +76,17 @@ async function articleState(slug: string) {
 
 async function workingDraft(slug: string) {
   const [draft] = await queryRows<{ bodyText: string; updatedToken: string }>(
-    `SELECT body_text AS "bodyText", to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken"
+    `SELECT body_text AS "bodyText", ${versionToken("updated")} AS "updatedToken"
      FROM article_working_drafts WHERE article_slug = $1`,
     [slug],
   );
   return draft ?? null;
 }
 
-/** The editor's form for an existing article: unchanged fields, plus whatever the test sets. */
-async function editForm(slug: string, topicSlug: string, fields: Record<string, string> = {}) {
-  const article = await articleState(slug);
-  const [current] = await queryRows<{ title: string }>("SELECT title FROM articles WHERE slug = $1", [slug]);
-  const form = new FormData();
-  const values: Record<string, string> = {
-    originalSlug: slug,
-    updatedToken: article.updatedToken,
-    draftToken: (await workingDraft(slug))?.updatedToken ?? "",
-    slug,
-    title: current.title,
-    summary: "",
-    topicSlug,
-    intent: "working-draft",
-    ...fields,
-  };
-  for (const [name, value] of Object.entries(values)) form.set(name, value);
-  return form;
-}
-
 beforeEach(() => {
   vi.mocked(readAdminSession).mockReset();
   vi.mocked(redirect).mockReset();
 });
-
-/** A successful save ends by redirecting to the editor with a notice; a failure returns its state. */
-async function save(result: Promise<unknown>) {
-  const state = await result;
-  return state ?? { redirectedTo: vi.mocked(redirect).mock.lastCall?.[0] };
-}
 
 describe("createArticle", () => {
   function newArticleForm(topicSlug: string, body: JSONContent) {
@@ -151,7 +120,7 @@ describe("createArticle", () => {
 
 describe("updateArticle", () => {
   it("changes only the review settings of a live article when its content is unchanged", async () => {
-    const owner = await colleagueOf(await signInAs());
+    const owner = await colleagueOf((await signInAs()).id);
     const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
     const before = await articleState(slug);
 
@@ -170,7 +139,7 @@ describe("updateArticle", () => {
   });
 
   it("records no review change when the form sends the current owner's ID in upper case", async () => {
-    const owner = await colleagueOf(await signInAs());
+    const owner = await colleagueOf((await signInAs()).id);
     const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
     await queryRows("UPDATE articles SET owner_id = $2 WHERE slug = $1", [slug, owner]);
     const before = await articleState(slug);
@@ -191,7 +160,7 @@ describe("updateArticle", () => {
   });
 
   it("changes only the review settings of an unpublished article when its content is unchanged", async () => {
-    const owner = await colleagueOf(await signInAs());
+    const owner = await colleagueOf((await signInAs()).id);
     const { slug, topicSlug } = await insertArticle({ published: false, bodyText: "Draft body" });
     const before = await articleState(slug);
 
@@ -237,7 +206,7 @@ describe("updateArticle", () => {
   });
 
   it("treats a resubmitted body with reordered keys as unchanged", async () => {
-    const owner = await colleagueOf(await signInAs());
+    const owner = await colleagueOf((await signInAs()).id);
     const { slug, topicSlug } = await insertArticle({ published: true, bodyText: "Live body" });
     const before = await articleState(slug);
     // jsonb returns keys in its own order; the editor sends them in another.
@@ -345,7 +314,7 @@ describe("updateArticle", () => {
 
 describe("restoreArticleRevision", () => {
   it("refuses a revision whose uploaded image is gone", async () => {
-    const editor = await signInAs();
+    const { id: editor } = await signInAs();
     const { slug, topicSlug } = await insertArticle({ published: false, bodyText: "Current" });
     const [revision] = await queryRows<{ id: string }>(
       `INSERT INTO article_revisions

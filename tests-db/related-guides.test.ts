@@ -10,14 +10,15 @@ import {
   unpublishArticle,
   updateArticle,
 } from "@/lib/admin/article-actions";
-import { getAdminSession, readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
 import { getAdminArticle, listRelatedGuideOptions } from "@/lib/admin/articles";
 import { getRelatedGuides } from "@/lib/data/articles";
 import { queryRows } from "@/lib/postgres";
-import { createArticle as insertArticle, createEditor, createTopic, uniqueSlug } from "./fixtures";
+import { redirected, signInAs } from "./actions";
+import { articleTokens, createArticle as insertArticle, createTopic, editForm, formOf, uniqueSlug } from "./fixtures";
 
 const { cacheLife, cacheTag, updateTag } = vi.hoisted(() => ({ cacheLife: vi.fn(), cacheTag: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/cache", () => ({ cacheLife, cacheTag, updateTag, revalidatePath: vi.fn() }));
@@ -29,50 +30,9 @@ vi.mock("next/navigation", () => ({
   unstable_rethrow: vi.fn(),
 }));
 
-function form(fields: Record<string, string>) {
-  const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) data.set(name, value);
-  return data;
-}
-
-async function signInAs(role: "admin" | "editor") {
-  const id = await createEditor(`Related ${role}`, role);
-  const session: AdminSession = { id, displayName: `Related ${role}`, email: null, role };
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  vi.mocked(getAdminSession).mockResolvedValue(session);
-  return id;
-}
-
-/** Runs a server action, which ends by redirecting on success. */
-async function redirected(result: Promise<unknown>) {
-  await expect(result).rejects.toThrow(/^redirect /);
-}
-
-const tokens = `to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
-  to_char(d.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "draftToken"`;
-
-async function articleTokens(slug: string) {
-  const [row] = await queryRows<{ updatedToken: string; draftToken: string | null }>(
-    `SELECT ${tokens} FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
-    [slug],
-  );
-  return row;
-}
-
-async function editForm(slug: string, fields: Record<string, string>) {
-  const { updatedToken, draftToken } = await articleTokens(slug);
-  const [current] = await queryRows<{ title: string; topicSlug: string }>(
-    'SELECT title, topic_slug AS "topicSlug" FROM articles WHERE slug = $1', [slug],
-  );
-  return form({
-    originalSlug: slug, updatedToken, draftToken: draftToken ?? "", slug, title: current.title, summary: "",
-    topicSlug: current.topicSlug, intent: "working-draft", ...fields,
-  });
-}
-
 async function versionForm(slug: string) {
   const { updatedToken, draftToken } = await articleTokens(slug);
-  return form({ slug, originalSlug: slug, updatedToken, draftToken: draftToken ?? "" });
+  return formOf({ slug, originalSlug: slug, updatedToken, draftToken: draftToken ?? "" });
 }
 
 const related = (...slugs: string[]) => JSON.stringify(slugs);
@@ -128,14 +88,14 @@ describe("picking related guides", () => {
     const topicSlug = await createTopic();
     const [first, second, third] = await guidesIn(topicSlug, 3);
     const slug = uniqueSlug("picker");
-    await redirected(createArticle({}, form({
+    await redirected(createArticle({}, formOf({
       slug, title: "Picks", summary: "", topicSlug, published: "true", intent: "apply", body, relatedSlugs: related(second, first),
     })));
     expect(await livePicks(slug)).toEqual([second, first]);
     expect(await listed(slug)).toEqual([second, first]);
 
     // A working draft keeps the new order private.
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(third, second) })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related(third, second) })));
     expect(await draftPicks(slug)).toEqual([third, second]);
     expect(await livePicks(slug)).toEqual([second, first]);
     const [draftEvent] = await queryRows<{ details: Record<string, unknown> }>(
@@ -146,11 +106,11 @@ describe("picking related guides", () => {
     });
 
     // A form without the field, such as an older page, keeps the draft's picks.
-    await redirected(updateArticle({}, await editForm(slug, { title: "Picks, renamed" })));
+    await redirected(updateArticle({}, await editForm(slug, null, { title: "Picks, renamed" })));
     expect(await draftPicks(slug)).toEqual([third, second]);
 
     updateTag.mockClear();
-    await redirected(updateArticle({}, await editForm(slug, { title: "Picks, renamed", intent: "apply", published: "true" })));
+    await redirected(updateArticle({}, await editForm(slug, null, { title: "Picks, renamed", intent: "apply", published: "true" })));
     expect(await livePicks(slug)).toEqual([third, second]);
     expect(updateTag).toHaveBeenCalledWith("articles");
     const [published] = await queryRows<{ details: Record<string, unknown> }>(
@@ -163,7 +123,7 @@ describe("picking related guides", () => {
     expect(revision.relatedSlugs).toEqual([third, second]);
 
     // The editor reads the live picks and the working draft's.
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related() })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related() })));
     const article = await getAdminArticle(slug);
     if (!article || "trashed" in article) throw new Error("Expected the article.");
     expect(article.relatedSlugs).toEqual([third, second]);
@@ -176,16 +136,16 @@ describe("picking related guides", () => {
     const guides = await guidesIn(topicSlug, 6);
     const { slug } = await insertArticle({ topicSlug, published: false });
 
-    expect(await updateArticle({}, await editForm(slug, { relatedSlugs: related(...guides) })))
+    expect(await updateArticle({}, await editForm(slug, null, { relatedSlugs: related(...guides) })))
       .toMatchObject({ fieldErrors: { relatedSlugs: "Choose up to 5 related guides." } });
-    expect(await updateArticle({}, await editForm(slug, { relatedSlugs: related(slug) })))
+    expect(await updateArticle({}, await editForm(slug, null, { relatedSlugs: related(slug) })))
       .toMatchObject({ fieldErrors: { relatedSlugs: "An article can’t be its own related guide." } });
-    expect(await updateArticle({}, await editForm(slug, { relatedSlugs: related(guides[0], uniqueSlug("missing")) })))
+    expect(await updateArticle({}, await editForm(slug, null, { relatedSlugs: related(guides[0], uniqueSlug("missing")) })))
       .toMatchObject({ fieldErrors: { relatedSlugs: "A related guide was deleted or renamed after this page was opened. Remove it and save, then reload the page to see the current guides." } });
     expect(await livePicks(slug)).toEqual([]);
 
     // Five is fine, and an unpublished article saves them straight to its own row.
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(...guides.slice(0, 5)) })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related(...guides.slice(0, 5)) })));
     expect(await livePicks(slug)).toEqual(guides.slice(0, 5));
   });
 
@@ -206,16 +166,16 @@ describe("picking related guides", () => {
     const topicSlug = await createTopic();
     const [first, second] = await guidesIn(topicSlug, 2);
     const { slug } = await insertArticle({ topicSlug, published: false });
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(first, second) })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related(first, second) })));
     const [withPicks] = await queryRows<{ id: string }>(
       "SELECT id::text FROM article_revisions WHERE article_slug = $1 ORDER BY article_revisions.id DESC LIMIT 1", [slug],
     );
     // Keep the next save from merging into this revision, as saves an hour apart wouldn't.
     await queryRows("UPDATE article_revisions SET mergeable = false WHERE id = $1", [withPicks.id]);
-    await redirected(updateArticle({}, await editForm(slug, { title: "Changed", relatedSlugs: related() })));
+    await redirected(updateArticle({}, await editForm(slug, null, { title: "Changed", relatedSlugs: related() })));
     expect(await livePicks(slug)).toEqual([]);
 
-    await redirected(restoreArticleRevision({}, form({ ...Object.fromEntries(await versionForm(slug)), revisionId: withPicks.id })));
+    await redirected(restoreArticleRevision({}, formOf({ ...Object.fromEntries(await versionForm(slug)), revisionId: withPicks.id })));
     expect(await livePicks(slug)).toEqual([first, second]);
 
     await redirected(duplicateArticle({}, await versionForm(slug)));
@@ -227,12 +187,12 @@ describe("picking related guides", () => {
     const topicSlug = await createTopic();
     const [target] = await guidesIn(topicSlug, 1);
     const { slug } = await insertArticle({ topicSlug });
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(target), intent: "apply", published: "true" })));
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(target), title: "Draft title" })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related(target), intent: "apply", published: "true" })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related(target), title: "Draft title" })));
 
     const renamed = uniqueSlug("renamed");
     updateTag.mockClear();
-    await redirected(updateArticle({}, await editForm(target, { slug: renamed, intent: "apply", published: "true" })));
+    await redirected(updateArticle({}, await editForm(target, null, { slug: renamed, intent: "apply", published: "true" })));
     // Publishing the rename refreshes every article page's cached list.
     expect(updateTag).toHaveBeenCalledWith("articles");
     expect(await livePicks(slug)).toEqual([renamed]);
@@ -249,28 +209,28 @@ describe("picking related guides", () => {
     const topicSlug = await createTopic();
     const [target, other] = await guidesIn(topicSlug, 2);
     const { slug } = await insertArticle({ topicSlug });
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(target), intent: "apply", published: "true" })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related(target), intent: "apply", published: "true" })));
 
     // An editor opens the article; meanwhile someone renames and publishes the picked guide, which
     // leaves the open form's tokens current but its picks naming the old slug.
-    const stale = await editForm(slug, { relatedSlugs: related(target), title: "Edited while renamed" });
+    const stale = await editForm(slug, null, { relatedSlugs: related(target), title: "Edited while renamed" });
     const renamed = uniqueSlug("renamed");
-    await redirected(updateArticle({}, await editForm(target, { slug: renamed, intent: "apply", published: "true" })));
+    await redirected(updateArticle({}, await editForm(target, null, { slug: renamed, intent: "apply", published: "true" })));
 
     await redirected(updateArticle({}, stale));
     expect(await draftPicks(slug)).toEqual([renamed]);
     expect(await livePicks(slug)).toEqual([renamed]);
 
     // The old and new slugs together are one guide, saved once.
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(other, target, renamed) })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related(other, target, renamed) })));
     expect(await draftPicks(slug)).toEqual([other, renamed]);
 
     // A guide renamed before it was ever published leaves no old URL, so the save is refused with
     // a message that says it may have been renamed, and nothing changes.
     const { slug: draftGuide } = await insertArticle({ topicSlug, published: false });
-    await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(draftGuide) })));
-    const staleDraftPick = await editForm(slug, { relatedSlugs: related(draftGuide), title: "Edited again" });
-    await redirected(updateArticle({}, await editForm(draftGuide, { slug: uniqueSlug("renamed-draft") })));
+    await redirected(updateArticle({}, await editForm(slug, null, { relatedSlugs: related(draftGuide) })));
+    const staleDraftPick = await editForm(slug, null, { relatedSlugs: related(draftGuide), title: "Edited again" });
+    await redirected(updateArticle({}, await editForm(draftGuide, null, { slug: uniqueSlug("renamed-draft") })));
     expect(await updateArticle({}, staleDraftPick)).toMatchObject({
       fieldErrors: { relatedSlugs: expect.stringMatching(/^A related guide was deleted or renamed after this page was opened\./) },
     });
@@ -369,7 +329,7 @@ describe("the Related guides list", () => {
 
 describe("content transfer", () => {
   it("round-trips related guides in order and leaves out ones that name no article here", async () => {
-    const admin = await signInAs("admin");
+    const { id: admin } = await signInAs("admin");
     const topicSlug = await createTopic();
     const [first, second] = await guidesIn(topicSlug, 2);
     const { slug: outside } = await insertArticle({ topicSlug: await createTopic() });

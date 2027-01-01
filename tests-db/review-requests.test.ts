@@ -17,8 +17,20 @@ import { markArticleReviewed } from "@/lib/admin/review-actions";
 import { returnReviewRequest, withdrawReviewRequest } from "@/lib/admin/review-request-actions";
 import type { AdminRole } from "@/lib/admin/roles";
 import { createTopic as createTopicAction } from "@/lib/admin/topic-actions";
+import { versionToken } from "@/lib/admin/version-token";
 import { queryRows } from "@/lib/postgres";
-import { createArticle as insertArticle, createTopic, paragraph, revisions, uniqueSlug } from "./fixtures";
+import { runRecorded as run, signIn } from "./actions";
+import {
+  articleTokens,
+  createArticle as insertArticle,
+  createEditor,
+  createTopic,
+  editForm as articleEditForm,
+  formOf,
+  paragraph,
+  revisions,
+  uniqueSlug,
+} from "./fixtures";
 
 vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn(), getAdminSession: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
@@ -27,20 +39,10 @@ vi.mock("next/navigation", () => ({ redirect: vi.fn(), RedirectType: { replace: 
 const tenant = randomUUID();
 const studentDiscardForbidden =
   "Student workers can discard only working drafts that they started and nobody else has saved. Ask an editor or administrator to discard this one.";
-const versionFormat = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 
+/** An account in the one organization every account here is in, not yet signed in. */
 async function account(name: string, role: AdminRole): Promise<AdminSession> {
-  const [row] = await queryRows<{ id: string }>(
-    `INSERT INTO admin_accounts (tenant_id, object_id, display_name, role)
-     VALUES ($1, gen_random_uuid(), $2, $3) RETURNING id::text`,
-    [tenant, name, role],
-  );
-  return { id: row.id, displayName: name, email: null, role };
-}
-
-function signIn(session: AdminSession) {
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  vi.mocked(getAdminSession).mockResolvedValue(session);
+  return { id: await createEditor(name, role, tenant), displayName: name, email: null, role };
 }
 
 beforeEach(() => {
@@ -49,27 +51,10 @@ beforeEach(() => {
   vi.mocked(redirect).mockReset();
 });
 
-/** A successful action ends by redirecting with a notice; a failure returns its state. */
-async function run(result: Promise<unknown>) {
-  const state = await result;
-  return state ?? { redirectedTo: vi.mocked(redirect).mock.lastCall?.[0] };
-}
-
-async function tokens(slug: string) {
-  const [row] = await queryRows<{ updatedToken: string; draftToken: string | null; reviewToken: string }>(
-    `SELECT to_char(a.updated AT TIME ZONE 'UTC', ${versionFormat}) AS "updatedToken",
-            to_char(d.updated AT TIME ZONE 'UTC', ${versionFormat}) AS "draftToken",
-            a.review_version::text AS "reviewToken"
-     FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
-    [slug],
-  );
-  return row;
-}
-
 async function request(slug: string) {
   const [row] = await queryRows<{ submittedBy: string | null; returnedBy: string | null; note: string | null; token: string }>(
     `SELECT submitted_by::text AS "submittedBy", returned_by::text AS "returnedBy", return_note AS note,
-            to_char(COALESCE(returned_at, submitted_at) AT TIME ZONE 'UTC', ${versionFormat}) AS token
+            ${versionToken("COALESCE(returned_at, submitted_at)")} AS token
      FROM article_review_requests WHERE article_slug = $1`,
     [slug],
   );
@@ -84,29 +69,12 @@ async function events(slug: string) {
   );
 }
 
-/** The editor's form for an existing article, as last loaded, plus whatever the test sets. */
-async function editForm(slug: string, topicSlug: string, fields: Record<string, string> = {}) {
-  const current = await tokens(slug);
-  const [article] = await queryRows<{ title: string }>("SELECT title FROM articles WHERE slug = $1", [slug]);
-  const form = new FormData();
-  const values: Record<string, string> = {
-    originalSlug: slug,
-    updatedToken: current.updatedToken,
-    draftToken: current.draftToken ?? "",
-    slug,
-    title: article.title,
-    summary: "",
-    topicSlug,
-    intent: "working-draft",
-    body: JSON.stringify(paragraph(`Body of ${slug}`)),
-    ...fields,
-  };
-  for (const [name, value] of Object.entries(values)) form.set(name, value);
-  return form;
+/** The editor's form for an existing article, as last loaded, with its body, plus whatever the test sets. */
+function editForm(slug: string, topicSlug: string, fields: Record<string, string> = {}) {
+  return articleEditForm(slug, topicSlug, { body: JSON.stringify(paragraph(`Body of ${slug}`)), ...fields });
 }
 
 function newArticleForm(topicSlug: string, fields: Record<string, string> = {}) {
-  const form = new FormData();
   const values: Record<string, string> = {
     slug: uniqueSlug("submitted"),
     title: "A student's guide",
@@ -116,16 +84,11 @@ function newArticleForm(topicSlug: string, fields: Record<string, string> = {}) 
     body: JSON.stringify(paragraph("First draft")),
     ...fields,
   };
-  for (const [name, value] of Object.entries(values)) form.set(name, value);
-  return { form, slug: values.slug };
+  return { form: formOf(values), slug: values.slug };
 }
 
 function requestForm(slug: string, token: string, note?: string) {
-  const form = new FormData();
-  form.set("slug", slug);
-  form.set("requestToken", token);
-  if (note !== undefined) form.set("note", note);
-  return form;
+  return formOf({ slug, requestToken: token, ...note === undefined ? {} : { note } });
 }
 
 async function liveArticleSubmittedBy(student: AdminSession, text = "Student changes") {
@@ -163,7 +126,7 @@ describe("submitting for review", () => {
       'SELECT body_text AS "bodyText", published FROM articles WHERE slug = $1', [slug],
     );
     expect(live).toEqual({ bodyText: "Live body", published: true });
-    expect((await tokens(slug)).draftToken).not.toBeNull();
+    expect((await articleTokens(slug)).draftToken).not.toBeNull();
     const submitted = await request(slug);
     expect(submitted?.submittedBy).toBe(student.id);
 
@@ -230,7 +193,7 @@ describe("withdrawing", () => {
       .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=withdrawn` });
     expect(await request(slug)).toBeNull();
     // The working draft stays.
-    expect((await tokens(slug)).draftToken).not.toBeNull();
+    expect((await articleTokens(slug)).draftToken).not.toBeNull();
     expect((await events(slug)).at(-1)).toMatchObject({ action: "article.review_withdrawn", actorRole: "student_worker" });
   });
 });
@@ -309,7 +272,7 @@ describe("discarding a working draft", () => {
     signIn(editor);
     expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Discarded draft text")) }))))
       .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
-    const current = await tokens(slug);
+    const current = await articleTokens(slug);
     const form = new FormData();
     form.set("originalSlug", slug);
     form.set("updatedToken", current.updatedToken);
@@ -351,7 +314,7 @@ describe("approving", () => {
     const student = await account("Sam Student", "student_worker");
     const { slug } = await liveArticleSubmittedBy(student);
     const discardForm = async () => {
-      const current = await tokens(slug);
+      const current = await articleTokens(slug);
       const form = new FormData();
       form.set("originalSlug", slug);
       form.set("updatedToken", current.updatedToken);
@@ -379,7 +342,7 @@ describe("approving", () => {
     expect(await run(updateArticle({}, await editForm(slug, topicSlug, { body: JSON.stringify(paragraph("Editor's draft")) }))))
       .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=working-draft` });
     const discardForm = async () => {
-      const current = await tokens(slug);
+      const current = await articleTokens(slug);
       const form = new FormData();
       form.set("originalSlug", slug);
       form.set("updatedToken", current.updatedToken);
@@ -428,7 +391,7 @@ describe("approving", () => {
     const student = await account("Sam Student", "student_worker");
     const { slug } = await liveArticleSubmittedBy(student);
     const [first] = await revisions(slug);
-    const current = await tokens(slug);
+    const current = await articleTokens(slug);
     const form = new FormData();
     form.set("originalSlug", slug);
     form.set("updatedToken", current.updatedToken);
@@ -453,7 +416,7 @@ describe("review owners", () => {
     expect(offered).not.toContain(student.id);
 
     const refused = { fieldErrors: { ownerId: "Choose an editorial account in your organization." } };
-    const { reviewToken } = await tokens(slug);
+    const { reviewToken } = await articleTokens(slug);
     expect(await run(updateArticle({}, await editForm(slug, topicSlug, { ownerId: student.id, reviewToken }))))
       .toEqual(refused);
     const topic = await createTopic();
@@ -470,7 +433,7 @@ describe("review owners", () => {
     signIn(admin);
     expect((await listArticleOwners(slug)).map(({ id }) => id)).toContain(editor.id);
     expect((await listArticleOwners()).map(({ id }) => id)).not.toContain(editor.id);
-    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { ownerId: editor.id, reviewToken: (await tokens(slug)).reviewToken }))))
+    expect(await run(updateArticle({}, await editForm(slug, topicSlug, { ownerId: editor.id, reviewToken: (await articleTokens(slug)).reviewToken }))))
       .toEqual({ redirectedTo: `/admin/articles/${slug}?saved=1` });
 
     // Student workers get only the current owner's name, not every account.
@@ -490,7 +453,7 @@ describe("review owners", () => {
     const listed = async () => (await listAdminArticles()).find((article) => article.slug === slug)!;
     expect(await listed()).toMatchObject({ lastReviewedAt: null, lastReviewerName: null, ownerId: editor.id, ownerName: "Pat Editor" });
 
-    const { updatedToken, reviewToken } = await tokens(slug);
+    const { updatedToken, reviewToken } = await articleTokens(slug);
     const review = new FormData();
     review.set("slug", slug);
     review.set("updatedToken", updatedToken);
@@ -532,7 +495,7 @@ describe("what student workers can't do", () => {
 
   it("refuses publishing changes, changing the review schedule, unpublishing and marking reviewed", async () => {
     const { slug, topicSlug } = await studentWithArticle();
-    const before = await tokens(slug);
+    const before = await articleTokens(slug);
 
     expect(await run(updateArticle({}, await editForm(slug, topicSlug, { intent: "apply" }))))
       .toEqual({ error: expect.stringMatching(/^Student workers can’t publish/) });
@@ -552,7 +515,7 @@ describe("what student workers can't do", () => {
     review.set("reviewDueOn", "2027-06-01");
     expect(await run(markArticleReviewed({}, review))).toEqual({ error: "Only editors and administrators can mark articles reviewed." });
 
-    expect(await tokens(slug)).toEqual(before);
+    expect(await articleTokens(slug)).toEqual(before);
     const [article] = await queryRows<{ published: boolean; dueOn: string | null }>(
       'SELECT published, review_due_on::text AS "dueOn" FROM articles WHERE slug = $1', [slug],
     );

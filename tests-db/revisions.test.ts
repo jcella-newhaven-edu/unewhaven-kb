@@ -6,6 +6,7 @@ import {
   recordRevision,
   saveWorkingDraft,
 } from "@/lib/admin/article-editorial";
+import { versionToken } from "@/lib/admin/version-token";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { createArticle, createEditor, createTopic, paragraph, revisions, snapshot } from "./fixtures";
 
@@ -140,7 +141,7 @@ describe("recordRevision draft merging", () => {
     const { slug, save, editor } = await setup();
     await withTransaction(async (client) => {
       const [{ token }] = (await client.query<{ token: string }>(
-        `SELECT to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS token FROM articles WHERE slug = $1`,
+        `SELECT ${versionToken("updated")} AS token FROM articles WHERE slug = $1`,
         [slug],
       )).rows;
       const article = await readLockedArticle(client, slug, token);
@@ -193,7 +194,7 @@ describe("readLockedArticle", () => {
     const extra = await createTopic();
     await queryRows("INSERT INTO article_topics (article_slug, topic_slug) VALUES ($1, $2), ($1, $3)", [slug, topicSlug, extra]);
     const [{ token }] = await queryRows<{ token: string }>(
-      `SELECT to_char(updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS token FROM articles WHERE slug = $1`,
+      `SELECT ${versionToken("updated")} AS token FROM articles WHERE slug = $1`,
       [slug],
     );
 

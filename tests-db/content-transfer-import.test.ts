@@ -50,10 +50,7 @@ describe("content import", () => {
 
   it("ends review requests about content it replaced, published or not, records it, and leaves a working draft's alone", async () => {
     const actor = await createEditor("Importer", "admin");
-    const [student] = await queryRows<{ id: string }>(
-      `INSERT INTO admin_accounts (tenant_id, object_id, display_name, role)
-       VALUES (gen_random_uuid(), gen_random_uuid(), 'Sam Student', 'student_worker') RETURNING id::text`,
-    );
+    const student = await createEditor("Sam Student", "student_worker");
     const published = await createArticle({ published: false });
     const replaced = await createArticle({ published: false });
     const live = await createArticle({ published: true });
@@ -65,7 +62,7 @@ describe("content import", () => {
     );
     await queryRows(
       "INSERT INTO article_review_requests (article_slug, submitted_by) VALUES ($1, $4), ($2, $4), ($3, $4)",
-      [published.slug, replaced.slug, live.slug, student.id],
+      [published.slug, replaced.slug, live.slug, student],
     );
 
     const result = await importContent(transfer([

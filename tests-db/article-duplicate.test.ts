@@ -8,50 +8,26 @@ import { duplicateArticle } from "@/lib/admin/article-actions";
 import { readAdminSession, type AdminSession } from "@/lib/admin/auth";
 import type { AdminRole } from "@/lib/admin/roles";
 import { queryRows } from "@/lib/postgres";
-import { createArticle as insertArticle, createTopic, paragraph, revisions, uniqueSlug } from "./fixtures";
+import { runRecorded as run, signInAs } from "./actions";
+import { articleTokens, createArticle as insertArticle, createTopic, paragraph, revisions, uniqueSlug } from "./fixtures";
 
 vi.mock("@/lib/admin/auth", () => ({ readAdminSession: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
 const tenant = randomUUID();
-const versionFormat = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 const staleArticle = { error: "This article changed or was removed. Reload the page before trying again." };
 
-async function signIn(role: AdminRole, name = `Duplicating ${role}`): Promise<AdminSession> {
-  const [row] = await queryRows<{ id: string }>(
-    `INSERT INTO admin_accounts (tenant_id, object_id, display_name, role)
-     VALUES ($1, gen_random_uuid(), $2, $3) RETURNING id::text`,
-    [tenant, name, role],
-  );
-  const session = { id: row.id, displayName: name, email: null, role };
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  return session;
-}
+/** Every account here is in one organization. */
+const signIn = (role: AdminRole, name?: string) => signInAs(role, { name, tenant });
 
 beforeEach(() => {
   vi.mocked(readAdminSession).mockReset();
   vi.mocked(redirect).mockReset();
 });
 
-/** A successful action ends by redirecting with a notice; a failure returns its state. */
-async function run(result: Promise<unknown>) {
-  const state = await result;
-  return state ?? { redirectedTo: vi.mocked(redirect).mock.lastCall?.[0] };
-}
-
-async function tokens(slug: string) {
-  const [row] = await queryRows<{ updatedToken: string; draftToken: string | null }>(
-    `SELECT to_char(a.updated AT TIME ZONE 'UTC', ${versionFormat}) AS "updatedToken",
-            to_char(d.updated AT TIME ZONE 'UTC', ${versionFormat}) AS "draftToken"
-     FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
-    [slug],
-  );
-  return row;
-}
-
 async function duplicateForm(slug: string, override: Partial<{ updatedToken: string; draftToken: string }> = {}) {
-  const current = await tokens(slug);
+  const current = await articleTokens(slug);
   const form = new FormData();
   form.set("slug", slug);
   form.set("updatedToken", override.updatedToken ?? current.updatedToken);

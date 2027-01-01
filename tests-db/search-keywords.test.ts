@@ -3,7 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createArticle, duplicateArticle, restoreArticleRevision, updateArticle } from "@/lib/admin/article-actions";
-import { getAdminSession, readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
@@ -13,7 +13,8 @@ import { searchArticles } from "@/lib/data/search";
 import { getSearchSynonymGroups, getSynonymGroup, listSynonymGroups, SEARCH_SYNONYMS_TAG } from "@/lib/data/search-synonyms";
 import { parseActivityFilters } from "@/lib/audit-events";
 import { queryRows } from "@/lib/postgres";
-import { createArticle as insertArticle, createEditor, createTopic, uniqueSlug } from "./fixtures";
+import { redirected, signInAs } from "./actions";
+import { articleTokens, createArticle as insertArticle, createEditor, createTopic, editForm, formOf, uniqueSlug } from "./fixtures";
 import { saveDuringImport } from "./import-lock";
 
 const { cacheLife, cacheTag, updateTag } = vi.hoisted(() => ({ cacheLife: vi.fn(), cacheTag: vi.fn(), updateTag: vi.fn() }));
@@ -31,47 +32,8 @@ function word() {
   return `zq${[...randomBytes(8)].map((byte) => String.fromCharCode(97 + (byte % 26))).join("")}`;
 }
 
-function form(fields: Record<string, string>) {
-  const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) data.set(name, value);
-  return data;
-}
-
-async function signInAs(role: "admin" | "editor") {
-  const id = await createEditor(`Keyword ${role}`, role);
-  const session: AdminSession = { id, displayName: `Keyword ${role}`, email: null, role };
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  vi.mocked(getAdminSession).mockResolvedValue(session);
-  return id;
-}
-
-/** Runs a server action, which ends by redirecting on success. */
-async function redirected(result: Promise<unknown>) {
-  await expect(result).rejects.toThrow(/^redirect /);
-}
-
 async function slugsFor(query: string) {
   return (await searchArticles(query)).map(({ slug }) => slug);
-}
-
-const tokens = `to_char(a.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "updatedToken",
-  to_char(d.updated AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "draftToken"`;
-
-async function articleTokens(slug: string) {
-  const [row] = await queryRows<{ updatedToken: string; draftToken: string | null }>(
-    `SELECT ${tokens} FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
-    [slug],
-  );
-  return row;
-}
-
-async function editForm(slug: string, topicSlug: string, fields: Record<string, string>) {
-  const { updatedToken, draftToken } = await articleTokens(slug);
-  const [current] = await queryRows<{ title: string }>("SELECT title FROM articles WHERE slug = $1", [slug]);
-  return form({
-    originalSlug: slug, updatedToken, draftToken: draftToken ?? "", slug, title: current.title, summary: "",
-    topicSlug, intent: "working-draft", ...fields,
-  });
 }
 
 async function keywordsOf(table: "articles" | "article_working_drafts", slug: string) {
@@ -112,7 +74,7 @@ describe("search keywords", () => {
     const topicSlug = await createTopic();
     const slug = uniqueSlug("keyworded");
     const first = word();
-    await redirected(createArticle({}, form({
+    await redirected(createArticle({}, formOf({
       slug, title: "Keyword guide", summary: "", topicSlug, published: "true", intent: "apply",
       keywords: `${first}, Remote Access, remote access`,
       body: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Steps." }] }] }),
@@ -148,14 +110,14 @@ describe("search keywords", () => {
     expect(history[0].keywords).toEqual([first, "Remote Access"]);
     expect(history.at(-1)!.keywords).toEqual([second]);
     const beforeRestore = await articleTokens(slug);
-    await redirected(restoreArticleRevision({}, form({
+    await redirected(restoreArticleRevision({}, formOf({
       originalSlug: slug, updatedToken: beforeRestore.updatedToken, draftToken: beforeRestore.draftToken ?? "", revisionId: history[0].id,
     })));
     expect(await keywordsOf("article_working_drafts", slug)).toEqual([first, "Remote Access"]);
 
     // Duplicate copies the working draft's keywords.
     const { updatedToken, draftToken } = await articleTokens(slug);
-    await redirected(duplicateArticle({}, form({ slug, updatedToken, draftToken: draftToken ?? "" })));
+    await redirected(duplicateArticle({}, formOf({ slug, updatedToken, draftToken: draftToken ?? "" })));
     expect(await keywordsOf("articles", `${slug}-copy`)).toEqual([first, "Remote Access"]);
   });
 
@@ -223,13 +185,13 @@ describe("search synonym groups", () => {
   });
 
   it("let search find an article by another term of a group, after the articles that match, until the group goes", async () => {
-    await signInAs("admin");
+    await signInAs("admin", { name: "Keyword admin" });
     const [typed, other] = [word(), word()];
     const { slug: direct } = await insertArticle({ title: `About ${typed}`, published: true });
     const { slug: synonym } = await insertArticle({ title: `Set up ${other}`, published: true });
     expect(await slugsFor(typed)).toEqual([direct]);
 
-    await redirected(createSynonymGroup({}, form({ terms: `${typed.toUpperCase()}, ${other}` })));
+    await redirected(createSynonymGroup({}, formOf({ terms: `${typed.toUpperCase()}, ${other}` })));
     expect(updateTag).toHaveBeenCalledWith(SEARCH_SYNONYMS_TAG);
     expect(await slugsFor(typed)).toEqual([direct, synonym]);
     // Quoted and excluding searches are taken as typed.
@@ -238,7 +200,7 @@ describe("search synonym groups", () => {
     const [group] = (await listSynonymGroups()).filter(({ terms }) => terms.includes(typed));
     expect(group).toMatchObject({ terms: [typed, other], updatedByName: "Keyword admin" });
     updateTag.mockClear();
-    await redirected(deleteSynonymGroup({}, form({ id: group.id })));
+    await redirected(deleteSynonymGroup({}, formOf({ id: group.id })));
     expect(updateTag).toHaveBeenCalledWith(SEARCH_SYNONYMS_TAG);
     expect(await slugsFor(typed)).toEqual([direct]);
   });
@@ -247,27 +209,27 @@ describe("search synonym groups", () => {
     await signInAs("admin");
     const [a, b, c] = [word(), word(), word()];
 
-    expect(await createSynonymGroup({}, form({ terms: a }))).toEqual({
+    expect(await createSynonymGroup({}, formOf({ terms: a }))).toEqual({
       fieldErrors: { terms: "Enter at least 2 different terms, separated by commas." },
     });
-    await redirected(createSynonymGroup({}, form({ terms: ` ${a},\n${b} ` })));
+    await redirected(createSynonymGroup({}, formOf({ terms: ` ${a},\n${b} ` })));
     const [created] = (await listSynonymGroups()).filter(({ terms }) => terms.includes(a));
     expect(created.terms).toEqual([a, b]);
 
     // A stale or malformed token is refused, so a second tab can't undo a newer change.
-    expect(await updateSynonymGroup({}, form({ id: created.id, updatedToken: "1", terms: `${a}, ${c}` }))).toEqual({
+    expect(await updateSynonymGroup({}, formOf({ id: created.id, updatedToken: "1", terms: `${a}, ${c}` }))).toEqual({
       error: "This synonym group changed or was removed. Reload the page before trying again.",
     });
-    expect(await updateSynonymGroup({}, form({ id: "x", updatedToken: created.updatedToken, terms: `${a}, ${c}` })))
+    expect(await updateSynonymGroup({}, formOf({ id: "x", updatedToken: created.updatedToken, terms: `${a}, ${c}` })))
       .toMatchObject({ error: expect.stringContaining("changed or was removed") });
-    expect(await updateSynonymGroup({}, form({ id: created.id, updatedToken: created.updatedToken, terms: "" })))
+    expect(await updateSynonymGroup({}, formOf({ id: created.id, updatedToken: created.updatedToken, terms: "" })))
       .toEqual({ fieldErrors: { terms: "Enter at least 2 different terms, separated by commas." } });
-    await redirected(updateSynonymGroup({}, form({ id: created.id, updatedToken: created.updatedToken, terms: `${a}, ${b}, ${c}` })));
+    await redirected(updateSynonymGroup({}, formOf({ id: created.id, updatedToken: created.updatedToken, terms: `${a}, ${b}, ${c}` })));
     expect((await getSynonymGroup(created.id))?.terms).toEqual([a, b, c]);
 
-    await redirected(deleteSynonymGroup({}, form({ id: created.id })));
+    await redirected(deleteSynonymGroup({}, formOf({ id: created.id })));
     expect(await getSynonymGroup(created.id)).toBeNull();
-    expect(await deleteSynonymGroup({}, form({ id: created.id }))).toEqual({ error: "This synonym group was already deleted. Reload the page." });
+    expect(await deleteSynonymGroup({}, formOf({ id: created.id }))).toEqual({ error: "This synonym group was already deleted. Reload the page." });
 
     const events = await queryRows<{ action: string; entityType: string; label: string; details: Record<string, unknown> }>(
       `SELECT action, entity_type AS "entityType", entity_label AS label, details FROM audit_events
@@ -287,11 +249,11 @@ describe("search synonym groups", () => {
   it("wait for an import that is changing them instead of deadlocking with it", async () => {
     await signInAs("admin");
     const [a, b, c] = [word(), word(), word()];
-    await redirected(createSynonymGroup({}, form({ terms: `${a}, ${b}` })));
+    await redirected(createSynonymGroup({}, formOf({ terms: `${a}, ${b}` })));
     const [created] = (await listSynonymGroups()).filter(({ terms }) => terms.includes(a));
 
     // The import changed the group first, so the form is stale once the save gets its turn.
-    expect(await saveDuringImport("search_synonym_groups", created.id, () => updateSynonymGroup({}, form({
+    expect(await saveDuringImport("search_synonym_groups", created.id, () => updateSynonymGroup({}, formOf({
       id: created.id, updatedToken: created.updatedToken, terms: `${a}, ${b}, ${c}`,
     })))).toEqual({ error: "This synonym group changed or was removed. Reload the page before trying again." });
     expect((await getSynonymGroup(created.id))?.terms).toEqual([a, b]);
@@ -300,7 +262,7 @@ describe("search synonym groups", () => {
   it("link from the Activity page to a group that still exists", async () => {
     await signInAs("admin");
     const [a, b] = [word(), word()];
-    await redirected(createSynonymGroup({}, form({ terms: `${a}, ${b}` })));
+    await redirected(createSynonymGroup({}, formOf({ terms: `${a}, ${b}` })));
     const [group] = (await listSynonymGroups()).filter(({ terms }) => terms.includes(a));
     const { events } = await listActivity(parseActivityFilters({ action: "synonym.created" }));
     expect(events.find(({ entityId }) => entityId === group.id)?.href).toBe(`/admin/search-synonyms/${group.id}`);
@@ -316,7 +278,7 @@ describe("search synonym groups", () => {
       [200 - count],
     );
     try {
-      expect(await createSynonymGroup({}, form({ terms: `${word()}, ${word()}` }))).toEqual({
+      expect(await createSynonymGroup({}, formOf({ terms: `${word()}, ${word()}` }))).toEqual({
         error: "There are already 200 synonym groups. Delete or merge some before adding another.",
       });
     } finally {
@@ -334,7 +296,7 @@ describe("search synonym groups", () => {
 
   it("can't be changed by editors", async () => {
     await signInAs("editor");
-    expect(await createSynonymGroup({}, form({ terms: "wifi, wlan" }))).toEqual({ error: "Only administrators can manage search synonyms." });
+    expect(await createSynonymGroup({}, formOf({ terms: "wifi, wlan" }))).toEqual({ error: "Only administrators can manage search synonyms." });
     await expect(listSynonymGroups()).rejects.toThrow("redirect /admin");
   });
 });

@@ -5,7 +5,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createArticle, duplicateArticle, restoreArticleRevision, updateArticle } from "@/lib/admin/article-actions";
 import { getAdminArticle, listAdminArticles, listArticleRevisions } from "@/lib/admin/articles";
-import { getAdminSession, readAdminSession, type AdminSession } from "@/lib/admin/auth";
+import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { exportContentTransfer } from "@/lib/admin/content-transfer-export";
 import { parseContentTransfer } from "@/lib/admin/content-transfer-format";
 import { planContentTransfer } from "@/lib/admin/content-transfer-import";
@@ -15,7 +15,8 @@ import { getAllArticles, getArticle, getRelatedGuides } from "@/lib/data/article
 import { getGettingStartedPage } from "@/lib/data/getting-started";
 import { searchArticles } from "@/lib/data/search";
 import { queryRows } from "@/lib/postgres";
-import { createArticle as insertArticle, createTopic, paragraph, uniqueSlug } from "./fixtures";
+import { redirected, signInAs as signInAsAccount } from "./actions";
+import { articleTokens, createArticle as insertArticle, createTopic, editForm, formOf, paragraph, uniqueSlug } from "./fixtures";
 
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn(), updateTag: vi.fn(), revalidatePath: vi.fn() }));
 vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn(), readAdminSession: vi.fn() }));
@@ -27,50 +28,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 const tenant = randomUUID();
-const versionFormat = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
-
-async function signInAs(role: AdminRole, name = `Audience ${role}`): Promise<AdminSession> {
-  const [row] = await queryRows<{ id: string }>(
-    `INSERT INTO admin_accounts (tenant_id, object_id, display_name, role)
-     VALUES ($1, gen_random_uuid(), $2, $3) RETURNING id::text`,
-    [tenant, name, role],
-  );
-  const session: AdminSession = { id: row.id, displayName: name, email: null, role };
-  vi.mocked(readAdminSession).mockResolvedValue(session);
-  vi.mocked(getAdminSession).mockResolvedValue(session);
-  return session;
-}
-
-function form(fields: Record<string, string>) {
-  const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) data.set(name, value);
-  return data;
-}
-
-/** Runs a server action, which ends by redirecting on success. */
-async function redirected(result: Promise<unknown>) {
-  await expect(result).rejects.toThrow(/^redirect /);
-}
-
-async function tokens(slug: string) {
-  const [row] = await queryRows<{ updatedToken: string; draftToken: string | null }>(
-    `SELECT to_char(a.updated AT TIME ZONE 'UTC', ${versionFormat}) AS "updatedToken",
-            to_char(d.updated AT TIME ZONE 'UTC', ${versionFormat}) AS "draftToken"
-     FROM articles a LEFT JOIN article_working_drafts d ON d.article_slug = a.slug WHERE a.slug = $1`,
-    [slug],
-  );
-  return row;
-}
-
-/** The editor's form for an existing article, as last loaded, plus whatever the test sets. */
-async function editForm(slug: string, topicSlug: string, fields: Record<string, string>) {
-  const { updatedToken, draftToken } = await tokens(slug);
-  const [current] = await queryRows<{ title: string }>("SELECT title FROM articles WHERE slug = $1", [slug]);
-  return form({
-    originalSlug: slug, updatedToken, draftToken: draftToken ?? "", slug, title: current.title, summary: "",
-    topicSlug, intent: "working-draft", ...fields,
-  });
-}
+/** Every account here is in one organization. */
+const signInAs = (role: AdminRole, name?: string) => signInAsAccount(role, { name, tenant });
 
 async function audienceOf(table: "articles" | "article_working_drafts", slug: string) {
   const column = table === "articles" ? "slug" : "article_slug";
@@ -102,7 +61,7 @@ describe("article audiences", () => {
     await signInAs("editor");
     const topicSlug = await createTopic();
     const plain = uniqueSlug("for-everyone");
-    await redirected(createArticle({}, form({
+    await redirected(createArticle({}, formOf({
       slug: plain, title: "For everyone", summary: "", topicSlug, published: "true", intent: "apply",
       body: JSON.stringify(paragraph("Steps.")),
     })));
@@ -110,7 +69,7 @@ describe("article audiences", () => {
     expect(await audienceOf("articles", plain)).toBe("everyone");
 
     const slug = uniqueSlug("for-students");
-    await redirected(createArticle({}, form({
+    await redirected(createArticle({}, formOf({
       slug, title: "Student guide", summary: "", topicSlug, published: "true", intent: "apply", audience: "students",
       body: JSON.stringify(paragraph("Steps.")),
     })));
@@ -151,8 +110,8 @@ describe("article audiences", () => {
     const { revisions } = await listArticleRevisions(slug);
     expect(revisions.map(({ audience }) => audience)).toEqual(["faculty_staff", "faculty_staff", "students"]);
     const first = revisions.at(-1)!;
-    const before = await tokens(slug);
-    await redirected(restoreArticleRevision({}, form({
+    const before = await articleTokens(slug);
+    await redirected(restoreArticleRevision({}, formOf({
       originalSlug: slug, updatedToken: before.updatedToken, draftToken: before.draftToken ?? "", revisionId: first.id,
     })));
     expect(await audienceOf("article_working_drafts", slug)).toBe("students");
@@ -161,8 +120,8 @@ describe("article audiences", () => {
     });
 
     // Duplicate copies the working draft's audience.
-    const { updatedToken, draftToken } = await tokens(slug);
-    await redirected(duplicateArticle({}, form({ slug, updatedToken, draftToken: draftToken ?? "" })));
+    const { updatedToken, draftToken } = await articleTokens(slug);
+    await redirected(duplicateArticle({}, formOf({ slug, updatedToken, draftToken: draftToken ?? "" })));
     expect(await audienceOf("articles", `${slug}-copy`)).toBe("students");
 
     // The dashboard lists the live audience.
