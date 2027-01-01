@@ -90,17 +90,24 @@ const articleNames = (slug: string) => `names AS (
 
 /**
  * Where the article an event is about went next: forward through its URL slug changes after the
- * event to its latest slug, and whether it was deleted permanently there. So an old event links to the article
- * it was about, not to another article that later took the same slug.
+ * event to its latest slug, and whether it was deleted permanently there. So an old event links to
+ * the article it was about, not to another article that later took the same slug. A slug change
+ * after the article was deleted permanently at that slug is another article's that reused the slug,
+ * so the article's trail ends at the deletion.
  */
 const articleNow = `WITH RECURSIVE moves(slug, at, depth) AS (
     SELECT e.entity_id, e.occurred_at, 0 WHERE e.entity_type = 'article'
     UNION ALL
     SELECT next.entity_id, next.occurred_at, moves.depth + 1
     FROM moves CROSS JOIN LATERAL (
-      SELECT entity_id, occurred_at FROM audit_events
-      WHERE action = 'article.slug_changed' AND details->'slug'->>'from' = moves.slug AND occurred_at > moves.at
-      ORDER BY occurred_at, id LIMIT 1
+      SELECT c.entity_id, c.occurred_at FROM audit_events c
+      WHERE c.action = 'article.slug_changed' AND c.details->'slug'->>'from' = moves.slug AND c.occurred_at > moves.at
+        AND NOT EXISTS (
+          SELECT 1 FROM audit_events d
+          WHERE d.entity_type = 'article' AND d.entity_id = moves.slug AND d.action = 'article.purged'
+            AND d.occurred_at >= moves.at AND d.occurred_at < c.occurred_at
+        )
+      ORDER BY c.occurred_at, c.id LIMIT 1
     ) next
     WHERE moves.depth < 20
   )

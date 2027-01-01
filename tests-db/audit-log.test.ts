@@ -801,6 +801,33 @@ describe("listActivity", () => {
     ]);
   });
 
+  it("doesn't link a permanently deleted article's events to a new article that took its slug and was then renamed", async () => {
+    const admin = await signInAs("admin");
+    const topicSlug = await createTopic();
+    const slug = uniqueSlug("deleted");
+    const renamed = uniqueSlug("renamed");
+    await run(createArticle({}, formOf({ slug, title: "Old", summary: "", topicSlug, published: "false", body: body("One") })));
+    const tokens = await articleTokens(slug);
+    await run(trashArticle({}, formOf({ slug, updatedToken: tokens.updatedToken, draftToken: "" })));
+    const [{ deletedToken }] = await queryRows<{ deletedToken: string }>(
+      `SELECT ${versionToken("deleted_at")} AS "deletedToken" FROM articles WHERE slug = $1`,
+      [slug],
+    );
+    await run(purgeArticle({}, formOf({ slug, deletedToken })));
+    await run(createArticle({}, formOf({ slug, title: "New", summary: "", topicSlug, published: "false", body: body("Two") })));
+    await run(updateArticle({}, await editForm(slug, topicSlug, { slug: renamed, intent: "apply", published: "false" })));
+
+    const { events: rows } = await listActivity(parseActivityFilters({ actor: admin.id }));
+    expect(rows.map(({ action, entityLabel, href, articleSlug }) => [action, entityLabel, href, articleSlug])).toEqual([
+      ["article.draft_saved", "New", `/admin/articles/${renamed}`, renamed],
+      ["article.slug_changed", "New", `/admin/articles/${renamed}`, renamed],
+      ["article.created", "New", `/admin/articles/${renamed}`, renamed],
+      ["article.purged", "Old", null, null],
+      ["article.trashed", "Old", null, null],
+      ["article.created", "Old", null, null],
+    ]);
+  });
+
   it("includes imports that changed the article", async () => {
     const admin = await signInAs("admin");
     const { slug } = await insertArticle();
