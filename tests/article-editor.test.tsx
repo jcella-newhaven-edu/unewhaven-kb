@@ -5,14 +5,15 @@ import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ComponentProps } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import AdminArticleForm from "@/app/admin/articles/editor";
 import { articleProse } from "@/components/article-prose";
 import ArticleBody from "@/components/ArticleBody";
 import type { ArticleActionState } from "@/lib/admin/article-actions";
 import type { AdminRole } from "@/lib/admin/roles";
 import { axeViolations } from "./axe";
-import { expectTooltipThroughScroll } from "./tooltip-through-scroll";
+import { stubMatchMedia } from "./match-media";
+import { expectTooltipThroughScroll, fakeTooltipClock, keyboardFocus, realTooltipClock, wait } from "./tooltip-through-scroll";
 
 type ArticleAction = (previous: ArticleActionState, form: FormData) => Promise<ArticleActionState>;
 const actions = vi.hoisted(() => ({
@@ -998,6 +999,7 @@ describe("AdminArticleForm", () => {
   it("keeps a toolbar button's tooltip showing after the toolbar or the page scrolls it into view for the keyboard", async () => {
     renderForm(vpnArticle);
     await bodyEditor();
+    fakeTooltipClock();
     const toolbar = screen.getByRole("toolbar", { name: "Article formatting" });
 
     // On a phone the row scrolls sideways to show a button reached with the keyboard.
@@ -1167,18 +1169,19 @@ describe("AdminArticleForm", () => {
       ] },
       { type: "articleAccordion", content: [{ type: "articleAccordionItem", attrs: { title: "It won't open" }, content: [panel("Restart.")] }] },
     ]);
-    // A window sm (40rem) or wider, or a narrower one; jsdom's own matchMedia matches nothing.
-    const windowWidth = (wide: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
-      matches: wide && query === "(width >= 40rem)", media: query, onchange: null, addListener() {}, removeListener() {},
-      addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
-    }));
-    afterEach(() => vi.restoreAllMocks());
+    // A window sm (40rem) or wider, or a narrower one.
+    const windowWidth = (wide: boolean) => stubMatchMedia(wide ? "(width >= 40rem)" : null);
+    // Renders the groups once TipTap has mounted, then runs the tooltips on the faked clock.
+    const renderGroups = async () => {
+      const rendered = renderForm(groups);
+      await bodyEditor();
+      fakeTooltipClock();
+      return rendered;
+    };
     const tooltipAfterFocus = async (button: HTMLElement) => {
-      // Keyboard focus, as from Tab: a tooltip opens on focus only when the focus ring shows.
-      fireEvent.keyDown(document.body, { key: "Tab" });
-      act(() => button.focus());
+      await keyboardFocus(button);
       // Longer than the tooltip's delay, so one that was going to open has.
-      await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
+      await wait(350);
       const tooltip = screen.queryByRole("tooltip")?.textContent ?? null;
       act(() => button.blur());
       return tooltip;
@@ -1186,8 +1189,7 @@ describe("AdminArticleForm", () => {
 
     it("keeps Add and Remove on the name's row, Add an icon named by its label below sm", async () => {
       windowWidth(false);
-      renderForm(groups);
-      await bodyEditor();
+      await renderGroups();
 
       for (const [add, remove, name] of [["Add tab", "Remove tab group", "Tabbed content"], ["Add section", "Remove accordion", "Accordion"]]) {
         const addButton = screen.getByRole("button", { name: add });
@@ -1207,45 +1209,18 @@ describe("AdminArticleForm", () => {
       }
     });
 
-    it("opens a keyboard user's tooltip again after the page scrolls the button into view", async () => {
+    it.each(["Add tab", "Remove tab group"])("opens %s's tooltip again for a keyboard user after the page scrolls the button into view", async (name) => {
       windowWidth(false);
-      renderForm(groups);
-      await bodyEditor();
-      const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
-
-      for (const name of ["Add tab", "Remove tab group"]) {
-        const button = screen.getByRole("button", { name });
-        fireEvent.keyDown(document.body, { key: "Tab" });
-        act(() => button.focus());
-        await wait(50);
-        expect(screen.getByRole("tooltip").textContent).toBe(name);
-        // React Aria closes a tooltip when the page scrolls, as it does to show a button reached by Tab.
-        fireEvent.scroll(window);
-        await wait(0);
-        expect(screen.queryByRole("tooltip")).toBeNull();
-        // Once the page is still, it opens again, since the button still has keyboard focus.
-        await wait(300);
-        expect(screen.getByRole("tooltip").textContent).toBe(name);
-
-        // Escape still closes it for good.
-        fireEvent.keyDown(button, { key: "Escape" });
-        await wait(300);
-        expect(screen.queryByRole("tooltip")).toBeNull();
-        act(() => button.blur());
-        await wait(50);
-      }
+      await renderGroups();
+      await expectTooltipThroughScroll(screen.getByRole("button", { name }), name);
     });
 
     it("doesn't open a tooltip again after a scroll once focus has moved on", async () => {
       windowWidth(false);
-      renderForm(groups);
-      await bodyEditor();
-      const wait = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+      await renderGroups();
 
       const button = screen.getByRole("button", { name: "Remove tab group" });
-      fireEvent.keyDown(document.body, { key: "Tab" });
-      act(() => button.focus());
-      await wait(50);
+      await keyboardFocus(button);
       fireEvent.scroll(window);
       act(() => button.blur());
       await wait(300);
@@ -1254,13 +1229,13 @@ describe("AdminArticleForm", () => {
 
     it("shows Add's label from sm, so its tooltip would only repeat it", async () => {
       windowWidth(true);
-      const { container } = renderForm(groups);
-      await bodyEditor();
+      const { container } = await renderGroups();
 
       const addButton = screen.getByRole("button", { name: "Add tab" });
       expect(await tooltipAfterFocus(addButton)).toBeNull();
       // Remove is always an icon, so it always has its tooltip.
       expect(await tooltipAfterFocus(screen.getByRole("button", { name: "Remove tab group" }))).toBe("Remove tab group");
+      await realTooltipClock();
       expect(await axeViolations(container)).toEqual([]);
     });
   });

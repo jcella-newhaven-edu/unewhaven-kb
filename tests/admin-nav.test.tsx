@@ -10,7 +10,8 @@ import { navGroups, navItems, showsSection, visibleNavGroups } from "@/app/admin
 import { AdminBackLink, AdminFrame, AdminGate, AdminHeader, AdminPage } from "@/app/admin/shell";
 import { getAdminSession, isAdminAuthConfigured } from "@/lib/admin/auth";
 import { axeViolations } from "./axe";
-import { expectTooltipThroughScroll } from "./tooltip-through-scroll";
+import { stubMatchMedia } from "./match-media";
+import { expectTooltipThroughScroll, fakeTooltipClock, wait } from "./tooltip-through-scroll";
 
 // The browser's cookies, as the server reads them.
 const requestCookies = vi.hoisted(() => new Map<string, string>());
@@ -260,10 +261,7 @@ describe("collapsing the menu", () => {
   const separators = () => document.querySelectorAll("[data-menu-separator]");
   const menuCookie = () => document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("kb-admin-menu="));
   // A window 64rem or wider, where the menu is the column beside the page, or a narrower one.
-  const windowWidth = (wide: boolean) => vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
-    matches: wide && query === "(width >= 64rem)", media: query, onchange: null, addListener() {}, removeListener() {},
-    addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
-  }));
+  const windowWidth = (wide: boolean) => stubMatchMedia(wide ? "(width >= 64rem)" : null);
   const wideWindow = () => windowWidth(true);
   // jsdom has no styles, so the phone Menu button (hidden from 64rem) is still the first stop.
   const tabTo = async (user: ReturnType<typeof userEvent.setup>, element: Element) => {
@@ -272,7 +270,7 @@ describe("collapsing the menu", () => {
   };
   const noTooltip = async () => {
     // Longer than the hover delay, so a tooltip that was going to open has.
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await wait(400);
     expect(screen.queryByRole("tooltip")).toBeNull();
   };
 
@@ -419,23 +417,27 @@ describe("collapsing the menu", () => {
     await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
   });
 
-  it("keeps a rail item's tooltip showing after a scroll of the page or the rail while it has keyboard focus", async () => {
+  it.each([
+    ["Expand menu", "page", () => toggle()],
+    ["Articles", "rail", () => within(menu()).getByRole("link", { name: "Articles" })],
+    ["Import / Export", "page", () => within(menu()).getByRole("link", { name: "Import / Export" })],
+    ["Jordan Rivera, Administrator", "page", () => screen.getByRole("img", { name: "Signed in as Jordan Rivera, Administrator" })],
+    ["Sign out", "rail", () => screen.getByRole("button", { name: "Sign out" })],
+  ] as const)("keeps the rail's %s tooltip showing after a scroll of the %s while it has keyboard focus", async (name, scrolled, control) => {
     wideWindow();
+    fakeTooltipClock();
     renderFrame(admin, "articles", true);
     // The sticky rail's own box, which scrolls when the window is too short for it.
     const rail = document.querySelector("[data-admin-menu] > div")!;
     expect(classes(rail)).toContain("lg:kb-rail");
 
-    await expectTooltipThroughScroll(toggle(), "Expand menu");
-    await expectTooltipThroughScroll(within(menu()).getByRole("link", { name: "Articles" }), "Articles", rail);
-    await expectTooltipThroughScroll(within(menu()).getByRole("link", { name: "Import / Export" }), "Import / Export");
-    await expectTooltipThroughScroll(screen.getByRole("img", { name: "Signed in as Jordan Rivera, Administrator" }), "Jordan Rivera, Administrator");
-    await expectTooltipThroughScroll(screen.getByRole("button", { name: "Sign out" }), "Sign out", rail);
+    await expectTooltipThroughScroll(control(), name, scrolled === "rail" ? rail : window);
   });
 
   it("names a rail item in a tooltip on hover", async () => {
     wideWindow();
-    const user = userEvent.setup();
+    fakeTooltipClock();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderFrame(admin, "articles", true);
 
     await user.click(document.body);
@@ -445,7 +447,8 @@ describe("collapsing the menu", () => {
 
   it("shows no tooltips while the menu is expanded, since the labels show", async () => {
     wideWindow();
-    const user = userEvent.setup();
+    fakeTooltipClock();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderFrame();
 
     await tabTo(user, toggle());
@@ -456,7 +459,8 @@ describe("collapsing the menu", () => {
 
   it("shows no tooltips below 64rem, where the Menu button's panel shows the labels", async () => {
     windowWidth(false);
-    const user = userEvent.setup();
+    fakeTooltipClock();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderFrame(admin, "articles", true);
 
     await user.click(menuButton());

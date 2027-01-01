@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ColumnResizeHandle, forgetTableViewChoices, HiddenSortNote, TableView, TableViewMenu, TableViewScroll } from "@/app/admin/table-view";
 import { articlesView, trashView } from "@/app/admin/table-views";
 import { axeViolations } from "./axe";
-import { keyboardFocus, wait } from "./tooltip-through-scroll";
+import { fakeTooltipClock, keyboardFocus, wait } from "./tooltip-through-scroll";
 
 const all = articlesView.columns.map(({ id }) => id);
 
@@ -238,7 +238,8 @@ describe("the Columns menu", () => {
   });
 
   it("names Narrower and Wider in a tooltip on keyboard focus and hover, through a focus scroll", async () => {
-    const user = userEvent.setup();
+    fakeTooltipClock();
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<ArticlesTable />);
     const panel = await openMenu(user);
     // The popover hides the page outside it from screen readers, the tooltip's layer included,

@@ -65,6 +65,10 @@ if (typeof document.elementFromPoint !== "function") {
 
 afterEach(() => {
   cleanup();
+  // jsdom's rendering (requestAnimationFrame, focus fixup) waits on the global setTimeout. One it
+  // set while a test faked the clock would go with the fake clock and leave it waiting for good,
+  // so no later test in the file would get a frame. Run what's pending first.
+  if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

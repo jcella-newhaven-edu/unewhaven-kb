@@ -9,7 +9,7 @@ import GroupList, { type GroupRow } from "@/app/admin/getting-started/group-list
 import { AdminEditLink } from "@/app/admin/row-actions";
 import { DeleteTopic } from "@/app/admin/topics/delete";
 import { VersionControl } from "@/app/admin/version-dialog";
-import { expectTooltipThroughScroll, keyboardFocus, wait } from "./tooltip-through-scroll";
+import { expectTooltipThroughScroll, fakeTooltipClock, keyboardFocus, wait } from "./tooltip-through-scroll";
 
 vi.mock("@/lib/admin/article-actions", () => ({ trashArticle: vi.fn(), duplicateArticle: vi.fn() }));
 vi.mock("@/lib/admin/review-actions", () => ({ markArticleReviewed: vi.fn() }));
@@ -24,6 +24,9 @@ vi.mock("next/navigation", async (importOriginal) => ({
   ...await importOriginal<typeof import("next/navigation")>(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
 }));
+
+// Every test here waits out tooltip delays, on the faked clock.
+beforeEach(fakeTooltipClock);
 
 const tooltip = () => screen.queryByRole("tooltip")?.textContent ?? null;
 
