@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, useRef, type MouseEvent, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { Button, Modal } from "@heroui/react";
 import { EyeIcon } from "@heroicons/react/20/solid";
@@ -12,22 +12,42 @@ import { IconTooltip } from "../icon-tooltip";
 
 type PreviewArticle = { title: string; summary: string; body: JSONContent; audience?: ArticleAudience };
 
+/** The start of the published page's heading IDs (prepareArticleBody's default prefix). */
+const publishedHeadingPrefix = "section-";
+
 export function DraftPreviewContent({ title, summary, body, audience }: PreviewArticle) {
-  const id = useId();
-  const { content, headings } = prepareArticleBody(body, `preview-${id}`);
+  // The preview's headings get IDs of their own, so they stay unique on the editor's page, which
+  // can show two previews at once (the review dialog's live article and the draft).
+  const prefix = `preview-${useId()}-`;
+  const { content, headings } = prepareArticleBody(body, prefix.slice(0, -1));
+  const article = useRef<HTMLElement>(null);
+
+  function jump(id: string) {
+    const heading = document.getElementById(id);
+    if (heading && article.current?.contains(heading)) heading.scrollIntoView({ block: "start" });
+  }
+
+  // A link in the body to a heading uses the published page's ID, such as #section-steps. Here it
+  // goes to the same heading in this preview. No in-page link changes the editor's address.
+  function followInPageLink(event: MouseEvent<HTMLElement>) {
+    const link = event.target instanceof Element ? event.target.closest("a[href^='#']") : null;
+    if (event.defaultPrevented || !link) return;
+    event.preventDefault();
+    let fragment: string;
+    try {
+      fragment = decodeURIComponent(link.getAttribute("href")!.slice(1));
+    } catch {
+      return;
+    }
+    if (fragment.startsWith(publishedHeadingPrefix)) jump(prefix + fragment.slice(publishedHeadingPrefix.length));
+  }
 
   return (
     // w-full: in the review dialog the article sits in a grid, where it would otherwise size to its
     // content (up to 49rem) instead of the dialog, and be cut off on phones and tablets.
-    <article className="mx-auto w-full min-w-0 max-w-[49rem] wrap-anywhere">
+    <article ref={article} onClick={followInPageLink} className="mx-auto w-full min-w-0 max-w-[49rem] wrap-anywhere">
       <ArticleHeader title={title.trim() || "Untitled article"} summary={summary.trim()} audience={audience} />
-      {headings.length > 0 && (
-        <MobileOutline
-          headings={headings}
-          onJump={(heading) => document.getElementById(heading)?.scrollIntoView({ block: "start" })}
-          className="mt-4.5"
-        />
-      )}
+      {headings.length > 0 && <MobileOutline headings={headings} onJump={jump} className="mt-4.5" />}
       {content.content?.length
         ? <ArticleText body={content} />
         : <p className="mt-5 text-sm text-kb-muted">Add article content to preview it here.</p>}
