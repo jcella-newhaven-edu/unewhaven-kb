@@ -40,6 +40,9 @@ const formActions = {
 beforeEach(() => {
   vi.mocked(readAdminSession).mockReset();
   vi.mocked(getAdminSession).mockReset();
+  // So a case that reaches the database fails alone, not every case after it.
+  vi.mocked(queryRows).mockReset();
+  vi.mocked(withTransaction).mockReset();
 });
 
 describe("an expired or missing session", () => {
@@ -67,12 +70,15 @@ describe("an expired or missing session", () => {
       error: "Sign in with an editorial account to view revisions.",
       signInRequired: true,
     });
+    expect(queryRows).not.toHaveBeenCalled();
   });
 
   it.each(Object.entries(formActions))("does not ask %s's form to sign in when the session can't be checked", async (_name, action) => {
     vi.mocked(readAdminSession).mockResolvedValue(undefined);
     const result = await action({}, new FormData());
     expect(result).toEqual({ error: "Your sign-in could not be checked. Try again." });
+    expect(queryRows).not.toHaveBeenCalled();
+    expect(withTransaction).not.toHaveBeenCalled();
   });
 
   it.each([
