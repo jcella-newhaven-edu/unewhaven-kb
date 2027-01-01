@@ -24,9 +24,9 @@ describe("proxy matcher", () => {
     expect(runsProxy("/getting-started")).toBe(false);
   });
 
-  it("checks the All guides page only for an old topic link", () => {
-    expect(runsProxy("/articles?topic=printing")).toBe(true);
-    expect(runsProxy("/articles?topic=printing", { rsc: "1" })).toBe(true);
+  it("never checks the All guides page, whatever its query", () => {
+    expect(runsProxy("/articles?topic=printing")).toBe(false);
+    expect(runsProxy("/articles?topic=printing", { rsc: "1" })).toBe(false);
     expect(runsProxy("/articles?utm_source=newsletter")).toBe(false);
     // The Audience filter never waits for the proxy, on All guides or Search.
     expect(runsProxy("/articles?audience=students")).toBe(false);
@@ -57,46 +57,21 @@ describe("proxy matcher", () => {
   });
 });
 
-describe("old All guides topic links", () => {
+describe("the All guides page", () => {
   const visit = (path: string) => proxy(new NextRequest(new URL(path, "https://kb.newhaven.edu")));
 
-  it("send /articles?topic=<slug> on to the topic's page for good, without the topic parameter", async () => {
-    const response = await visit("/articles?topic=printing");
-    expect(response.status).toBe(308);
-    expect(response.headers.get("location")).toBe("https://kb.newhaven.edu/topics/printing");
-  });
-
-  it("keep any other query and encode the slug", async () => {
-    const response = await visit("/articles?utm_source=news&topic=wi-fi%20%26%20network");
-    expect(response.headers.get("location")).toBe("https://kb.newhaven.edu/topics/wi-fi%20%26%20network?utm_source=news");
-  });
-
-  it("keep the Audience filter when an old topic link is sent on", async () => {
-    const response = await visit("/articles?topic=printing&audience=students");
-    expect(response.headers.get("location")).toBe("https://kb.newhaven.edu/topics/printing?audience=students");
-  });
-
-  it("use the first of repeated topics", async () => {
-    expect((await visit("/articles?topic=printing&topic=accounts")).headers.get("location")).toBe("https://kb.newhaven.edu/topics/printing");
-  });
-
-  it("leave an empty topic on the All guides page", async () => {
-    const response = await visit("/articles?topic=");
-    expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("x-middleware-next")).toBe("1");
-  });
-
-  it.each(["..", "%2E%2E", ".", "%2e"])("give a dot-segment topic (%s) a 404, not a lasting redirect to another page", async (topic) => {
-    const response = await visit(`/articles?topic=${topic}&x=1`);
-    expect(response.status).not.toBe(308);
-    expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("x-middleware-rewrite")).toBe("https://kb.newhaven.edu/_kb-not-found");
-  });
-
-  it("still send other odd topics to their own (missing) topic page in one path segment", async () => {
-    expect((await visit("/articles?topic=...")).headers.get("location")).toBe("https://kb.newhaven.edu/topics/...");
-    expect((await visit("/articles?topic=a%2F..")).headers.get("location")).toBe("https://kb.newhaven.edu/topics/a%2F..");
-  });
+  it.each(["/articles", "/articles?topic=printing", "/articles?topic=printing&audience=students"])(
+    "lets %s through unchanged, without a lookup, even if the proxy is asked",
+    async (path) => {
+      vi.mocked(queryLookupRows).mockClear();
+      const response = await visit(path);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(response.headers.get("x-middleware-next")).toBe("1");
+      expect(queryLookupRows).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("slugs no page can have", () => {

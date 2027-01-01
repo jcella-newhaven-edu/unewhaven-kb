@@ -12,9 +12,8 @@ import { browseStyles as styles } from "../browse-styles";
 import { groupByLetter } from "./a-to-z";
 import AToZIndex from "./a-to-z-index";
 
-// Old links to /articles?topic=<slug>, from when this page listed guides by topic, are sent on to
-// /topics/<slug> by proxy.ts, so this page never reads ?topic=. It reads ?audience=, the Audience
-// filter, which the proxy never sees.
+// The page reads only ?audience=, the Audience filter, and ignores any other query. proxy.ts never
+// runs here, so the page never waits for its slug lookup.
 export const metadata: Metadata = { title: "All guides" };
 
 const filterLink = `rounded-sm font-bold text-link underline underline-offset-4 kb-focus`;
