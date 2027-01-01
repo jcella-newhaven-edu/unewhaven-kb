@@ -15,6 +15,12 @@ describe("validHttpsUrl", () => {
     }
   });
 
+  it("refuses control characters, which the address would otherwise keep percent-encoded", () => {
+    for (const value of ["https://example.edu/a\u0000b", "https://example.edu/a\u0007", "https://example.edu/a\u007f", "https://example.edu/a\u0085"]) {
+      expect(validHttpsUrl(value, 2000), JSON.stringify(value)).toBeNull();
+    }
+  });
+
   it("is the alert link and getting started link check, each with a limit of 2000", () => {
     const long = `https://example.edu/${"a".repeat(1980)}`;
     expect(long).toHaveLength(2000);

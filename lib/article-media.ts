@@ -1,3 +1,5 @@
+import { hasAnyControlCharacter } from "@/lib/form-fields";
+
 export const articleImageMaxBytes = 5 * 1024 * 1024;
 export const articleImageMaxMiB = articleImageMaxBytes / (1024 * 1024);
 export const articleImageAltMaxLength = 250;
@@ -44,7 +46,7 @@ export function siteArticleImageSrc(src: string, siteOrigin: string | null | und
 
 export function validArticleImageSrc(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 2048 || !value.isWellFormed()
-    || /[\s\u0000-\u001f\u007f\\]/u.test(value)) return false;
+    || /[\s\\]/.test(value) || hasAnyControlCharacter(value)) return false;
 
   // Site-relative images must be uploaded ones, so content can't point at other app routes.
   if (value.startsWith("/")) return localArticleImageId(value) !== null;

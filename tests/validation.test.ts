@@ -132,6 +132,11 @@ describe("validateArticle", () => {
 
   it("checks topics", () => {
     expect(fieldErrors(validateArticle(form({ ...newArticle, topicSlug: "" }))).topicSlug).toBe("Choose an existing topic.");
+    // No topic's slug has a control character, so one is refused before the database is asked.
+    for (const topicSlug of ["accounts\u0007", "accounts\u0085"]) {
+      expect(fieldErrors(validateArticle(form({ ...newArticle, topicSlug }))).topicSlug, JSON.stringify(topicSlug)).toBe("Choose an existing topic.");
+    }
+    expect(fieldErrors(validateArticle(form({ ...newArticle, additionalTopicSlug: "email\u0085" }))).additionalTopicSlug).toBeDefined();
 
     const result = validateArticle(form({ ...newArticle, additionalTopicSlug: ["email", "wifi"] }));
     expect("data" in result && result.data.topicSlugs).toEqual(["accounts", "email", "wifi"]);

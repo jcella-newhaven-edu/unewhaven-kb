@@ -1,9 +1,12 @@
 // Checks that several admin forms share: links, plain text and row IDs, and reading a text field. Used by the public pages,
 // the admin forms and their server actions, so it must stay free of server-only imports.
 
-/** An https:// address of up to `max` characters, with a host and no user name or password, in normalized form, or null. */
+/**
+ * An https:// address of up to `max` characters, with a host, no user name or password and no
+ * spaces or control characters, in normalized form, or null.
+ */
 export function validHttpsUrl(value: string, max: number) {
-  if (!/^https:\/\//i.test(value) || value.length > max || /\s/.test(value)) return null;
+  if (!/^https:\/\//i.test(value) || value.length > max || /\s/.test(value) || hasAnyControlCharacter(value)) return null;
   let url: URL;
   try {
     url = new URL(value);

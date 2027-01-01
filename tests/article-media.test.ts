@@ -45,6 +45,8 @@ describe("validArticleImageSrc", () => {
       "https://example.com/a b.png",
       "https://example.com/a.png\n",
       "https://example.com/\u0000.png",
+      "https://example.com/\u007f.png",
+      "https://example.com/\u0085.png",
       "https://example.com\\a.png",
       "https://example.com/\uD800.png",
       `https://example.com/${"a".repeat(2048)}`,

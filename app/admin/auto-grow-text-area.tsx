@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, type ClipboardEvent, type ComponentProps, type KeyboardEvent } from "react";
 import { TextArea } from "@heroui/react";
+import { hasAnyControlCharacter } from "@/lib/form-fields";
 
 // Control characters (C0, DEL and C1) other than line breaks, such as the tab between two copied
 // spreadsheet cells. The server refuses them in single-line fields (hasAnyControlCharacter).
@@ -96,7 +97,7 @@ export default function AutoGrowTextArea({ singleLine = false, className = "", o
     onPaste?.(event);
     if (!singleLine || event.defaultPrevented) return;
     const text = event.clipboardData.getData("text/plain");
-    if (!/[\u0000-\u001f\u007f]/.test(text)) return;
+    if (!hasAnyControlCharacter(text)) return;
     event.preventDefault();
     const element = event.currentTarget;
     const cleaned = toSingleLine(text);

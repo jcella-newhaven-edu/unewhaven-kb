@@ -360,7 +360,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
 }
 
 function validTopicSlug(value: string) {
-  return value.length > 0 && value.length <= 200 && value.isWellFormed() && !value.includes("\0");
+  return value.length > 0 && value.length <= 200 && value.isWellFormed() && !hasAnyControlCharacter(value);
 }
 
 /** The site's own origin from ADMIN_ORIGIN, or null when it isn't set. */

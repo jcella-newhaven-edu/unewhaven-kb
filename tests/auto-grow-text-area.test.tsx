@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { Label, TextField } from "@heroui/react";
@@ -106,6 +106,19 @@ describe("AutoGrowTextArea", () => {
     await user.clear(title);
     await user.paste("VPN\tsetup");
     expect(title.value).toBe("VPN setup");
+  });
+
+  it("pastes C1 control characters, which the server refuses in a title, as spaces at the caret", async () => {
+    const user = userEvent.setup();
+    render(<TitleForm onSubmit={() => {}} />);
+    const title = screen.getByRole<HTMLTextAreaElement>("textbox", { name: /Title/ });
+    await user.clear(title);
+    await user.paste("VPN\u0085setup");
+    expect(title.value).toBe("VPN setup");
+    // Cleaned by the paste itself, not later by the change, so the caret stays after the pasted text.
+    const paste = createEvent.paste(title, { clipboardData: { getData: () => "Wi\u0085Fi" } });
+    fireEvent(title, paste);
+    expect(paste.defaultPrevented).toBe(true);
   });
 
   it("turns line breaks in text dropped or set another way into spaces", () => {
