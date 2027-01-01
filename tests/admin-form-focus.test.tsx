@@ -79,6 +79,20 @@ describe("a save the server refuses", () => {
     expect(field.getAttribute("aria-invalid")).toBe("true");
   });
 
+  it("moves focus to the article's Primary topic, a HeroUI Select, when it's the first field marked", async () => {
+    actions.createArticle.mockResolvedValue({ fieldErrors: { topicSlug: "Choose an existing topic.", reviewDueOn: "Choose a date." } });
+    const user = userEvent.setup();
+    render(article());
+    await screen.findByRole("textbox", { name: "Article body" });
+
+    screen.getAllByRole("button", { name: "Save draft" })[0].focus();
+    await user.keyboard("{Enter}");
+
+    const topic = await screen.findByText("Choose an existing topic.");
+    const trigger = topic.closest("[data-invalid]")!.querySelector("button")!;
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
   it("keeps focus on a pending submit button while saving, and there after an error that isn't about a field", async () => {
     let refuse = () => {};
     actions.createTopic.mockReturnValue(new Promise((resolve) => { refuse = () => resolve({ error: "Something went wrong." }); }));
