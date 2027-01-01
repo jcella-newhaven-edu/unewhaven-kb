@@ -64,9 +64,11 @@
   --radius-card: 0.875rem;
 }
 
-/* Phones and touch screens: a control's 44px target size (the site's rule) goes behind touch:,
-   as in touch:min-h-11. Phones are narrower than Tailwind's sm (40rem); a coarse pointer is a
-   finger on any screen, a touch laptop or tablet included. */
+/* Phones and tablets: a control's 44px target size (the site's rule) goes behind touch:, as in
+   touch:min-h-11. It applies below Tailwind's sm (40rem), and at any width when the primary
+   pointer is coarse, a finger on a phone or tablet. (pointer: coarse) tests only the primary
+   input, so a touch-screen laptop whose main input is a trackpad or mouse gets the desktop sizes
+   from 40rem up. The pointer-coarse: classes in app/ and components/ follow the same rule. */
 @custom-variant touch {
   @media (width < 40rem), (pointer: coarse) {
     @slot;

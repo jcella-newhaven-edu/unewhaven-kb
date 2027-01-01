@@ -20,7 +20,8 @@ function LetterLabel({ letter }: { letter: string }) {
   );
 }
 
-// Each target is 44px on phones and touch screens of any size, 36px elsewhere.
+// Each target is 44px below the tablet width (49.375rem) and on any screen whose primary pointer
+// is touch, such as a phone or tablet, and 36px elsewhere.
 const tile = "grid size-9 place-items-center rounded-md text-md leading-none max-tablet:size-11 pointer-coarse:size-11";
 
 /**

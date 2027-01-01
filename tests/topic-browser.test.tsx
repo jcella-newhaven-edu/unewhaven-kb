@@ -142,7 +142,7 @@ describe("the Topics page", () => {
     expect(classesOf(within(only).getByText("Only this topic"))).toContain("max-phone:sr-only");
   });
 
-  it("gives every link a 44px target on touch screens of any width", () => {
+  it("gives every link a 44px target on phones and tablets of any width", () => {
     page();
     const accounts = screen.getByRole("region", { name: "Accounts & Passwords" });
     const touchSized = [
