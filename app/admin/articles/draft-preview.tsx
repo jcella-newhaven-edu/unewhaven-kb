@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { Button, Modal } from "@heroui/react";
 import { EyeIcon } from "@heroicons/react/20/solid";
@@ -35,6 +35,21 @@ export function DraftPreviewContent({ title, summary, body, audience }: PreviewA
   );
 }
 
+/**
+ * The body of a dialog that previews an article, which scrolls inside the dialog (Modal.Container
+ * scroll="inside"). It is a named region that takes keyboard focus, as code blocks and article
+ * tables are, so a keyboard user can scroll it with the arrow keys when it holds nothing else
+ * focusable, such as a short article on a phone. Safari doesn't make a scrolling area focusable
+ * on its own, as Chrome and Firefox do.
+ */
+export function PreviewDialogBody({ label, className, children }: { label: string; className: string; children: ReactNode }) {
+  return (
+    <Modal.Body tabIndex={0} role="region" aria-label={label} className={`${className} kb-focus-inset`}>
+      {children}
+    </Modal.Body>
+  );
+}
+
 export default function DraftPreview({
   title,
   summary,
@@ -57,9 +72,9 @@ export default function DraftPreview({
                 <Modal.CloseTrigger aria-label="Close draft preview" />
               </IconTooltip>
             </Modal.Header>
-            <Modal.Body className="min-w-0">
+            <PreviewDialogBody label="Draft preview" className="min-w-0">
               <DraftPreviewContent title={title} summary={summary} body={body} audience={audience} />
-            </Modal.Body>
+            </PreviewDialogBody>
           </Modal.Dialog>
         </Modal.Container>
       </Modal.Backdrop>

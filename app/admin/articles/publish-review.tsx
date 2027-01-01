@@ -9,7 +9,7 @@ import { guideHref } from "@/lib/browse-links";
 import AdminFeedback, { SignInAgain } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 import { IconTooltip } from "../icon-tooltip";
-import { DraftPreviewContent } from "./draft-preview";
+import { DraftPreviewContent, PreviewDialogBody } from "./draft-preview";
 import { relatedGuideTitles } from "./related-guides";
 import { ReturnReviewForm } from "./review-request";
 
@@ -169,6 +169,7 @@ export default function PublishReview({
   const submits = mode === "submit";
   const busy = saving || returnPending;
   const showReturn = returning && !!returnable;
+  const heading = showReturn ? "Return with note" : reviewButtonLabel(mode);
 
   return (
     <Modal
@@ -186,12 +187,12 @@ export default function PublishReview({
         <Modal.Container scroll="inside" size="lg">
           <Modal.Dialog className="max-w-[54rem] border border-kb-line bg-background" aria-busy={busy}>
             <Modal.Header className="border-b border-kb-line">
-              <Modal.Heading className={adminStyles.dialogHeading}>{showReturn ? "Return with note" : reviewButtonLabel(mode)}</Modal.Heading>
+              <Modal.Heading className={adminStyles.dialogHeading}>{heading}</Modal.Heading>
               <IconTooltip label="Close">
                 <Modal.CloseTrigger aria-label={submits ? "Close review" : "Close publication review"} isDisabled={busy} />
               </IconTooltip>
             </Modal.Header>
-            <Modal.Body className="grid min-w-0 gap-5">
+            <PreviewDialogBody label={heading} className="grid min-w-0 gap-5">
               {showReturn ? (
                 <ReturnReviewForm
                   id={returnFormId}
@@ -218,7 +219,7 @@ export default function PublishReview({
                   </section>
                 </>
               )}
-            </Modal.Body>
+            </PreviewDialogBody>
             <Modal.Footer className="flex-wrap border-t border-kb-line">
               {error && !showReturn && (
                 <AdminFeedback status="danger" className="basis-full">

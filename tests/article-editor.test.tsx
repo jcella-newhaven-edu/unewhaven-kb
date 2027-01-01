@@ -261,6 +261,13 @@ describe("AdminArticleForm", () => {
     expect(dialog.querySelector("article")!.className.split(" ")).toContain("w-full");
     // Titled in the card headings' style, never lighter than the subheadings inside.
     expect(within(dialog).getByRole("heading", { name: "Review and publish" }).className).toContain("font-bold");
+    // The scrolling body takes keyboard focus, so a short article on a phone, with nothing
+    // focusable in it, can still be scrolled with the arrow keys.
+    const body = within(dialog).getByRole("region", { name: "Review and publish" });
+    expect(body.getAttribute("tabindex")).toBe("0");
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement).toBe(body);
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -480,6 +487,8 @@ describe("AdminArticleForm", () => {
     await user.click(within(publication()).getByRole("button", { name: "Preview" }));
     const preview = await screen.findByRole("dialog", { name: "Draft preview" });
     expect(within(preview).getByText("For students")).toBeTruthy();
+    // Scrolled from the keyboard, as the publication review is.
+    expect(within(preview).getByRole("region", { name: "Draft preview" }).getAttribute("tabindex")).toBe("0");
     await user.click(within(preview).getByRole("button", { name: "Close draft preview" }));
 
     await user.click(saveButton());
