@@ -20,8 +20,8 @@ import { ResultsHeading, SearchFormElement, SearchResultsLink } from "./search-f
 // robots.txt leaves /search crawlable on purpose, or crawlers couldn't see this.
 export const metadata: Metadata = { title: "Search", robots: { index: false, follow: true } };
 
-// 44 pixels tall on phones, where it is a target of its own at the end of its line.
-const audienceLink = `rounded-sm font-bold text-link underline underline-offset-4 max-sm:inline-flex max-sm:min-h-11 max-sm:items-center kb-focus`;
+// 44 pixels tall on phones and touch screens, where it is a target of its own at the end of its line.
+const audienceLink = `rounded-sm font-bold text-link underline underline-offset-4 touch:inline-flex touch:min-h-11 touch:items-center kb-focus`;
 const note = "mt-1.5 max-w-[75ch] text-sm leading-normal text-kb-muted";
 
 // The search text as it is searched. A typed or shared link skips the form's server action, so the

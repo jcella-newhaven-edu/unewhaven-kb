@@ -16,7 +16,8 @@ import AToZIndex from "./a-to-z-index";
 // runs here, so the page never waits for its slug lookup.
 export const metadata: Metadata = { title: "All guides" };
 
-const filterLink = `rounded-sm font-bold text-link underline underline-offset-4 kb-focus`;
+// 44 pixels tall on phones and touch screens, where it is a target of its own at the end of its line.
+const filterLink = `rounded-sm font-bold text-link underline underline-offset-4 touch:inline-flex touch:min-h-11 touch:items-center kb-focus`;
 
 export default function AllGuidesPage({ searchParams }: PageProps<"/articles">) {
   return (

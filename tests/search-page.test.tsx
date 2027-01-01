@@ -289,6 +289,10 @@ describe("the search page's Audience choices", () => {
     expect(count().textContent).toBe("2 guides for students match “vpn”");
     expect(screen.getByText(/Guides for everyone are included/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Show all audiences" }).getAttribute("href")).toBe("/search?q=vpn");
+    // 44px to tap on phones and on touch screens of any width, such as a tablet.
+    for (const link of [screen.getByRole("link", { name: "Show all audiences" })]) {
+      expect(link.className.split(" ")).toEqual(expect.arrayContaining(["touch:inline-flex", "touch:min-h-11", "touch:items-center"]));
+    }
     // A new search from the form keeps the filter.
     expect((searchBox().form!.elements.namedItem("audience") as HTMLInputElement).value).toBe("students");
     expect(await axeViolations(container)).toEqual([]);
@@ -487,6 +491,10 @@ describe("the search page's audience from the search's words", () => {
     // Read after the count when the count takes focus after a search.
     expect(heading.getAttribute("aria-describedby")).toBe(notice.id);
     expect(within(notice).getByRole("link", { name: "Search all audiences" }).getAttribute("href")).toBe("/search?q=student&audience=all");
+    // 44px to tap on phones and on touch screens of any width, such as a tablet.
+    for (const link of [within(notice).getByRole("link", { name: "Search all audiences" })]) {
+      expect(link.className.split(" ")).toEqual(expect.arrayContaining(["touch:inline-flex", "touch:min-h-11", "touch:items-center"]));
+    }
     expect(screen.getAllByRole("heading", { level: 3 }).map(spoken).slice(-2))
       .toEqual(["Borrow a laptop, For students", "Campus Wi-Fi"]);
     expect(await axeViolations(container)).toEqual([]);

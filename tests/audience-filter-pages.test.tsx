@@ -60,7 +60,7 @@ const guideLinks = () => screen.getAllByRole("link")
   .map((link) => link.textContent?.replace(/\s+/g, " ").trim());
 
 describe("the All guides page's Audience filter", () => {
-  it("is a GET form for /articles with a labelled select and a button, so it works without JavaScript", async () => {
+  it("is a GET form for /articles with a labelled select and a button, so the narrowed list has an address to share", async () => {
     const { container } = await renderAllGuides();
     const form = screen.getByRole("form", { name: "Filter guides" }) as HTMLFormElement;
     expect(form.getAttribute("method")).toBe("get");
@@ -79,6 +79,10 @@ describe("the All guides page's Audience filter", () => {
     expect((screen.getByRole("combobox", { name: "Audience" }) as HTMLSelectElement).value).toBe("students");
     expect(screen.getByText(/^2 guides for students, including guides for everyone\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Show all guides" }).getAttribute("href")).toBe("/articles");
+    // 44px to tap on phones and on touch screens of any width, such as a tablet.
+    for (const link of [screen.getByRole("link", { name: "Show all guides" })]) {
+      expect(link.className.split(" ")).toEqual(expect.arrayContaining(["touch:inline-flex", "touch:min-h-11", "touch:items-center"]));
+    }
     // The cached list is read once and narrowed in memory.
     expect(getAllArticles).toHaveBeenCalledTimes(1);
   });
