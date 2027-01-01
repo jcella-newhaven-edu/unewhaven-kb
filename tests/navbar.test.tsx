@@ -130,7 +130,10 @@ describe("Navbar", () => {
     renderNavbar("/");
     const header = screen.getByRole("banner");
     expect(within(header).getByRole("button", { name: "Search guides" }).className).toMatch(/(^| )size-11( |$)/);
-    expect(within(header).getByRole("button", { name: "Navigation menu" }).className).toMatch(/(^| )size-11( |$)/);
+    const menu = within(header).getByRole("button", { name: "Navigation menu" }).className.split(" ");
+    expect(menu).toContain("size-11");
+    // Smaller from 640px up only with a mouse: a phone held sideways or a small tablet keeps 44px.
+    expect(menu).toEqual(expect.arrayContaining(["sm:size-9", "touch:size-11", "touch:min-w-11"]));
     expect(within(header).getByRole("switch", { name: "Dark mode" }).className).toContain("max-sm:hidden");
   });
 

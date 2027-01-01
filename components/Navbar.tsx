@@ -114,7 +114,8 @@ export function NavbarView({ pathname }: { pathname: string | null }) {
           </span>
         </Link>
 
-        {/* Phones get 44px buttons; the theme switch moves into the menu there so they fit at 320px. */}
+        {/* Phones and touch screens get 44px buttons; the theme switch moves into the menu on phones so
+            they fit at 320px. */}
         <div className="flex shrink-0 items-center gap-2">
           <nav aria-label="Main navigation" className="mr-1.5 hidden items-center gap-1 md:flex">
             {NAV_ITEMS.map((item) => (
@@ -143,7 +144,7 @@ function MobileMenu({ pathname }: { pathname: string | null }) {
           isIconOnly
           variant="secondary"
           size="sm"
-          className="size-11 min-w-11 border border-kb-line bg-kb-panel text-kb-heading data-[hovered=true]:bg-kb-hover sm:size-9 sm:min-w-9"
+          className="size-11 min-w-11 border border-kb-line bg-kb-panel text-kb-heading data-[hovered=true]:bg-kb-hover sm:size-9 sm:min-w-9 touch:size-11 touch:min-w-11"
         >
           <Bars3Icon aria-hidden="true" className="size-5" />
         </Button>
