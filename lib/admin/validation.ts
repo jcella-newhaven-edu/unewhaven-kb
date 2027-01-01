@@ -3,6 +3,7 @@ import { articleAlertTitleMaxLength, defaultArticleAlertStatus, isArticleAlertSt
 import { isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { articleImageAltMaxLength, siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
 import { parseCalendarDate } from "@/lib/date-format";
+import { hasAnyControlCharacter, hasControlCharacter } from "@/lib/form-fields";
 
 export type ArticleActionState = {
   error?: string;
@@ -106,17 +107,10 @@ function formString(form: FormData, name: string): string | null {
   return fields.length === 1 && typeof fields[0] === "string" ? fields[0] : null;
 }
 
-function hasControlCharacter(value: string) {
-  return Array.from(value).some((character) => {
-    const code = character.charCodeAt(0);
-    return code < 32 || code === 127;
-  });
-}
-
 export function isArticleSlug(value: string) {
   // Existing articles can have slugs that predate the new-article naming rule.
   return value.length > 0 && value.length <= 200 && value.isWellFormed() && value !== "." && value !== ".."
-    && !value.includes("/") && !value.includes("\\") && !hasControlCharacter(value);
+    && !value.includes("/") && !value.includes("\\") && !hasAnyControlCharacter(value);
 }
 
 export function validateArticleVersion(
@@ -196,7 +190,7 @@ export function splitArticleKeywords(raw: string): string[] {
 
 /** Checks the editor's keywords text: up to articleKeywordsMax keywords of up to articleKeywordMaxLength characters. */
 export function validateArticleKeywords(raw: string): { keywords: string[] } | { error: string } {
-  if (raw.length > 2000 || !raw.isWellFormed() || hasControlCharacter(raw.replace(/[\n\r\t]/g, " "))) {
+  if (raw.length > 2000 || !raw.isWellFormed() || hasControlCharacter(raw)) {
     return { error: `Use up to ${articleKeywordsMax} keywords of plain text, separated by commas.` };
   }
   const keywords = splitArticleKeywords(raw);
@@ -222,7 +216,7 @@ export function validateReviewNote(form: FormData): Validation<string> {
   if (note.length > reviewNoteMaxLength) {
     return { fieldErrors: { note: `Use ${reviewNoteMaxLength} characters or fewer for the note.` } };
   }
-  if (!note.isWellFormed() || hasControlCharacter(note.replace(/[\n\t]/g, " "))) {
+  if (!note.isWellFormed() || hasControlCharacter(note)) {
     return { fieldErrors: { note: "Remove the special characters from the note." } };
   }
   return { data: note };
@@ -304,7 +298,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
   }
   if (title.length === 0 || title.length > 160 || !title.isWellFormed()) {
     fieldErrors.title = "Enter a title between 1 and 160 characters.";
-  } else if (hasControlCharacter(title)) {
+  } else if (hasAnyControlCharacter(title)) {
     fieldErrors.title = "Remove tabs and other special characters from the title.";
   }
   if (summary === undefined || summary.length > 500 || !summary.isWellFormed() || summary.includes("\0")) {
@@ -392,7 +386,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function validHref(value: unknown): value is string {
-  if (typeof value !== "string" || value.length > 2048 || !value.isWellFormed() || hasControlCharacter(value)
+  if (typeof value !== "string" || value.length > 2048 || !value.isWellFormed() || hasAnyControlCharacter(value)
     || /\s/.test(value) || value.includes("\\")) return false;
   if (value.startsWith("#") || (value.startsWith("/") && !value.startsWith("//"))) return true;
   if (!/^(https?:\/\/|mailto:)/i.test(value)) return false;
@@ -493,7 +487,7 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       if (typeof alt !== "string" || alt.length > articleImageAltMaxLength || !alt.isWellFormed()) {
         throw new Error(`Use up to ${articleImageAltMaxLength} characters for image descriptions.`);
       }
-      if (hasControlCharacter(alt)) throw new Error(`Remove tabs and other special characters from the alt text of image ${imageCount}.`);
+      if (hasAnyControlCharacter(alt)) throw new Error(`Remove tabs and other special characters from the alt text of image ${imageCount}.`);
       if (!alt.trim()) throw new Error(`Enter alt text that describes image ${imageCount}.`);
       node.attrs = { src, alt: alt.trim() };
     }
@@ -515,7 +509,7 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
           ? `Enter a tab label between 1 and ${articlePanelTitleMaxLength} characters.`
           : `Enter an accordion section title between 1 and ${articlePanelTitleMaxLength} characters.`);
       }
-      if (hasControlCharacter(name)) {
+      if (hasAnyControlCharacter(name)) {
         throw new Error(tab
           ? "Remove tabs and other special characters from the tab labels."
           : "Remove tabs and other special characters from the accordion section titles.");
@@ -534,7 +528,7 @@ export function parseArticleBody(raw: string | null, siteOrigin = configuredSite
       if (trimmedTitle === null || trimmedTitle.length > articleAlertTitleMaxLength || !trimmedTitle.isWellFormed()) {
         throw new Error(`Use up to ${articleAlertTitleMaxLength} characters for the alert title.`);
       }
-      if (hasControlCharacter(trimmedTitle)) throw new Error("Remove tabs and other special characters from the alert titles.");
+      if (hasAnyControlCharacter(trimmedTitle)) throw new Error("Remove tabs and other special characters from the alert titles.");
       if (!node.content?.length) throw new Error("Include a paragraph or another block in each alert.");
       node.attrs = { status, title: trimmedTitle };
     }

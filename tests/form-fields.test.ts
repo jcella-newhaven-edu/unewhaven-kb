@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formValue, hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
+import { formValue, hasAnyControlCharacter, hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
 import { isSynonymGroupId } from "@/lib/data/search-synonyms";
 import { isGettingStartedGroupId, validGettingStartedUrl } from "@/lib/getting-started";
 import { validAlertLink } from "@/lib/site-alerts";
@@ -32,6 +32,17 @@ describe("hasControlCharacter", () => {
     }
     for (const value of ["plain", "tab\tline\nreturn\r", "é ü — ‘quoted’", "\u00a0"]) {
       expect(hasControlCharacter(value), JSON.stringify(value)).toBe(false);
+    }
+  });
+});
+
+describe("hasAnyControlCharacter", () => {
+  it("finds C0, DEL and C1 controls, tab, line feed and carriage return included", () => {
+    for (const value of ["a\tb", "a\nb", "a\rb", "a\u0000b", "a\u007fb", "a\u0085b", "a\u009fb"]) {
+      expect(hasAnyControlCharacter(value), JSON.stringify(value)).toBe(true);
+    }
+    for (const value of ["plain", "é ü — ‘quoted’", "\u00a0", "a b"]) {
+      expect(hasAnyControlCharacter(value), JSON.stringify(value)).toBe(false);
     }
   });
 });

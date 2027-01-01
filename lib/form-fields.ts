@@ -22,6 +22,14 @@ export function hasControlCharacter(value: string) {
   return /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(value);
 }
 
+/**
+ * Whether text has any control character (C0, DEL or C1), tab, line feed and carriage return
+ * included: the check for a single-line field that keeps what it's given, such as a title.
+ */
+export function hasAnyControlCharacter(value: string) {
+  return /[\u0000-\u001f\u007f-\u009f]/.test(value);
+}
+
 /** An ID as URLs and forms carry a bigint key: a positive whole number. */
 export function isPositiveBigintId(value: unknown): value is string {
   return typeof value === "string" && /^[1-9]\d{0,17}$/.test(value);

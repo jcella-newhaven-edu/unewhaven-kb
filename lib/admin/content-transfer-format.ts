@@ -6,9 +6,9 @@ import { defaultTopicIcon, isTopicIcon } from "@/lib/topic-icons";
 import {
   isTopicDescription,
   isTopicSortOrder,
-  isTopicTitle,
   topicDescriptionMax,
   topicDescriptionMessage,
+  topicTitleError,
   topicTitleMax,
   topicTitleMessage,
 } from "./topic-validation";
@@ -57,7 +57,9 @@ function parseTopic(value: unknown): TransferTopic | string {
   const { slug, title, description = "", sortOrder = 0, parentSlug = null, icon = defaultTopicIcon } = value;
   if (!validTransferSlug(slug)) return slugError;
   // As the Topics form checks them (see topic-validation.ts).
-  if (typeof title !== "string" || !textField(title.trim(), topicTitleMax) || !isTopicTitle(title.trim())) return topicTitleMessage;
+  if (typeof title !== "string") return topicTitleMessage;
+  const titleError = topicTitleError(title.trim()) ?? (textField(title.trim(), topicTitleMax) ? null : topicTitleMessage);
+  if (titleError) return titleError;
   if (typeof description !== "string" || !textField(description.trim(), topicDescriptionMax) || !isTopicDescription(description.trim())) {
     return topicDescriptionMessage;
   }

@@ -110,7 +110,7 @@ describe("validateArticle", () => {
         .toBe("Enter a title between 1 and 160 characters.");
     }
     // A short title with a pasted tab isn't told it's the wrong length.
-    for (const title of ["Tab\there", "Bell\u0007", "Del\u007f"]) {
+    for (const title of ["Tab\there", "Bell\u0007", "Del\u007f", "Next\u0085line"]) {
       expect(fieldErrors(validateArticle(form({ ...newArticle, title }))).title, JSON.stringify(title))
         .toBe("Remove tabs and other special characters from the title.");
     }
@@ -738,6 +738,7 @@ describe("review requests", () => {
     expect(note("x".repeat(501))).toEqual({ fieldErrors: { note: "Use 500 characters or fewer for the note." } });
     expect(note(" \n ")).toEqual({ fieldErrors: { note: "Enter a note saying what to change." } });
     expect(note("Bad\u0007bell")).toEqual({ fieldErrors: { note: "Remove the special characters from the note." } });
+    expect(note("Next\u0085line")).toEqual({ fieldErrors: { note: "Remove the special characters from the note." } });
     expect(validateReviewNote(form({ note: ["a", "b"] }))).toEqual({ fieldErrors: { note: "Enter a note saying what to change." } });
   });
 

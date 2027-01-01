@@ -3,9 +3,9 @@
 import { useLayoutEffect, useRef, type ClipboardEvent, type ComponentProps, type KeyboardEvent } from "react";
 import { TextArea } from "@heroui/react";
 
-// Control characters (C0 and DEL) other than line breaks, such as the tab between two copied
-// spreadsheet cells. The server refuses them in single-line fields.
-const controlCharacters = /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f]+/g;
+// Control characters (C0, DEL and C1) other than line breaks, such as the tab between two copied
+// spreadsheet cells. The server refuses them in single-line fields (hasAnyControlCharacter).
+const controlCharacters = /[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f]+/g;
 
 /**
  * Turns line breaks and the spaces around them, and runs of other control characters such as

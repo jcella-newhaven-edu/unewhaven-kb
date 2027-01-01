@@ -10,10 +10,9 @@ import { isArticleSlug } from "@/lib/admin/validation";
 import {
   isTopicDescription,
   isTopicSortOrder,
-  isTopicTitle,
   topicDescriptionMessage,
   topicSlugMax,
-  topicTitleMessage,
+  topicTitleError,
 } from "@/lib/admin/topic-validation";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
@@ -78,7 +77,8 @@ function topicFields(form: FormData, creating: boolean): { data: TopicFields } |
   } else if (creating && slug === "new") {
     fieldErrors.slug = "Choose a URL slug other than new.";
   }
-  if (!isTopicTitle(title)) fieldErrors.title = topicTitleMessage;
+  const titleError = topicTitleError(title);
+  if (titleError) fieldErrors.title = titleError;
   if (form.has("icon") && (icon === null || !isTopicIcon(icon))) {
     fieldErrors.icon = "Choose an icon from the catalog.";
   }

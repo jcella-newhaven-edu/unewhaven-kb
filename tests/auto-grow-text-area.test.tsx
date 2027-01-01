@@ -37,6 +37,7 @@ describe("toSingleLine", () => {
     expect(toSingleLine("VPN\tsetup")).toBe("VPN setup");
     expect(toSingleLine("A\tB\r\n")).toBe("A B ");
     expect(toSingleLine("Bell\u0007\u001b\u007fhere")).toBe("Bell here");
+    expect(toSingleLine("Next\u0085line\u009f")).toBe("Next line ");
     expect(toSingleLine("Caf\u00e9 \u2014 Wi-Fi")).toBe("Caf\u00e9 \u2014 Wi-Fi");
   });
 });

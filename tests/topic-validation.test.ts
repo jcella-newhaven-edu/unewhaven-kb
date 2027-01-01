@@ -7,9 +7,10 @@ import { createTopic } from "@/lib/admin/topic-actions";
 import {
   isTopicDescription,
   isTopicSortOrder,
-  isTopicTitle,
   topicDescriptionMessage,
   topicSlugMax,
+  topicTitleCharactersMessage,
+  topicTitleError,
   topicTitleMessage,
 } from "@/lib/admin/topic-validation";
 import { withTransaction } from "@/lib/postgres";
@@ -20,11 +21,15 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
 describe("topic field rules", () => {
-  it("allow a single-line title of 1 to 160 characters", () => {
-    expect(isTopicTitle("Accounts")).toBe(true);
-    expect(isTopicTitle("a".repeat(160))).toBe(true);
-    for (const title of ["", "a".repeat(161), "Two\nlines", "Tab\there", "Return\rhere", "Wi\u0007Fi", "A\u0085B", "Esc\u001bhere", "V\u000btab"]) {
-      expect(isTopicTitle(title), JSON.stringify(title)).toBe(false);
+  it("allow a single-line title of 1 to 160 characters, with the article title's messages", () => {
+    expect(topicTitleError("Accounts")).toBeNull();
+    expect(topicTitleError("a".repeat(160))).toBeNull();
+    for (const title of ["", "a".repeat(161), "Two\nlines", "Return\rhere"]) {
+      expect(topicTitleError(title), JSON.stringify(title)).toBe(topicTitleMessage);
+    }
+    // A short title with a pasted tab isn't told it's the wrong length.
+    for (const title of ["Tab\there", "Wi\u0007Fi", "A\u0085B", "Esc\u001bhere", "V\u000btab"]) {
+      expect(topicTitleError(title), JSON.stringify(title)).toBe(topicTitleCharactersMessage);
     }
   });
 
@@ -60,9 +65,13 @@ describe("the Topics form and imports", () => {
 
   it("refuse the same titles and descriptions with the same messages", async () => {
     const valid = { title: "Accounts", description: "", sortOrder: "0" };
-    for (const title of ["", "a".repeat(161), "Two\nlines", "Wi\u0007Fi", "A\u0085B"]) {
+    for (const title of ["", "a".repeat(161), "Two\nlines"]) {
       expect((await formErrors({ ...valid, title })).title, JSON.stringify(title)).toBe(topicTitleMessage);
       expect(importIssues({ title }), JSON.stringify(title)).toEqual([`Topic 1. ${topicTitleMessage}`]);
+    }
+    for (const title of ["Tab\there", "Wi\u0007Fi", "A\u0085B"]) {
+      expect((await formErrors({ ...valid, title })).title, JSON.stringify(title)).toBe(topicTitleCharactersMessage);
+      expect(importIssues({ title }), JSON.stringify(title)).toEqual([`Topic 1. ${topicTitleCharactersMessage}`]);
     }
     for (const description of ["a".repeat(501), "Bell\u0007"]) {
       expect((await formErrors({ ...valid, description })).description, JSON.stringify(description)).toBe(topicDescriptionMessage);
