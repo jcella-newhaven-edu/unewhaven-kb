@@ -37,9 +37,10 @@ const shardPattern = /^[0-9a-f]{2}$/;
 const temporaryPattern = /^\.[0-9a-f-]{36}\.[0-9a-f]{16}\.tmp$/;
 
 /**
- * The image directory: ARTICLE_IMAGE_DIR, or /app/data/article-images in production (the Docker
- * image's volume), or data/article-images in the checkout otherwise. Read on each call, so tests can
- * point each file at its own directory.
+ * The image directory: ARTICLE_IMAGE_DIR, or /app/data/article-images when NODE_ENV is production
+ * (the Docker image's volume; also `next start` and the standalone server), or otherwise
+ * data/article-images under the working directory. Read on each call, so tests can point each file
+ * at its own directory.
  */
 export function articleImageDirectory() {
   const configured = process.env.ARTICLE_IMAGE_DIR?.trim();
