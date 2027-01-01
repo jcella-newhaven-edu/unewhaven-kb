@@ -168,6 +168,12 @@ describe("the search page", () => {
     for (const c of ["touch:size-11", "touch:-my-3", "touch:rounded-full"]) expect(clear.className).toContain(c);
   });
 
+  it("lets the search box shrink, so the icon and clear button fit in the field on a 320 pixel phone", async () => {
+    await renderSearchPage("vpn");
+    // A flex item's least width is otherwise the input's own, 20 characters wide.
+    expect(searchBox().className.split(" ")).toContain("min-w-0");
+  });
+
   it("lays the results out in the Topics page's layout: a Refine column from the tablet width, no box, thin lines, readable lines", async () => {
     const { container } = await renderSearchPage("vpn");
     // BrowseSidebarLayout, shared with the Topics page: the column, sticky (kb-rail), then the results.

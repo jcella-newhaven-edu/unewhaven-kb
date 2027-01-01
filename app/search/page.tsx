@@ -177,7 +177,9 @@ function SearchForm({ defaultValue, audience }: { defaultValue: string; audience
       <SearchField name="q" defaultValue={defaultValue} aria-label="Search guides" variant="secondary" className="min-w-0 flex-1">
         <SearchField.Group className="h-auto min-h-11 rounded-field bg-background shadow-none focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus">
           <SearchField.SearchIcon className="text-kb-muted" />
-          <SearchField.Input maxLength={100} placeholder="Search guides…" autoComplete="off" className="py-2.5 text-base text-foreground" />
+          {/* min-w-0: an input's own width (its size, 20 characters) would otherwise be its least, and on a
+              320 to 375 pixel phone push the clear button out of the field and scroll the icon away. */}
+          <SearchField.Input maxLength={100} placeholder="Search guides…" autoComplete="off" className="min-w-0 py-2.5 text-base text-foreground" />
           {/* 44px to tap on phones and touch screens; the negative margin keeps the field 44px tall. */}
           <SearchField.ClearButton aria-label="Clear search" className={clearButtonTouch} />
         </SearchField.Group>
