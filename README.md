@@ -261,7 +261,7 @@ Server actions post to whichever page is open, so the last limit matches the req
    docker exec -i "$NPM_CONTAINER" sh -c 'cat >> /data/nginx/custom/http_top.conf' < deploy/nginx-proxy-manager/http_top.conf
    ```
 
-   If it already has the `kb_` zones from an earlier setup, edit those lines to match `http_top.conf` instead of adding them again. Zones set up before the `/search` results page was limited have only the `/api/search` line in the `kb_search_client` map: add the `~*^/search/?$` line, then do step 2. Zones set up before view counts have no `kb_views` zone and a `kb_write_client` map keyed on `$request_method` alone: add the `kb_views_client` map and `kb_views` zone and replace the `kb_write_client` map with the one in `http_top.conf`, do step 2, and only then paste the new `advanced.conf` in step 3, which uses `kb_views`.
+   If it already has the `kb_` zones from an earlier setup, edit those lines to match `http_top.conf` instead of adding them again.
 
 2. Check the configuration and reload Nginx Proxy Manager. Restarting its container also works.
 
