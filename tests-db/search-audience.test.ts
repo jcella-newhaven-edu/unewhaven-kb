@@ -256,7 +256,8 @@ describe("searchGuides", () => {
 });
 
 describe("Search insights for searches that pick an audience", () => {
-  const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
+  // The database's Connecticut day, the one the app records misses under outside the moment around midnight.
+  const today = "(statement_timestamp() AT TIME ZONE 'America/New_York')::date";
 
   async function submit(query: string, audience?: string) {
     const form = new FormData();
