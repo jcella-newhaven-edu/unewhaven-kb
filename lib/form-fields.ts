@@ -1,4 +1,4 @@
-// Checks that several admin forms share: links, plain text and row IDs, and reading a text field. Used by the public pages,
+// Checks that several admin forms share: links, plain text and row IDs, and reading a form field. Used by the public pages,
 // the admin forms and their server actions, so it must stay free of server-only imports.
 
 /**
@@ -38,8 +38,15 @@ export function isPositiveBigintId(value: unknown): value is string {
   return typeof value === "string" && /^[1-9]\d{0,17}$/.test(value);
 }
 
-/** A form's text field, or "" when it's missing or a file. */
-export function formValue(form: FormData, name: string) {
-  const value = form.get(name);
-  return typeof value === "string" ? value : "";
+/**
+ * The one way a server action reads a single form field: its text when it's sent exactly once, or
+ * null when it's sent more than once or as a file. A missing field is null too, or "" when it's
+ * `optional`. Each caller refuses null with the message it gives for a bad value in that field.
+ * FormData holds only well-formed text, so the fields' own checks look for NUL and other control
+ * characters.
+ */
+export function formField(form: FormData, name: string, { optional = false } = {}): string | null {
+  const values = form.getAll(name);
+  if (optional && values.length === 0) return "";
+  return values.length === 1 && typeof values[0] === "string" ? values[0] : null;
 }

@@ -13,7 +13,7 @@ import {
   type GettingStartedFieldErrors,
   type GettingStartedFields,
 } from "@/lib/getting-started";
-import { formValue } from "@/lib/form-fields";
+import { formField } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 
@@ -167,8 +167,8 @@ export async function updateGettingStartedGroup(
 ): Promise<GettingStartedActionState> {
   const access = await actionSession(publisherAccess);
   if ("failure" in access) return access.failure;
-  const id = formValue(form, "id");
-  const updatedToken = formValue(form, "updatedToken");
+  const id = formField(form, "id") ?? "";
+  const updatedToken = formField(form, "updatedToken") ?? "";
   if (!isGettingStartedGroupId(id) || !/^\d{1,10}$/.test(updatedToken)) return staleGroup;
   const parsed = parseGettingStartedForm(form, false);
   if ("fieldErrors" in parsed) return parsed;
@@ -222,7 +222,7 @@ export async function deleteGettingStartedGroup(
 ): Promise<GettingStartedActionState> {
   const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
-  const id = formValue(form, "id");
+  const id = formField(form, "id") ?? "";
   if (!isGettingStartedGroupId(id)) return staleGroup;
 
   try {

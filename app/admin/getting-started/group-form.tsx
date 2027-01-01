@@ -211,7 +211,7 @@ export default function GroupForm({
           />
         )}
 
-        <Checkbox name="published" value="on" isSelected={published} onChange={setPublished} className="mt-0">
+        <Checkbox name="published" value="on" isSelected={published} onChange={setPublished} isInvalid={!!errors.published} className="mt-0">
           <Checkbox.Content className={choiceLabel}>
             <Checkbox.Control>
               <Checkbox.Indicator />
@@ -222,6 +222,7 @@ export default function GroupForm({
             Shown on the public Getting started page.
             {kind === "page" && " A page needs at least one guide, and is hidden while none of its guides are published."}
           </Description>
+          {errors.published && <FieldError>{errors.published}</FieldError>}
         </Checkbox>
       </fieldset>
 

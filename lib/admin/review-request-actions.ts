@@ -14,6 +14,7 @@ import {
   validateReviewRequestToken,
 } from "@/lib/admin/validation";
 import { versionToken } from "@/lib/admin/version-token";
+import { formField } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { articleInTrash } from "@/lib/trash";
@@ -36,9 +37,9 @@ type RequestRow = {
 
 /** The form's article and request token, or null if either is missing or malformed. */
 function requestForm(form: FormData) {
-  const slug = form.get("slug");
+  const slug = formField(form, "slug") ?? "";
   const token = validateReviewRequestToken(form);
-  return typeof slug === "string" && isArticleSlug(slug) && token ? { slug, token } : null;
+  return isArticleSlug(slug) && token ? { slug, token } : null;
 }
 
 /**

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { isAlertId, SITE_ALERTS_TAG } from "@/lib/data/site-alerts";
-import { formValue } from "@/lib/form-fields";
+import { formField } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { keepUnchangedTime } from "@/lib/date-format";
@@ -86,8 +86,8 @@ export async function createSiteAlert(_previous: AlertActionState, form: FormDat
 export async function updateSiteAlert(_previous: AlertActionState, form: FormData): Promise<AlertActionState> {
   const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
-  const id = formValue(form, "id");
-  const updatedToken = formValue(form, "updatedToken");
+  const id = formField(form, "id") ?? "";
+  const updatedToken = formField(form, "updatedToken") ?? "";
   if (!isAlertId(id) || !/^\d{1,10}$/.test(updatedToken)) return staleAlert;
   const parsed = parseSiteAlertForm(form, new Date());
   if ("fieldErrors" in parsed) return parsed;
@@ -135,7 +135,7 @@ export async function updateSiteAlert(_previous: AlertActionState, form: FormDat
 export async function endSiteAlert(_previous: AlertActionState, form: FormData): Promise<AlertActionState> {
   const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
-  const id = formValue(form, "id");
+  const id = formField(form, "id") ?? "";
   if (!isAlertId(id)) return staleAlert;
 
   try {
@@ -175,7 +175,7 @@ export async function endSiteAlert(_previous: AlertActionState, form: FormData):
 export async function deleteSiteAlert(_previous: AlertActionState, form: FormData): Promise<AlertActionState> {
   const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
-  const id = formValue(form, "id");
+  const id = formField(form, "id") ?? "";
   if (!isAlertId(id)) return staleAlert;
 
   try {

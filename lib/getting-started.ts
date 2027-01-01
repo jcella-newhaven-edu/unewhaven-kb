@@ -2,7 +2,7 @@
 // admin form and its server actions. It must stay free of server-only imports.
 
 import { isArticleSlug } from "@/lib/admin/validation";
-import { hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
+import { formField, hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
 
 export const GETTING_STARTED_TITLE_MAX = 120;
 export const GETTING_STARTED_SLUG_MAX = 96;
@@ -56,14 +56,7 @@ export type GettingStartedFields = {
   published: boolean;
 };
 
-export type GettingStartedFieldErrors = Partial<Record<"title" | "slug" | "kind" | "intro" | "externalUrl" | "guideSlugs", string>>;
-
-function formText(form: FormData, name: string) {
-  const values = form.getAll(name);
-  return values.length === 1 && typeof values[0] === "string" && values[0].isWellFormed() && !values[0].includes("\0")
-    ? values[0]
-    : null;
-}
+export type GettingStartedFieldErrors = Partial<Record<"title" | "slug" | "kind" | "intro" | "externalUrl" | "guideSlugs" | "published", string>>;
 
 function parseGuideSlugs(raw: string | null): string[] | null {
   if (raw === null) return null;
@@ -85,12 +78,14 @@ function parseGuideSlugs(raw: string | null): string[] | null {
 export function parseGettingStartedForm(form: FormData, creating: boolean):
   { data: GettingStartedFields } | { fieldErrors: GettingStartedFieldErrors } {
   const fieldErrors: GettingStartedFieldErrors = {};
-  const title = (formText(form, "title") ?? "").replace(/\s+/g, " ").trim();
-  const slug = creating ? (formText(form, "slug") ?? "").trim() : "";
-  const kind = formText(form, "kind");
-  const intro = (formText(form, "intro") ?? "").replace(/\r\n?/g, "\n").trim();
-  const rawUrl = (formText(form, "externalUrl") ?? "").trim();
-  const published = formText(form, "published") === "on";
+  const title = (formField(form, "title") ?? "").replace(/\s+/g, " ").trim();
+  const slug = creating ? (formField(form, "slug") ?? "").trim() : "";
+  const kind = formField(form, "kind");
+  // Intro, Published and the guides may be left out, but not sent twice.
+  const intro = formField(form, "intro", { optional: true })?.replace(/\r\n?/g, "\n").trim() ?? null;
+  const rawUrl = (formField(form, "externalUrl") ?? "").trim();
+  const rawPublished = formField(form, "published", { optional: true });
+  const published = rawPublished === "on";
 
   if (!title || title.length > GETTING_STARTED_TITLE_MAX || hasControlCharacter(title)) {
     fieldErrors.title = `Enter a title of up to ${GETTING_STARTED_TITLE_MAX} characters.`;
@@ -101,7 +96,7 @@ export function parseGettingStartedForm(form: FormData, creating: boolean):
     }
   }
   if (kind !== "page" && kind !== "link") fieldErrors.kind = "Choose a page on this site or a link to another site.";
-  if (intro.length > GETTING_STARTED_INTRO_MAX || hasControlCharacter(intro)) {
+  if (intro === null || intro.length > GETTING_STARTED_INTRO_MAX || hasControlCharacter(intro)) {
     fieldErrors.intro = `Use ${GETTING_STARTED_INTRO_MAX.toLocaleString("en-US")} characters or fewer, as plain text.`;
   }
 
@@ -111,7 +106,7 @@ export function parseGettingStartedForm(form: FormData, creating: boolean):
     externalUrl = validGettingStartedUrl(rawUrl);
     if (!externalUrl) fieldErrors.externalUrl = "Enter a full address that starts with https://.";
   } else if (kind === "page") {
-    const parsed = parseGuideSlugs(formText(form, "guideSlugs") ?? "[]");
+    const parsed = parseGuideSlugs(form.has("guideSlugs") ? formField(form, "guideSlugs") : "[]");
     if (!parsed) {
       fieldErrors.guideSlugs = `Choose up to ${GETTING_STARTED_GUIDES_MAX} different guides.`;
     } else if (published && parsed.length === 0) {
@@ -121,6 +116,8 @@ export function parseGettingStartedForm(form: FormData, creating: boolean):
     }
   }
 
-  if (Object.keys(fieldErrors).length) return { fieldErrors };
+  if (rawPublished === null) fieldErrors.published = "Choose whether to publish this group.";
+
+  if (Object.keys(fieldErrors).length || intro === null) return { fieldErrors };
   return { data: { title, slug, kind: kind as GettingStartedKind, intro, externalUrl, guideSlugs, published } };
 }

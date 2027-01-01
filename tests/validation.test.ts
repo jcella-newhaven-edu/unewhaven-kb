@@ -126,8 +126,11 @@ describe("validateArticle", () => {
     expect(fieldErrors(validateArticle(form({ ...newArticle, summary: "One\nTwo" }))).summary).toBeUndefined();
   });
 
-  it("treats a repeated field as invalid", () => {
+  it("treats a repeated field as invalid, even with the same value", () => {
     expect(fieldErrors(validateArticle(form({ ...newArticle, title: ["One", "Two"] }))).title).toBeDefined();
+    expect(fieldErrors(validateArticle(form({ ...newArticle, summary: ["", ""] }))).summary).toBeDefined();
+    expect(fieldErrors(validateArticle(form({ ...newArticle, topicSlug: ["accounts", "accounts"] }))).topicSlug).toBeDefined();
+    expect(fieldErrors(validateArticle(form({ ...newArticle, keywords: ["vpn", "vpn"] }))).keywords).toBe("Enter the keywords in one field.");
   });
 
   it("checks topics", () => {

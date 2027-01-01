@@ -5,6 +5,7 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { parseAudienceFilter } from "@/lib/article-audience";
 import { normalizeSearchQuery, searchArticles, searchGuides } from "@/lib/data/search";
 import { recordSearchMiss, searchMissLabel } from "@/lib/data/search-insights";
+import { formField } from "@/lib/form-fields";
 import { inferSearchAudience, searchPageHref } from "@/lib/search-audience";
 import { throttledLog } from "@/lib/throttled-log";
 
@@ -24,18 +25,19 @@ async function foundNothing(query: string, filterChosen: boolean) {
 }
 
 export async function submitSearch(form: FormData) {
-  const raw = form.get("q");
-  const query = typeof raw === "string" ? normalizeSearchQuery(raw) : "";
-  const rawAudience = form.get("audience");
+  // A field sent twice, or as a file, is no search and no filter.
+  const raw = formField(form, "q");
+  const query = raw === null ? "" : normalizeSearchQuery(raw);
+  const rawAudience = formField(form, "audience");
   // The form sends the Audience filter chosen in Refine results only when it narrows the search,
   // and "all" from it is no choice either: it is left out of the address, and the search may pick
   // an audience from its words. Only the results page's links ask for ?audience=all. The form sends
   // no topic, so a new search starts in every topic and a miss is never one only a topic emptied.
-  const filter = parseAudienceFilter(typeof rawAudience === "string" ? rawAudience : null);
+  const filter = parseAudienceFilter(rawAudience);
   const audience = filter === "all" ? null : filter;
   if (!query) redirect(searchPageHref("", audience));
 
-  if (typeof raw === "string" && searchMissLabel(raw)) {
+  if (raw !== null && searchMissLabel(raw)) {
     try {
       if (await foundNothing(query, audience !== null)) {
         await recordSearchMiss(raw, (await headers()).get("x-forwarded-for"));

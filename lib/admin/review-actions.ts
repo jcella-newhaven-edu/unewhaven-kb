@@ -11,6 +11,7 @@ import {
   validateReviewDueOn,
 } from "@/lib/admin/validation";
 import { versionToken } from "@/lib/admin/version-token";
+import { formField } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { articleInTrash } from "@/lib/trash";
@@ -74,8 +75,9 @@ export async function markArticleReviewed(
     return { error: "The review could not be recorded. Try again." };
   }
 
-  const returnQuery = form.get("returnQuery");
-  const current = new URLSearchParams(typeof returnQuery === "string" ? returnQuery.slice(0, 2048) : "");
+  // The list's filters to go back to; a field sent twice is ignored, as a missing one is.
+  const returnQuery = formField(form, "returnQuery", { optional: true }) ?? "";
+  const current = new URLSearchParams(returnQuery.slice(0, 2048));
   const next = new URLSearchParams({ reviewed: "1" });
   for (const filter of articleFilterParams) {
     const value = current.get(filter);

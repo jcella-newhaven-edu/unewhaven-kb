@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { actionSession } from "@/lib/admin/access";
 import { auditActor, recordAudit } from "@/lib/admin/audit";
 import { isSynonymGroupId, SEARCH_SYNONYMS_TAG } from "@/lib/data/search-synonyms";
-import { formValue } from "@/lib/form-fields";
+import { formField } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { parseSynonymTerms, SYNONYM_GROUPS_MAX } from "@/lib/search-synonyms";
@@ -25,7 +25,7 @@ const adminAccess = {
 const staleGroup = { error: "This synonym group changed or was removed. Reload the page before trying again." };
 
 function parseTerms(form: FormData): { terms: string[] } | { failure: SynonymActionState } {
-  const parsed = parseSynonymTerms(formValue(form, "terms"));
+  const parsed = parseSynonymTerms(formField(form, "terms") ?? "");
   return "error" in parsed ? { failure: { fieldErrors: { terms: parsed.error } } } : parsed;
 }
 
@@ -81,8 +81,8 @@ export async function createSynonymGroup(_previous: SynonymActionState, form: Fo
 export async function updateSynonymGroup(_previous: SynonymActionState, form: FormData): Promise<SynonymActionState> {
   const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
-  const id = formValue(form, "id");
-  const updatedToken = formValue(form, "updatedToken");
+  const id = formField(form, "id") ?? "";
+  const updatedToken = formField(form, "updatedToken") ?? "";
   if (!isSynonymGroupId(id) || !/^\d{1,10}$/.test(updatedToken)) return staleGroup;
   const parsed = parseTerms(form);
   if ("failure" in parsed) return parsed.failure;
@@ -124,7 +124,7 @@ export async function updateSynonymGroup(_previous: SynonymActionState, form: Fo
 export async function deleteSynonymGroup(_previous: SynonymActionState, form: FormData): Promise<SynonymActionState> {
   const access = await actionSession(adminAccess);
   if ("failure" in access) return access.failure;
-  const id = formValue(form, "id");
+  const id = formField(form, "id") ?? "";
   if (!isSynonymGroupId(id)) return staleGroup;
 
   try {

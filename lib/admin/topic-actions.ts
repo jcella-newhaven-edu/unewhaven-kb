@@ -14,6 +14,7 @@ import {
   topicSlugMax,
   topicTitleError,
 } from "@/lib/admin/topic-validation";
+import { formField } from "@/lib/form-fields";
 import { log } from "@/lib/log";
 import { withTransaction } from "@/lib/postgres";
 import { topicUsedByTrash } from "@/lib/trash";
@@ -54,21 +55,14 @@ const staleTopic = { error: "This topic changed or was removed. Reload the page 
 const missingParent = { fieldErrors: { parentSlug: "Choose an existing top-level topic." } };
 const topicsForbidden = "Only editors and administrators can change topics.";
 
-function field(form: FormData, name: string, optional = false) {
-  const values = form.getAll(name);
-  if (optional && values.length === 0) return "";
-  return values.length === 1 && typeof values[0] === "string" && values[0].isWellFormed()
-    && !values[0].includes("\0") ? values[0] : null;
-}
-
 function topicFields(form: FormData, creating: boolean): { data: TopicFields } | { fieldErrors: Record<string, string> } {
-  const rawSlug = field(form, "slug") ?? "";
+  const rawSlug = formField(form, "slug") ?? "";
   const slug = creating ? rawSlug.trim() : rawSlug;
-  const title = field(form, "title")?.trim() ?? "";
-  const icon = field(form, "icon");
-  const description = field(form, "description", true)?.trim();
-  const parent = field(form, "parentSlug", true);
-  const order = field(form, "sortOrder")?.trim() ?? "";
+  const title = formField(form, "title")?.trim() ?? "";
+  const icon = formField(form, "icon");
+  const description = formField(form, "description", { optional: true })?.trim();
+  const parent = formField(form, "parentSlug", { optional: true });
+  const order = formField(form, "sortOrder")?.trim() ?? "";
   const sortOrder = Number(order);
   const fieldErrors: Record<string, string> = {};
 
@@ -95,8 +89,8 @@ function topicFields(form: FormData, creating: boolean): { data: TopicFields } |
 }
 
 function topicVersion(form: FormData) {
-  const slug = field(form, "slug") ?? "";
-  const updatedToken = field(form, "updatedToken") ?? "";
+  const slug = formField(form, "slug") ?? "";
+  const updatedToken = formField(form, "updatedToken") ?? "";
   if (!isArticleSlug(slug) || !/^\d{1,10}$/.test(updatedToken)) return null;
   return { slug, updatedToken };
 }

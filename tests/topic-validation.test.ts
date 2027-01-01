@@ -69,7 +69,7 @@ describe("the Topics form and imports", () => {
       expect((await formErrors({ ...valid, title })).title, JSON.stringify(title)).toBe(topicTitleMessage);
       expect(importIssues({ title }), JSON.stringify(title)).toEqual([`Topic 1. ${topicTitleMessage}`]);
     }
-    for (const title of ["Tab\there", "Wi\u0007Fi", "A\u0085B"]) {
+    for (const title of ["Tab\there", "Wi\u0007Fi", "A\u0085B", "Nul\u0000here"]) {
       expect((await formErrors({ ...valid, title })).title, JSON.stringify(title)).toBe(topicTitleCharactersMessage);
       expect(importIssues({ title }), JSON.stringify(title)).toEqual([`Topic 1. ${topicTitleCharactersMessage}`]);
     }

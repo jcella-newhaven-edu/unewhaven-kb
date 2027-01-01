@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formValue, hasAnyControlCharacter, hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
+import { formField, hasAnyControlCharacter, hasControlCharacter, isPositiveBigintId, validHttpsUrl } from "@/lib/form-fields";
 import { isSynonymGroupId } from "@/lib/data/search-synonyms";
 import { isGettingStartedGroupId, validGettingStartedUrl } from "@/lib/getting-started";
 import { validAlertLink } from "@/lib/site-alerts";
@@ -65,13 +65,37 @@ describe("isPositiveBigintId", () => {
   });
 });
 
-describe("formValue", () => {
-  it("reads a text field, and gives \"\" for a missing field or a file", () => {
+describe("formField", () => {
+  it("reads a text field sent once", () => {
     const form = new FormData();
     form.set("terms", " vpn, anyconnect ");
+    form.set("empty", "");
+    expect(formField(form, "terms")).toBe(" vpn, anyconnect ");
+    expect(formField(form, "empty")).toBe("");
+    expect(formField(form, "terms", { optional: true })).toBe(" vpn, anyconnect ");
+  });
+
+  it("refuses a field sent more than once, even with the same value, and a file", () => {
+    const form = new FormData();
+    form.append("id", "1");
+    form.append("id", "1");
     form.set("upload", new File(["x"], "x.txt"));
-    expect(formValue(form, "terms")).toBe(" vpn, anyconnect ");
-    expect(formValue(form, "upload")).toBe("");
-    expect(formValue(form, "missing")).toBe("");
+    for (const optional of [false, true]) {
+      expect(formField(form, "id", { optional })).toBeNull();
+      expect(formField(form, "upload", { optional })).toBeNull();
+    }
+  });
+
+  it("keeps NUL and other control characters for the field's own check, and holds only well-formed text", () => {
+    const form = new FormData();
+    form.set("title", "a\0b\u0085");
+    form.set("surrogate", "a\ud800");
+    expect(formField(form, "title")).toBe("a\0b\u0085");
+    expect(formField(form, "surrogate")).toBe("a\ufffd");
+  });
+
+  it("reads a missing field as null, or \"\" when it's optional", () => {
+    expect(formField(new FormData(), "intro")).toBeNull();
+    expect(formField(new FormData(), "intro", { optional: true })).toBe("");
   });
 });

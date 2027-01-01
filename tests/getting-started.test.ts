@@ -9,9 +9,11 @@ import {
   validGettingStartedUrl,
 } from "@/lib/getting-started";
 
-function form(fields: Record<string, string>) {
+function form(fields: Record<string, string | string[]>) {
   const data = new FormData();
-  for (const [name, value] of Object.entries(fields)) data.append(name, value);
+  for (const [name, value] of Object.entries(fields)) {
+    for (const item of Array.isArray(value) ? value : [value]) data.append(name, item);
+  }
   return data;
 }
 
@@ -101,5 +103,25 @@ describe("parseGettingStartedForm", () => {
   ])("refuses %s", (_name, fields, field) => {
     const parsed = parseGettingStartedForm(form({ ...page, ...fields }), true);
     expect("fieldErrors" in parsed && Object.keys(parsed.fieldErrors)).toEqual([field]);
+  });
+
+  // Intro, Published and the guides may be left out, but none of the fields may be sent twice.
+  it.each([
+    ["a title", { title: ["Students", "Students"] }, "title"],
+    ["a slug", { slug: ["students", "students"] }, "slug"],
+    ["a type", { kind: ["page", "page"] }, "kind"],
+    ["an intro", { intro: ["Welcome.", "Welcome."] }, "intro"],
+    ["the guides", { guideSlugs: ["[]", "[]"] }, "guideSlugs"],
+    ["the published box", { published: ["on", "on"] }, "published"],
+    ["a link address", { kind: "link", externalUrl: ["https://example.edu/", "https://example.edu/"] }, "externalUrl"],
+  ])("refuses %s sent twice", (_name, fields, field) => {
+    const parsed = parseGettingStartedForm(form({ ...page, ...fields }), true);
+    expect("fieldErrors" in parsed && Object.keys(parsed.fieldErrors)).toEqual([field]);
+  });
+
+  it("reads a missing intro, guides and published box as empty, none and unpublished", () => {
+    expect(parseGettingStartedForm(form({ title: "Students", kind: "page" }), false)).toEqual({
+      data: { title: "Students", slug: "", kind: "page", intro: "", externalUrl: null, guideSlugs: [], published: false },
+    });
   });
 });

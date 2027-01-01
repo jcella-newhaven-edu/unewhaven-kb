@@ -3,7 +3,7 @@ import { articleAlertTitleMaxLength, defaultArticleAlertStatus, isArticleAlertSt
 import { isArticleAudience, type ArticleAudience } from "@/lib/article-audience";
 import { articleImageAltMaxLength, siteArticleImageSrc, validArticleImageSrc } from "@/lib/article-media";
 import { parseCalendarDate } from "@/lib/date-format";
-import { hasAnyControlCharacter, hasControlCharacter } from "@/lib/form-fields";
+import { formField, hasAnyControlCharacter, hasControlCharacter } from "@/lib/form-fields";
 
 export type ArticleActionState = {
   error?: string;
@@ -102,11 +102,6 @@ export const articlePanelTitleMaxLength = 80;
 /** The most additional topics an article can be listed under. */
 export const articleAdditionalTopicsMax = 99;
 
-function formString(form: FormData, name: string): string | null {
-  const fields = form.getAll(name);
-  return fields.length === 1 && typeof fields[0] === "string" ? fields[0] : null;
-}
-
 export function isArticleSlug(value: string) {
   // Existing articles can have slugs that predate the new-article naming rule.
   return value.length > 0 && value.length <= 200 && value.isWellFormed() && value !== "." && value !== ".."
@@ -117,8 +112,8 @@ export function validateArticleVersion(
   form: FormData,
   slugField: "slug" | "originalSlug" = "slug",
 ): Validation<{ slug: string; updatedToken: string }> {
-  const slug = formString(form, slugField) ?? "";
-  const updatedToken = formString(form, "updatedToken") ?? "";
+  const slug = formField(form, slugField) ?? "";
+  const updatedToken = formField(form, "updatedToken") ?? "";
   if (!isArticleSlug(slug)) return { fieldErrors: { slug: "This article has an invalid URL." } };
   if (!VERSION.test(updatedToken)) {
     return { fieldErrors: { updatedToken: "Reload this page before changing the article." } };
@@ -133,7 +128,7 @@ export function validateArticleEditVersion(
   const version = validateArticleVersion(form, slugField);
   if ("fieldErrors" in version) return version;
 
-  const draftToken = form.has("draftToken") ? formString(form, "draftToken") : "";
+  const draftToken = form.has("draftToken") ? formField(form, "draftToken") : "";
   if (draftToken === null || (draftToken !== "" && !VERSION.test(draftToken))) {
     return { fieldErrors: { draftToken: "Reload this page before changing the working draft." } };
   }
@@ -211,7 +206,7 @@ export const reviewNoteMaxLength = 500;
  * characters, with line breaks and tabs allowed but no other control characters.
  */
 export function validateReviewNote(form: FormData): Validation<string> {
-  const note = formString(form, "note")?.replace(/\r\n?/g, "\n").trim() ?? "";
+  const note = formField(form, "note")?.replace(/\r\n?/g, "\n").trim() ?? "";
   if (!note) return { fieldErrors: { note: "Enter a note saying what to change." } };
   if (note.length > reviewNoteMaxLength) {
     return { fieldErrors: { note: `Use ${reviewNoteMaxLength} characters or fewer for the note.` } };
@@ -224,14 +219,14 @@ export function validateReviewNote(form: FormData): Validation<string> {
 
 /** The review request token from a form: when the request was last submitted or returned. */
 export function validateReviewRequestToken(form: FormData) {
-  const token = formString(form, "requestToken") ?? "";
+  const token = formField(form, "requestToken") ?? "";
   return VERSION.test(token) ? token : null;
 }
 
 /** The slug and trash token from a Trash page form, or null if either is missing or malformed. */
 export function validateTrashVersion(form: FormData): { slug: string; deletedToken: string } | null {
-  const slug = formString(form, "slug") ?? "";
-  const deletedToken = formString(form, "deletedToken") ?? "";
+  const slug = formField(form, "slug") ?? "";
+  const deletedToken = formField(form, "deletedToken") ?? "";
   return isArticleSlug(slug) && VERSION.test(deletedToken) ? { slug, deletedToken } : null;
 }
 
@@ -247,11 +242,11 @@ export function validRevisionId(value: unknown): string | null {
 }
 
 export function validateArticleRevisionId(form: FormData) {
-  return validRevisionId(formString(form, "revisionId"));
+  return validRevisionId(formField(form, "revisionId"));
 }
 
 export function validateArticleReviewToken(form: FormData) {
-  return nonnegativeBigint(formString(form, "reviewToken"));
+  return nonnegativeBigint(formField(form, "reviewToken"));
 }
 
 /** Whether `value` is a real day as "YYYY-MM-DD", in years 1 to 9999. */
@@ -261,32 +256,32 @@ export function validReviewDate(value: string) {
 
 /** The form's review due date, or null when it is empty, which clears it. */
 export function validateReviewDueOn(form: FormData): Validation<string | null> {
-  const value = formString(form, "reviewDueOn");
+  const value = formField(form, "reviewDueOn");
   return value === null || (value !== "" && !validReviewDate(value))
     ? { fieldErrors: { reviewDueOn: "Enter a valid review date." } }
     : { data: value || null };
 }
 
 export function validateArticle(form: FormData, originalSlug?: string): Validation<ArticleInput> {
-  const rawSlug = formString(form, "slug") ?? "";
+  const rawSlug = formField(form, "slug") ?? "";
   // Keep an existing URL exactly as supplied when the editor has left it unchanged.
   const slug = rawSlug === originalSlug ? rawSlug : rawSlug.trim();
-  const title = formString(form, "title")?.trim() ?? "";
-  const summary = formString(form, "summary")?.trim();
-  const topicSlug = formString(form, "topicSlug") ?? "";
+  const title = formField(form, "title")?.trim() ?? "";
+  const summary = formField(form, "summary")?.trim();
+  const topicSlug = formField(form, "topicSlug") ?? "";
   const additional = form.getAll("additionalTopicSlug");
   const additionalTopics = additional.filter((value): value is string => typeof value === "string" && validTopicSlug(value));
-  const intent = formString(form, "intent");
-  const published = form.has("published") ? formString(form, "published") : String(intent === "apply");
-  const owner = formString(form, "ownerId");
+  const intent = formField(form, "intent");
+  const published = form.has("published") ? formField(form, "published") : String(intent === "apply");
+  const owner = formField(form, "ownerId");
   const review = form.has("reviewDueOn") ? validateReviewDueOn(form) : undefined;
   const changesReview = originalSlug !== undefined && (form.has("ownerId") || form.has("reviewDueOn"));
   const reviewToken = changesReview ? validateArticleReviewToken(form) : null;
-  const rawKeywords = form.has("keywords") ? formString(form, "keywords") : undefined;
+  const rawKeywords = form.has("keywords") ? formField(form, "keywords") : undefined;
   const keywords = rawKeywords === undefined ? undefined
     : rawKeywords === null ? { error: "Enter the keywords in one field." } : validateArticleKeywords(rawKeywords);
-  const related = form.has("relatedSlugs") ? parseRelatedSlugsField(formString(form, "relatedSlugs"), originalSlug) : undefined;
-  const audience = form.has("audience") ? formString(form, "audience") : undefined;
+  const related = form.has("relatedSlugs") ? parseRelatedSlugsField(formField(form, "relatedSlugs"), originalSlug) : undefined;
+  const audience = form.has("audience") ? formField(form, "audience") : undefined;
   const fieldErrors: Record<string, string> = {};
 
   if (rawSlug !== originalSlug) {
@@ -333,7 +328,7 @@ export function validateArticle(form: FormData, originalSlug?: string): Validati
 
   let content: ArticleBody | null = null;
   if (originalSlug === undefined || form.has("body")) {
-    const body = formString(form, "body");
+    const body = formField(form, "body");
     try {
       content = parseArticleBody(body);
     } catch (error) {

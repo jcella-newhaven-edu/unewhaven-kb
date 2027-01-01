@@ -2,7 +2,7 @@
 // banner, the admin pages and their server actions, so it must stay free of server-only imports.
 
 import { wallTimeToDate } from "@/lib/date-format";
-import { hasControlCharacter, validHttpsUrl } from "@/lib/form-fields";
+import { formField, hasControlCharacter, validHttpsUrl } from "@/lib/form-fields";
 
 export const alertSeverities = [
   { id: "outage", label: "Outage" },
@@ -122,12 +122,6 @@ export function alertsByStatus<Alert extends Pick<SiteAlert, "id" | "startsAt" |
 type SiteAlertFields = Omit<SiteAlert, "id">;
 export type SiteAlertFieldErrors = Partial<Record<"severity" | "message" | "linkUrl" | "linkText" | "startsAt" | "endsAt", string>>;
 
-function formText(form: FormData, name: string) {
-  const values = form.getAll(name);
-  if (values.length === 0) return "";
-  return values.length === 1 && typeof values[0] === "string" && values[0].isWellFormed() ? values[0] : null;
-}
-
 /** Plain text on one line: runs of whitespace, line breaks included, become one space. */
 function singleLine(value: string) {
   return value.replace(/\s+/g, " ").trim();
@@ -145,12 +139,14 @@ export function validAlertLink(value: string) {
 export function parseSiteAlertForm(form: FormData, now: Date):
   { data: SiteAlertFields } | { fieldErrors: SiteAlertFieldErrors } {
   const fieldErrors: SiteAlertFieldErrors = {};
-  const severity = formText(form, "severity");
-  const rawMessage = formText(form, "message");
-  const rawLinkUrl = formText(form, "linkUrl");
-  const rawLinkText = formText(form, "linkText");
-  const rawStartsAt = formText(form, "startsAt")?.trim();
-  const rawEndsAt = formText(form, "endsAt")?.trim();
+  // Every field may be left out, which reads as empty, but not sent twice.
+  const optional = { optional: true };
+  const severity = formField(form, "severity", optional);
+  const rawMessage = formField(form, "message", optional);
+  const rawLinkUrl = formField(form, "linkUrl", optional);
+  const rawLinkText = formField(form, "linkText", optional);
+  const rawStartsAt = formField(form, "startsAt", optional)?.trim();
+  const rawEndsAt = formField(form, "endsAt", optional)?.trim();
 
   if (!isAlertSeverity(severity)) fieldErrors.severity = "Choose outage, warning or notice.";
 
