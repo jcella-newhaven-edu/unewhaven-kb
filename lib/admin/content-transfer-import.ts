@@ -331,9 +331,10 @@ async function planSynonymGroups(client: PoolClient, groups: SynonymGroup[], mod
   const counts = { created: 0, updated: 0, skipped: 0 };
   // A file without groups leaves the groups here alone, so neither its preview nor its apply reads them.
   if (!groups.length) return { changes, counts, stored: [] };
-  // Every group, since the limit counts them all. There are at most SYNONYM_GROUPS_MAX.
+  // Every group, since the limit counts them all. There are at most SYNONYM_GROUPS_MAX. Oldest
+  // first: the qualified id sorts as a number, where a bare id would sort the text column.
   const { rows: stored } = await client.query<StoredSynonymGroup>(
-    "SELECT id::text, terms, xmin::text AS revision FROM search_synonym_groups ORDER BY id",
+    "SELECT id::text, terms, xmin::text AS revision FROM search_synonym_groups ORDER BY search_synonym_groups.id",
   );
 
   const matches = matchSynonymGroups(groups, stored);

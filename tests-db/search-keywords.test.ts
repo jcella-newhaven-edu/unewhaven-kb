@@ -142,7 +142,8 @@ describe("search keywords", () => {
 
     // Every revision keeps the keywords it had, and restoring one brings them back.
     const history = await queryRows<{ id: string; keywords: string[] }>(
-      "SELECT id::text, keywords FROM article_revisions WHERE article_slug = $1 ORDER BY id", [slug],
+      // Qualified, since a bare id would sort by the text column, which puts "100" before "99".
+      "SELECT id::text, keywords FROM article_revisions WHERE article_slug = $1 ORDER BY article_revisions.id", [slug],
     );
     expect(history[0].keywords).toEqual([first, "Remote Access"]);
     expect(history.at(-1)!.keywords).toEqual([second]);

@@ -208,7 +208,7 @@ describe("picking related guides", () => {
     const { slug } = await insertArticle({ topicSlug, published: false });
     await redirected(updateArticle({}, await editForm(slug, { relatedSlugs: related(first, second) })));
     const [withPicks] = await queryRows<{ id: string }>(
-      "SELECT id::text FROM article_revisions WHERE article_slug = $1 ORDER BY id DESC LIMIT 1", [slug],
+      "SELECT id::text FROM article_revisions WHERE article_slug = $1 ORDER BY article_revisions.id DESC LIMIT 1", [slug],
     );
     // Keep the next save from merging into this revision, as saves an hour apart wouldn't.
     await queryRows("UPDATE article_revisions SET mergeable = false WHERE id = $1", [withPicks.id]);

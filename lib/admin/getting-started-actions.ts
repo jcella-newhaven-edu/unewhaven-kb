@@ -280,8 +280,10 @@ export async function moveGettingStartedGroup(id: unknown, direction: unknown): 
   try {
     result = await withTransaction(async (client) => {
       await client.query("LOCK TABLE getting_started_groups IN SHARE ROW EXCLUSIVE MODE");
+      // In the list's order. The qualified id breaks a tie as a number, as the list does; a bare id
+      // would sort the text column, which puts group 10 before group 9.
       const { rows } = await client.query<{ id: string; title: string }>(
-        "SELECT id::text, title FROM getting_started_groups ORDER BY position, id",
+        "SELECT id::text, title FROM getting_started_groups ORDER BY position, getting_started_groups.id",
       );
       const from = rows.findIndex((row) => row.id === id);
       if (from < 0) return staleGroup;
