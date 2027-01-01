@@ -47,7 +47,9 @@ export default function AdminSearchInsights() {
                           <time dateTime={date}>{formatCalendarDate(date)}</time>
                         </td>
                         <td className={adminTable.actions}>
-                          <MissActions query={query} />
+                          <div className={adminTable.actionList}>
+                            <MissActions query={query} />
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -72,7 +74,7 @@ function MissActions({ query }: { query: string }) {
   const lookup = missLookup(query);
   if (lookup === null) return <span className="text-kb-muted">Only excluded words</span>;
   return (
-    <div className={adminTable.actionList}>
+    <>
       {/* Only for searches that can be a term: a long question or punctuation
           alone can't, and the link would open an empty form. */}
       {linkedSynonymTerm(lookup) !== null && (
@@ -85,6 +87,6 @@ function MissActions({ query }: { query: string }) {
       <Link href={`/admin?${new URLSearchParams({ q: lookup })}`} className={rowLink} prefetch={false}>
         Find a guide to add it as a keyword<span className="sr-only">: {lookup}</span>
       </Link>
-    </div>
+    </>
   );
 }

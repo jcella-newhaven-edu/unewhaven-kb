@@ -11,7 +11,10 @@ const allowedWord = /^-?(?:[\p{L}\p{M}]{1,20}(?:[-'][\p{L}\p{M}]{1,20})*|2fa|365
 
 export function searchMissLabel(query: string) {
   if (query.length > 100 || !query.isWellFormed()) return null;
-  const label = query.normalize("NFKC").toLowerCase()
+  // Only an ASCII "-" at the start of a word excludes it from the search, so any other dash there
+  // (an en or em dash, as phones type for "--", or a fullwidth one, which NFKC would turn into "-")
+  // is dropped rather than recorded as an exclusion the search never made.
+  const label = query.replace(/(^|\s)(?!-)\p{Dash_Punctuation}+/gu, "$1").normalize("NFKC").toLowerCase()
     .replace(/\p{Dash_Punctuation}/gu, "-").replaceAll("’", "'")
     .trim().replace(/\s+/g, " ");
   const words = label.split(" ");

@@ -97,6 +97,12 @@ describe("searchMissLabel", () => {
     expect(searchMissLabel("- vpn")).toBeNull();
     expect(searchMissLabel("--vpn")).toBeNull();
     expect(searchMissLabel("vpn-")).toBeNull();
+    // Only an ASCII "-" excludes a word from the search, so another dash in front of a word is dropped.
+    expect(searchMissLabel("–vpn")).toBe("vpn");
+    expect(searchMissLabel("the —vpn")).toBe("the vpn");
+    expect(searchMissLabel("－vpn")).toBe("vpn");
+    expect(searchMissLabel("vpn –student")).toBe("vpn student");
+    expect(searchMissLabel("—bearer abc")).toBeNull();
     // An excluded word is checked like any other.
     expect(searchMissLabel("-room 204")).toBeNull();
     expect(searchMissLabel("-bearer abc")).toBeNull();
