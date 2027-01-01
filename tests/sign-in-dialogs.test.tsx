@@ -7,6 +7,8 @@ import DiscardDraft from "@/app/admin/articles/discard-draft";
 import MarkReviewed from "@/app/admin/articles/mark-reviewed";
 import PublishReview from "@/app/admin/articles/publish-review";
 import UnpublishArticle from "@/app/admin/articles/unpublish";
+import DeleteGettingStartedGroup from "@/app/admin/getting-started/delete-group";
+import DeleteSynonymGroup from "@/app/admin/search-synonyms/delete-group";
 import { DeleteTopic } from "@/app/admin/topics/delete";
 
 type Action = (previous: object, form: FormData) => Promise<object>;
@@ -16,6 +18,8 @@ const actions = vi.hoisted(() => ({
   discardWorkingDraft: vi.fn<Action>(),
   markArticleReviewed: vi.fn<Action>(),
   deleteTopic: vi.fn<Action>(),
+  deleteSynonymGroup: vi.fn<Action>(),
+  deleteGettingStartedGroup: vi.fn<Action>(),
 }));
 
 vi.mock("@/lib/admin/article-actions", () => ({
@@ -25,6 +29,8 @@ vi.mock("@/lib/admin/article-actions", () => ({
 }));
 vi.mock("@/lib/admin/review-actions", () => ({ markArticleReviewed: actions.markArticleReviewed }));
 vi.mock("@/lib/admin/topic-actions", () => ({ deleteTopic: actions.deleteTopic }));
+vi.mock("@/lib/admin/synonym-actions", () => ({ deleteSynonymGroup: actions.deleteSynonymGroup }));
+vi.mock("@/lib/admin/getting-started-actions", () => ({ deleteGettingStartedGroup: actions.deleteGettingStartedGroup }));
 
 const expired = { error: "Sign in with an editorial account to change articles.", signInRequired: true };
 const refused = { error: "Someone else changed this article. Reload it and try again." };
@@ -75,6 +81,22 @@ const dialogs: [string, keyof typeof actions, () => ReactElement, string, string
     "Delete topic",
     "delete again",
   ],
+  [
+    "Delete synonym group",
+    "deleteSynonymGroup",
+    () => <DeleteSynonymGroup id="1" label="vpn, virtual private network" />,
+    "Delete: vpn, virtual private network",
+    "Delete group",
+    "delete again",
+  ],
+  [
+    "Delete getting started group",
+    "deleteGettingStartedGroup",
+    () => <DeleteGettingStartedGroup id="new-students" label="New students" isPage={false} />,
+    "Delete: New students",
+    "Delete group",
+    "delete again",
+  ],
 ];
 
 beforeEach(() => {
@@ -98,6 +120,8 @@ describe.each(dialogs)("the %s dialog", (_name, action, dialog, trigger, submit,
     const opened = await submitDialog(trigger, submit);
 
     const alert = (await within(opened).findByText(expired.error)).closest<HTMLElement>("[role=alert]")!;
+    // The bordered AdminFeedback panel every admin error uses.
+    expect(alert.className).toContain("border-kb-line");
     const link = within(alert).getByRole<HTMLAnchorElement>("link", { name: "Sign in again" });
     expect(link.getAttribute("href")).toBe("/api/admin/auth/login");
     expect(link.target).toBe("_blank");

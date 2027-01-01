@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert, AlertDialog, Button } from "@heroui/react";
+import { AlertDialog, Button } from "@heroui/react";
 import { deleteGettingStartedGroup } from "@/lib/admin/getting-started-actions";
-import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 
 const remove = keepFormOnFailure(deleteGettingStartedGroup);
@@ -32,16 +32,7 @@ export default function DeleteGettingStartedGroup({ id, label, isPage }: { id: s
                       {isPage ? ", and its page stops working" : ""}. The guides themselves aren’t changed. The Activity
                       page shows what the group had, so it can be added again by hand. To hide it for now instead, unpublish it.
                     </p>
-                    {result.error && (
-                      <Alert status="danger" role="alert">
-                        <Alert.Content>
-                          <Alert.Description>
-                            {result.error}
-                            <SignInAgain state={result} retry="delete again" keepsChanges={false} />
-                          </Alert.Description>
-                        </Alert.Content>
-                      </Alert>
-                    )}
+                    <ActionError state={result} retry="delete again" keepsChanges={false} />
                   </AlertDialog.Body>
                   <AlertDialog.Footer>
                     <Button type="button" autoFocus variant="secondary" onPress={close} isDisabled={pending}>Cancel</Button>

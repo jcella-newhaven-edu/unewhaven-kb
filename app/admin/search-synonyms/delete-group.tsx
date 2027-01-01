@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert, AlertDialog, Button } from "@heroui/react";
+import { AlertDialog, Button } from "@heroui/react";
 import { deleteSynonymGroup } from "@/lib/admin/synonym-actions";
-import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 
 const remove = keepFormOnFailure(deleteSynonymGroup);
@@ -30,16 +30,7 @@ export default function DeleteSynonymGroup({ id, label }: { id: string; label: s
                       Searches stop treating <strong>{label}</strong> as the same from the next search. The Activity page
                       keeps the terms, so the group can be added again.
                     </p>
-                    {result.error && (
-                      <Alert status="danger" role="alert">
-                        <Alert.Content>
-                          <Alert.Description>
-                            {result.error}
-                            <SignInAgain state={result} retry="delete again" keepsChanges={false} />
-                          </Alert.Description>
-                        </Alert.Content>
-                      </Alert>
-                    )}
+                    <ActionError state={result} retry="delete again" keepsChanges={false} />
                   </AlertDialog.Body>
                   <AlertDialog.Footer>
                     <Button type="button" autoFocus variant="secondary" onPress={close} isDisabled={pending}>Cancel</Button>

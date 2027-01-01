@@ -1,10 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import { Alert, AlertDialog, Button, Popover } from "@heroui/react";
+import { AlertDialog, Button, Popover } from "@heroui/react";
 import { TrashIcon } from "@heroicons/react/20/solid";
 import { deleteTopic } from "@/lib/admin/topic-actions";
-import { keepFormOnFailure, SignInAgain } from "../admin-feedback";
+import { ActionError, keepFormOnFailure } from "../admin-feedback";
 import { adminStyles } from "../admin-styles";
 import { IconTooltip } from "../icon-tooltip";
 
@@ -88,16 +88,7 @@ export function DeleteTopic({
                     <input type="hidden" name="updatedToken" value={updatedToken} />
                     <AlertDialog.Body>
                       <p><strong>{title}</strong> will be permanently deleted.</p>
-                      {result.error && (
-                        <Alert status="danger" role="alert">
-                          <Alert.Content>
-                            <Alert.Description>
-                              {result.error}
-                              <SignInAgain state={result} retry="delete again" keepsChanges={false} />
-                            </Alert.Description>
-                          </Alert.Content>
-                        </Alert>
-                      )}
+                      <ActionError state={result} retry="delete again" keepsChanges={false} />
                     </AlertDialog.Body>
                     <AlertDialog.Footer>
                       <Button type="button" autoFocus variant="secondary" onPress={close} isDisabled={pending}>
