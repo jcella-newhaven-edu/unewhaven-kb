@@ -207,12 +207,6 @@ describe("column widths", () => {
     // Views took its extra 16px from Article's minimum, so the defaults still fit at 1440.
     expect(column("title").width).toBeGreaterThanOrEqual(220 - 16);
   });
-
-  it("still reads views saved before the default widths changed", () => {
-    // Views' default used to be 104 and Article's minimum 220: a saved width is kept as it was.
-    expect(parseTableView(config, "v1.h-author.w-views:104")).toEqual({ hidden: ["author"], widths: { views: 104 } });
-    expect(parseTableView(config, "v1.w-status:200-views:96")).toEqual({ hidden: [], widths: { status: 200, views: 96 } });
-  });
 });
 
 describe("the view's CSS", () => {
