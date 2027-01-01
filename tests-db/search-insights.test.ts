@@ -1,9 +1,18 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { recordSearchMiss } from "@/lib/data/search-insights";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getAdminSession } from "@/lib/admin/auth";
+import { listSearchMisses, recordSearchMiss } from "@/lib/data/search-insights";
 import { queryRows } from "@/lib/postgres";
 
-// The same day the app uses, so a test never depends on the machine's time zone.
-const today = "(statement_timestamp() AT TIME ZONE 'UTC')::date";
+vi.mock("@/lib/admin/auth", () => ({ getAdminSession: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: vi.fn((location: string) => {
+    throw new Error(`redirect ${location}`);
+  }),
+}));
+
+// The database's Connecticut day, which is the app's site day too outside the moment around
+// midnight, so a test never depends on the machine's time zone.
+const today = "(statement_timestamp() AT TIME ZONE 'America/New_York')::date";
 
 /** Distinct labels made only of letters, which searchMissLabel() accepts. */
 function label(index: number) {
@@ -109,5 +118,30 @@ describe("recordSearchMiss", () => {
     ]);
     const clients = await queryRows<{ query: string }>("SELECT query FROM search_no_result_clients ORDER BY query");
     expect(clients).toEqual([{ query: "new today" }, { query: "today" }]);
+  });
+});
+
+describe("the Connecticut day", () => {
+  // 3:30 AM UTC on Dec 25 is still the evening of Dec 24 in Connecticut.
+  const evening = new Date("2026-12-25T03:30:00Z");
+
+  it("files a miss under the Connecticut day, not the UTC one", async () => {
+    await recordSearchMiss("late night search", client(1), evening);
+    const rows = await queryRows<{ query: string; date: string }>(
+      "SELECT query, to_char(query_date, 'YYYY-MM-DD') AS date FROM search_no_result_daily",
+    );
+    expect(rows).toEqual([{ query: "late night search", date: "2026-12-24" }]);
+    const clients = await queryRows<{ date: string }>("SELECT to_char(query_date, 'YYYY-MM-DD') AS date FROM search_no_result_clients");
+    expect(clients).toEqual([{ date: "2026-12-24" }]);
+  });
+
+  it("lists the last 30 Connecticut days and deletes older labels", async () => {
+    vi.mocked(getAdminSession).mockResolvedValue({ id: "ada", displayName: "Ada", email: null, role: "admin" });
+    await queryRows(
+      `INSERT INTO search_no_result_daily (query_date, query, hits) VALUES
+         ('2026-11-24', 'too old', 3), ('2026-11-25', 'oldest kept', 4), ('2026-12-24', 'oldest kept', 1)`,
+    );
+    expect(await listSearchMisses(evening)).toEqual([{ query: "oldest kept", count: 5, date: "2026-12-24" }]);
+    expect(await count("SELECT count(*) FROM search_no_result_daily WHERE query = 'too old'")).toBe(0);
   });
 });
