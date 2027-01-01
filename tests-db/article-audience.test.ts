@@ -2,7 +2,7 @@
 // working drafts, revisions, the audit trail, Submit for review, Duplicate, content export and
 // import, the public data the lists read and the Audience filter on search.
 import { randomBytes, randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createArticle, duplicateArticle, restoreArticleRevision, updateArticle } from "@/lib/admin/article-actions";
 import { getAdminArticle, listAdminArticles, listArticleRevisions } from "@/lib/admin/articles";
 import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
@@ -231,6 +231,10 @@ describe("article audiences", () => {
        VALUES ($1, 'Group', (SELECT COALESCE(max(position), 0) + 1 FROM getting_started_groups), true) RETURNING id::text`,
       [group],
     );
+    // The groups belong to the whole site, and other files count them.
+    onTestFinished(async () => {
+      await queryRows("DELETE FROM getting_started_groups WHERE id = $1", [id]);
+    });
     await queryRows("INSERT INTO getting_started_items (group_id, article_slug, position) VALUES ($1, $2, 1)", [id, staff.slug]);
     expect((await getGettingStartedPage(group))?.guides).toEqual([
       { slug: staff.slug, title: `${term} staff`, summary: "", audience: "faculty_staff" },

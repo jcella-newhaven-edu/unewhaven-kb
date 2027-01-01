@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getAdminSession, readAdminSession } from "@/lib/admin/auth";
 import { getManagedGettingStartedGroup, listManagedGettingStartedGroups } from "@/lib/admin/getting-started";
 import {
@@ -50,8 +50,32 @@ function events(id: string) {
   );
 }
 
+// These tests need no other groups: they give one the slug of the schema's Students link and count
+// every group. But the groups belong to the whole site, and other files read, count and add them in
+// the same database (the files run one at a time, in no fixed order). So the file keeps the groups
+// and guide lists it finds, empties the table before each test, and puts them back when it ends.
+let found: { groups: string; items: string };
+beforeAll(async () => {
+  [found] = await queryRows<{ groups: string; items: string }>(
+    `SELECT (SELECT COALESCE(json_agg(g), '[]') FROM getting_started_groups g)::text AS groups,
+            (SELECT COALESCE(json_agg(i), '[]') FROM getting_started_items i)::text AS items`,
+  );
+});
+afterAll(async () => {
+  await queryRows("TRUNCATE getting_started_groups CASCADE");
+  await queryRows(
+    `INSERT INTO getting_started_groups OVERRIDING SYSTEM VALUE
+     SELECT * FROM json_populate_recordset(NULL::getting_started_groups, $1::json)`,
+    [found.groups],
+  );
+  await queryRows(
+    "INSERT INTO getting_started_items SELECT * FROM json_populate_recordset(NULL::getting_started_items, $1::json)",
+    [found.items],
+  );
+});
+
 beforeEach(async () => {
-  // Only this file uses the groups, and the files run one at a time.
+  // Also empties getting_started_items.
   await queryRows("TRUNCATE getting_started_groups CASCADE");
   for (const mock of [cacheLife, cacheTag, updateTag, revalidatePath]) mock.mockClear();
   vi.mocked(getAdminSession).mockReset();

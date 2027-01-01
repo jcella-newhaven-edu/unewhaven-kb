@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { DatabaseError } from "pg";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { recordRevision } from "@/lib/admin/article-editorial";
 import { queryRows, withTransaction } from "@/lib/postgres";
 import { proxy } from "@/proxy";
@@ -158,6 +158,10 @@ describe("proxy slug lookup", () => {
       [slug, externalUrl, published],
     );
     const [page, unpublished, link] = [uniqueSlug("page"), uniqueSlug("unpublished"), uniqueSlug("link")];
+    // The groups belong to the whole site, and other files count them.
+    onTestFinished(async () => {
+      await queryRows("DELETE FROM getting_started_groups WHERE slug = ANY($1)", [[page, unpublished, link]]);
+    });
     await group(page, null, true);
     await group(unpublished, null, false);
     await group(link, "https://example.edu/", true);
