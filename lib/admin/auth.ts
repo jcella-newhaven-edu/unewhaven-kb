@@ -318,8 +318,11 @@ export async function finishAdminSignIn(request: NextRequest): Promise<NextRespo
   callback.search = request.nextUrl.search;
   const transaction = openTransaction(settings, request.cookies.get(cookieName(settings, "sign-in"))?.value);
   if (!transaction || callback.searchParams.get("state") !== transaction.state) {
-    // Usually a sign-in that took longer than 10 minutes, or a callback opened twice.
-    log("warn", "Could not finish admin sign-in.", {
+    // Usually a sign-in that took longer than 10 minutes, or a callback opened twice. Anyone can
+    // call this address, so log it at most once a minute. A failure after this point stays a
+    // log line per sign-in: it needs a sealed sign-in cookie, and it reports Microsoft's errors,
+    // such as an expired client secret, which repeated rejections here must not hide.
+    throttledLog("warn", "Could not finish admin sign-in.", {
       reason: transaction ? "The callback's state does not match the sign-in in progress." : "No sign-in in progress.",
     });
     return signInRedirect("sign-in");

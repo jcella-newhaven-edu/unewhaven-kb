@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as oidc from "openid-client";
 import { finishAdminSignIn, sealTransaction } from "@/lib/admin/auth";
 import { queryRows, withTransaction } from "@/lib/postgres";
+import { resetThrottledLogs } from "@/lib/throttled-log";
 
 vi.mock("@/lib/postgres", () => ({ queryRows: vi.fn(), withTransaction: vi.fn() }));
 vi.mock("next/server", async (importOriginal) => ({
@@ -100,6 +101,7 @@ beforeEach(() => {
   vi.stubEnv("ADMIN_ORIGIN", origin);
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  resetThrottledLogs();
   vi.mocked(queryRows).mockResolvedValue([]);
   transactionQueries = [];
   vi.mocked(withTransaction).mockImplementation(async (run) => {
@@ -140,6 +142,22 @@ describe("finishing a sign-in", () => {
     expect(oidc.authorizationCodeGrant).not.toHaveBeenCalled();
     expect(withTransaction).not.toHaveBeenCalled();
     expect(response.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("logs callbacks without a matching sign-in at most once a minute, but every failed token exchange", async () => {
+    const warnings = () => vi.mocked(console.warn).mock.calls.map(([line]) => JSON.parse(String(line)));
+    // Anyone can call the callback address, so repeated rejections must not flood the log.
+    for (let call = 0; call < 5; call += 1) await finishAdminSignIn(callback({ signIn: null }));
+    await finishAdminSignIn(callback({ state: "another-state" }));
+    expect(warnings()).toHaveLength(1);
+    expect(warnings()[0]).toMatchObject({ message: "Could not finish admin sign-in.", reason: "No sign-in in progress." });
+
+    // Microsoft's errors, such as an expired client secret, are still logged each time.
+    vi.mocked(oidc.authorizationCodeGrant).mockRejectedValue(new TypeError("fetch failed"));
+    await finishAdminSignIn(callback());
+    await finishAdminSignIn(callback());
+    expect(warnings()).toHaveLength(3);
+    expect(warnings()[2]).toMatchObject({ message: "Could not finish admin sign-in.", errorClass: "TypeError" });
   });
 
   it("refuses a sign-in cookie sealed with other credentials", async () => {
