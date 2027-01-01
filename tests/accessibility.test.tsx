@@ -193,13 +193,14 @@ describe("article bodies", () => {
 
 describe("search dialog", () => {
   function result(slug: string, title: string): SearchResult {
-    return { slug, title, summary: `About ${title}`, topicSlug: "it", topicTitle: "IT Services" } as SearchResult;
+    return { slug, title, summary: `About ${title}`, topicSlug: "it", topicTitle: "IT Services", topicIcon: "book-open", audience: "everyone" };
   }
 
   async function openWith(results: (query: string) => SearchResult[]) {
     vi.stubGlobal("fetch", vi.fn(async (input: string) => {
       const query = new URL(input, "http://localhost").searchParams.get("q") ?? "";
-      return Response.json({ results: results(query) });
+      // The whole response /api/search sends; the dialog refuses one with any field missing.
+      return Response.json({ results: results(query), inferredAudience: null, taggedLeftOut: false, otherLeftOut: false });
     }));
     const user = userEvent.setup();
     render(<SearchProvider><SearchTrigger>Open search</SearchTrigger></SearchProvider>);
