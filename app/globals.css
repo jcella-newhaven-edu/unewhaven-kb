@@ -544,8 +544,9 @@ html:has([data-kb-sticky-actions]) {
   }
 
   /* A web link's address after its text, since paper can't follow it. Not for a link whose text
-     is already its address or that continues in the next <a> (ArticleBody marks those), and
-     without the arrow icon after a Help Desk link. */
+     is already its address (ArticleBody marks those; a link that runs across a line break or
+     changes style partway is one <a>, so its address prints once), and without the arrow icon
+     after a Help Desk link. */
   article a[href^="http"]:not([data-no-print-address])::after {
     content: " (" attr(href) ")";
     font-weight: 400;
